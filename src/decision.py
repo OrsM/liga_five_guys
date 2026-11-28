@@ -38,7 +38,7 @@ import valuation
 from inflow import Credit, credit_at, inflow_of
 from valuation import Window, window_at
 
-__all__ = ["Inputs", "squad_of", "Lineup", "lineup_of", "cells_of", "lock_times", "window_of", "next_close", "arrival", "window_value", "curves_of", "clock_of", "prospects", "Prospect",
+__all__ = ["Inputs", "squad_of", "Lineup", "lineup_of", "cells_of", "lock_times", "deadline_times", "window_of", "next_close", "arrival", "window_value", "curves_of", "clock_of", "prospects", "Prospect",
            "Fact", "UNKNOWN", "Offer", "Held",
            "Extras", "extras_at", "Stale", "Decided", "fresh", "arrivals", "decision_at", "decisions"]
 
@@ -88,8 +88,11 @@ class Close(NamedTuple):
 
 
 class Lock(NamedTuple):
+    """A jornada's lock (the eleven freezes; the valuation reads it) and its deadline (cash >= 0 is due; a buy is late after it), as
+    colon stamps; a deadline of None is the lock."""
     jornada: int
     lock: str
+    deadline: str | None = None
 
 
 class Slot(NamedTuple):
@@ -177,8 +180,8 @@ def closes_of(listing_close: Iterable[ListingClose]) -> list[Close]:
 
 
 def locks_of(rounds: Iterable[RoundLock], cut: str) -> list[Lock]:
-    """The locks strictly after the cut, in colon_stamp form (rule lock_after_cut_only)."""
-    return [Lock(r.jornada, colon_stamp(r.lock)) for r in rounds if r.lock > cut]
+    """The locks strictly after the cut, in colon_stamp form (rule lock_after_cut_only), each with its season_facts.effective_deadline."""
+    return [Lock(r.jornada, colon_stamp(r.lock), colon_stamp(season_facts.effective_deadline(r, cut))) for r in rounds if r.lock > cut]
 
 
 def bids_of(seen: Seen) -> list[Bid]:
@@ -227,23 +230,22 @@ def credits_from(cut: str, lock: str, started: Mapping[int, str], last: Mapping[
 
 def credits_of(world: state.World, league: League, fc: forecast_facts.Inputs, squad: frozenset[str], locks: Sequence[Lock]) -> list[Credit]:
     """The bonus credits that land after the cut and by the first of `locks` (none when there is none), credits_from the World's
-    calendar, kickoffs and standings: `scored` the fixture points of your team in the standings (0 when the app has none), `later`
-    the players of `squad` whose club has a match in the jornada that kicks off after the cut (the results of matches played are not in
+    calendar (a jornada's end, the last kickoff of its main block, is when its credit is due) and standings: `scored` the fixture points of
+    your team in the standings (0 when the app has none), `later` the players of `squad` whose club has a match in the jornada that kicks off after the cut (the results of matches played are not in
     the data for hours; the points of a match under way are in `scored`)."""
     if not locks:
         return []
-    last: dict[int, str] = {}
-    for kick in season_facts.kickoffs(world):
-        last[kick.jornada] = max(last.get(kick.jornada, kick.kick), kick.kick)
+    calendar = season_facts.jornada_calendar(world)
     club = {c.player: c.club for c in fc.clubs}
     coming: dict[int, set[str]] = {}
     for k in squad:
         for f in fc.fixtures.get(club.get(k) or "", ()):
             if f.kick is not None and f.kick > world.cut:
                 coming.setdefault(f.jornada, set()).add(k)
-    started = {c.jornada: c.lock for c in season_facts.jornada_calendar(world) if c.lock is not None and c.lock <= world.cut}
+    started = {c.jornada: c.lock for c in calendar if c.lock is not None and c.lock <= world.cut}
     points = [s.fixture_points for s in current.standings(world) if s.manager == league.me and s.fixture_points is not None]
-    return credits_from(world.cut, min(x.lock for x in locks), started, last, {f.jornada for fs in fc.fixtures.values() for f in fs if f.kick is None},
+    ends = {c.jornada: c.end for c in calendar if c.end is not None}
+    return credits_from(world.cut, min(x.deadline or x.lock for x in locks), started, ends, {f.jornada for fs in fc.fixtures.values() for f in fs if f.kick is None},
                         {j: frozenset(ks) for j, ks in coming.items()}, points[0] if points else 0.0)
 
 
@@ -252,7 +254,7 @@ def inputs_at(world: state.World, identity: Identity, league: League, seen: Seen
     each fact computed once."""
     cells = [Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)]
     locks = locks_of(season_facts.round_locks(world), world.cut)
-    prices_at, next_lock = price_fold.price_state(world), season_facts.next_lock(world).t
+    prices_at, next_lock = price_fold.price_state(world), season_facts.next_deadline(world).t
     return Inputs(
         money_of(seen, league), players=players_of(seen, league), curves=curve_points_of(seen), auctions=auctions_of(seen),
         bids=bids_of(seen), closes=closes_of(season_facts.listing_close(world, identity)),
@@ -300,6 +302,10 @@ def cells_of(inp: Inputs) -> tuple[dict[str, str], dict[int, dict[str, float]]]:
 
 def lock_times(inp: Inputs) -> dict[int, str]:
     return {x.jornada: x.lock for x in inp.locks}
+
+
+def deadline_times(inp: Inputs) -> dict[int, str]:
+    return {x.jornada: x.deadline or x.lock for x in inp.locks}
 
 
 def arrival(locks: dict[int, str], close: str | None) -> str | None:
@@ -409,10 +415,10 @@ def held_bids(funds: Funds, wanted: Mapping[str, Want]) -> frozenset[str]:
 
 
 def clock_of(inp: Inputs, at: str | None = None) -> Clock:
-    """The Clock (ffcore.clock.clock_at) at the stamp `at` (the cut when None) over the locks of the inputs: the closes strictly
-    after it and before the next lock."""
+    """The Clock (ffcore.clock.clock_at) at the stamp `at` (the cut when None) over the deadlines of the inputs: the closes strictly
+    after it and before the next deadline."""
     when = snapshot_stamp(at or cut())
-    return clock_at(when, lock_times(inp).values()) if when is not None else Clock(None)
+    return clock_at(when, deadline_times(inp).values()) if when is not None else Clock(None)
 
 
 class Prospect(NamedTuple):
@@ -826,8 +832,11 @@ def _selftest_builders() -> None:
     assert julian_stamp(2460000.5 + 3 * 3600 / 86400 + 125 / 86400) == "2023-02-25T03:02Z"
     assert colon_stamp("2026-08-30T1700Z") == "2026-08-30T17:00Z"
     cut = "2026-08-30T1700Z"
-    assert locks_of([RoundLock(1, "2026-08-30T1659Z"), RoundLock(2, cut), RoundLock(3, "2026-08-30T1701Z")], cut) == [
-        Lock(3, "2026-08-30T17:01Z")], "lock_after_cut_only"
+    assert locks_of([RoundLock(1, "2026-08-30T1659Z", "2026-08-30T1659Z"), RoundLock(2, cut, cut), RoundLock(3, "2026-08-30T1701Z", "2026-08-30T1701Z")],
+                    cut) == [Lock(3, "2026-08-30T17:01Z", "2026-08-30T17:01Z")], "lock_after_cut_only"
+    assert locks_of([RoundLock(4, "2026-09-05T1900Z", "2026-08-30T1800Z")], cut) == [Lock(4, "2026-09-05T19:00Z", "2026-08-30T18:00Z")] and \
+        locks_of([RoundLock(4, "2026-09-05T1900Z", "2026-08-30T1600Z")], cut) == [Lock(4, "2026-09-05T19:00Z", "2026-09-05T19:00Z")], \
+        "the deadline is the earlier moment while ahead; once it has passed, the lock"
     assert bids_of(Seen(cut, (_fact("a", my_bid=0.0), _fact("b", my_bid=None), _fact("c", my_bid=2.5)), (), (), ())) == [
         Bid("c", 2.5)], "bid_positive_only"
     assert money_of(seen, me) == Money(7.5, 5.0, DEBT_SHARE, SQUAD_MAX, XI_SIZE), "team_value_is_total: None ignored"
@@ -965,6 +974,18 @@ def _selftest_credits() -> None:
     assert [(c.jornada, c.scored) for c in both] == [(13, 0.0), (14, 9.0)], "the points so far are those of the jornada with the latest lock"
     for wide in ("2026-12-01T00:00Z", "2027-01-01T00:00Z"):
         assert 13 in [c.jornada for c in credits_from(cut, wide, started, last, (), later, 1.0)], "a later lock never drops a credit"
+
+    from types import SimpleNamespace
+    from ffcore import observations as ob
+    rows = [ob.Matches("2026-11-01T0000Z", "s", 1, "m%d" % i, "", "H%d" % i, "V%d" % i, "", kick)
+            for i, kick in enumerate(("2026-11-20T20:00:00Z", "2026-11-22T20:00:00Z", "2026-11-23T20:00:00Z", "2026-12-30T20:00:00Z"))]
+    world = state.world_at(ob.of({"matches": rows}), "2026-11-21T2037Z")
+    fc = SimpleNamespace(clubs=(), fixtures={})
+    ahead = credits_of(world, League("me", 0.0), fc, frozenset(), [Lock(2, "2026-12-30T20:00Z")])     # type: ignore[arg-type]
+    early = credits_of(world, League("me", 0.0), fc, frozenset(), [Lock(2, "2026-12-30T20:00Z", "2026-11-23T20:00Z")])     # type: ignore[arg-type]
+    assert early == [], "the credits bound is the deadline: one landing after it is not counted"
+    assert [(c.jornada, c.at) for c in ahead] == [(1, "2026-11-24T03:40Z")], \
+        "the credit lands after the last kickoff of the jornada's block, whatever match was moved far from it"
 
 
 def _selftest_one_reader() -> None:

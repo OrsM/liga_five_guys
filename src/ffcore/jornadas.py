@@ -89,13 +89,13 @@ def _selftest_calendar() -> None:
         m("2026-08-21T0900Z", 3, "m3", "rayo", "celta", "", "2026-08-23T17:00:00+00:00"),
         m("2026-08-22T0900Z", 2, "m5", "celta", "getafe", "", "2026-08-26T17:00:00+00:00")]})
     before = {c.jornada: c for c in season_facts.jornada_calendar(state.world_at(obs, "2026-08-20T0000Z"))}
-    assert before[1] == season_facts.Calendar(1, None, "2026-08-14T1930Z", "behind"), "blind_result_keeps_next"
+    assert before[1] == season_facts.Calendar(1, None, None, None, "2026-08-14T1930Z", "behind"), "blind_result_keeps_next"
     assert before[2].lock == "2026-08-17T1930Z", "the newest kickoff, in Madrid time"
     world = state.world_at(obs, "2026-08-24T0000Z")
     after = {c.jornada: c for c in season_facts.jornada_calendar(world)}
     assert after[2].lock == before[2].lock and after[2].state == "behind", "put_back_match_keeps_lock: its jornada's lock"
-    assert season_facts.next_lock(world).lock == "2026-08-30T1700Z", \
-        "put_back_match_keeps_lock: once jornada 3 has locked, the next lock is jornada 4's"
+    assert season_facts.next_deadline(world).deadline == "2026-08-30T1700Z", \
+        "put_back_match_keeps_lock: once jornada 3 has locked, the next deadline is jornada 4's"
 
 
 def _selftest() -> None:

@@ -28,7 +28,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from ffcore import identity, parsed, store
+from ffcore import identity, parsed, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.identity import Unmatched
@@ -142,9 +142,10 @@ def usual_measures(run: int) -> list[RunMeasure]:
 
 
 def text(health: Iterable[Health], unmatched: Iterable[Unmatched], drift: Iterable[AuctionCalibration],
-         sales: Iterable[SaleScore] = (), slow: Iterable[str] = ()) -> str:
+         sales: Iterable[SaleScore] = (), slow: Iterable[str] = (), unclear: Iterable[int] = ()) -> str:
     """trouble of health and unmatched, one line the drifting bins, one line sale_gate_line of sales and the words of the stated verdicts
-    when they are failing (verdicts), one line the slow stages (no figure, so it is the same until the set changes); empty if all is well."""
+    when they are failing (verdicts), one line the slow stages (no figure, so it is the same until the set changes), one line the jornadas whose lock is a guess (unclear,
+    season_facts.unclear_blocks); empty if all is well."""
     lines = trouble(health, unmatched)
     held = list(sales)
     gate = sale_gate_line(held)
@@ -156,6 +157,10 @@ def text(health: Iterable[Health], unmatched: Iterable[Unmatched], drift: Iterab
     slower = list(slow)
     if slower:
         lines.append("stages slower than their usual: " + ", ".join(slower))
+    guessed = list(unclear)
+    if guessed:
+        lines.append("lock is a guess for jornada %s: its kickoffs split into near-equal clusters (the freeze takes the earlier; cash is due at the earliest kickoff)"
+                     % ", ".join(str(j) for j in guessed))
     bins = list(drift)
     if bins:
         worst = bins[0]
@@ -169,13 +174,14 @@ def said(records: RunRecords | None = None, obs: ob.Observations | None = None) 
     """text of the parse cache as of t (obs: as parsed.read gives it; read here when None): the status of the sources, the
     players the app or the line-ups do not reach, and the drifting bins (those of records when it is this run's)."""
     if obs is None:
-        obs = parsed.read(parsed.paths_in(), sorted({*identity.NEEDS, *HEALTH_SOURCES}))
+        obs = parsed.read(parsed.paths_in(), sorted({*identity.NEEDS, *HEALTH_SOURCES, "matches"}))
     at = cut()
     people = identity.crosswalk(obs, at)
     return text(parser_health(snapshots_of(obs, at), at), identity.unmatched(people, obs, at),
                 drifting(records.rows("auction_calibration") if records is not None else ()),
                 sale_scores(records.rows("sale_score") if records is not None else ()),
-                slow_stages(records.rows("run_measures"), usual_measures(records.run)) if records is not None else ())
+                slow_stages(records.rows("run_measures"), usual_measures(records.run)) if records is not None else (),
+                season_facts.unclear_blocks(state.world_at(obs, at)))
 
 
 def offers_excluded(records: RunRecords | None = None) -> int:
@@ -220,6 +226,8 @@ def _selftest() -> None:
         return Unmatched("id", name, "x", value, no_app, not no_app)
 
     assert text((), (), ()) == "", "nothing fetched yet: nothing to say"
+    assert text((), (), (), unclear=[]) == "" and "jornada 23, 31" in text((), (), (), unclear=[23, 31]), \
+        "a jornada whose lock is a guess is named"
     def secs(run: int, **stages: float) -> list[RunMeasure]:
         return [RunMeasure(run, st, "seconds", v) for st, v in stages.items()] + [RunMeasure(run, st, "rows", 1e9) for st in stages]
 

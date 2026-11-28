@@ -662,7 +662,7 @@ def cash_audit(inp: decision.Inputs, club: Club, rate: float, held: Sequence[Hel
     kept = list(held)
     seen: set[frozenset[str]] = set()
     out: dict[str, Audit] = {}
-    for lock in sorted(decision.lock_times(inp).values()):
+    for lock in sorted(decision.deadline_times(inp).values()):
         before = [h for h in kept if h.close is None or h.close < lock]
         names = frozenset(h.key for h in before)
         if names in seen or len(before) < 2 or all(h.placed for h in before) or club.lock_cash(bid=sum(h.amount for h in before)) >= 0:
@@ -1249,7 +1249,7 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
     source (source_health.parser_health over the loaded snapshots), offers the nightly offers seen by the cut (offers_at) and
     rate the exchange rate LAMBDA the buys and sales are read at (hurdle.lam), stated as `lambda`."""
     cash = inp.money.cash
-    locks = [x.lock for x in inp.locks]
+    locks = list(decision.deadline_times(inp).values())
     bids = sum(b.amount for b in inp.bids)
     known = extras.known
     names = {k: fact.name for k, fact in known.items()}

@@ -51,9 +51,9 @@ Named rules, each tested:
                                       w = P_LISTING * P_DECAY ** (jornada - his club's first jornada left); p = min(1, q + P_LIFT * q * (1 - q)).
   coach_has_no_now                    a player with an empty position (a coach) has no NowRow.
   late_means_after_lock               a (player, jornada) is late when his listing close (listing_close) is strictly after
-                                      the jornada's lock (its first kickoff, Calendar.lock, the freeze moment of rules.in_force),
+                                      the jornada's deadline (its earliest known kickoff, Calendar.deadline: not after the freeze moment of rules.in_force),
                                       the jornada's calendar state is "under way" or "ahead" and his club has a fixture in it;
-                                      a player with no club, or a jornada with no lock, is never late; one Late per pair.
+                                      a player with no club, or a jornada with no deadline, is never late; one Late per pair.
   late_zeroes_p_and_e_not_pts         every Used row of a late pair (all its fixtures) has p 0.0 and e 0.0, pts unchanged;
                                       every other row has p as in NowRow and e = pts * p.
   pool_is_seed_until_enough           fewer than knobs.min_pool played rows (a row whose sum is None counts toward the size)
@@ -414,9 +414,9 @@ class Used(NamedTuple):
 
 def _late(clubs: tuple[PlayerClub, ...], close: tuple[ListingClose, ...], kicks: tuple[Kickoff, ...],
           calendar: tuple[Calendar, ...]) -> frozenset[Late]:
-    """The Late pairs: a player whose listing close is after the lock (the jornada's first kickoff, Calendar.lock) of an
+    """The Late pairs: a player whose listing close is after the deadline (the earliest known kickoff of the jornada, Calendar.deadline) of an
     open jornada in which his club has a fixture (rule late_means_after_lock)."""
-    locks = {c.jornada: jd for c in calendar if c.state in ("under way", "ahead") and (jd := stamp_jd(c.lock)) is not None}
+    locks = {c.jornada: jd for c in calendar if c.state in ("under way", "ahead") and (jd := stamp_jd(c.deadline)) is not None}
     playing = {(club, k.jornada) for k in kicks for club in (k.home, k.away)}
     closes = {c.player: c.t for c in close}
     return frozenset(Late(c.player, jornada) for c in clubs
@@ -850,7 +850,7 @@ def _selftest() -> None:
         found = stamp_jd(stamp)
         assert found is not None
         return found
-    cal = tuple(Calendar(j, lock, None, "ahead") for j, lock in ((1, "2026-08-15T1800Z"), (2, "2026-08-22T1900Z")))
+    cal = tuple(Calendar(j, lock, lock, None, None, "ahead") for j, lock in ((1, "2026-08-15T1800Z"), (2, "2026-08-22T1900Z")))
     kicks = (Kickoff("A", "B", 1, "2026-08-15T1800Z", jd("2026-08-15T1800Z")), Kickoff("E", "F", 1, "2026-08-16T1800Z", jd("2026-08-16T1800Z")),
              Kickoff("E", "A", 2, "2026-08-22T2100Z", jd("2026-08-22T2100Z")), Kickoff("C", "D", 2, "2026-08-22T1900Z", jd("2026-08-22T1900Z")))
     pcs = tuple(PlayerClub(p, c, "DEL") for p, c in (("a", "A"), ("e", "E"), ("n", None)))
@@ -860,6 +860,9 @@ def _selftest() -> None:
     assert late_at("2026-08-16T1000Z") == {Late("a", 1), Late("e", 1)}, \
         "late_means_after_lock: after a jornada's first kickoff is late even before his own club's kickoff; a player with no club never"
     assert late_at("2026-08-15T1800Z") == set(), "a close at the lock is not late"
+    early = (cal[0]._replace(deadline="2026-08-14T1800Z"), cal[1])
+    assert late_at("2026-08-14T2000Z", early) == {Late("a", 1), Late("e", 1)} and late_at("2026-08-14T2000Z") == set(), \
+        "late is read at the deadline (the earliest kickoff), not the lock"
     assert late_at("2026-08-15T1000Z") == set(), "before every lock: not late"
     assert late_at("2026-08-22T2000Z") == {Late("a", 1), Late("e", 1), Late("a", 2), Late("e", 2)}
     assert late_at("2026-08-16T1000Z", (cal[0]._replace(state="behind"), cal[1]._replace(lock=None))) == set(), \

@@ -3,7 +3,7 @@ over the observations or a selector over the World's folds (state.py). Reads onl
 market's club of a player; every selector is a pure function of the World (and, for players, of an identity).
 
 Folds (registered): kickoffs, first_results, points_changes, season_last. Selectors: kickoffs, blind_results,
-jornada_calendar, round_locks, next_lock, clubs_played, club_fixture, jornadas_done, club_games, scored,
+jornada_calendar, unclear_blocks, round_locks, effective_deadline, next_deadline, clubs_played, club_fixture, jornadas_done, club_games, scored,
 squad_minutes, appearances, player_jornadas, played_points, season_record, pick, last_season, listing_close. An Identity (current.py) maps a starter's
 (player_slug, player_name, team_slug), through its ff map, to his player id.
 
@@ -44,7 +44,7 @@ from ffcore import observations as ob
 from ffcore import state as st
 from ffcore.current import Identity, listings, player_club
 from ffcore.parse import snapshot_stamp
-from ffcore.rules import MATCH_LEN
+from ffcore.rules import MATCH_LEN, block_is_clear, main_block
 from stats import shrink
 
 STAMP = "%Y-%m-%dT%H%MZ"
@@ -71,6 +71,8 @@ class Blind(NamedTuple):
 class Calendar(NamedTuple):
     jornada: int
     lock: str | None
+    deadline: str | None
+    end: str | None
     next: str | None
     state: str
 
@@ -78,10 +80,11 @@ class Calendar(NamedTuple):
 class RoundLock(NamedTuple):
     jornada: int
     lock: str
+    deadline: str
 
 
-class NextLock(NamedTuple):
-    lock: str | None
+class NextDeadline(NamedTuple):
+    deadline: str | None
     t: float | None
 
 
@@ -264,28 +267,36 @@ def _matches(world: st.World) -> tuple[Game, ...]:
 
 
 def jornada_calendar(world: st.World) -> tuple[Calendar, ...]:
-    """One row a jornada of the current matches, by jornada: its lock (first kickoff; None with a blind result),
-    the next kickoff of a match to play (None with none), and its state: done (every match scored), behind
-    (started before the latest start at or before the cut, a match left), under way (started, a match left),
-    ahead."""
+    """One row a jornada of the current matches, by jornada: its lock (the first kickoff of its main block, rules.main_block; None
+    with a blind result: the freeze of the eleven and the valuation read it), its deadline (the earliest known kickoff, so not after
+    the lock; None with a blind result: when cash must be >= 0 and a buy is late; the loss is asymmetric, a jornada voided by cash
+    below 0 when the app locks earlier than the block rule says, so the deadline is the earlier moment), its end (the last kickoff
+    of the block, None with a blind result: some kickoffs unknown; a moved match sets neither), the next kickoff of a match to
+    play (None with none, a moved match included), and its state: done (every match scored), behind (started before the latest
+    start at or before the cut, a match left), under way (started, a match left), ahead."""
     kicks = st.fact(world, KICKOFFS)
     blind = {b.jornada for b in blind_results(world)}
-    span: dict[int, list[Any]] = {}
+    stamps: dict[int, dict[float, str]] = {}
+    times: dict[int, list[float]] = {}
+    unplayed: dict[int, list[str]] = {}
+    left: dict[int, int] = {}
     for m in _matches(world):
         found = kicks.get((m.home, m.away))
-        kick = None if found is None else found.kick
-        entry = span.setdefault(m.jornada, [None, None, 0])
-        if kick is not None and (entry[0] is None or kick < entry[0]):
-            entry[0] = kick
-        if m.score == "":
-            entry[2] += 1
-            if kick is not None and (entry[1] is None or kick < entry[1]):
-                entry[1] = kick
-    last = max((e[0] for e in span.values() if e[0] is not None and e[0] <= world.cut), default=None)
+        stamps.setdefault(m.jornada, {})
+        times.setdefault(m.jornada, [])
+        left[m.jornada] = left.get(m.jornada, 0) + (m.score == "")
+        if found is not None:
+            stamps[m.jornada][found.t] = found.kick
+            times[m.jornada].append(found.t)
+            if m.score == "":
+                unplayed.setdefault(m.jornada, []).append(found.kick)
+    span = {j: main_block(ts) for j, ts in times.items()}
+    first = {j: stamps[j][b[0]] for j, b in span.items() if b is not None}
+    last = max((k for k in first.values() if k <= world.cut), default=None)
     out = []
-    for jornada in sorted(span):
-        start, nxt, left = span[jornada]
-        if left == 0:
+    for jornada in sorted(stamps):
+        start = first.get(jornada)
+        if left[jornada] == 0:
             state = "done"
         elif start is not None and last is not None and start < last:
             state = "behind"
@@ -293,21 +304,44 @@ def jornada_calendar(world: st.World) -> tuple[Calendar, ...]:
             state = "under way"
         else:
             state = "ahead"
-        out.append(Calendar(jornada, None if jornada in blind else start, nxt, state))
+        block = span[jornada]
+        end = None if block is None else stamps[jornada][block[1]]
+        known = jornada not in blind
+        out.append(Calendar(jornada, start if known else None, min(stamps[jornada].values(), default=None) if known else None,
+                            end if known else None, min(unplayed.get(jornada, ()), default=None), state))
     return tuple(out)
 
 
+def unclear_blocks(world: st.World) -> tuple[int, ...]:
+    """The jornadas not done whose known kickoffs do not make a clear main block (rules.block_is_clear): their lock is a guess."""
+    kicks = st.fact(world, KICKOFFS)
+    open_ = {c.jornada for c in jornada_calendar(world) if c.state != "done"}
+    times: dict[int, list[float]] = {}
+    for m in _matches(world):
+        if m.jornada in open_ and (m.home, m.away) in kicks:
+            times.setdefault(m.jornada, []).append(kicks[(m.home, m.away)].t)
+    return tuple(j for j in sorted(times) if not block_is_clear(times[j]))
+
+
 def round_locks(world: st.World) -> tuple[RoundLock, ...]:
-    """When each jornada locks, those with a lock known."""
-    return tuple(RoundLock(c.jornada, c.lock) for c in jornada_calendar(world) if c.lock is not None)
+    """When each jornada locks (and its deadline), those with a lock known."""
+    return tuple(RoundLock(c.jornada, c.lock, c.deadline or c.lock) for c in jornada_calendar(world) if c.lock is not None)
 
 
-def next_lock(world: st.World) -> NextLock:
-    """The first lock after the cut and its julian day; both None once none is left."""
-    after = [r.lock for r in round_locks(world) if r.lock > world.cut]
+def effective_deadline(r: RoundLock, cut: str) -> str:
+    """When cash must be >= 0 for the jornada r, as of the cut: its deadline while that is still ahead, else its lock (a deadline that
+    has passed says nothing about the block's start). The one definition; locks_of and next_deadline read it. A late buy is not this:
+    a close after the cut is after a passed deadline too, so late_arrivals reads Calendar.deadline as it is."""
+    return r.deadline if r.deadline > cut else r.lock
+
+
+def next_deadline(world: st.World) -> NextDeadline:
+    """The first effective_deadline after the cut of the jornadas still to lock, and its julian day; both None once none is left.
+    What the prices run up to and what the cash must be ready for, not the freeze (round_locks)."""
+    after = [effective_deadline(r, world.cut) for r in round_locks(world) if r.lock > world.cut]
     if not after:
-        return NextLock(None, None)
-    return NextLock(min(after), stamp_jd(min(after)))
+        return NextDeadline(None, None)
+    return NextDeadline(min(after), stamp_jd(min(after)))
 
 
 def _unfinished(world: st.World) -> tuple[Mapping[int, Calendar], tuple[Game, ...]]:
@@ -547,7 +581,7 @@ def _scratch() -> ob.Observations:
 def _view(world: st.World) -> Any:
     ids = Identity(ff=SCRATCH_IDENTITY_FF, app={})
     return (world.cut, kickoffs(world), blind_results(world), jornada_calendar(world), round_locks(world),
-            next_lock(world), clubs_played(world), club_fixture(world), jornadas_done(world), sorted(club_games(world)),
+            next_deadline(world), clubs_played(world), club_fixture(world), jornadas_done(world), sorted(club_games(world)),
             scored(world), sorted(squad_minutes(world, ids), key=repr), appearances(world, ids), player_jornadas(world, ids),
             season_record(world, ids), sorted(last_season(world)))
 
@@ -572,13 +606,64 @@ def _selftest() -> None:
     later = ob.of({t: list(ob.rows_of(obs, t)) + [_m("2026-09-01T0000Z", "m9", 9, "A", "B", "", "2026-09-05T20:00:00Z")]
                    if t == "matches" else list(ob.rows_of(obs, t)) for t in ob.TABLES if t in obs.tables})
     assert all(_view(st.world_at(later, c)) == views[c] for c in cuts)
+    def iso(hours: float) -> str:
+        return (datetime(2026, 9, 1, tzinfo=timezone.utc) + timedelta(hours=hours)).isoformat()
+
+    def lock_end(offsets: list[float]) -> list[tuple[int, str | None, str | None]]:
+        rows = [_m("2026-08-01T0000Z", "x%d" % i, 1, "H%d" % i, "V%d" % i, "", iso(t)) for i, t in enumerate(offsets)]
+        return [(c.jornada, c.lock, c.end) for c in jornada_calendar(st.world_at(ob.of({"matches": rows}), "2026-08-01T0000Z"))]
+
     for seed in range(12):
         gen = random.Random(seed)
-        fixtures = [_m("2026-08-01T0000Z", "x%d" % i, gen.randint(1, 4), "H%d" % i, "V%d" % i, "",
-                       "2026-08-%02dT%02d:00:00Z" % (gen.randint(2, 28), gen.randint(10, 22))) for i in range(gen.randint(2, 20))]
-        w = st.world_at(ob.of({"matches": fixtures}), "2026-08-01T0000Z")
-        first = {j: min(utc_stamp(m.kickoff) or "" for m in fixtures if m.jornada == j) for j in {m.jornada for m in fixtures}}
-        assert {c.jornada: c.lock for c in jornada_calendar(w)} == first, "a jornada's lock is its earliest kickoff, whatever the fixtures"
+        block = [gen.uniform(0, 80) for _ in range(gen.randint(6, 10))]                       # a span under BLOCK_GAP days
+        moved = [gen.choice((-1, 1)) * gen.uniform(5 * 24, 60 * 24) + (0 if gen.random() < .5 else 80) for _ in range(gen.randint(0, 3))]
+        moved = [t for t in moved if all(abs(t - u) > 5 * 24 for u in block)]
+
+        first, last = utc_stamp(iso(min(block))), utc_stamp(iso(max(block)))
+        assert lock_end(block) == [(1, first, last)], "with no moved match the lock is the earliest kickoff and the end the latest"
+        assert lock_end(block + moved) == lock_end(block) == lock_end(moved + block[::-1]), "a moved match sets neither lock nor end"
+        rows = [_m("2026-08-01T0000Z", "x%d" % i, 1, "H%d" % i, "V%d" % i, "", iso(t)) for i, t in enumerate(block + moved)]
+        row, = jornada_calendar(st.world_at(ob.of({"matches": rows}), "2026-08-01T0000Z"))
+        assert row.deadline == utc_stamp(iso(min(block + moved))) and (row.deadline or "") <= (row.lock or ""), "the deadline is the earliest known kickoff, never after the lock"
+        assert (row.deadline == row.lock) == (not moved or min(moved) > min(block)), "it is the lock unless a match moved before the block"
+        ordered = sorted(block)
+        assert lock_end(ordered[1:] + [ordered[-1] + 7 * 24]) == [(1, utc_stamp(iso(ordered[1])), last)], \
+            "the first kickoff postponed beyond the block: the next kickoff locks, the end stays"
+    rows = [_m("2026-08-01T0000Z", "x%d" % i, 1, "H%d" % i, "V%d" % i, "", iso(t)) for i, t in enumerate((0.0, 24.0, 50.0, 70.0))]
+
+    def cal(extra: list[ob.Matches], cut: str) -> list[tuple[str | None, str | None]]:
+        return [(c.lock, c.end) for c in jornada_calendar(st.world_at(ob.of({"matches": rows + extra}), cut))]
+
+    put_back = [_m("2026-08-02T0000Z", "x0", 1, "H0", "V0", "", iso(24 * 30))]
+    assert cal(put_back, "2026-08-01T0000Z") == cal([], "2026-08-01T0000Z") == [(utc_stamp(iso(0.0)), utc_stamp(iso(70.0)))], "purity over cuts"
+    assert cal(put_back, "2026-08-02T0000Z") == [(utc_stamp(iso(24.0)), utc_stamp(iso(70.0)))], "the first postponed far: the next is the lock"
+    far = st.world_at(ob.of({"matches": rows + put_back}), "2026-08-02T0000Z")
+    assert [r.lock for r in round_locks(far)] == [next_deadline(far).deadline] == [utc_stamp(iso(24.0))], "the locks read the block, not the moved match"
+    same = [_m("2026-08-01T0000Z", "s%d" % i, 2, "S%d" % i, "T%d" % i, "", iso(24 * (40 if i < 3 else 0))) for i in range(5)]
+    assert [(c.lock, c.end) for c in jornada_calendar(st.world_at(ob.of({"matches": same}), "2026-08-01T0000Z"))] == \
+        [(utc_stamp(iso(40 * 24)),) * 2], "kickoffs at one instant count one each: three at once outweigh two"
+    early = [_m("2026-08-02T0000Z", "x3", 1, "H3", "V3", "", iso(-24 * 20))]
+    ahead = st.world_at(ob.of({"matches": rows + early}), "2026-08-02T0000Z")
+    row, = jornada_calendar(ahead)
+    assert [r.lock for r in round_locks(ahead)] == [utc_stamp(iso(0.0))] and next_deadline(ahead).deadline == utc_stamp(iso(-24 * 20)), \
+        "the next deadline is the early match, the lock the block"
+    assert (row.lock, row.deadline, row.end) == (utc_stamp(iso(0.0)), utc_stamp(iso(-24 * 20)), utc_stamp(iso(50.0))), \
+        "a match advanced far before the block: the deadline is its kickoff, the lock the block's start"
+    passed = rows + [_m("2026-08-02T0000Z", "x3", 1, "H3", "V3", "", iso(-24 * 20))] + [
+        _m("2026-08-01T0000Z", "n%d" % i, 2, "N%d" % i, "M%d" % i, "", iso(24 * 30 + i)) for i in range(3)]
+    late = st.world_at(ob.of({"matches": passed}), "2026-08-20T0000Z")
+    assert [(r.jornada, effective_deadline(r, late.cut)) for r in round_locks(late)] == [(1, utc_stamp(iso(0.0))), (2, utc_stamp(iso(24 * 30)))] and \
+        next_deadline(late).deadline == utc_stamp(iso(0.0)), "a deadline already passed: the block's start is next, not the next jornada's"
+    blind = [_m("2026-08-01T0000Z", "b0", 3, "B0", "C0", "1-0", ""), _m("2026-08-01T0000Z", "b1", 3, "B1", "C1", "", iso(0.0))]
+    row, = jornada_calendar(st.world_at(ob.of({"matches": blind}), "2026-08-02T0000Z"))
+    assert (row.lock, row.deadline, row.end) == (None, None, None) and row.next == utc_stamp(iso(0.0)), \
+        "a blind result: kickoffs unknown, so no lock, deadline or end (the known ones cannot say)"
+    split = [_m("2026-08-01T0000Z", "q%d" % i, 4, "Q%d" % i, "R%d" % i, "", iso(24 * 20 * (i // 3) + i)) for i in range(6)]
+    assert unclear_blocks(st.world_at(ob.of({"matches": split}), "2026-08-01T0000Z")) == (4,) and \
+        unclear_blocks(st.world_at(ob.of({"matches": split + [_m("2026-08-01T0000Z", "q%d" % i, 4, "Q%d" % i, "R%d" % i, "", iso(5 + i)) for i in range(7, 10)]}),
+                      "2026-08-01T0000Z")) == (), "two clusters of 3 are a coin flip; 6 against 3 is clear"
+    inner = [_m("2026-08-02T0000Z", "x1", 1, "H1", "V1", "", iso(60.0))]
+    assert cal(inner, "2026-08-02T0000Z") == cal([], "2026-08-01T0000Z"), "a block match moved inside the block moves neither lock nor end"
 
     kicks = {k.home + k.away: k for k in views[cuts[1]][1]}
     assert sorted(kicks) == ["AB", "AC", "AD", "BD"] and kicks["AB"].kick == "2026-08-15T1800Z"
@@ -589,13 +674,13 @@ def _selftest() -> None:
     assert [(c.jornada, c.lock, c.state) for c in lock_day[3]] == [
         (1, None, "done"), (2, "2026-08-22T1900Z", "ahead"), (3, None, "done")]
     assert [r.jornada for r in lock_day[4]] == [2]
-    assert lock_day[5] == NextLock("2026-08-22T1900Z", stamp_jd("2026-08-22T1900Z"))
+    assert lock_day[5] == NextDeadline("2026-08-22T1900Z", stamp_jd("2026-08-22T1900Z"))
     assert [f.opp for f in lock_day[7] if f.club == "A"] == ["C", "D"]
     assert lock_day[8] == (1, 3) and not lock_day[6]
     assert [(s.player, s.jornada, s.pts, s.id) for s in lock_day[10]] == [("idb", 1, 2.0, 6), ("idc", 1, 3.0, 7)]
     assert {(c.club, c.jornada) for c in lock_day[9] if c.club in ("C", "D")} == {("C", 1), ("D", 1), ("C", 2), ("D", 2)}
     end = views[cuts[-1]]
-    assert end[5] == NextLock(None, None) and [c.state for c in end[3]] == ["done", "under way", "done"]
+    assert end[5] == NextDeadline(None, None) and [c.state for c in end[3]] == ["done", "under way", "done"]
     assert {k.home + k.away: k.kick for k in end[1]}["BD"] == "2026-08-22T2000Z"
     assert [(s.player, s.jornada, s.pts) for s in end[10] if s.at > "2026-08-16T1000Z"] == [
         ("ida", 1, 4.0), ("idc", 2, 3.0), ("idb", 2, 2.0)]

@@ -14,10 +14,21 @@ shows it. You act on the account; the tool never does.
 - Points go to the owner only if **cash ≥ 0 at the lock** and with a **full legal eleven** (one of `rules.SHAPES`: one
   keeper, 3–5 defenders, 3–5 midfielders, 1–3 forwards). Fewer than 11 players, or a shape that is not legal, scores
   nothing for that jornada: there is no partial eleven (`eleven.legal`, `eleven.points` is `None` then).
-- **Everything freezes at the start of the jornada: its first kickoff of any match, the same moment for every player**
-  (`season_facts.jornada_calendar`'s `lock`, the one owner). A move counts for the jornadas that lock after it is made
+- **Everything freezes at the start of the jornada's main block: the first kickoff of its largest cluster of kickoffs with
+  consecutive gaps of at most `rules.BLOCK_GAP` (4) days, ties to the earliest cluster (`rules.main_block`), the same moment for
+  every player** (`season_facts.jornada_calendar`'s `lock`, the one owner; its `end` is the block's last kickoff). A moved match
+  (advanced or postponed, further than that from the block) sets neither lock nor end: j6 had Celta-Real Sociedad advanced to 09-03
+  and Levante-Athletic postponed to 10-21; the app locked at the block's start 09-15 (the eleven then scored the 55 paid, at
+  the 09-03 kickoff 43), and j1's four postponed matches added nothing to anyone's points. The rule reproduces the lock of the other 11
+  observed jornadas (all kickoffs within 4 days); BLOCK_GAP is bracketed by the data (gaps 2.0 d at most inside a block, 6.0 d at least
+  to a moved match), a match moved 3 to 5 days is untested (#157). A move counts for the jornadas that lock after it is made
   (`rules.in_force`); a player who joins after the lock cannot play that jornada, one sold after it still scores it. Cash
-  must be ≥ 0 at each lock, counting the moves made by it; if not, the whole jornada scores 0. [simplify, memory]
+  must be >= 0 at each lock, counting the moves made by it; if not, the whole jornada scores 0. **The cash deadline and the late
+  flag use the earliest known kickoff of the jornada (`Calendar.deadline`), not the block's start: the loss is asymmetric (a whole
+  jornada voided if the app locks earlier than the block rule says), so the deadline is the earlier moment, conservative when the block
+  rule is right and protective when the first kickoff is the lock.** They differ only for a jornada with a match moved before its
+  block (today j23, 12-02 18:00Z against 2027-02-07). A jornada whose clusters of kickoffs are near-equal (the largest under twice the
+  next, `rules.block_is_clear`) is a guess and is told by the health stage. A jornada with a blind result has no lock, deadline or end.
 - The objective is expected points (not the chance of finishing first). Placed bids can be raised, lowered or withdrawn.
 - A bid may total cash plus `DEBT_SHARE` (20%) of team value (`rules.bid_limit`): a second check, on a value that
   moves daily. Bids are checked against it when placed.
@@ -25,7 +36,7 @@ shows it. You act on the account; the tool never does.
 - The game offers only for **listed** players, one offer at each daily close; a game offer expires at the next close; a rival's direct offer lasts 48 h, and every pending offer counts
   (`decision_facts` takes the highest).
   Unlisted players have no sale until listed (list before the last close before the lock, or there is none).
-- A buy whose auction closes after the jornada's first kickoff plays none of that jornada (`late_arrivals`, from the same lock).
+- A buy whose auction closes after the jornada's earliest known kickoff plays none of that jornada (`late_arrivals`, from `Calendar.deadline`).
 - **The app does NOT auto-substitute.** The points paid for a jornada are exactly the realised points of the eleven fielded at the lock: a starter who plays 0 minutes is not replaced by a bench player, even a legal same-position one (measured on j2-j13: 12 of 12 jornadas pay the starters only, diff 0; 4 informative cases: j2, j5, j11, j12). The bench earns nothing after the lock; its only value is as a choice at the lock. So a bench depth term in V is not warranted (injury flags known at the lock are already in the cells; rotation cannot be known), and the hindsight best eleven of realised scores overstates the value of depth.
 - Clauses are paid at once; no protection after a transfer; one shield a matchday. Clause buys of rivals' players are
   not used and not priced for now. Not modelled: rivals taking your players (exposure), `buyout_until`; the shield flag
@@ -145,8 +156,10 @@ rebuilt from `data/raw`, the record store beside `data/`; `tools/peek.py` looks 
 ## 3b. The bonus credit (#139, #140, 2026-11-22)
 
 After each jornada the game pays every manager `inflow.BONUS_PER_POINT` (100,000) times the points of his eleven's jornada score, at
-04:40 Madrid on the morning after the jornada's last match (10 of the 12 credits seen fit; jornadas 1 and 6, with postponed matches, were
-paid earlier than their last kickoff, so the rule undercounts there), and it is part of cash once credited. `inflow.Inflow` is the
+04:40 Madrid on the morning after the last kickoff of the jornada's main block (`Calendar.end`, section 1; a moved match does not count):
+the code's calendar fits 12 of the 12 jornadas that have an `end` (the last match overall fits 11 of them: j6 was paid before its postponed
+match); j1, with four blind results (no kickoff ever seen), has no `end`, and would fit only counting those four at the first look (13 of 13 by hand,
+11 of 13 by the last match), and it is part of cash once credited. `inflow.Inflow` is the
 credit due after the cut and by the next lock: its expected (points so far from the standings' `fixture_points` plus the forecast of the
 fielded eleven's players whose club kicks off after the cut), its low case (10th percentile; spread `JORNADA_SD` = 12 points over a whole
 jornada, scaled by the square root of the eleven's share still to play) and `inflow.risk_of`. `Club.inflow` enters `rules.cash_at_lock` through `Club.lock_cash(raised, bid, later, credit)`, the one spelling of cash at the lock (approach, board and grading call it, none re-sums; 'if won' and 'if lost' are the same call with and without the bid, a need is `-lock_cash(...)`):

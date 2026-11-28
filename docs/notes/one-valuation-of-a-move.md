@@ -37,7 +37,7 @@ the page strips phrases from it (a string contract; the page is not in this repo
 Issue 140 item 3 (funding sales costed in the buy's window, so a sale before the lock loses j13 unseen) and item 4 (eight buys each
 against the same player, not additive) are the same defect: the thing valued is a transaction, not a row.
 
-Rule (Miguel): everything freezes at the jornada's first kickoff, for every player (`Calendar.lock`); a player who joins after it cannot play
+Rule (Miguel): everything freezes at the start of the jornada's main block, for every player (`Calendar.lock`, #157; a match moved far from the rest does not set it); a player who joins after it cannot play
 that jornada. Fewer than 11 players, or an illegal shape, scores nothing. Code agrees (`eleven.legal`; `approach.Side.fields`).
 `docs/notes/lfg.md` section 1 says "an empty slot scores nothing": contradicted it, fixed in step 6.
 

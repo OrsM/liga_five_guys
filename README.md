@@ -82,7 +82,7 @@ Every forecast is the same product, for every player and jornada
 - One selector, `forecast_facts.cell` (points if he plays, the chance he plays, a
   moment's every player and jornada left), feeds the board and every
   backtest; `forecast_facts.forecast_used` is it as used (no chance for a player whose
-  listing closes after the jornada's first kickoff, `forecast_facts.late_arrivals`).
+  listing closes after the jornada's earliest known kickoff, `forecast_facts.late_arrivals`).
 - **Points history** (`season_facts.scored`): each change in a player's points
   total, given to the latest match his club had played.
 - **Uncertainty** (`ffcore/forecast.py`): match-level points as the pool
@@ -128,7 +128,7 @@ which move wins.
 - **Clause buys close before the matchday** (24h by default; 24–72h per
   league). Not modelled: ours paid one 9h before kickoff, and the app
   refuses a closed one anyway.
-- **Everything freezes at the jornada's first kickoff, for every player; a player who joins after it cannot play that jornada.**
+- **Everything freezes at the start of the jornada's main block (its first kickoff, a match moved far from the rest aside), for every player; a player who joins after it cannot play that jornada.**
   Each jornada pays 100,000 x the team's points about 04:40 Madrid after its last match.
 - **A negative balance at the matchday's start scores 0 points; debt is
   capped at 20% of team value.** Enforced by `rules.bid_limit` and `rules.cash_at_lock` (read everywhere as `Club.lock_cash`) in the board's funding (`approach.py`) and by
