@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 from ffcore.rules import POSITIONS, SHAPES, XI_SIZE
 
-__all__ = ["Swap", "Settled", "legal", "swap", "settle", "build", "best_eleven", "total", "rank", "DEPTH", "points"]
+__all__ = ["Swap", "Settled", "legal", "swap", "settle", "build", "best_eleven", "total", "rank", "DEPTH", "points", "points_of_lanes"]
 
 COUNTS = {tuple(shape[p] for p in POSITIONS) for shape in SHAPES}
 DEPTH = {p: max(shape[p] for shape in SHAPES) for p in POSITIONS}
@@ -96,11 +96,22 @@ def rank(squad: frozenset[str], pos: Pos, value: Value) -> dict[str, list[str]]:
 def _top_points(kept: Mapping[str, Sequence[float]]) -> float | None:
     top: float | None = None
     for shape in SHAPES:
-        if all(len(kept[p]) >= shape[p] for p in POSITIONS):
-            got = sum(itertools.chain.from_iterable(kept[p][:shape[p]] for p in POSITIONS))
+        picked: list[float] = []
+        for p in POSITIONS:
+            if len(kept[p]) < shape[p]:
+                break
+            picked += kept[p][:shape[p]]
+        else:
+            got = sum(picked)
             if top is None or got > top:
                 top = got
     return top
+
+
+def points_of_lanes(lanes: tuple[tuple[float, ...], ...]) -> float | None:
+    """V of a squad given as the values of its players of each position (POSITIONS order, each best first): what `points` makes of the squad whose
+    ranked lanes these are."""
+    return _top_points(dict(zip(POSITIONS, lanes)))
 
 
 def points(squad: frozenset[str], pos: Pos, value: Value) -> float | None:

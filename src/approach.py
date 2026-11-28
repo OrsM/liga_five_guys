@@ -20,7 +20,7 @@ from ffcore.rules import DEBT_SHARE, SALE_ESTIMATE, SALE_SD, SQUAD_MAX, bid_marg
 from inflow import NONE, Inflow
 from worth import NO_OFFERS, offer_ratio_distribution
 
-__all__ = ["Club", "Rounds", "Approach", "Plan", "Option", "Reserve", "Atom", "Closer", "Covered", "gains", "Filled", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "prices", "pricing_of", "ratios_of", "sold_at"]
+__all__ = ["Club", "Rounds", "Approach", "Plan", "Option", "Reserve", "Atom", "Closer", "Covered", "gains", "Filled", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "cover", "prices", "won_club", "cover_cost", "pricing_of", "ratios_of", "sold_at"]
 
 
 class Club(NamedTuple):
@@ -96,6 +96,7 @@ class Round:
         self.lane_id: dict[tuple[str, int], int] = {}
         self.depths: dict[tuple[str, tuple[float, ...]], int] = {}
         self.fielding: list[tuple[str, ...]] = []
+        self.lane_values: list[tuple[float, ...]] = []
         self.shared: dict[tuple[int, ...], float | None] = {}
 
     def survivors(self, position: str, mask: int) -> int:
@@ -104,15 +105,22 @@ class Round:
         got = self.lane_id.get(key)
         if got is None:
             fielding = tuple(k for k in ranked if not mask & self.bit[k])[:eleven.DEPTH[position]]
-            got = self.lane_id[key] = self.depths.setdefault((position, tuple(self.value.get(k, 0.0) for k in fielding)), len(self.fielding))
+            values = tuple(self.value.get(k, 0.0) for k in fielding)
+            got = self.lane_id[key] = self.depths.setdefault((position, values), len(self.fielding))
             if got == len(self.fielding):
                 self.fielding.append(fielding)
+                self.lane_values.append(values)
         return got
 
     def left_of(self, mask: int) -> float | None:
-        key = tuple([self.survivors(p, mask) for p in self.lanes])
+        ids = self.lane_id
+        found = []
+        for p, (lane, _) in self.lanes.items():
+            got = ids.get((p, mask & lane))
+            found.append(self.survivors(p, mask) if got is None else got)
+        key = tuple(found)
         if key not in self.shared:
-            self.shared[key] = eleven.points(frozenset(k for i in key for k in self.fielding[i]), self.pos, self.value)
+            self.shared[key] = eleven.points_of_lanes(tuple([self.lane_values[i] for i in key]))
         return self.shared[key]
 
 
@@ -229,11 +237,13 @@ class Chosen(NamedTuple):
 
 
 def covers(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mapping[str, float], need: float,
-           gain: Mapping[str, float] | None = None, keep: int = 1, proper: bool = False) -> list[Covered]:
+           gain: Mapping[str, float] | None = None, keep: int = 1, proper: bool = False, budget: int | None = None) -> list[Covered]:
     """The `keep` best sets of `pool` to sell, on top of `fixed`, raising at least `need` at `price`, best first: cheapest in points less the
     `gain` (points credited, by player; none: 0) of its members. With `proper` only a cover none of whose members is superfluous (without any
     of them it raises less than `need`) counts. Covered.cost is the cost of `fixed` and the set together. Fewer than `keep` (none) when the pool
-    has no more such covers, or no eleven remains."""
+    has no more such covers, or no eleven remains. With a `budget` the search once it has a cover (the greedy one: the first the depth-first search reaches takes the
+    members in order of cost per unit), takes at most that many more steps and gives the best found, so a cover that exists is never
+    lost to the budget, its cost is never more than the greedy cover's, and the same input gives the same answer."""
     held = side.mask(fixed)
     if need <= 1e-6:
         free = side.cost_of(held)
@@ -249,7 +259,9 @@ def covers(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mappi
     ahead = [sum(max(0.0, x) for x in credits[i:]) for i in range(len(order) + 1)]
     best: list[Chosen] = []
     stack = [Branch(0, 0, 0.0, 0.0)]
-    while stack:
+    steps = 0
+    while stack and (budget is None or not best or steps < budget):
+        steps += bool(best)
         step = stack.pop()
         m = held | step.gone
         c = memo[m] if m in memo else cost_of(m)
@@ -267,10 +279,10 @@ def covers(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mappi
 
 
 def cover(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mapping[str, float], need: float,
-          gain: Mapping[str, float] | None = None, proper: bool = False) -> Covered | None:
+          gain: Mapping[str, float] | None = None, proper: bool = False, budget: int | None = None) -> Covered | None:
     """The best of `covers` (the cheapest set of `pool` to sell on top of `fixed`, raising at least `need` at `price`, in points less the `gain`
     of its members, `proper` or not); None when there is none."""
-    got = covers(side, fixed, pool, price, need, gain, 1, proper)
+    got = covers(side, fixed, pool, price, need, gain, 1, proper, budget)
     return got[0] if got else None
 
 
@@ -393,6 +405,26 @@ def plan(club: Club, found: Approach | None, rounds: Rounds, n_closes: int, side
     if got is None:
         return Plan(False, frozenset(), 0.0, 0.0, max(0.0, -club.lock_cash() - sum(price[k] for k in pool)))
     return Plan(True, got.sells, sum(price[k] for k in got.sells), got.cost, 0.0)
+
+
+def won_club(club: Club, won: Mapping[str, tuple[float, float]]) -> Club:
+    """The club that has won the bids `won` (player: amount, worth): the amounts paid, the players in the squad (worth 1, so no cover sells them), nothing
+    pending and no cap on the squad."""
+    squad = club.squad | frozenset(won)
+    return club._replace(squad=squad, cash=club.cash - sum(a for a, _ in won.values()), worth={**club.worth, **{k: 1.0 for k in won}}, pending=(0, 0.0),
+                         squad_max=max(club.squad_max, len(squad)), team_value=club.team_value + sum(v for _, v in won.values()))
+
+
+def cover_cost(club: Club, rounds: Rounds, rate: float, budget: int | None = None) -> float:
+    """The points the cheapest sales (`cover` over the whole squad at its prices, the sales `plan` makes with no buy; never `secure`) cost the eleven to
+    bring the cash at the lock of `club` to 0 or more, the search given `budget` steps beyond its first cover; the points of the jornada the lock would void
+    (Side.lapse) when no sale does (proven, never for want of budget). 0 when the cash is already 0 or more."""
+    if club.lock_cash() >= 0:
+        return 0.0
+    side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
+    price = prices(club, False)
+    found = cover(side, frozenset(), club.squad, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), True, budget)
+    return found.cost if found is not None else side.lapse(frozenset())
 
 
 SPREAD = 100

@@ -155,17 +155,12 @@ class Memo:
         self.gains: dict[tuple[frozenset[str], tuple[int, ...], str], float] = {}
 
 
-def expected_gain(squad: frozenset[str], player: str, chosen: Mapping[str, float], window: tuple[int, ...], pos: Mapping[str, str], cells: Cells,
-                  memo: Memo | None = None) -> float:
-    """The points `player` adds over `window` to the squad plus the buys of `chosen` (player -> chance it is won, each won independently), averaged
-    over which are won: the sum over the subsets W of chosen of p(W) x Buyer(squad + W, window).gain(player), no second valuation. With no chosen
-    it is Buyer(squad, window).gain; every chance 1 it is the gain over squad plus all of them, every chance 0 the gain alone. It never exceeds
-    the gain alone and never rises as `chosen` grows (the value of a squad is submodular), nor the gain of a player already in it: 0.
-    Bounded: only the JOINT_MAX likeliest of `chosen` (ties by key) are held, so at most 2^JOINT_MAX Buyers; the rest are ignored, which
-    can only overstate the gain."""
-    held = sorted(((min(1.0, w), k) for k, w in chosen.items() if w > 0.0 and k != player and k not in squad), key=lambda x: (-x[0], x[1]))[:JOINT_MAX]
-    seen = Memo() if memo is None else memo
-    total = 0.0
+def won_sets(chosen: Mapping[str, float]) -> list[tuple[float, frozenset[str]]]:
+    """The sets of `chosen` (player -> chance it is won, each won independently, a chance over 1 counting 1) that can be won with their chance, by mask over
+    the JOINT_MAX likeliest (chance above 0, ties by key; the rest are never won): the one expectation over won sets the gain, the cover cost and the
+    joint net take. The chances of the sets add to 1."""
+    held = sorted(((min(1.0, w), k) for k, w in chosen.items() if w > 0.0), key=lambda x: (-x[0], x[1]))[:JOINT_MAX]
+    out: list[tuple[float, frozenset[str]]] = []
     for mask in range(1 << len(held)):
         p = 1.0
         won: set[str] = set()
@@ -174,9 +169,22 @@ def expected_gain(squad: frozenset[str], player: str, chosen: Mapping[str, float
                 p, won = p * w, won | {k}
             else:
                 p *= 1.0 - w
-        if p <= 0.0:
-            continue
-        base = frozenset(won)
+        if p > 0.0:
+            out.append((p, frozenset(won)))
+    return out
+
+
+def expected_gain(squad: frozenset[str], player: str, chosen: Mapping[str, float], window: tuple[int, ...], pos: Mapping[str, str], cells: Cells,
+                  memo: Memo | None = None) -> float:
+    """The points `player` adds over `window` to the squad plus the buys of `chosen` (player -> chance it is won, each won independently), averaged
+    over which are won: the sum over the subsets W of chosen of p(W) x Buyer(squad + W, window).gain(player), no second valuation. With no chosen
+    it is Buyer(squad, window).gain; every chance 1 it is the gain over squad plus all of them, every chance 0 the gain alone. It never exceeds
+    the gain alone and never rises as `chosen` grows (the value of a squad is submodular), nor the gain of a player already in it: 0.
+    Bounded: only the JOINT_MAX likeliest of `chosen` (ties by key) are held, so at most 2^JOINT_MAX Buyers; the rest are ignored, which
+    can only overstate the gain."""
+    seen = Memo() if memo is None else memo
+    total = 0.0
+    for p, base in won_sets({k: w for k, w in chosen.items() if k != player and k not in squad}):
         if (base, window, player) not in seen.gains:
             if (base, window) not in seen.buyers:
                 seen.buyers[(base, window)] = Buyer(squad | base, window, pos, cells)

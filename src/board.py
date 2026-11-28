@@ -22,13 +22,13 @@ import hurdle
 import shadow
 import worth
 from shadow import Ladder
-from approach import Approach, Bidding, Club, Money, Offer, Option, Plan, Reserve, Rounds, Side, Spend, Stand, approach, bidding, given, given_at, plan, pricing_of, replacement, secure, stand
+from approach import Approach, Bidding, Club, Money, Offer, Option, Plan, Reserve, Rounds, Side, Spend, Stand, approach, bidding, cover, cover_cost, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
 from ffcore import current, league, loader, price_fold, state
 from ffcore import forecast as model, pricing, rules, tidy
 from ffcore import observations as ob
 from ffcore import records as rec
 from ffcore.auction import Curve, chance
-from ffcore.clock import MADRID, Clock, cut, shown
+from ffcore.clock import MADRID, Clock, cut, set_now, shown
 from ffcore.parse import snapshot_stamp
 from ffcore.store import RunRecords
 from ffcore.rules import POSITIONS, bid_limit
@@ -50,7 +50,8 @@ FUNDED_FLOOR = 0.5
 EVALUATED_NOTE = "not evaluated: it is beyond the best listings by gain that are"
 REASONS = {"no_curve": "no chance of winning is known for this auction", "no_win_chance": "no bid has the chance %.0f%% needed" % (100 * hurdle.WIN_FLOOR),
            "unfundable": "no sales fund even the asking price", "net_not_positive": "its funded net is not above the floor of %.1f points" % FUNDED_FLOOR,
-           "not_evaluated": EVALUATED_NOTE, "covered": "it takes a place another buy already takes"}
+           "not_evaluated": EVALUATED_NOTE, "covered": "it takes a place another buy already takes",
+           "cash_set": "the cash at the lock does not carry it with the other bids"}
 TOP_TARGETS = 10
 TOP_REPLACEMENTS = 8
 EXAMINED_REPLACEMENTS = 40
@@ -424,6 +425,8 @@ def rejected_line(b: Doc) -> Doc:
     return {"name": b["name"], "key": b["key"], "pos": b["pos"], "asking": b["asking"], "gain": b["gain"], "net": b["net"], "net_alone": b["net_alone"],
             "covered_by": b["covered_by"], "reason": b["reason"],
             "why": REASONS[b["reason"]] + (" (covered by %s)" % b["covered_by"] if b["reason"] == "covered" and b["covered_by"] else "")
+            + (" (the bids together cost the eleven more in sales to cover the cash than it adds: their joint net is %+.1f with it, %+.1f without%s)"
+               % (b["audit"].j_with, b["audit"].j_without, ", it competes with " + ", ".join(b["audit"].rivals) if b["audit"].rivals else "") if b["reason"] == "cash_set" else "")
             + ("" if b["net"] is None else " (net %+.1f%s)" % (b["net"], ", %+.1f alone" % b["net_alone"] if alone else ""))}
 
 
@@ -572,7 +575,112 @@ def placed_stances(cases: list[Case], chain: dict[str, Joint]) -> dict[str, tupl
     return out
 
 
-def buy_lines(inp: decision.Inputs, names: dict[str, str], club: Club, got: list[dict[str, Any]], cost0: float, rate: float, n_closes: int) -> Buys:
+AUDIT_STEPS = 2000
+AUDIT_EPS = 1e-9
+
+
+class Held(NamedTuple):
+    """A bid the cash audit weighs: the player `key`, the `amount` it is held at (the advised bid, or the bid placed as its move leaves it), `win` its
+    chance, `net` its funded net (the board's joint net), `value` the player's worth, `placed` whether the bid is on the account, `close` its auction's close."""
+    key: str
+    amount: float
+    win: float
+    net: float
+    value: float
+    placed: bool
+    close: str | None
+
+
+class Audit(NamedTuple):
+    """What the cash audit of one set of bids makes: the bids `kept`, the advised bids `dropped`, the joint net J of the set held (`j_all`) and of the
+    kept (`j_kept`, never less), and `rivals` the kept bids that already need sales on their own."""
+    kept: tuple[Held, ...]
+    dropped: tuple[Held, ...]
+    j_all: float
+    j_kept: float
+    rivals: tuple[str, ...]
+
+
+class Dropped(NamedTuple):
+    """Why an advised bid is rejected for the cash of the set: the joint net J of the bids held with it and without it, and the bids it competes with."""
+    j_with: float
+    j_without: float
+    rivals: tuple[str, ...]
+
+
+def audit_cash(held: Sequence[Held], cost: Callable[[frozenset[str]], float]) -> Audit:
+    """The cash audit of a set of bids `held` (the one place the advised set is made jointly cash-funded: each plan is funded alone against the full
+    cash). With C = `cost` the cover of the set won (approach.cover_cost of the club that has won it), the joint net of a set S is
+        J(S) = sum of the nets - [E C - C(none) - sum of w_i (C({i}) - C(none))],
+    the nets less the cover the bids cost together beyond what each costs alone (the nets already hold the latter), E the exact expectation over the sets
+    won (valuation.won_sets, at most 2^JOINT_MAX, so `held` is at most JOINT_MAX bids). The keep-set of the advised bids (never a placed one) with the
+    greatest J is kept, the whole set unless another is better by more than AUDIT_EPS (then the larger, then by key): J(kept) >= J(held), the same
+    in any order of `held`."""
+    ordered = sorted(held, key=lambda h: h.key)
+    base = cost(frozenset())
+
+    def joint(kept: Sequence[Held]) -> float:
+        expected = sum(p * cost(won) for p, won in valuation.won_sets({h.key: h.win for h in kept}))
+        return sum(h.net for h in kept) - (expected - base - sum(h.win * (cost(frozenset({h.key})) - base) for h in kept))
+    advised = [h for h in ordered if not h.placed]
+    best, best_j = ordered, joint(ordered)
+    j_all = best_j
+    for size in range(len(advised) - 1, -1, -1):
+        for keep in combinations(advised, size):
+            kept = [h for h in ordered if h.placed or h in keep]
+            if (j := joint(kept)) > best_j + AUDIT_EPS:
+                best, best_j = kept, j
+    rivals = tuple(x.key for x in best if cost(frozenset({x.key})) - base > 1e-6)
+    return Audit(tuple(best), tuple(h for h in ordered if h not in best), j_all, best_j, rivals)
+
+
+def held_of(lines: Sequence[Doc], values: dict[str, float], closes: dict[str, str | None]) -> list[Held]:
+    """The bids the audit weighs from the lines of the board (the bids placed that are not withdrawn, the advised ones): each at the amount and chance the
+    line leaves it at (a raise or a lower at its `to`), the chance of a bid placed 1 when unknown."""
+    out = []
+    for b in lines:
+        if b["move"] == "withdraw" or b["amount"] is None:
+            continue
+        moved = b["move"] in ("raise", "lower") and b["to"] is not None
+        win = b["advised_win"] if moved else b["win"]
+        out.append(Held(b["key"], b["to"] if moved else b["amount"], 1.0 if win is None and b["done"] else win or 0.0, b["net"] or 0.0, values[b["key"]],
+                        b["done"], closes[b["key"]]))
+    return out
+
+
+def cash_audit(inp: decision.Inputs, club: Club, rate: float, held: Sequence[Held], memo: dict[frozenset[str], float]) -> dict[str, Dropped]:
+    """The advised bids of `held` (at most JOINT_MAX, see buy_lines) the lock cash does not carry with the others, each with its Dropped. For every lock
+    ahead the bids that close before it are a set to audit (each distinct set once, the smaller first; a bid dropped at one lock is not held at the next):
+    one with two or more bids, one of them advised, whose cash at the lock with all won is below 0 is audited (audit_cash). `memo` remembers the cover
+    cost of each set won across calls (each set priced once, at most AUDIT_STEPS steps beyond its first cover: approach.cover_cost)."""
+    _, cells = decision.cells_of(inp)
+    window = decision.window_of(decision.lock_times(inp), cells, None)
+    rounds = Rounds(cells, window, window)
+    by_key = {h.key: h for h in held}
+
+    def cost(won: frozenset[str]) -> float:
+        if won not in memo:
+            memo[won] = cover_cost(won_club(club, {k: (by_key[k].amount, by_key[k].value) for k in won}), rounds, rate, AUDIT_STEPS)
+        return memo[won]
+    kept = list(held)
+    seen: set[frozenset[str]] = set()
+    out: dict[str, Dropped] = {}
+    for lock in sorted(decision.lock_times(inp).values()):
+        before = [h for h in kept if h.close is None or h.close < lock]
+        names = frozenset(h.key for h in before)
+        if names in seen or len(before) < 2 or all(h.placed for h in before) or club.lock_cash(bid=sum(h.amount for h in before)) >= 0:
+            seen.add(names)
+            continue
+        got = audit_cash(before, cost)
+        for h in got.dropped:
+            out[h.key] = Dropped(got.j_all, got.j_kept, got.rivals)
+        gone = {h.key for h in got.dropped}
+        kept = [h for h in kept if h.key not in gone]
+        seen.add(names)
+    return out
+
+
+def buy_lines(inp: decision.Inputs, names: dict[str, str], club: Club, got: list[dict[str, Any]], cost0: float, rate: float, n_closes: int, audited: bool = True) -> Buys:
     """The buys of the board, the funded plans and the candidates left out. Every player on the market with an asking price and a gain (or a bid
     placed; one who adds no points is no candidate) is a candidate, best gain first; the first EVALUATED_BUYS get a Bidding (approach.bidding): the funded net of each bid of the auction
     curve against the plan with no buy (`cost0`, its cost in the one objective), the bid being the one of the greatest net and the walk-away price
@@ -582,8 +690,13 @@ def buy_lines(inp: decision.Inputs, names: dict[str, str], club: Club, got: list
     none is dropped without being counted. Nets are joint (joint_chain): a placed bid's net is judged given the other bids placed, an advised
     buy's given the bids placed and the better advised ones; `net_alone` keeps the net funded alone, and a candidate whose net given them is not
     above FUNDED_FLOOR is rejected as `covered`, naming the buy that covers it. The bids placed are candidates of the same chain (judged given the
-    better ones before them, not given all the others). Not joint: cash (each plan is funded alone against the full cash, so two buys that
-    together exceed it show a joint net that is too high); a bid placed whose chance is unknown counts as won; only the JOINT_MAX likeliest buys
+    better ones before them, not given all the others). Joint in cash (cash_audit, after the chain; `audited` False leaves it out): each plan is funded alone against the full cash, so the set is audited:
+    the bids placed and the best advised ones (at most JOINT_MAX in all: the one cap, the chain's, so the exact expectation is over at most 2^JOINT_MAX
+    sets won; the advised beyond it are not audited until a drop promotes them, and the audit runs again until it drops none) that close before a lock whose
+    cash their winning together leaves below 0 are priced by the cover of each set won (approach.cover_cost: never secure, the club that has won it), and
+    the keep-set of the advised bids of the greatest joint net J is kept (audit_cash): the others are rejected as `cash_set`, their `why` giving J with and
+    without and the bids they compete with; a bid placed is never dropped, and a set whose cash at the lock is 0 or more is left as the chain made it.
+    Not joint: the bid limit and the squad slots; the sales and credit of a later lock; a bid placed whose chance is unknown counts as won; only the JOINT_MAX likeliest buys
     held are conditioned on (the rest ignored, ties by key), which can only overstate a gain. `n_closes` the closes left before the lock: a sale after a result is priced at the last (approach.prices)."""
     pos, cells = decision.cells_of(inp)
     locks = decision.lock_times(inp)
@@ -667,6 +780,17 @@ def buy_lines(inp: decision.Inputs, names: dict[str, str], club: Club, got: list
     placed_lines = [b for b in out if b["done"]]
     free = [b for b in out if not b["done"]]
     funded_plans = sorted((b for b in free if b["reason"] is None), key=lambda b: (-b["net"], -b["gain"], b["name"]))
+    rows = {c.r["player"]: c.r for c in cases}
+    memo_covers: dict[frozenset[str], float] = {}
+    while audited:
+        ranked = sorted(placed_lines, key=lambda b: (-(b["net"] or 0.0), b["key"])) + sorted(funded_plans[:TOP_BUYS], key=lambda b: (-b["net"], b["key"]))
+        gone = cash_audit(inp, club, rate, held_of(ranked[:valuation.JOINT_MAX], {k: r.get("value") or r["asking"] for k, r in rows.items()},
+                                                  {k: r.get("close_at") for k, r in rows.items()}), memo_covers)
+        for b in free:
+            if b["key"] in gone:
+                b["reason"], b["audit"] = "cash_set", gone[b["key"]]._replace(rivals=tuple(names.get(k, k) for k in gone[b["key"]].rivals))
+        funded_plans = [b for b in funded_plans if b["reason"] is None]
+        audited = bool(gone)
     for b in funded_plans:
         b["line"] = plan_line(b)
     advised_lines = funded_plans[:TOP_BUYS]
@@ -1899,6 +2023,125 @@ def _selftest_placed_covered() -> None:
     assert covered and covered[0]["reason"] == "covered" and "covered by POR1" in covered[0]["why"], "and is rejected as covered, naming who covers it"
 
 
+def _held(rng: random.Random, n: int, placed: int = 0) -> list[Held]:
+    return [Held("K%d" % i, rng.uniform(1e6, 2e7), rng.choice([0.2, 0.5, 0.9, 1.0]), rng.uniform(0.6, 9.0), 1e7, i < placed, None) for i in range(n)]
+
+
+def _selftest_cash_audit() -> None:
+    rng = random.Random(31)
+    drops = 0
+    for case in range(120):
+        held = _held(rng, rng.randint(2, 7), rng.randint(0, 2))
+        by = {h.key: h for h in held}
+        short = rng.choice([0.0, 3.0e-7, 1.5e-6])
+
+        def cost(won: frozenset[str], by: dict[str, Held] = by, short: float = short) -> float:
+            return (sum(by[k].amount for k in won) * short) ** 2
+        got = audit_cash(held, cost)
+        assert {h.key for h in got.kept} | {h.key for h in got.dropped} == set(by) and not {h.key for h in got.kept} & {h.key for h in got.dropped}, "kept and dropped are the set held"
+        assert all(h.key in {x.key for x in got.kept} for h in held if h.placed), "a placed bid is never dropped"
+        assert got.j_kept >= got.j_all - 1e-9, "the joint net of the kept is never less than of the set held"
+        advised = [h for h in held if not h.placed]
+        every = [audit_cash([h for h in held if h.placed or h in keep], cost).j_all for size in range(len(advised) + 1) for keep in itertools.combinations(advised, size)]
+        assert got.j_kept >= max(every) - 1e-6, "no keep-set of the advised bids has a greater joint net"
+        if short == 0.0:
+            assert not got.dropped and abs(got.j_all - sum(h.net for h in held)) < 1e-9, "no cover cost: the set is whole and its joint net is the sum of the nets"
+        shuffled = held[:]
+        rng.shuffle(shuffled)
+        again = audit_cash(shuffled, cost)
+        assert sorted(h.key for h in again.kept) == sorted(h.key for h in got.kept) and abs(again.j_kept - got.j_kept) < 1e-9, "the order of the bids held does not matter"
+        scaled = audit_cash([h._replace(amount=3 * h.amount) for h in held], lambda won: (sum(3 * by[k].amount for k in won) * short / 3) ** 2)
+        assert sorted(h.key for h in scaled.kept) == sorted(h.key for h in got.kept), "money in other units: the same bids are kept"
+        counted: set[frozenset[str]] = set()
+
+        def counting(won: frozenset[str], cost: Callable[[frozenset[str]], float] = cost) -> float:
+            counted.add(won)
+            return cost(won)
+        audit_cash(held, counting)
+        assert len(counted) <= 2 ** len(held), "each set won is priced at most once: at most 2^bids covers"
+        drops += len(got.dropped)
+    assert drops >= 20, "a bid was dropped where covering the bids together costs more than it adds"
+    five = _held(rng, 5)
+    chances = [p for p, _ in valuation.won_sets({h.key: h.win for h in five})]
+    assert abs(sum(chances) - 1.0) < 1e-9, "the sets won have chances that add to 1"
+
+
+def _selftest_cash_cover() -> None:
+    shape = {"POR": 2, "DEF": 5, "MED": 5, "DEL": 3}
+    squad = {"%s%d" % (p, i): p for p, n in shape.items() for i in range(n)}
+    bench = {"BE%d" % i: "MED" for i in range(3)}
+    inp = _inp_of(squad | bench)
+    pos, cells = decision.cells_of(inp)
+    cells = {j: {k: (0.0 if k in bench else v) for k, v in row.items()} for j, row in cells.items()}
+    window = decision.window_of({}, cells, None)
+    rounds = Rounds(cells, window, window)
+    first: list[float] = []
+    for scale in (1.0, 3.0):
+        club = Club(frozenset(squad), pos, {k: 4e6 * scale for k in squad}, {}, 1e6 * scale, 1e8 * scale)
+        costs = [cover_cost(won_club(club, {k: (9e6 * scale, 1e6 * scale) for k in keys}), rounds, 0.0) for keys in ((), ("BE0",), ("BE0", "BE1"), tuple(bench))]
+        assert costs == sorted(costs) and costs[-1] > costs[0], "a bid that adds no points: the cover of more of them costs the eleven no less"
+        if scale == 1.0:
+            first = costs
+        else:
+            assert all(abs(a - b) < 1e-9 for a, b in zip(first, costs)), "the cover cost is the same in other units of money (no exchange rate)"
+    rich = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {}, 1e9, 1e8)
+    assert won_club(rich, {k: (9e6, 1e6) for k in bench}).lock_cash() >= 0 and cover_cost(won_club(rich, {k: (9e6, 1e6) for k in bench}), rounds, 0.0) == 0.0, "cash at the lock is 0 or more: no cover"
+    assert won_club(rich, {}) == rich._replace(pending=(0, 0.0)), "a club that has won nothing is the club"
+    short = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {}, -12e6, 1e8)
+    price = prices(short, False)
+    exact = cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6)
+    assert exact is not None
+    for steps in (0, 1, 5, 40, 100000):
+        limited = cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6, budget=steps)
+        assert limited is not None and limited.cost >= exact.cost - 1e-9, "a cover that exists is never lost to the budget, and the budget never beats the exact one"
+        assert limited == cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6, budget=steps), "the same answer every time"
+        assert cover_cost(short, rounds, 0.0, steps) >= cover_cost(short, rounds, 0.0) - 1e-9 and cover_cost(short, rounds, 0.0, steps) < Side(short.squad, pos, cells, window).lapse(frozenset()) + 1e-9
+    assert cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6, budget=100000) == exact, "a budget the search does not need changes nothing"
+    broke = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {}, -1e12, 1e8)
+    assert cover_cost(broke, rounds, 0.0, 0) == Side(broke.squad, pos, cells, window).lapse(frozenset()), "no sale covers it, proven: the points of the jornada the lock voids"
+
+
+def _selftest_cash_audit_board() -> None:
+    shape = {"POR": 2, "DEF": 5, "MED": 5, "DEL": 3}
+    squad = {"%s%d" % (p, i): p for p, n in shape.items() for i in range(n)}
+    market = {"MA%d" % i: ("MED", "DEF", "DEL", "MED", "DEF")[i] for i in range(5)}
+    names = {k: k for k in squad | market}
+    set_now(snapshot_stamp("2026-11-20T0900Z"))
+    taken = whole = 0
+    try:
+        for seed in range(6):
+            rng = random.Random(seed)
+            base = _inp_of(squad, market)
+            level = {k: rng.uniform(2.0, 9.0) for k in squad} | {k: rng.uniform(7.0, 11.0) for k in market}
+            inp = base._replace(cells=[decision.Cell(k, j, level[k]) for k in level for j in range(1, 11)],
+                                locks=[decision.Lock(1, "2026-11-23T1900Z"), decision.Lock(2, "2026-11-30T1900Z")],
+                                curves=[decision.CurvePoint(k, r, 0.9 if r < 1.0 else 1.0) for k in market for r in (0.9, 1.0, 1.05, 1.1, 1.2)])
+            pos, cells = decision.cells_of(inp)
+            window = decision.window_of(decision.lock_times(inp), cells, None)
+            buyer = valuation.Buyer(frozenset(squad), window, pos, cells)
+            got: list[dict[str, Any]] = [{"player": k, "pos": market[k], "status": "market", "asking": 10e6, "value": 10e6, "close_at": "2026-11-21T2124Z", "replaces": "MED0",
+                                          "gain": buyer.gain(k), "per_million": None, "from_j": 1, "price_next": None, "price_lock": None, "placed": None, "profit": 0.0,
+                                          "window": window} for k in sorted(market)]
+            for r in got:
+                r["stake"] = hurdle.stake(r["gain"], hurdle.remaining(1, max(cells)), 0.045, hurdle.Exit(r["asking"]), 1)
+            for cash in (1e9, 3e7, 8e6):
+                club = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {}, cash, 1e8)
+                after = buy_lines(inp, names, club, got, 0.0, 0.045, 5)
+                before = buy_lines(inp, names, club, got, 0.0, 0.045, 5, audited=False)
+                cashed = {x["key"] for x in after.left if x["reason"] == "cash_set"}
+                assert {b["key"] for b in after.lines} <= {b["key"] for b in before.lines}, "the audited set is a subset of the chain's"
+                assert not cashed & {b["key"] for b in after.lines} and all("joint net" in x["why"] for x in after.left if x["reason"] == "cash_set"), "what the audit takes out is rejected as cash_set, with its why"
+                assert {b["key"] for b in before.lines} - {b["key"] for b in after.lines} <= cashed, "a line is lost only to the audit"
+                assert sorted([p["key"] for p in after.plans] + [x["key"] for x in after.left]) == sorted([p["key"] for p in before.plans] + [x["key"] for x in before.left]), "every candidate is still a funded plan or rejected, once"
+                if cash == 1e9:
+                    assert after == before, "cash for all of them: the decisions are the unaudited ones, byte for byte"
+                    whole += 1
+                taken += len(cashed)
+    finally:
+        set_now(None)
+    assert whole and taken, "a set with cash for all is left whole, and one without loses a bid to the cash audit"
+
+
 def _selftest_why_not() -> None:
     import itertools
     line = {"key": "k", "done": False, "amount": 5e6, "win": 0.9}
@@ -1916,6 +2159,9 @@ def _selftest_why_not() -> None:
 def _selftest() -> None:
     _selftest_joint()
     _selftest_placed_covered()
+    _selftest_cash_audit()
+    _selftest_cash_cover()
+    _selftest_cash_audit_board()
     _selftest_why_not()
     _selftest_cover()
     _selftest_not_listed()
