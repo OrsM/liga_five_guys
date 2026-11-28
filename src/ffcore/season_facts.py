@@ -29,7 +29,8 @@ Named rules, each tested:
   pick_pulls_toward_neutral       pick is (pick_k * neutral_start / 100 + apps) / (pick_k + squads): his appearances over matchday
                                   squads pulled toward neutral_start percent, worth pick_k matches; no squads: neutral_start / 100.
   counts_is_before_the_credit     a match counts for its jornada unless it kicks off after the jornada's end (the credit is paid then);
-                              XX
+                                  such a match is no fixture or club played of that jornada and has no points or squad in player_jornadas
+                                  (`counted`); scored, season_record and played_points still read it: what a player did teaches his rate.
   played_is_scored_and_appeared   played_points has a row only for a (player, jornada) with BOTH a scored row and an
                                   appearance; its pts is the sum of his scored rows only (None if all are None)."""
 from __future__ import annotations
