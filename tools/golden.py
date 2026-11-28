@@ -25,6 +25,10 @@ auction numbers differ from it by design since #103). The fixed auction table ff
 every golden decision: after tools/auction_table.py regenerates it, bless in the same commit. A bless is a decision:
 its commit says why the goldens changed. Nothing here reads tools/oracle.py or writes outside a bless.
 
+Cash audit golden (audit-<stamp>.json): the last fixture cut decided again with its cash set to DEFICIT_CASH, so the bids
+together leave a lock short and board.cash_audit drops one: the keys of the buys kept and the rejected rows of reason
+cash_set (key, why with the joint net J with and without, net), so a change of the audit's kept set or figures shows.
+
 Rules (one assertion each in the self-test):
 golden_is_deterministic: two replays of one cut give identical text, in any process and under any hash seed.
 generated_at_is_pinned: the document's wall-clock field is the cut, whatever the clock says.
@@ -57,11 +61,12 @@ GOLDEN = Path(__file__).with_name("golden")
 TOLERANCE = 1e-9
 FIXTURE_CUTS = 2
 LIVE_CUTS = ("2026-10-01T1945Z", "2026-10-22T1946Z", "2026-10-31T0339Z", "2026-11-07T0713Z", "2026-11-16T0905Z")
+DEFICIT_CASH = 1e7
 TOP_OPPORTUNITIES = 20
 QUANTILES = (10, 50, 90)
 
 Rendered = dict[str, str]
-FIXTURE_KINDS = ("decisions", "features")
+FIXTURE_KINDS = ("decisions", "features", "audit")
 LIVE_KINDS = ("live",)
 
 
@@ -74,6 +79,7 @@ class Replayed(NamedTuple):
     cut: Cut
     features: dict[str, Any]
     document: dict[str, Any] | None
+    audit: dict[str, Any] | None = None
 
 
 def plain(v: Any) -> Any:
@@ -191,17 +197,26 @@ def empty_store() -> Iterator[None]:
                 os.environ["FF_ROOT"] = before
 
 
+def audited(document: dict[str, Any]) -> dict[str, Any]:
+    """What the cash audit of a board document made: the keys of the buys kept and the rows rejected as cash_set."""
+    return {"kept": [b["key"] for b in document["buys"]], "cash_set": [x for x in document["rejected"] if x["reason"] == "cash_set"]}
+
+
 def replayed(loaded: loader.Loaded, cuts: Sequence[Cut], with_document: bool) -> list[Replayed]:
     """Each cut decided in one state.sweep of the loaded observations, in the order given; the wall clock is set to
-    the cut before anything reads it."""
+    the cut before anything reads it. With documents, the last cut also gets its audit: the board again with the cash
+    set to DEFICIT_CASH."""
     by_at = {c.at: c for c in cuts}
 
     def read(world: state.World) -> Replayed:
         clock.set_now(snapshot_stamp(world.cut))
         d = decided_at(loaded, world)
         got = decision.prospects(d.inputs)
-        document = board(d.inputs, got, (), d.extras, loader.health_at(loaded, world.cut)) if with_document else None
-        return Replayed(by_at[world.cut], features(loaded, world, d, got), document)
+        health = loader.health_at(loaded, world.cut)
+        document = board(d.inputs, got, (), d.extras, health) if with_document else None
+        short = d.inputs._replace(money=d.inputs.money._replace(cash=DEFICIT_CASH))
+        audit = audited(board(short, got, (), d.extras, health)) if with_document and world.cut == cuts[-1].at else None
+        return Replayed(by_at[world.cut], features(loaded, world, d, got), document, audit)
 
     with empty_store() if with_document else contextlib.nullcontext():
         return state.sweep(loaded.obs, [c.at for c in cuts], read)
@@ -227,11 +242,13 @@ def fixture_loaded(doc: dict[str, Any]) -> loader.Loaded:
 
 
 def rendered(loaded: loader.Loaded, cuts: Sequence[Cut]) -> Rendered:
-    """The fixture goldens' texts: decisions-<stamp>.json and features-<stamp>.json of each of the cuts."""
+    """The fixture goldens' texts: decisions-<stamp>.json and features-<stamp>.json of each of the cuts, audit-<stamp>.json of the last."""
     out: Rendered = {}
     for r in replayed(loaded, cuts, with_document=True):
         out["decisions-%s.json" % r.cut.name] = text_of(r.document)
         out["features-%s.json" % r.cut.name] = text_of(r.features)
+        if r.audit is not None:
+            out["audit-%s.json" % r.cut.name] = text_of(r.audit)
     return out
 
 
@@ -273,12 +290,14 @@ def _selftest() -> None:
         again = replayed(loaded, [last], with_document=True)[0]
     finally:
         del os.environ["LFG_NOW"]
-    assert len(cuts) == FIXTURE_CUTS and set(made) == {"%s-%s.json" % (k, c.name) for c in cuts for k in ("decisions", "features")}
+    assert len(cuts) == FIXTURE_CUTS and set(made) == {"%s-%s.json" % (k, c.name) for c in cuts for k in ("decisions", "features")} | {"audit-%s.json" % last.name}
 
     found = check(GOLDEN, made)
     assert not found, "the sweep no longer makes the goldens (tools/golden.py bless, if the change is meant):\n" + "\n".join(found[:20])
 
     assert text_of(again.document) == made["decisions-%s.json" % last.name], "golden_is_deterministic"
+    assert again.audit is not None and again.audit["cash_set"] and again.audit["kept"], "the deficit cut drops a bid to the cash audit and keeps one"
+    assert text_of(again.audit) == made["audit-%s.json" % last.name], "golden_is_deterministic"
     assert text_of(again.features) == made["features-%s.json" % last.name], "golden_is_deterministic"
     assert json.loads(made["decisions-%s.json" % last.name])["generated_at"] == stamped(last.at), "generated_at_is_pinned"
 
