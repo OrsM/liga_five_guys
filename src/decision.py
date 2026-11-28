@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence
+from typing import Callable, Iterable, Mapping, NamedTuple, Sequence
 
 import eleven
 from ffcore import current, forecast_facts, jornadas, price_fold, season_facts, state
