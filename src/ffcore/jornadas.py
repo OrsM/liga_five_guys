@@ -49,19 +49,27 @@ def _selftest_rounds_at() -> None:
     t0 = "2026-08-10T0900Z"
     rows_ = [m(t0, 1, "m1", "a", "b", "1-0", "2026-08-10T17:00:00+00:00"),
              m(t0, 2, "m2", "c", "d", "", "2026-08-16T17:00:00+00:00"),
-             m(t0, 2, "m3", "e", "f", "", "2026-08-26T17:00:00+00:00"),
+             m(t0, 2, "m3", "e", "f", "", "2026-08-24T17:00:00+00:00"),
+             m(t0, 2, "m7", "o", "p", "", "2026-08-20T17:00:00+00:00"),
              m(t0, 3, "m4", "g", "h", "", "2026-08-22T17:00:00+00:00"),
              m(t0, 4, "m5", "i", "j", "", "2026-08-30T17:00:00+00:00"),
              m(t0, 5, "m6", "k", "l", "", ""),
-             m("2026-08-17T0900Z", 2, "m2", "c", "d", "1-0", "")]
+             m("2026-08-17T0900Z", 2, "m2", "c", "d", "1-0", ""),
+             m("2026-08-21T0900Z", 2, "m7", "o", "p", "1-0", "")]
     obs = ob.of({"matches": rows_})
     cut = "2026-08-24T0000Z"
     got = rounds_at(state.world_at(obs, cut))
     utc = timezone.utc
     assert got.rem == [3, 2, 4, 5], "by when each next plays, the unknown last, a done jornada not at all"
-    assert got.next == {3: datetime(2026, 8, 22, 17, tzinfo=utc), 2: datetime(2026, 8, 26, 17, tzinfo=utc),
+    assert got.next == {3: datetime(2026, 8, 22, 17, tzinfo=utc), 2: datetime(2026, 8, 24, 17, tzinfo=utc),
                         4: datetime(2026, 8, 30, 17, tzinfo=utc)}
-    assert got.played == {2: {"c", "d"}} and got.behind == {2}, "jornada 2 started before jornada 3 did"
+    assert got.played == {2: {"c", "d", "o", "p"}} and got.behind == {2}, "jornada 2 started before jornada 3 did"
+    put_back = [m(t0, 2, "m8", "q", "r", "", "2026-09-20T17:00:00+00:00")]
+    assert rounds_at(state.world_at(ob.of({"matches": rows_ + put_back}), cut)) == got, "a match put back past the credit changes no round"
+    over = ob.of({"matches": rows_ + put_back + [m("2026-08-25T0900Z", 2, "m3", "e", "f", "1-0", "")]})
+    done = rounds_at(state.world_at(over, "2026-08-26T0000Z"))
+    assert done.rem == [3, 4, 5] and 2 not in done.next and done.behind == set(), \
+        "a jornada whose only open match is put back past the credit is done: not left, not behind, no fixture"
     cuts = ["2026-08-09T0000Z", "2026-08-18T0000Z", cut]
     alone = {c: rounds_at(state.world_at(obs, c)) for c in cuts}
     assert state.sweep(obs, cuts, rounds_at) == [alone[c] for c in cuts]

@@ -7,6 +7,11 @@ jornada_calendar, unclear_blocks, round_locks, effective_deadline, next_deadline
 squad_minutes, appearances, player_jornadas, played_points, season_record, pick, last_season, listing_close. An Identity (current.py) maps a starter's
 (player_slug, player_name, team_slug), through its ff map, to his player id.
 
+Two readings of the points, chosen by the reader and never mixed: `scored` is what each player did in every match played, whenever it
+was (season_record and played_points, the forecast's rates and spread read it); `counted` is what the jornada's credit paid, the matches
+that count for it (`counts`; player_jornadas, which grading's Season.scored reads). The fixtures, clubs played, calendar state and
+squads of a jornada read `counting_games` or `games` the same way.
+
 Named rules, each tested:
   utc_stamp       a kickoff text is read in UTC (a text without a zone is UTC) and stamped YYYY-MM-DDTHHMMZ;
                   text that is not an instant has no stamp.
@@ -29,7 +34,7 @@ Named rules, each tested:
   pick_pulls_toward_neutral       pick is (pick_k * neutral_start / 100 + apps) / (pick_k + squads): his appearances over matchday
                                   squads pulled toward neutral_start percent, worth pick_k matches; no squads: neutral_start / 100.
   counts_is_before_the_credit     a match counts for its jornada unless it kicks off after the jornada's end (the credit is paid then);
-                                  such a match is no fixture or club played of that jornada and has no points or squad in player_jornadas
+                                  such a match is no fixture or club played of that jornada, does not keep it open (state, next) and has no points or squad in player_jornadas
                                   (`counted`); scored, season_record and played_points still read it: what a player did teaches his rate.
   played_is_scored_and_appeared   played_points has a row only for a (player, jornada) with BOTH a scored row and an
                                   appearance; its pts is the sum of his scored rows only (None if all are None)."""
@@ -107,6 +112,7 @@ class ClubGame(NamedTuple):
     club: str
     jornada: int
     at: str
+    counts: bool
 
 
 class Change(NamedTuple):
@@ -256,7 +262,7 @@ def blind_results(world: st.World) -> tuple[Blind, ...]:
     return tuple(b for key, b in st.fact(world, FIRST_RESULTS).items() if key not in known)
 
 
-class Game(NamedTuple):
+class Match(NamedTuple):
     jornada: int
     match_id: str
     home: str
@@ -264,22 +270,78 @@ class Game(NamedTuple):
     score: str
 
 
-def _matches(world: st.World) -> tuple[Game, ...]:
-    return tuple(Game(m.jornada, m.match_id, m.home, m.away, m.score) for m in st.latest(world, "matches")
+class Game(NamedTuple):
+    jornada: int
+    match_id: str
+    home: str
+    away: str
+    score: str
+    at: str | None
+    counts: bool
+
+
+class Span(NamedTuple):
+    start: str | None
+    first: str | None
+    end: str | None
+    blind: bool
+
+
+def _matches(world: st.World) -> tuple[Match, ...]:
+    return tuple(Match(m.jornada, m.match_id, m.home, m.away, m.score) for m in st.latest(world, "matches")
                  if m.jornada is not None)
 
 
-def counts(c: Calendar, kick: str) -> bool:
-    """Whether a match kicking off at `kick` (a stamp) counts for the jornada of the calendar row `c`: it does unless the
-    jornada's credit is paid before it (`kick` after `c.end`); a jornada with no end counts every match. The one definition:
-    the points a jornada is credited, its squads and the fixtures forecast for it read it, and a match that does not count
-    is in none of them (it scores for no one)."""
-    return c.end is None or kick <= c.end
+def counts(end: str | None, at: str | None) -> bool:
+    """Whether a match that counts as played at `at` (a stamp; None: not known) counts for a jornada whose credit is paid after
+    `end` (its main block's last kickoff; None with a blind result): it does unless `at` is after `end`. The one definition, read once
+    per game by `games`; a match that does not count is no fixture, club played, squad or points of its jornada, and does not keep
+    the jornada open (it scores for no one). It follows the block, so a changed rules.BLOCK_GAP or a jornada whose block is unclear
+    (unclear_blocks: two clusters of near-equal size) changes which matches count; a jornada with a blind result counts all."""
+    return end is None or at is None or at <= end
 
 
-def _counting(world: st.World, calendar: Mapping[int, Calendar]) -> tuple[Game, ...]:
+def _spans(world: st.World) -> dict[int, Span]:
     kicks = st.fact(world, KICKOFFS)
-    return tuple(m for m in _matches(world) if (m.home, m.away) not in kicks or counts(calendar[m.jornada], kicks[(m.home, m.away)].kick))
+    blind = {b.jornada for b in blind_results(world)}
+    stamps: dict[int, dict[float, str]] = {}
+    times: dict[int, list[float]] = {}
+    for m in _matches(world):
+        stamps.setdefault(m.jornada, {})
+        times.setdefault(m.jornada, [])
+        found = kicks.get((m.home, m.away))
+        if found is not None:
+            stamps[m.jornada][found.t] = found.kick
+            times[m.jornada].append(found.t)
+    out = {}
+    for j, ts in times.items():
+        block = main_block(ts)
+        known = j not in blind
+        out[j] = Span(None if block is None else stamps[j][block[0]], min(stamps[j].values(), default=None),
+                      None if block is None or not known else stamps[j][block[1]], not known)
+    return out
+
+
+def _games(world: st.World, spans: Mapping[int, Span]) -> tuple[Game, ...]:
+    kicks = st.fact(world, KICKOFFS)
+    first = st.fact(world, FIRST_RESULTS)
+    out = []
+    for m in _matches(world):
+        found, seen = kicks.get((m.home, m.away)), first.get((m.home, m.away))
+        at = found.kick if found is not None else (seen.seen if seen is not None else None)
+        out.append(Game(m.jornada, m.match_id, m.home, m.away, m.score, at, counts(spans[m.jornada].end, at)))
+    return tuple(out)
+
+
+def games(world: st.World) -> tuple[Game, ...]:
+    """Each current match with a jornada: when it counts as played (its kickoff, else when its result was first seen; None
+    with neither) and whether it counts for its jornada (`counts`)."""
+    return _games(world, _spans(world))
+
+
+def counting_games(world: st.World) -> tuple[Game, ...]:
+    """The `games` that count for their jornada (`counts`): the matches the jornada's credit, squads, fixtures and state read."""
+    return tuple(g for g in games(world) if g.counts)
 
 
 def jornada_calendar(world: st.World) -> tuple[Calendar, ...]:
@@ -288,43 +350,31 @@ def jornada_calendar(world: st.World) -> tuple[Calendar, ...]:
     the lock; None with a blind result: when cash must be >= 0 and a buy is late; the loss is asymmetric, a jornada voided by cash
     below 0 when the app locks earlier than the block rule says, so the deadline is the earlier moment), its end (the last kickoff
     of the block, None with a blind result: some kickoffs unknown; a moved match sets neither), the next kickoff of a match to
-    play (None with none, a moved match included), and its state: done (every match scored), behind (started before the latest
-    start at or before the cut, a match left), under way (started, a match left), ahead."""
-    kicks = st.fact(world, KICKOFFS)
-    blind = {b.jornada for b in blind_results(world)}
-    stamps: dict[int, dict[float, str]] = {}
-    times: dict[int, list[float]] = {}
+    play that counts (None with none, a match put back past the credit not included), and its state over the matches that count:
+    done (every one scored), behind (started before the latest start at or before the cut, one left), under way (started, one left),
+    ahead. A match put back past the credit (`counts`) neither keeps its jornada open nor is its next kickoff."""
+    spans = _spans(world)
+    left: dict[int, int] = dict.fromkeys(spans, 0)
     unplayed: dict[int, list[str]] = {}
-    left: dict[int, int] = {}
-    for m in _matches(world):
-        found = kicks.get((m.home, m.away))
-        stamps.setdefault(m.jornada, {})
-        times.setdefault(m.jornada, [])
-        left[m.jornada] = left.get(m.jornada, 0) + (m.score == "")
-        if found is not None:
-            stamps[m.jornada][found.t] = found.kick
-            times[m.jornada].append(found.t)
-            if m.score == "":
-                unplayed.setdefault(m.jornada, []).append(found.kick)
-    span = {j: main_block(ts) for j, ts in times.items()}
-    first = {j: stamps[j][b[0]] for j, b in span.items() if b is not None}
-    last = max((k for k in first.values() if k <= world.cut), default=None)
+    for g in _games(world, spans):
+        if g.counts:
+            left[g.jornada] += g.score == ""
+            if g.score == "" and g.at is not None:
+                unplayed.setdefault(g.jornada, []).append(g.at)
+    last = max((sp.start for sp in spans.values() if sp.start is not None and sp.start <= world.cut), default=None)
     out = []
-    for jornada in sorted(stamps):
-        start = first.get(jornada)
+    for jornada in sorted(spans):
+        sp = spans[jornada]
         if left[jornada] == 0:
             state = "done"
-        elif start is not None and last is not None and start < last:
+        elif sp.start is not None and last is not None and sp.start < last:
             state = "behind"
-        elif start is not None and start <= world.cut:
+        elif sp.start is not None and sp.start <= world.cut:
             state = "under way"
         else:
             state = "ahead"
-        block = span[jornada]
-        end = None if block is None else stamps[jornada][block[1]]
-        known = jornada not in blind
-        out.append(Calendar(jornada, start if known else None, min(stamps[jornada].values(), default=None) if known else None,
-                            end if known else None, min(unplayed.get(jornada, ()), default=None), state))
+        out.append(Calendar(jornada, None if sp.blind else sp.start, None if sp.blind else sp.first, sp.end,
+                            min(unplayed.get(jornada, ()), default=None), state))
     return tuple(out)
 
 
@@ -360,14 +410,14 @@ def next_deadline(world: st.World) -> NextDeadline:
     return NextDeadline(min(after), stamp_jd(min(after)))
 
 
-def _unfinished(world: st.World) -> tuple[Mapping[int, Calendar], tuple[Game, ...]]:
-    calendar = {c.jornada: c for c in jornada_calendar(world)}
-    return calendar, tuple(m for m in _counting(world, calendar) if calendar[m.jornada].state != "done")
+def _unfinished(world: st.World) -> tuple[Game, ...]:
+    state = {c.jornada: c.state for c in jornada_calendar(world)}
+    return tuple(g for g in counting_games(world) if state[g.jornada] != "done")
 
 
 def clubs_played(world: st.World) -> tuple[ClubPlayed, ...]:
     """The clubs with a scored match that counts (`counts`) in each jornada not done, by jornada then club."""
-    _, open_matches = _unfinished(world)
+    open_matches = _unfinished(world)
     pairs = {ClubPlayed(m.jornada, club) for m in open_matches if m.score != "" for club in (m.home, m.away) if club != ""}
     return tuple(sorted(pairs))
 
@@ -375,14 +425,11 @@ def clubs_played(world: st.World) -> tuple[ClubPlayed, ...]:
 def club_fixture(world: st.World) -> tuple[Fixture, ...]:
     """Each club's match still to play that counts (`counts`: not one put back past its jornada's credit) in each jornada not
     done: its opponent and kickoff (None if unknown); one row a fixture (rule one_per_fixture)."""
-    kicks = st.fact(world, KICKOFFS)
-    _, open_matches = _unfinished(world)
     rows = set()
-    for m in open_matches:
+    for m in _unfinished(world):
         if m.score != "":
             continue
-        found = kicks.get((m.home, m.away))
-        kick = None if found is None else found.kick
+        kick = m.at
         if m.home != "":
             rows.add(Fixture(m.jornada, m.home, m.away, kick))
         if m.away != "":
@@ -396,12 +443,16 @@ def jornadas_done(world: st.World) -> tuple[int, ...]:
 
 
 def club_games(world: st.World) -> tuple[ClubGame, ...]:
-    """When each club's games count as played: the kickoff, else when the result was first seen; a row a club and
-    fixture."""
+    """When each club's games count as played: the kickoff, else when the result was first seen; a row a club and fixture, with
+    whether it counts for its jornada (`counts`, the same end as `games`: a game of a match in `games` has the same flag)."""
+    spans = _spans(world)
+
+    def counting(j: int, at: str) -> bool:
+        return counts(spans[j].end if j in spans else None, at)
     rows = [(k.home, k.away, k.jornada, k.kick) for k in kickoffs(world)]
     rows += [(b.home, b.away, b.jornada, b.seen) for b in blind_results(world)]
-    out = [ClubGame(home, j, at) for home, _, j, at in rows if home != ""]
-    return tuple(out + [ClubGame(away, j, at) for _, away, j, at in rows if away != ""])
+    out = [ClubGame(home, j, at, counting(j, at)) for home, _, j, at in rows if home != ""]
+    return tuple(out + [ClubGame(away, j, at, counting(j, at)) for _, away, j, at in rows if away != ""])
 
 
 class Credited(NamedTuple):
@@ -412,6 +463,7 @@ class Credited(NamedTuple):
 class Played(NamedTuple):
     at: str
     jornada: int
+    counts: bool
 
 
 def _credit(games: list[Played], at: str, first: str) -> Played | None:
@@ -419,7 +471,7 @@ def _credit(games: list[Played], at: str, first: str) -> Played | None:
         return None
     if at == first:
         return min(games, key=lambda g: g.jornada)
-    i = bisect.bisect_right(games, Played(at, sys.maxsize))
+    i = bisect.bisect_right(games, Played(at, sys.maxsize, True))
     return games[i - 1] if i else None
 
 
@@ -430,11 +482,10 @@ def _credited(world: st.World) -> tuple[Credited, ...]:
     season = max(seen.first)
     games: dict[str, list[Played]] = defaultdict(list)
     for g in club_games(world):
-        games[g.club].append(Played(g.at, g.jornada))
-        games[ANY_CLUB].append(Played(g.at, g.jornada))
+        games[g.club].append(Played(g.at, g.jornada, g.counts))
+        games[ANY_CLUB].append(Played(g.at, g.jornada, g.counts))
     for held in games.values():
         held.sort()
-    calendar = {c.jornada: c for c in jornada_calendar(world)}
     clubs = {r.player: r.club for r in player_club(world)}
     credited: dict[tuple[str, str], Played | None] = {}
     out = []
@@ -444,7 +495,7 @@ def _credited(world: st.World) -> tuple[Credited, ...]:
             credited[key] = _credit(games.get(key[0], []), c.at, seen.first[season])
         game = credited[key]
         if game is not None:
-            out.append(Credited(Scored(c.player, game.jornada, c.pts, c.at, c.id), counts(calendar[game.jornada], game.at)))
+            out.append(Credited(Scored(c.player, game.jornada, c.pts, c.at, c.id), game.counts))
     return tuple(out)
 
 
@@ -460,9 +511,9 @@ def counted(world: st.World) -> tuple[Scored, ...]:
     return tuple(c.scored for c in _credited(world) if c.counts)
 
 
-def _squads(world: st.World, identity: Identity, only_counting: bool = False) -> list[tuple[str, str, str, str | None, int, float]]:
+def _squads(world: st.World, identity: Identity, matches: Iterable[Game]) -> list[SquadMinutes]:
     ff = identity.ff
-    jornada = {m.match_id: m.jornada for m in (_counting(world, {c.jornada: c for c in jornada_calendar(world)}) if only_counting else _matches(world))}
+    jornada = {g.match_id: g.jornada for g in matches}
     out = []
     for s in st.latest(world, "starters"):
         role, minute = s.role, s.minute
@@ -472,24 +523,24 @@ def _squads(world: st.World, identity: Identity, only_counting: bool = False) ->
             mins = MATCH_LEN if minute is None else minute
         else:
             mins = 0.0 if minute is None else MATCH_LEN - minute
-        out.append((s.match_id, s.team_slug, s.player_slug, ff.get((s.player_slug, s.player_name, s.team_slug)),
-                    jornada[s.match_id], mins if mins > 0.0 else 0.0))
+        out.append(SquadMinutes(s.match_id, s.team_slug, s.player_slug, ff.get((s.player_slug, s.player_name, s.team_slug)),
+                                jornada[s.match_id], mins if mins > 0.0 else 0.0))
     return out
 
 
 def squad_minutes(world: st.World, identity: Identity) -> tuple[SquadMinutes, ...]:
     """Each starter or sub of a current starters row of a match with a jornada, and his minutes: a starter the
     whole match unless he came off, a sub none unless he came on."""
-    return tuple(map(SquadMinutes._make, _squads(world, identity)))
+    return tuple(_squads(world, identity, games(world)))
 
 
-def _played(squads: Iterable[tuple[str, str, str, str | None, int, float]]) -> set[tuple[str, int]]:
-    return {(s[3], s[4]) for s in squads if s[3] is not None and s[5] > 0}
+def _played(squads: Iterable[SquadMinutes]) -> set[tuple[str, int]]:
+    return {(q.player, q.jornada) for q in squads if q.player is not None and q.mins > 0}
 
 
 def appearances(world: st.World, identity: Identity) -> tuple[Appearance, ...]:
     """Each jornada a known player started or came on in, once, by player and jornada."""
-    return tuple(map(Appearance._make, sorted(_played(_squads(world, identity)))))
+    return tuple(map(Appearance._make, sorted(_played(_squads(world, identity, games(world))))))
 
 
 def _total(values: Iterable[float | None]) -> float | None:
@@ -497,28 +548,28 @@ def _total(values: Iterable[float | None]) -> float | None:
     return sum(held) if held else None
 
 
-def _jornadas(rows: Iterable[Scored], squads: Iterable[tuple[str, str, str, str | None, int, float]]) -> dict[tuple[str, int], list[float | None]]:
+def _jornadas(rows: Iterable[Scored], squads: Iterable[SquadMinutes]) -> dict[tuple[str, int], list[float | None]]:
     points: dict[tuple[str, int], list[float | None]] = defaultdict(list)
     for s in rows:
         points[(s.player, s.jornada)].append(s.pts)
     scorers = {player for player, _ in points}
     for q in squads:
-        if q[3] in scorers:
-            points[(q[3], q[4])].append(0.0)
+        if q.player is not None and q.player in scorers:
+            points[(q.player, q.jornada)].append(0.0)
     return points
 
 
 def player_jornadas(world: st.World, identity: Identity) -> tuple[PlayerJornada, ...]:
     """Each scoring player's jornadas (scored in, or in the matchday squad) of the matches that count for them (`counted`) and
     his points there, by player and jornada: what the jornada's credit paid."""
-    points = _jornadas(counted(world), _squads(world, identity, only_counting=True))
+    points = _jornadas(counted(world), _squads(world, identity, counting_games(world)))
     return tuple(PlayerJornada(p, j, _total(v)) for (p, j), v in sorted(points.items()))
 
 
 def played_points(world: st.World, identity: Identity) -> tuple[PlayedPoints, ...]:
     """Each (player, jornada) with a scored row and an appearance: his scored rows' points summed, by player and
     jornada (rule played_is_scored_and_appeared)."""
-    played = _played(_squads(world, identity))
+    played = _played(_squads(world, identity, games(world)))
     points: dict[tuple[str, int], list[float | None]] = defaultdict(list)
     for s in scored(world):
         points[(s.player, s.jornada)].append(s.pts)
@@ -528,7 +579,7 @@ def played_points(world: st.World, identity: Identity) -> tuple[PlayedPoints, ..
 def season_record(world: st.World, identity: Identity) -> tuple[SeasonRecord, ...]:
     """Each scoring player's season so far: points, appearances and matchday squads (jornadas scored in or
     squadded), by player."""
-    squads = _squads(world, identity)
+    squads = _squads(world, identity, games(world))
     played = _played(squads)
     by_player: dict[str, list[tuple[int, float | None]]] = defaultdict(list)
     for (p, j), v in _jornadas(scored(world), squads).items():
@@ -624,10 +675,12 @@ def _view(world: st.World) -> Any:
 
 
 def _selftest_counts() -> None:
-    """counts_is_before_the_credit over random calendars: a jornada of a block of matches (some advanced or inside it) and
-    matches put back past its end: the points, the squads and the fixtures of a put-back match are in no fact for the jornada
-    whatever its date (the performance is still scored and in season_record), a match inside the block counts, scaling every point scales the jornada's points, and the order the rows
-    are stored in changes nothing."""
+    """counts_is_before_the_credit over random calendars: a jornada of a block of matches, one advanced before it, and matches put
+    back past its end. Whatever the dates and the order the rows are stored in, and scaled by any factor: the points and squads of a
+    put-back match are in no fact of the jornada (`counted`, player_jornadas), but what the player did stays in `scored` and
+    season_record; the advanced and block matches count; a put-back match is no fixture, no club played, does not keep the
+    jornada open and is not its next kickoff. A club that plays the next jornada before its put-back match: that match's points
+    are credited to no one, not to the next jornada. A jornada with a blind result counts every match."""
     def hours(h: float) -> datetime:
         return datetime(2026, 9, 1, tzinfo=timezone.utc) + timedelta(hours=h)
 
@@ -637,23 +690,25 @@ def _selftest_counts() -> None:
     for seed in range(10):
         gen = random.Random(seed)
         block = sorted(gen.uniform(0, 80) for _ in range(gen.randint(4, 8)))
+        advanced = block[0] - gen.uniform(5 * 24, 30 * 24)
         back = sorted(block[-1] + gen.uniform(5 * 24, 40 * 24) for _ in range(gen.randint(1, 3)))
-        kicks = block + back
+        kicks = [advanced] + block + back
+        n = 1 + len(block)
         names = [("H%d" % i, "V%d" % i) for i in range(len(kicks))]
         pts = [float(gen.randint(-2, 12)) for _ in kicks]
         before, after = seen(block[-1] + 12), seen(back[-1] + 12)
         ids = Identity(ff={("s%d" % i, "S%d" % i, h): "id%d" % i for i, (h, _) in enumerate(names)}, app={})
-        end = seen(block[-1])
 
         def world(scale: float, cut: str, order: int) -> st.World:
-            matches = [_m(seen(-48), "m%d" % i, 1, h, v, "", hours(k).isoformat()) for i, ((h, v), k) in enumerate(zip(names, kicks))]
-            matches += [_m(before, "m%d" % i, 1, h, v, "1-0", "") for i, (h, v) in enumerate(names[:len(block)])]
-            matches += [_m(after, "m%d" % i, 1, h, v, "1-0", "") for i, (h, v) in enumerate(names[len(block):], len(block))]
-            points = [_p(seen(-24), "id%d" % i, 0.0, 0.0) for i in range(len(kicks))]
-            points += [_p(before, "id%d" % i, scale * x, 1.0) for i, x in enumerate(pts[:len(block)])]
-            points += [_p(after, "id%d" % i, scale * x, 1.0) for i, x in enumerate(pts[len(block):], len(block))]
-            market = [_mk(seen(-24), "id%d" % i, h) for i, (h, _) in enumerate(names)]
-            starters = [_st(before if i < len(block) else after, "m%d" % i, h, "s%d" % i, "starter", None) for i, (h, _) in enumerate(names)]
+            played, put_back = range(n), range(n, len(kicks))
+            matches = [_m(seen(-24 * 40), "m%d" % i, 1, h, v, "", hours(k).isoformat()) for i, ((h, v), k) in enumerate(zip(names, kicks))]
+            matches += [_m(before, "m%d" % i, 1, names[i][0], names[i][1], "1-0", "") for i in played]
+            matches += [_m(after, "m%d" % i, 1, names[i][0], names[i][1], "1-0", "") for i in put_back]
+            points = [_p(seen(-24 * 39), "id%d" % i, 0.0, 0.0) for i in range(len(kicks))]
+            points += [_p(before, "id%d" % i, scale * pts[i], 1.0) for i in played]
+            points += [_p(after, "id%d" % i, scale * pts[i], 1.0) for i in put_back]
+            market = [_mk(seen(-24 * 39), "id%d" % i, h) for i, (h, _) in enumerate(names)]
+            starters = [_st(before if i < n else after, "m%d" % i, h, "s%d" % i, "starter", None) for i, (h, _) in enumerate(names)]
             rows: dict[str, list[Any]] = {"matches": matches, "points": points, "market": market, "starters": starters}
             if order:
                 gen2 = random.Random(order)
@@ -661,22 +716,51 @@ def _selftest_counts() -> None:
                     gen2.shuffle(r)
             return st.world_at(ob.of(rows), cut)
 
-        credit = {"id%d" % i: x for i, x in enumerate(pts[:len(block)])}
+        credit = {"id%d" % i: pts[i] for i in range(n)}
+        everyone = {"id%d" % i for i in range(len(kicks))}
         for scale in (1.0, 3.0):
             for order in (0, 1, 2):
                 late = world(scale, after, order)
-                assert {s.player: s.pts for s in counted(late)} == {k: scale * v for k, v in credit.items()}, \
-                    "a match played after the credit contributes 0, one inside the block counts"
-                assert len(scored(late)) == len(kicks) and {s.player for s in scored(late)} - set(credit), "what was done stays a fact"
-                assert {r.player for r in season_record(late, ids)} == {"id%d" % i for i in range(len(kicks))}, "and teaches the rates"
-                assert {p.player: p.pts for p in player_jornadas(late, ids)} == {k: scale * v for k, v in credit.items()}, "nor its squad"
+                want = {k: scale * v for k, v in credit.items()}
+                assert {s.player: s.pts for s in counted(late)} == want, "a match played after the credit contributes 0; advanced and block matches count"
+                assert {p.player: p.pts for p in player_jornadas(late, ids)} == want, "nor does its squad"
+                assert {s.player for s in scored(late)} == everyone and {r.player for r in season_record(late, ids)} == everyone, \
+                    "what was done stays a fact and teaches the rates"
+                assert {g.match_id for g in counting_games(late)} == {"m%d" % i for i in range(n)}
+                assert {(g.home, g.at): g.counts for g in games(late)} == {(c.club, c.at): c.counts for c in club_games(late) if c.club.startswith("H")}, \
+                    "a game and its match agree on whether it counts"
         wait = world(1.0, before, 0)
-        assert {f.club for f in club_fixture(wait)} == set() and {c.club for c in clubs_played(wait)} == {h for h, _ in names[:len(block)]} | \
-            {v for _, v in names[:len(block)]}, "a put-back match is no fixture of the jornada and its clubs have not played"
-        assert not counts(jornada_calendar(wait)[0], seen(block[-1] + 1)) and counts(jornada_calendar(wait)[0], end)
-        assert counts(jornada_calendar(wait)[0], seen(block[0] - 100)), "an advanced match counts"
+        row, = jornada_calendar(wait)
+        assert (row.state, row.next) == ("done", None) and not club_fixture(wait), \
+            "a put-back match neither keeps the jornada open nor is a fixture or its next kickoff"
+        mid = world(1.0, seen(block[-1] - 1), 0)
+        row, = jornada_calendar(mid)
+        assert row.state == "under way" and row.next is not None and row.next <= seen(block[-1]), "a block match left keeps it open"
+        assert {f.club for f in club_fixture(mid)} == {c for i in range(n) for c in names[i]}, "the fixtures are those of the block and the advanced match"
+    run = [_m(seen(-24 * 40), "a%d" % i, 1, "R%d" % i, "S%d" % i, "", hours(24.0 * i).isoformat()) for i in range(3)]
+    run += [_m(seen(-24 * 40), "p0", 1, "R0", "T0", "", hours(24.0 * 30).isoformat()),
+            _m(seen(-24 * 40), "q0", 2, "R0", "U0", "", hours(24.0 * 8).isoformat()),
+            _m(seen(-24 * 40), "q1", 2, "X1", "Y1", "", hours(24.0 * 8).isoformat())]
+    run += [_m(seen(100), "a%d" % i, 1, "R%d" % i, "S%d" % i, "1-0", "") for i in range(3)]
+    run += [_m(seen(24 * 8 + 6), "q0", 2, "R0", "U0", "1-0", ""), _m(seen(24 * 8 + 6), "q1", 2, "X1", "Y1", "1-0", ""),
+            _m(seen(24 * 30 + 6), "p0", 1, "R0", "T0", "1-0", "")]
+    pr = [_p(seen(-24 * 39), "ia", 0.0, 0.0), _p(seen(-24 * 39), "ib", 0.0, 0.0), _p(seen(100), "ia", 5.0, 1.0), _p(seen(100), "ib", 2.0, 1.0),
+          _p(seen(24 * 8 + 6), "ia", 7.0, 2.0), _p(seen(24 * 30 + 6), "ia", 16.0, 3.0), _p(seen(24 * 30 + 6), "ib", 4.0, 2.0)]
+    mk = [_mk(seen(-24 * 39), "ia", "R0"), _mk(seen(-24 * 39), "ib", "R1")]
+    base: dict[str, list[Any]] = {"matches": run, "points": pr, "market": mk, "starters": []}
+    gap = st.world_at(ob.of(base), seen(24 * 20))
+    played_j2 = st.world_at(ob.of(base), seen(24 * 31))
+    assert [(c.jornada, c.state) for c in jornada_calendar(gap)] == [(1, "done"), (2, "done")] and not club_fixture(gap), \
+        "j1's put-back match, not yet played, leaves j1 done and is no fixture"
+    got = {(s.player, s.jornada): s.pts for s in counted(played_j2)}
+    assert got == {("ia", 1): 5.0, ("ib", 1): 2.0, ("ia", 2): 2.0}, \
+        "R0 plays j2 before its put-back j1 match: the put-back points (9) are credited to no one, not to j2, and the block points stay"
+    assert sorted(((s.player, s.jornada, s.pts) for s in scored(played_j2)), key=repr) == sorted(
+        [("ia", 1, 5.0), ("ib", 1, 2.0), ("ia", 2, 2.0), ("ia", 1, 9.0), ("ib", 1, 2.0)], key=repr), "the performance is still scored"
     blind = st.world_at(ob.of({"matches": [_m(seen(0), "b0", 1, "B0", "C0", "1-0", ""), _m(seen(0), "b1", 1, "B1", "C1", "", hours(900).isoformat())]}), seen(1))
-    assert {f.club for f in club_fixture(blind)} == {"B1", "C1"}, "a jornada with no end counts every match"
+    assert counting_games(blind) == games(blind) and all(g.counts for g in games(blind)) and all(c.counts for c in club_games(blind)), \
+        "a jornada with a blind result has no end: every match counts, the blind one (at = when its result was first seen) too"
+    assert {f.club for f in club_fixture(blind)} == {"B1", "C1"}
 
 
 def _selftest() -> None:
