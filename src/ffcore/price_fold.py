@@ -1,5 +1,5 @@
 """Price series, momentum and the price trend as a fold over the market snapshots (forecast): what the selectors
-price_history .. price_grade and price_step / momentum_day say, from the observed market rows alone.
+price_values .. price_grade and price_step / momentum_day say, from the observed market rows alone.
 
 One fold, "price", registered with ffcore.state: its state holds each day's closing snapshot of the market, each
 player's closed days (price_step), his changes with the signal x each carries (price_series), and per horizon
@@ -31,7 +31,7 @@ Named rules, each tested:
   momentum_reads_no_later_row: price_change_at (player, stamp) is the newest value above 0 observed at or before the stamp
     over the same MOMENTUM_DAYS earlier, less 1; None when either has none; a row after the stamp changes nothing, and
     several snapshots on one day each count.
-Selectors: price_state; the selectors by their names (price_history .. price_grade) over a PriceState;
+Selectors: price_state; the selectors by their names (price_values .. price_grade) over a PriceState;
 price_momentum_of is the Prices of the state."""
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ import math
 import random
 from collections import defaultdict
 from datetime import date, timedelta
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, NamedTuple, TypeVar, cast
 
 from ffcore import observations as ob
@@ -222,6 +222,15 @@ class Grade(NamedTuple):
     actual: float | None
 
 
+class ValueSeries(NamedTuple):
+    """One player's values above 0 in the order the market rows came: stamps[i] is the stamp of values[i]; stamps never decrease."""
+    stamps: list[str]
+    values: list[float]
+
+
+NO_VALUES = ValueSeries([], [])
+
+
 class ClosedTrends:
     """The trends of every closed change at horizon h (0: none fitted), appended as days close and never
     rewritten: rows is in closing order, and a closed day's slope at h is fixed once it has closed."""
@@ -241,7 +250,7 @@ class PriceState:
     def __init__(self) -> None:
         self.k = Constants(float(pricing.CLIP), float(pricing.PRICE_W0), float(pricing.PRICE_W1),
                            float(pricing.PRICE_W2), float(pricing.PRICE_FOCUS))
-        self.history: list[ob.Market] = []
+        self.values: dict[str, ValueSeries] = {}
         self.stamp = ""
         self.day = ""
         self.pending: list[ob.Market] = []
@@ -351,7 +360,10 @@ def _close(s: PriceState, rows: list[ob.Market]) -> None:
 
 
 def _step(s: PriceState, row: ob.Market) -> PriceState:
-    s.history.append(row)
+    if row.ff_id and row.value is not None and row.value > 0:
+        series = s.values.setdefault(row.ff_id, ValueSeries([], []))
+        series.stamps.append(row.observed_at)
+        series.values.append(row.value)
     s.memo.clear()
     if row.observed_at != s.stamp:
         day = row.observed_at[:10]
@@ -382,9 +394,10 @@ def price_state(world: st.World) -> PriceState:
     return cast(PriceState, st.fact(world, "price"))
 
 
-def price_history(s: PriceState) -> list[ob.Market]:
-    """Every market row up to the cut, in the order stored."""
-    return s.history
+def price_values(s: PriceState) -> Mapping[str, ValueSeries]:
+    """Each player's values above 0 over every market row up to the cut (a row with no player, no value or a value of 0 adds none),
+    kept as the rows fold in; read only, and the same up to any stamp whatever rows follow it."""
+    return s.values
 
 
 def market_daily(s: PriceState) -> list[ob.Market]:
@@ -592,26 +605,14 @@ def price_trend_at(s: PriceState) -> Callable[[str, str], float | None]:
     return trend_at
 
 
-@_held
-def _value_series(s: PriceState) -> dict[str, tuple[list[str], list[float]]]:
-    """Each player's values above 0 of every row up to the cut, as (stamps, values) in the order the rows came."""
-    out: dict[str, tuple[list[str], list[float]]] = {}
-    for r in s.history:
-        if r.ff_id and r.value is not None and r.value > 0:
-            stamps, values = out.setdefault(r.ff_id, ([], []))
-            stamps.append(r.observed_at)
-            values.append(r.value)
-    return out
-
-
 def price_change_at(s: PriceState) -> Callable[[str, str], float | None]:
     """The lookup (player, stamp) -> the player's value at the stamp over his value MOMENTUM_DAYS before, less 1: each value
     the newest above 0 of a row observed at or before that moment; None when the player has none at either moment. The same
     for a stamp whatever the cut, as long as the cut is not before it (rule momentum_reads_no_later_row)."""
-    series = _value_series(s)
+    series = s.values
 
     def value_at(player: str, stamp: str) -> float | None:
-        stamps, values = series.get(player, ([], []))
+        stamps, values = series.get(player, NO_VALUES)
         i = bisect.bisect_right(stamps, stamp)
         return values[i - 1] if i else None
 
@@ -714,7 +715,7 @@ def price_momentum_of(s: PriceState) -> Prices:
 def everything(s: PriceState, next_lock: float | None = None) -> dict[str, Any]:
     """Every selector's rows in a canonical (sorted) form: what the invariants compare."""
     return {name: sorted(rows, key=repr) for name, rows in (
-        ("history", price_history(s)), ("daily", market_daily(s)), ("obs", price_obs(s)), ("step", price_step(s)),
+        ("values", price_values(s)), ("daily", market_daily(s)), ("obs", price_obs(s)), ("step", price_step(s)),
         ("day", momentum_day(s)), ("live", price_live(s)), ("series", price_series(s)), ("ahead", price_ahead(s)),
         ("pairs", momentum_pairs(s)), ("sums", momentum_sums(s)), ("momentum", momentum(s)),
         ("carry", price_carry(s)), ("slope", price_slope(s)), ("trend_daily", price_trend_daily(s)),
@@ -826,6 +827,45 @@ def _selftest() -> None:
     shut = {(t.ff_id, t.day) for t in early if t.day < "2026-09-05"}
     assert shut and {t for t in final if (t.ff_id, t.day) in shut} == {t for t in early if (t.ff_id, t.day) in shut}, \
         "rows after a day closes leave its entries unchanged"
+
+    def scratch_series(rows_: list[ob.Market]) -> dict[str, tuple[list[str], list[float]]]:
+        out: dict[str, tuple[list[str], list[float]]] = {}
+        for r in rows_:
+            if r.ff_id and r.value is not None and r.value > 0:
+                out.setdefault(r.ff_id, ([], []))[0].append(r.observed_at)
+                out[r.ff_id][1].append(r.value)
+        return out
+    for seed in range(20):
+        rng = random.Random(seed)
+        played: list[ob.Market] = []
+        gone: set[str] = set()
+        folded = FOLD.start()
+        for n in range(60):
+            at = "2026-09-%02dT%02d00Z" % (1 + n // 4, 8 + 3 * (n % 4))
+            if n == 30:
+                gone = {"p%d" % rng.randrange(6)}
+            for ff in ["p%d" % i for i in range(6)] + ["", "p7"]:
+                if ff in gone or rng.random() < 0.2:
+                    continue
+                v = rng.choice([None, 0.0, -1.0, rng.uniform(1.0, 9e6)])
+                for r in [ob.Market(at, "", v, ff, "DEL", "RMA")] * rng.choice([1, 1, 2]):
+                    played.append(r)
+                    folded = FOLD.step(folded, r)
+            if rng.random() < 0.3:
+                late = ob.Market(at, "", rng.uniform(1.0, 9e6), "p%d" % rng.randrange(6), "DEL", "RMA")
+                played.append(late)
+                folded = FOLD.step(folded, late)
+            assert {k: tuple(v) for k, v in price_values(folded).items()} == {k: tuple(v) for k, v in scratch_series(played).items()}, \
+                "the value series folded row by row equals the series rebuilt from the rows, at every prefix"
+            expect = scratch_series(played)
+            change = price_change_at(folded)
+            for ff in ("p0", "p3", "nobody"):
+                stamps_, values_ = expect.get(ff, ([], []))
+                for probe in (at, "2026-08-30T0000Z"):
+                    i = bisect.bisect_right(stamps_, probe)
+                    then = bisect.bisect_right(stamps_, stamp(snapshot_stamp(probe) - timedelta(days=MOMENTUM_DAYS))) if snapshot_stamp(probe) else 0
+                    want = values_[i - 1] / values_[then - 1] - 1 if i and then else None
+                    assert change(ff, probe) == want, "price_change_at reads the series as the rows give it"
 
     def mk(at: str, v: dict[str, float | None]) -> list[ob.Market]:
         return [ob.Market(at, "", x, ff, "DEL", "RMA") for ff, x in v.items()]

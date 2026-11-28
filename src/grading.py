@@ -368,23 +368,16 @@ def moments_facts(loaded: loader.Loaded, moments: Iterable[dt.datetime], read: C
     return dict(zip(asked, state.sweep(loaded.obs, [stamp(m) for m in asked], read, folds)))
 
 
-def market_values(history: Sequence[ob.Market], players: Iterable[str]) -> dict[str, float]:
+def market_values(series: Mapping[str, price_fold.ValueSeries], players: Iterable[str]) -> dict[str, float]:
     """Each asked player's newest value above 0 in the market rows (rule value_is_last_positive: a later 0 or an empty
     value does not hide it; a player with none is absent)."""
-    want, out = set(players), {}
-    for m in reversed(history):
-        if not want:
-            break
-        if m.ff_id in want and m.value is not None and m.value > 0:
-            out[m.ff_id] = m.value
-            want.discard(m.ff_id)
-    return out
+    return {p: series[p].values[-1] for p in set(players) if p in series}
 
 
 def facts_at(loaded: loader.Loaded, world: state.World, players: Iterable[str]) -> MomentFacts:
     """The MomentFacts of the world, with the market values of the players."""
     return MomentFacts(
-        market_values(price_fold.price_history(price_fold.price_state(world)), players),
+        market_values(price_fold.price_values(price_fold.price_state(world)), players),
         frozenset(a.player for a in current.app_lineup(world, loaded.identity) if a.player is not None),
         frozenset(s.player for s in current.player_status(world, loaded.identity) if s.status is not None),
         frozenset(s.player for s in current.squads(world, loaded.identity)
@@ -1230,9 +1223,9 @@ def hold_panel(replay: Replay[HoldDay]) -> dict[dt.date, HoldDay]:
 
 def hold_day(loaded: loader.Loaded, world: state.World) -> HoldDay:
     """The HoldDay of the world: every player's newest value above 0 (market_values) and my squad (facts_at)."""
-    history = price_fold.price_history(price_fold.price_state(world))
+    values = price_fold.price_values(price_fold.price_state(world))
     facts = facts_at(loaded, world, ())
-    return HoldDay(world.cut, market_values(history, {m.ff_id for m in history}), facts.squad)
+    return HoldDay(world.cut, market_values(values, values), facts.squad)
 
 
 def change(panel: Panel, player: str, day: dt.date, back: int = MOMENTUM_DAYS) -> float | None:
@@ -1961,7 +1954,8 @@ def _selftest_moment_facts() -> None:
     tables["lineups"].append(ob.Lineups("2026-09-09T1000Z", "futbolfantasy", 50.0, "s", "P2", "c", "", ""))
     later = facts_for(loaded._replace(obs=ob.of(tables)), wanted)
     assert later == got, "rows appended after the moments leave their facts unchanged"
-    assert market_values([ob.Market(t0, "laliga", 0.0, "p1", "MED", "c")], ["p1"]) == {}, "a value of 0 is none"
+    zero = price_fold.FOLD.step(price_fold.FOLD.start(), ob.Market(t0, "laliga", 0.0, "p1", "MED", "c"))
+    assert market_values(price_fold.price_values(zero), ["p1"]) == {}, "a value of 0 is none"
 
 
 def _selftest_points() -> None:
