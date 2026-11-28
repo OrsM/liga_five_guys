@@ -21,7 +21,7 @@ shows it. You act on the account; the tool never does.
   and Levante-Athletic postponed to 10-21; the app locked at the block's start 09-15 (the eleven then scored the 55 paid, at
   the 09-03 kickoff 43), and j1's four postponed matches added nothing to anyone's points. The rule reproduces the lock of the other 11
   observed jornadas (all kickoffs within 4 days); BLOCK_GAP is bracketed by the data (gaps 2.0 d at most inside a block, 6.0 d at least
-  to a moved match), a match moved 3 to 5 days is untested (#157). A move counts for the jornadas that lock after it is made
+  to a moved match), a match moved 3 to 5 days is untested (#157). A match that kicks off after the jornada's `end` (`season_facts.counts`, the one definition) counts for no one: it is no fixture of the jornada in the forecast (no expected points, no `later` in the credit), and its points and squad are not in `player_jornadas` (`Season.scored`: j6's postponed 10-21 match, 117 points of 32 players, paid nothing); `scored`, `season_record` and the rates still read what the player did there. A move counts for the jornadas that lock after it is made
   (`rules.in_force`); a player who joins after the lock cannot play that jornada, one sold after it still scores it. Cash
   must be >= 0 at each lock, counting the moves made by it; if not, the whole jornada scores 0. **The cash deadline and the late
   flag use the earliest known kickoff of the jornada (`Calendar.deadline`), not the block's start: the loss is asymmetric (a whole
