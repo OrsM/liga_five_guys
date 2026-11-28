@@ -419,7 +419,7 @@ def rejected_line(b: Doc) -> Doc:
     return {"name": b["name"], "key": b["key"], "pos": b["pos"], "asking": b["asking"], "gain": b["gain"], "net": b["net"], "net_alone": b["net_alone"],
             "covered_by": b["covered_by"], "reason": b["reason"],
             "why": REASONS[b["reason"]] + (" (covered by %s)" % b["covered_by"] if b["reason"] == "covered" and b["covered_by"] else "")
-            + (" (the bids together cost the eleven more in sales to cover the cash than it adds: their joint net is %+.1f with it, %+.1f without%s)"
+            + (" (the bids together cost the eleven more in sales to cover the cash than it adds: the joint net of the whole audited set is %+.1f with it, %+.1f without%s)"
                % (b["audit"].j_with, b["audit"].j_without, ", it competes with " + ", ".join(b["audit"].rivals) if b["audit"].rivals else "") if b["reason"] == "cash_set" else "")
             + ("" if b["net"] is None else " (net %+.1f%s)" % (b["net"], ", %+.1f alone" % b["net_alone"] if alone else ""))}
 
@@ -635,6 +635,13 @@ def held_of(lines: Sequence[Doc], rows: dict[str, decision.Prospect]) -> list[He
     return out
 
 
+def lost_of(squad: frozenset[str], pos: dict[str, str], cells: valuation.Cells, by_key: dict[str, Held], cover: Callable[[frozenset[str]], float]) -> Callable[[frozenset[str]], float]:
+    """The L of audit_cash over the bids `by_key`: the `cover` of a set won less the points it adds to the squad, each bid's gain given the ones before it in key
+    order (valuation.expected_gain over its window), so it is a fact of the set whatever order the chain chose."""
+    gains = valuation.Memo()
+    return lambda won: cover(won) - sum(valuation.expected_gain(squad, k, dict.fromkeys(sorted(won)[:i], 1.0), by_key[k].window, pos, cells, gains) for i, k in enumerate(sorted(won)))
+
+
 def cash_audit(inp: decision.Inputs, club: Club, rate: float, held: Sequence[Held], memo: dict[frozenset[str], float]) -> dict[str, Audit]:
     """The advised bids of `held` (at most JOINT_MAX, see buy_lines) the lock cash does not carry with the others, each with its Audit. For every lock
     ahead the bids that close before it are a set to audit (each distinct set once, the smaller first; a bid dropped at one lock is not held at the next):
@@ -643,7 +650,7 @@ def cash_audit(inp: decision.Inputs, club: Club, rate: float, held: Sequence[Hel
     pos, cells = decision.cells_of(inp)
     window = decision.window_of(decision.lock_times(inp), cells, None)
     rounds = Rounds(cells, window, window)
-    squad, gains = decision.squad_of(inp), valuation.Memo()
+    squad = decision.squad_of(inp)
     by_key = {h.key: h for h in held}
 
     def cover(won: frozenset[str]) -> float:
@@ -651,8 +658,7 @@ def cash_audit(inp: decision.Inputs, club: Club, rate: float, held: Sequence[Hel
             memo[won] = cover_cost(won_club(club, {k: (by_key[k].amount, by_key[k].value) for k in won}), rounds, rate, AUDIT_STEPS)
         return memo[won]
 
-    def lost(won: frozenset[str]) -> float:
-        return cover(won) - sum(valuation.expected_gain(squad, k, dict.fromkeys(sorted(won)[:i], 1.0), by_key[k].window, pos, cells, gains) for i, k in enumerate(sorted(won)))
+    lost = lost_of(squad, pos, cells, by_key, cover)
     kept = list(held)
     seen: set[frozenset[str]] = set()
     out: dict[str, Audit] = {}
@@ -1976,6 +1982,10 @@ def _selftest_joint() -> None:
                 worth_of += p * sum((eleven.points(squad | won, pos, cells[j]) or 0.0) - (eleven.points(squad, pos, cells[j]) or 0.0) for j in window)
             assert abs(lost - (sum(bought[k] * alone[k].r.gain for k in chain) - worth_of)) < 1e-6, \
                 "the nets fall together by exactly what the set is worth less than the sum of its gains"
+            by_key = {k: Held(k, _best(out[k].bid).amount, bought[k], _best(alone[k].bid).found.net, window, 1e7, alone[k].r.placed is not None, None) for k in chain}
+            totals = [audit_cash(list(by_key.values()), lost_of(squad, pos, cells, by_key, cover)).j_with for cover in (lambda won: 0.0, lambda won: 7.0 * len(won))]
+            assert abs(totals[0] - sum(_best(out[k].bid).found.net for k in chain)) < 1e-6, "no cover to buy, one window: the marginals of the chain sum to J* of the set"
+            assert abs(totals[0] - totals[1]) < 1e-6, "a cover that is additive in the bids costs the set nothing more than each costs alone: J* unchanged"
     assert covered > 0 and chained > 10, "overlap and a chain of more than one were exercised"
     pos = {"POR0": "POR", "POR1": "POR", "POR2": "POR", **{"%s%d" % (p, i): p for p, n in {"DEF": 4, "MED": 4, "DEL": 2}.items() for i in range(n)}}
     cells = {j: {k: 5.0 for k in pos} | {"POR0": 1.0, "POR1": 7.0, "POR2": 6.5} for j in window}
