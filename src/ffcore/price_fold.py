@@ -608,7 +608,8 @@ def price_trend_at(s: PriceState) -> Callable[[str, str], float | None]:
 def price_change_at(s: PriceState) -> Callable[[str, str], float | None]:
     """The lookup (player, stamp) -> the player's value at the stamp over his value MOMENTUM_DAYS before, less 1: each value
     the newest above 0 of a row observed at or before that moment; None when the player has none at either moment. The same
-    for a stamp whatever the cut, as long as the cut is not before it (rule momentum_reads_no_later_row)."""
+    for a stamp whatever the cut, as long as the cut is not before it (rule momentum_reads_no_later_row). The lookup reads the live
+    series: valid only for stamps at or before the cut and while no later row folds in (use it call-local)."""
     series = s.values
 
     def value_at(player: str, stamp: str) -> float | None:
@@ -715,7 +716,8 @@ def price_momentum_of(s: PriceState) -> Prices:
 def everything(s: PriceState, next_lock: float | None = None) -> dict[str, Any]:
     """Every selector's rows in a canonical (sorted) form: what the invariants compare."""
     return {name: sorted(rows, key=repr) for name, rows in (
-        ("values", price_values(s)), ("daily", market_daily(s)), ("obs", price_obs(s)), ("step", price_step(s)),
+        ("values", [(k, tuple(v.stamps), tuple(v.values)) for k, v in price_values(s).items()]),
+        ("daily", market_daily(s)), ("obs", price_obs(s)), ("step", price_step(s)),
         ("day", momentum_day(s)), ("live", price_live(s)), ("series", price_series(s)), ("ahead", price_ahead(s)),
         ("pairs", momentum_pairs(s)), ("sums", momentum_sums(s)), ("momentum", momentum(s)),
         ("carry", price_carry(s)), ("slope", price_slope(s)), ("trend_daily", price_trend_daily(s)),
@@ -841,18 +843,18 @@ def _selftest() -> None:
         gone: set[str] = set()
         folded = FOLD.start()
         for n in range(60):
-            at = "2026-09-%02dT%02d00Z" % (1 + n // 4, 8 + 3 * (n % 4))
+            now = "2026-09-%02dT%02d00Z" % (1 + n // 4, 8 + 3 * (n % 4))
             if n == 30:
                 gone = {"p%d" % rng.randrange(6)}
             for ff in ["p%d" % i for i in range(6)] + ["", "p7"]:
                 if ff in gone or rng.random() < 0.2:
                     continue
                 v = rng.choice([None, 0.0, -1.0, rng.uniform(1.0, 9e6)])
-                for r in [ob.Market(at, "", v, ff, "DEL", "RMA")] * rng.choice([1, 1, 2]):
+                for r in [ob.Market(now, "", v, ff, "DEL", "RMA")] * rng.choice([1, 1, 2]):
                     played.append(r)
                     folded = FOLD.step(folded, r)
             if rng.random() < 0.3:
-                late = ob.Market(at, "", rng.uniform(1.0, 9e6), "p%d" % rng.randrange(6), "DEL", "RMA")
+                late = ob.Market(now, "", rng.uniform(1.0, 9e6), "p%d" % rng.randrange(6), "DEL", "RMA")
                 played.append(late)
                 folded = FOLD.step(folded, late)
             assert {k: tuple(v) for k, v in price_values(folded).items()} == {k: tuple(v) for k, v in scratch_series(played).items()}, \
@@ -861,7 +863,7 @@ def _selftest() -> None:
             change = price_change_at(folded)
             for ff in ("p0", "p3", "nobody"):
                 stamps_, values_ = expect.get(ff, ([], []))
-                for probe in (at, "2026-08-30T0000Z"):
+                for probe in (now, "2026-08-30T0000Z"):
                     i = bisect.bisect_right(stamps_, probe)
                     then = bisect.bisect_right(stamps_, stamp(snapshot_stamp(probe) - timedelta(days=MOMENTUM_DAYS))) if snapshot_stamp(probe) else 0
                     want = values_[i - 1] / values_[then - 1] - 1 if i and then else None
