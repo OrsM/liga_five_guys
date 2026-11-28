@@ -1227,7 +1227,20 @@ def cover_of(inp: decision.Inputs, extras: decision.Extras, offers: worth.OfferD
     return club, rounds._replace(closes=max(1, clock.n_closes)), base, found, clock
 
 
-def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[loader.Opportunity],
+def alerts_of(names: dict[str, str], got: Sequence[decision.Prospect], previous: Sequence[rec.DecOpportunity]) -> list[Doc]:
+    """The alerts: the (at most TOP_TARGETS) players of `got` who arrived on the market since the newest cut of `previous` (decision.arrivals: best first), each
+    with his gain, asking price, bid, chance and any bid placed."""
+    return [{"name": names.get(r.player, r.player), "gain": r.gain, "asking": r.asking, "bid": r.bid, "win": r.win, "placed": r.placed}
+            for r in decision.arrivals(got, previous)[:TOP_TARGETS]]
+
+
+def opportunity_record(cut: str, r: decision.Prospect) -> rec.DecOpportunity:
+    """The record a run keeps of Prospect r at its cut."""
+    return rec.DecOpportunity(cut, r.player, r.pos, r.status, r.asking, r.close_at, r.from_j, r.replaces, r.gain, r.per_million, r.price_next, r.price_lock,
+                              r.bid, r.win, r.placed)
+
+
+def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[rec.DecOpportunity],
           extras: decision.Extras, health: Iterable[Health], offers: worth.OfferDistribution = worth.NO_OFFERS,
           rate: float = hurdle.FALLBACK_LAMBDA) -> Doc:
     """The decisions document of the cut over its Prospects `got` (alerts: those that arrived since `previous`, the opportunity records of earlier cuts); extras are what the World gives beside the inputs, health the status of each
@@ -1246,8 +1259,7 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
     got = with_plans(got, buys, plans)
     price_of_cash = shadow.report(club, Side(club.squad, club.pos, rounds.cells, rounds.arrives), shadow.base_of(club, base, found),
                                   Money(rate, len(rounds.arrives)), bought.ladders, names)
-    alerts: list[Doc] = [{"name": names.get(r.player, r.player), "gain": r.gain, "asking": r.asking, "bid": r.bid,
-               "win": r.win, "placed": r.placed} for r in decision.arrivals(got, previous)[:TOP_TARGETS]]
+    alerts = alerts_of(names, got, previous)
     sells = offer_lines(inp, names, offered, known, offers, rate, clock.n_closes, untils_of(clock))
     can_bid = max(0.0, bid_limit(cash, club.team_value, club.debt) - bids)
     room = Room(cash, can_bid, decision.funds_of(inp).slots, frozenset(c["key"] for c in price_of_cash.get("candidates", []) if c.get("reason") == shadow.BINDING))
@@ -1352,9 +1364,9 @@ def main(records: RunRecords | None = None, obs: ob.Observations | None = None) 
     _, cells = decision.cells_of(d.inputs)
     rate = hurdle.lam(loader.daily_opportunities(hurdle.since(cut()), cut()), cut(), max(cells, default=0))
     records.add("params", rows + [_param("hurdle", "lambda", rate)])
-    got = decision.opportunity_rows(d.inputs, rate)
+    got = decision.prospects(d.inputs, rate)
     doc = board(d.inputs, got, loaded.previous, d.extras, loader.health_at(loaded, cut()), offers, rate)
-    records.add("dec_opportunity", [{"cut": cut(), **{c: getattr(r, c) for c in rec.DecOpportunity._fields[1:]}} for r in with_plans(got, doc["buys"], doc["plans"])])
+    records.add("dec_opportunity", [opportunity_record(cut(), r) for r in with_plans(got, doc["buys"], doc["plans"])])
     records.add("dec_offer", offer_rows(cut(), doc["sells"], stood_offers(d.extras.held, standing)))
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "decisions.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -1412,7 +1424,7 @@ def _selftest_world() -> None:
 def _row(k: str, pos: str = "MED", gain: float = 0.0, asking: float = 10e6, stake: hurdle.Stake | None = None, rate: float = 0.045, n: int = 26,
          held: int | None = None, **kw: Any) -> decision.Prospect:
     """A buyable Prospect of player k with `gain` points over a one-jornada window; unless given, his Stake is those points over n jornadas at rate, held for `held` of them (n)."""
-    return decision.Prospect(k, pos, "market", asking, kw.pop("value", asking), kw.pop("window", Window((1,))), 1, gain,
+    return decision.Prospect(k, pos, kw.pop("status", "market"), asking, kw.pop("value", asking), kw.pop("window", Window((1,))), 1, gain,
                              stake or hurdle.stake(gain, n, rate, hurdle.Exit(asking), n if held is None else held), **kw)
 
 
@@ -1572,6 +1584,27 @@ def _selftest_one_meaning() -> None:
                     assert abs(paid + got) < 1e-9, "the memo's cost is the Delta of the sale, negated"
 
 
+def _selftest_alerts() -> None:
+    rng = random.Random(4)
+    many = 0
+    for _ in range(60):
+        rows = [_row("p%02d" % i, gain=rng.choice([0.0, 1.0, 2.0, 5.0]), asking=rng.choice([1e6, 2e6]), status=rng.choice(["market", "market", "rival"]),
+                     bid=rng.choice([None, 1.1e6]), win=0.5) for i in range(rng.randint(0, 2 * TOP_TARGETS + 6))]
+        names = {r.player: r.player.upper() for r in rows}
+
+        def record(cut: str, r: decision.Prospect) -> rec.DecOpportunity:
+            return opportunity_record(cut, r)._replace(status=rng.choice(["market", "rival"]))
+        previous = [record(rng.choice("12"), r) for r in rows if rng.random() < 0.7]
+        on_market = {o.player for o in previous if o.cut == max((x.cut for x in previous), default="") and o.status == "market"}
+        want = sorted((r for r in rows if previous and r.status == "market" and r.gain > 0 and r.player not in on_market), key=lambda r: (-r.gain, r.player))
+        got = alerts_of(names, rows, previous)
+        assert [a["name"] for a in got] == [names[r.player] for r in want][:TOP_TARGETS], "the arrivals since the newest cut, gain then name, capped"
+        assert len(got) == min(TOP_TARGETS, len(want))
+        assert alerts_of(names, rows, []) == [], "no earlier record, no alerts"
+        many += len(want) > TOP_TARGETS
+    assert many > 0, "more arrivals than alerts were exercised"
+
+
 def _selftest_overlap() -> None:
     rng = random.Random(5)
     shape = {"POR": 1, "DEF": 4, "MED": 4, "DEL": 2}
@@ -1585,7 +1618,7 @@ def _selftest_overlap() -> None:
                            locks=[decision.Lock(1, "2026-11-06T20:00Z"), decision.Lock(2, "2026-11-13T20:00Z")],
                            closes=[decision.Close(late, "2026-11-06T21:24Z")],
                            cells=[decision.Cell(c.player, c.jornada, rng.choice([0.0, 1.0, 3.0, 6.0, 9.0])) for c in inp.cells])
-        rows = decision.opportunity_rows(inp)
+        rows = decision.prospects(inp)
         got = {r.player: r for r in rows}
         lines: list[Doc] = [{"key": r.player, "gain": r.gain, "facts": []} for r in rows]
         overlapped(inp, lines, got)
@@ -2100,9 +2133,9 @@ def _selftest_cash_audit_board() -> None:
                                 locks=[decision.Lock(1, "2026-11-23T1900Z"), decision.Lock(2, "2026-11-30T1900Z")],
                                 curves=[decision.CurvePoint(k, r, 0.9 if r < 1.0 else 1.0) for k in market for r in (0.9, 1.0, 1.05, 1.1, 1.2)])
             pos, cells = decision.cells_of(inp)
-            window = decision.window_of(decision.lock_times(inp), cells, None)
+            window, close = decision.window_of(decision.lock_times(inp), cells, None), "2026-11-21T2124Z"
             buyer = valuation.Buyer(frozenset(squad), window, pos, cells)
-            got = [_row(k, market[k], buyer.gain(k), close_at="2026-11-21T2124Z", replaces="MED0", window=window, n=hurdle.remaining(1, max(cells)), held=1)
+            got = [_row(k, market[k], buyer.gain(k), close_at=close, replaces="MED0", window=decision.window_of(decision.lock_times(inp), cells, close), n=hurdle.remaining(1, max(cells)), held=1)
                    for k in sorted(market)]
             for cash in (1e9, 3e7, 8e6):
                 club = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {}, cash, 1e8)
@@ -2249,6 +2282,7 @@ def _selftest() -> None:
                 assert "does not cover" in why and (("Keep it" in why) == (at.move == "hold")), "and says so in words"
     assert cuts > 0, "a raise the cash does not cover was exercised"
     _selftest_chain_room()
+    _selftest_alerts()
     _selftest_overlap()
     _selftest_placed()
     _selftest_worked_case()

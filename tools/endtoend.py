@@ -58,7 +58,7 @@ def _selftest() -> None:
         assert len(d.fc.now) > 0, "a forecast"
         assert len(decision_facts.my_squad(d.seen, loaded.league)) == len(mine), "your squad as the app showed it"
         inp = d.inputs
-        got = decision.opportunity_rows(inp)
+        got = decision.prospects(inp)
         doc = board(inp, got, loaded.previous, d.extras, health_at(loaded, cut()))
         assert len(doc["squad"]) == len(mine) and sum(r["xi"] for r in doc["squad"]) == 11, "your squad and its eleven"
         assert {"generated_at", "market_at", "sources", "cash", "can_bid", "lock_at", "do", "buys", "sells"} <= set(doc), doc

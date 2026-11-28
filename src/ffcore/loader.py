@@ -30,9 +30,9 @@ from ffcore.source_health import Health, Snapshot, parser_health, snapshots_of
 from ffcore import forecast_facts, identity, league, ledger, parsed, store
 from ffcore import observations as ob
 from ffcore.current import Identity
-from ffcore.records import DecOpportunity as Opportunity
+from ffcore.records import DecOpportunity
 
-__all__ = ["SNAPSHOT_FOLDED", "Opportunity", "Loaded", "identity_in", "handles_once", "folded", "previous_opportunities", "daily_opportunities", "snapshots_in", "health_at", "load",
+__all__ = ["SNAPSHOT_FOLDED", "Loaded", "identity_in", "handles_once", "folded", "previous_opportunities", "daily_opportunities", "snapshots_in", "health_at", "load",
            "loaded", "replay_cuts"]
 
 SNAPSHOT_FOLDED = ("lineups", "api_lineup", "api_standings")
@@ -43,15 +43,15 @@ class Loaded(NamedTuple):
     identity: Identity
     league: ledger.League
     knobs: forecast_facts.Knobs
-    previous: tuple[Opportunity, ...]
+    previous: tuple[DecOpportunity, ...]
     snapshots: tuple[Snapshot, ...] = ()
 
 
-def previous_opportunities() -> tuple[Opportunity, ...]:
+def previous_opportunities() -> tuple[DecOpportunity, ...]:
     """The opportunity records live runs kept of the newest cut (rule opportunity_latest_by_cut_and_player: a later run's
     row of a player replaces an earlier one's), by player; none with no record."""
     newest = ""
-    kept: dict[str, Opportunity] = {}
+    kept: dict[str, DecOpportunity] = {}
     for o in store.records("dec_opportunity"):
         if o.cut > newest:
             newest, kept = o.cut, {}
@@ -60,10 +60,10 @@ def previous_opportunities() -> tuple[Opportunity, ...]:
     return tuple(kept[p] for p in sorted(kept))
 
 
-def daily_opportunities(since: str, until: str) -> tuple[Opportunity, ...]:
+def daily_opportunities(since: str, until: str) -> tuple[DecOpportunity, ...]:
     """The opportunity records of the newest run of each day (the date of its as_of) among the runs with since <= as_of <
     until that kept some, by day; none with no record."""
-    kept: dict[str, tuple[Opportunity, ...]] = {}
+    kept: dict[str, tuple[DecOpportunity, ...]] = {}
     for r in sorted((r for r in store.runs() if since <= r.as_of < until), key=lambda r: r.as_of, reverse=True):
         if r.as_of[:10] not in kept:
             rows = tuple(store.records("dec_opportunity", r.run_id))
@@ -105,20 +105,20 @@ def health_at(loaded: Loaded, cut: str) -> tuple[Health, ...]:
     return parser_health((s for s in loaded.snapshots if s.at <= cut), cut)
 
 
-def assembled(obs: ob.Observations, who: Identity, cfg: league.Config, previous: tuple[Opportunity, ...],
+def assembled(obs: ob.Observations, who: Identity, cfg: league.Config, previous: tuple[DecOpportunity, ...],
               snapshots: tuple[Snapshot, ...] = ()) -> Loaded:
     return Loaded(obs, who, ledger.League(cfg.me, cfg.budget), forecast_facts.knobs(), previous, snapshots)
 
 
 def loaded(obs: ob.Observations, cfg: league.Config, cut: str | None = None,
-           previous: tuple[Opportunity, ...] = ()) -> Loaded:
+           previous: tuple[DecOpportunity, ...] = ()) -> Loaded:
     """The Loaded of obs at the cut: the folded observations, their identity, the league cfg names, the model's knobs and
     the opportunity records previous and the snapshots of the whole obs (rule snapshots_are_of_the_whole)."""
     return assembled(folded(obs, cut), identity_in(obs, cut), cfg, previous, snapshots_in(obs, cut))
 
 
 def load(cfg: league.Config, cut: str | None = None, paths: parsed.Paths | None = None,
-         previous: tuple[Opportunity, ...] = (), obs: ob.Observations | None = None) -> Loaded:
+         previous: tuple[DecOpportunity, ...] = (), obs: ob.Observations | None = None) -> Loaded:
     """loaded of obs, or of the files at paths (parsed.paths_in() when None) read once when obs is None: the same Loaded
     whichever, if obs is what parsed.read gives of those files; previous are the opportunity records
     (previous_opportunities of the store) a board needs, none for a replay."""
@@ -138,7 +138,7 @@ def _selftest() -> None:
                for slug, name, team in (("s1", "Ana Lopez", "c1"), ("s2", "Nobody Known", "c2"))]
     obs = ob.of({"market": market, "api_teams": teams, "lineups": spotted})
     assert identity_in(obs) == Identity({("s1", "Ana Lopez", "c1"): "p1"}, {"a1": "p1"}), "identity_from_the_observations"
-    held = (Opportunity("2026-08-19T0000Z", "b", "MED", "market", 1.0, None, 1, "x", 2.0, None, None, None, None, None, None),)
+    held = (DecOpportunity("2026-08-19T0000Z", "b", "MED", "market", 1.0, None, 1, "x", 2.0, None, None, None, None, None, None),)
     got = loaded(obs, league.Config("ann", 5.0), None, held)
     assert got.league == ledger.League("ann", 5.0) and got.knobs == forecast_facts.knobs() and got.previous == held
     assert got.obs == obs and got.identity == identity_in(obs)

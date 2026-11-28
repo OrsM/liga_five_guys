@@ -23,7 +23,8 @@ from ffcore import current, forecast_facts, jornadas, price_fold, season_facts, 
 from ffcore.current import AppLineup, Identity, PlayerClub
 from ffcore.decision_facts import DEFAULT_POS, PlayerFact, Seen, SeenAuction, my_cash, my_squad, seen_at
 from ffcore.ledger import Cash, League
-from ffcore.loader import Loaded, Opportunity
+from ffcore.loader import Loaded
+from ffcore.records import DecOpportunity
 from ffcore.names import Name
 from ffcore.clock import Clock, clock_at, cut
 from ffcore.parse import snapshot_stamp
@@ -37,7 +38,7 @@ import valuation
 from inflow import Credit, credit_at, inflow_of
 from valuation import Window, window_at
 
-__all__ = ["Inputs", "squad_of", "Lineup", "lineup_of", "cells_of", "lock_times", "window_of", "next_close", "arrival", "window_value", "curves_of", "clock_of", "opportunity_rows", "Prospect",
+__all__ = ["Inputs", "squad_of", "Lineup", "lineup_of", "cells_of", "lock_times", "window_of", "next_close", "arrival", "window_value", "curves_of", "clock_of", "prospects", "Prospect",
            "Fact", "UNKNOWN", "Offer", "Held",
            "Extras", "extras_at", "Stale", "Decided", "fresh", "arrivals", "decision_at", "decisions"]
 
@@ -418,7 +419,7 @@ class Prospect(NamedTuple):
     """A player of the universe judged for a buy: his status, `asking` price and `value`, the `window` he would play in (first jornada `from_j`), the
     player he `replaces` in the eleven and the `gain` in points that adds, his yield `per_million`, the price steps expected (`price_next`, `price_lock`),
     the bid `placed` on him, his hurdle.Stake, the `profit` of a funded hold (and its bid, `held`) and, once the board has judged him, the `bid` it advises and
-    its `win` chance (board.with_plans)."""
+    its `win` chance (board.with_plans). Not a `Candidate` (the universe's row: status, asking, value): a Prospect is one judged for a buy."""
     player: str
     pos: str
     status: str
@@ -456,7 +457,12 @@ class Prospect(NamedTuple):
         return self.per_million / self.stake.n if self.per_million is not None else None
 
 
-def opportunity_rows(inp: Inputs, rate: float = hurdle.FALLBACK_LAMBDA) -> list[Prospect]:
+def held_as(r: Prospect, hold: Hold) -> Prospect:
+    """The Prospect r bought to hold: at the Stake of the hold, its bid `held` and the `profit` that bid earns."""
+    return r._replace(stake=hold.stake, held=hold.bid.amount, profit=hurdle.profit(hold.stake, hold.bid.amount))
+
+
+def prospects(inp: Inputs, rate: float = hurdle.FALLBACK_LAMBDA) -> list[Prospect]:
     """The Prospect of each player of the universe who would play in the eleven of his window (Buyer.gain the points he adds), at his hurdle.Stake at rate; no
     bid: what to bid is the funded net's (board.buy_lines, board.with_plans). A buy is for his points alone, capital tied the whole window, unless the listing
     is a hold the cash funds (held_bids: his price forecast credits a rise, cash at the lock and a squad slot are left): then his Stake is hurdle.hold_stake
@@ -504,11 +510,11 @@ def opportunity_rows(inp: Inputs, rate: float = hurdle.FALLBACK_LAMBDA) -> list[
                 free = hurdle.bid(curves[k], asking, held)
                 if free is not None:
                     holds[k] = Hold(held, free, free.win * (held.proceeds - free.amount))
-        out.append(Prospect(k, pos[k], status, asking, value, where, where.first, gain, stake, close, got.replaces, gain / (price / 1e6) if price else None,
-                            steps[1] if 1 in steps else None, steps[max(steps)] if steps else None, placed.get(k)))
+        out.append(Prospect(player=k, pos=pos[k], status=status, asking=asking, value=value, window=where, from_j=where.first, gain=gain, stake=stake,
+                            close_at=close, replaces=got.replaces, per_million=gain / (price / 1e6) if price else None,
+                            price_next=steps[1] if 1 in steps else None, price_lock=steps[max(steps)] if steps else None, placed=placed.get(k)))
     funded = held_bids(funds_of(inp), {k: Want(h.expected, h.bid.amount, k in placed) for k, h in holds.items()})
-    out = [r._replace(stake=h.stake, held=h.bid.amount, profit=hurdle.profit(h.stake, h.bid.amount)) if (h := holds.get(r.player)) and r.player in funded else r
-           for r in out]
+    out = [held_as(r, holds[r.player]) if r.player in funded else r for r in out]
     return sorted(out, key=lambda o: (-(o.gain + o.profit), o.player))
 
 
@@ -592,7 +598,7 @@ def extras_at(world: state.World, identity: Identity, league: League, seen: Seen
         max(stamps) if stamps else None)
 
 
-def arrivals(got: Sequence[Prospect], previous: Sequence[Opportunity]) -> list[Prospect]:
+def arrivals(got: Sequence[Prospect], previous: Sequence[DecOpportunity]) -> list[Prospect]:
     """The rows of the players on the market with a gain, best first (gain, then name), who were not on the market at the newest
     cut of previous (the records of the cuts before this one); none when there is no record (rule
     arrivals_need_a_previous_run)."""
@@ -651,7 +657,7 @@ def _selftest_opportunities() -> None:
         cells=[Cell(k, j, v) for k, v in e.items() for j in (1, 2)],
         locks=[Lock(1, "2026-11-06T20:00Z"), Lock(2, "2026-11-13T20:00Z")],
         closes=[Close("late", "2026-11-06T21:24Z")])
-    got = {r.player: r for r in opportunity_rows(inp)}
+    got = {r.player: r for r in prospects(inp)}
     assert got["star"].gain == 12.0 and got["star"].replaces == "m4", "star for m4 is 6 a jornada"
     assert all(r.bid is None and r.win is None for r in got.values()), "a row carries no bid: what to bid is the funded net's (board.with_plans)"
     assert got["good"].gain == 6.0 and got["good"].placed == 5.5e6, "a bid placed is kept"
@@ -661,17 +667,17 @@ def _selftest_opportunities() -> None:
     assert got["rival"].status == "rival" and got["rival"].held is None, "a target is judged without being on sale"
     assert got["rival"].gain == 5.0 and got["rival"].from_j == 2, \
         "a target arrives at the next auction close at the earliest, here after jornada 1's lock: it cannot score jornada 1"
-    early = {r.player: r for r in opportunity_rows(inp._replace(closes=[Close("late", "2026-11-05T21:24Z")]))}
-    unknown = {r.player: r for r in opportunity_rows(inp._replace(closes=[]))}
+    early = {r.player: r for r in prospects(inp._replace(closes=[Close("late", "2026-11-05T21:24Z")]))}
+    unknown = {r.player: r for r in prospects(inp._replace(closes=[]))}
     assert early["rival"].gain == unknown["rival"].gain == 10.0 and early["rival"].from_j == unknown["rival"].from_j == 1, \
         "a next close before the lock, or none known (the next lock then): the jornada that locks counts"
     assert got["rival"].from_j == got["late"].from_j, "a target and a buy closing at the next close share a window"
     assert got["free"].status == "unlisted" and got["free"].gain == 0.0 and all(r.gain >= 0 for r in got.values()), "a gain is never negative"
     assert abs((got["star"].price_next or 0.0) - 0.05) < 1e-12 and abs((got["star"].price_lock or 0.0) - 0.10) < 1e-12 and got["good"].price_next is None
     assert got["star"].per_million == 12.0 / 8.0, "points a million of his asking price"
-    assert [r.player for r in opportunity_rows(inp)][0] == "star", "most points first"
+    assert [r.player for r in prospects(inp)][0] == "star", "most points first"
     short = inp._replace(players=[p for p in inp.players if p.player != "k"])
-    assert opportunity_rows(short) == [], "no eleven: no opportunities"
+    assert prospects(short) == [], "no eleven: no opportunities"
 
 
 def _holds_inputs(cash: float, risers: Mapping[str, float], squad_max: int = SQUAD_MAX, rise: float = 0.02, placed: Mapping[str, float] | None = None) -> Inputs:
@@ -692,31 +698,31 @@ def _holds_inputs(cash: float, risers: Mapping[str, float], squad_max: int = SQU
 
 def _selftest_holds() -> None:
     risers = {"r1": 1e6, "r2": 2e6, "r3": 3e6}
-    got = {r.player: r for r in opportunity_rows(_holds_inputs(1e7, risers))}
+    got = {r.player: r for r in prospects(_holds_inputs(1e7, risers))}
     for k, r in got.items():
         e = exit_of(_holds_inputs(1e7, risers), k, risers[k])
         assert r.gain == 0.0 and r.held is not None and r.profit > 0 and r.ask <= (r.held or 0.0) <= hurdle.cap(r.stake) <= hurdle.held(e), \
             "a riser the cash funds is bought to hold: a bid on no points, under the price he is expected to fetch"
         assert r.stake.k < r.stake.n and r.profit == hurdle.profit(r.stake, r.held)
-    ranked = [r.player for r in opportunity_rows(_holds_inputs(1e7, risers))]
+    ranked = [r.player for r in prospects(_holds_inputs(1e7, risers))]
     assert ranked == sorted(risers, key=lambda k: (-got[k].profit, k)), "most points plus profit first"
     for cash in (-1e6, 0.0):
-        broke = opportunity_rows(_holds_inputs(cash, risers))
+        broke = prospects(_holds_inputs(cash, risers))
         assert all(r.held is None and r.profit == 0.0 and r.stake.k == r.stake.n for r in broke), "no cash at the lock: capital is tied, no bid on no points"
     for cash in (0.0, 2e6, 4e6, 6.5e6, 1e7):
-        spent = [r for r in opportunity_rows(_holds_inputs(cash, risers)) if r.profit > 0]
+        spent = [r for r in prospects(_holds_inputs(cash, risers)) if r.profit > 0]
         assert sum(r.held or 0.0 for r in spent) <= cash + 1e-6, "the holds together leave cash at the lock 0 or more"
     for room in (0, 1, 2, 3):
-        taken = [r for r in opportunity_rows(_holds_inputs(1e8, risers, 11 + room)) if r.profit > 0]
+        taken = [r for r in prospects(_holds_inputs(1e8, risers, 11 + room)) if r.profit > 0]
         assert len(taken) == min(room, len(risers)), "a hold needs a free slot, and the slots are shared"
-    pending = opportunity_rows(_holds_inputs(1e7, risers, 12, placed={"r1": 1.1e6}))
+    pending = prospects(_holds_inputs(1e7, risers, 12, placed={"r1": 1.1e6}))
     assert sum(r.profit > 0 for r in pending) == 1, "a bid placed holds its slot: the one slot left is taken by a hold, not by two"
-    flat = opportunity_rows(_holds_inputs(1e7, risers, rise=0.0)) + opportunity_rows(_holds_inputs(1e7, risers, rise=-0.02))
+    flat = prospects(_holds_inputs(1e7, risers, rise=0.0)) + prospects(_holds_inputs(1e7, risers, rise=-0.02))
     assert all(r.held is None and r.profit == 0.0 for r in flat), "no rise, no hold"
-    weak = opportunity_rows(_holds_inputs(1e7, risers, rise=0.0002))
+    weak = prospects(_holds_inputs(1e7, risers, rise=0.0002))
     assert all(r.profit == 0.0 for r in weak), "a rise the haircut eats is not bought"
-    rich = opportunity_rows(_holds_inputs(1e7, {"big": 4e7}))
-    cheap = opportunity_rows(_holds_inputs(1e7, {"big": 2.9e7}))
+    rich = prospects(_holds_inputs(1e7, {"big": 4e7}))
+    cheap = prospects(_holds_inputs(1e7, {"big": 2.9e7}))
     assert all(0.0 <= r.profit <= c.profit for r, c in zip(rich, cheap)), "a value above HOLD_VALUE earns no more than one below it"
     rng = random.Random(8)
     for _ in range(400):
@@ -924,14 +930,14 @@ def squad_names(squads: Iterable[current.Squad], me: str) -> frozenset[str]:
 
 
 def _selftest_arrivals_at() -> None:
-    def rec(cut: str, player: str, status: str, gain: float = 1.0) -> Opportunity:
-        return Opportunity(cut, player, "MED", status, None, None, 1, None, gain, None, None, None, None, None, None)
+    def rec(cut: str, player: str, status: str, gain: float = 1.0) -> DecOpportunity:
+        return DecOpportunity(cut, player, "MED", status, None, None, 1, None, gain, None, None, None, None, None, None)
 
     def row(player: str, status: str, gain: float) -> Prospect:
         return Prospect(player, "MED", status, None, None, Window((1,)), 1, gain, hurdle.stake(gain, 1, 0.045, hurdle.Exit(1e6)))
     got = [row("c", "market", 3.0), row("a", "market", 5.0), row("b", "market", 5.0), row("z", "market", 0.0),
            row("r", "rival", 9.0), row("old", "market", 2.0)]
-    def came(*before: Opportunity) -> list[str]:
+    def came(*before: DecOpportunity) -> list[str]:
         return [r.player for r in arrivals(got, before)]
     assert came() == [], "arrivals_need_a_previous_run: no record"
     assert came(rec("1", "old", "market")) == ["a", "b", "c"], "best first, ties by name, gain above 0"
@@ -984,9 +990,9 @@ def _selftest_one_reader() -> None:
         near = {h: r for h, r in by.items() if h <= hurdle.HOLD_NIGHTS}
         assert (e.hold < 0) == (bool(near) and near[max(near)] < 0) and (e.hold == near[max(near)] if e.hold < 0 else True), "a fall is the row the hold reads, unclamped"
     risers = {"r1": 1e6, "r2": 2e6, "r3": 3e6}
-    unfallen = {r.player: r for r in opportunity_rows(_holds_inputs(1e7, risers, rise=0.0))}
+    unfallen = {r.player: r for r in prospects(_holds_inputs(1e7, risers, rise=0.0))}
     for fall in (-0.005, -0.02, -0.1):
-        fallers = {r.player: r for r in opportunity_rows(_holds_inputs(1e7, risers, rise=fall))}
+        fallers = {r.player: r for r in prospects(_holds_inputs(1e7, risers, rise=fall))}
         for k, r in fallers.items():
             assert abs(r.stake.drift - fall * hurdle.HOLD_NIGHTS * risers[k]) < 1e-6 and r.stake.k == r.stake.n and r.profit == 0.0, "a faller is charged his fall over the nights the forecast reaches"
             assert (r.gain, r.per_million, r.window) == (unfallen[k].gain, unfallen[k].per_million, unfallen[k].window), "the fall moves no gain and no yield, so no rate"

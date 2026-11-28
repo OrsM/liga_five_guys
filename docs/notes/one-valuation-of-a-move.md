@@ -26,12 +26,12 @@ Every name was checked against `src/` on main (2026-11-20).
 ## 0. Root cause
 
 There is no single typed answer to "what is this transaction worth". The points effect of changing the squad has six routes:
-`eleven.swap` (buy gain, `decision.opportunity_rows`), `eleven.remove` / `remove_all` / `removal_cost` (sale cost; `remove` is
+`eleven.swap` (buy gain, `decision.prospects`), `eleven.remove` / `remove_all` / `removal_cost` (sale cost; `remove` is
 read only by `worth.lost_points`, `remove_all` and `removal_cost` only by tests), `eleven.points_without` / `top_points`
 (used by `approach.Side`), `approach.Side.cost_of` (its own bitmask DP, `INF` = no eleven) and `worth.lost_points` (its own
 fallback: `remove` None becomes `eleven.total` of the whole eleven, the same number for every player of a squad of 11, #sells bug).
 Windows are chosen in four places: `board.AHEAD = (4, 8, 0)` (via `decision.window_value(js[:n or len(js)])`), `worth.PER_MILLION_AHEAD = 8`
-and the horizons it indexes, `window_value(where)` with `where` from `rules.in_force` (`opportunity_rows`, `board.buy_lines`),
+and the horizons it indexes, `window_value(where)` with `where` from `rules.in_force` (`prospects`, `board.buy_lines`),
 and a fourth in grading (`grading.horizon_jornadas`: lock, next4, season). `board.offer_note` writes the numbers as prose and
 the page strips phrases from it (a string contract; the page is not in this repo, I did not find its parser).
 Issue 140 item 3 (funding sales costed in the buy's window, so a sale before the lock loses j13 unseen) and item 4 (eight buys each

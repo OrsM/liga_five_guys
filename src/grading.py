@@ -121,7 +121,7 @@ def graded_opportunities(cut: str, inp: decision.Inputs, now: Season, top: int, 
     """The first top market opportunities with a gain of the decision's inputs, each over the span jornadas from its
     from_j that are done (none if no one is, or it replaces no one), against the points scored (Season.scored)."""
     pos, cells = decision.cells_of(inp)
-    got = decision.opportunity_rows(inp)
+    got = decision.prospects(inp)
     band = [(c.player, c.pos, c.asking if c.asking is not None else c.value) for c in inp.universe if c.player in pos]
     out = []
     for rank, r in enumerate([r for r in got if r.status == "market" and r.gain > 0][:top], 1):
@@ -1533,9 +1533,9 @@ def hold_report(replay: Replay[HoldDay], season: Season, since: dt.date) -> str:
     return "\n".join(lines)
 
 
-def decided_day(loaded: loader.Loaded, world: state.World, cash: float, history: Sequence[loader.Opportunity]) -> HoldDay | None:
+def decided_day(loaded: loader.Loaded, world: state.World, cash: float, history: Sequence[rec.DecOpportunity]) -> HoldDay | None:
     """The HoldDay of the world with the bids its decision advises on the holds it funds and on every riser (a player whose
-    momentum is in the top class, auction.RISER, at the cut) it bids on, funded as a hold or not (opportunity_rows with profit, at the
+    momentum is in the top class, auction.RISER, at the cut) it bids on, funded as a hold or not (prospects with profit, at the
     exchange rate of the cut), each the bid of its funded net (board.buy_lines, the board's one valuation: only a plan above the floor is bid, and at most EVALUATED_BUYS of them are looked at), with the cash `cash` and no bid placed, `risers` every riser looked at, and the reserve over value the sale rule takes for each player
     with a value (worth.sale_reserve of a sale that loses no points, the closes left before the lock) with the offers seen; None for
     a Stale cut."""
@@ -1545,7 +1545,7 @@ def decided_day(loaded: loader.Loaded, world: state.World, cash: float, history:
     inp = decided.inputs._replace(money=decided.inputs.money._replace(cash=cash), bids=())
     _, cells = decision.cells_of(inp)
     rate = hurdle.lam(history, world.cut, max(cells, default=0))
-    rows = decision.opportunity_rows(inp, rate)
+    rows = decision.prospects(inp, rate)
     day = hold_day(loaded, world)
     offers, closes, ahead = offers_at(world), decision.clock_of(inp, decided.cut).n_closes, decision.rises_of(inp)
     reserves = {k: worth.sale_reserve(0.0, 1, rate, decision.exit_of(inp, k, v, ahead.get(k, {})), offers, closes) / v for k, v in day.values.items()}

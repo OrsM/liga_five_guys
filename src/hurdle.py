@@ -17,7 +17,7 @@ from datetime import timedelta
 from typing import NamedTuple
 
 from ffcore.auction import Curve, chance
-from ffcore.loader import Opportunity
+from ffcore.records import DecOpportunity
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.rules import SALE_ESTIMATE
 
@@ -51,14 +51,14 @@ def since(now: str) -> str:
     return max(SINCE, stamp(at - timedelta(days=POOL_DAYS)))
 
 
-def lam(history: Iterable[Opportunity], now: str, last: int) -> float:
+def lam(history: Iterable[DecOpportunity], now: str, last: int) -> float:
     """LAMBDA at now: over the cuts from since(now) to before now, for each day (the date of the cut) the newest cut's
     rows with a per_million, one per player, ranked by gain (then player); those ranked BAND[0] to BAND[1] give
     per_million / remaining(from_j, last); the median of them all. FALLBACK_LAMBDA when they come from fewer than
     MIN_DAYS days. Positive whenever the median is."""
     first = since(now)
     newest: dict[str, str] = {}
-    rows: dict[str, dict[str, Opportunity]] = {}
+    rows: dict[str, dict[str, DecOpportunity]] = {}
     for r in history:
         if first <= r.cut < now and r.per_million is not None and remaining(r.from_j, last) > 0:
             newest[r.cut[:10]] = max(newest.get(r.cut[:10], r.cut), r.cut)
@@ -252,8 +252,8 @@ def reserve(stake: Stake) -> float:
     return max(stake.points * 1e6 / (stake.n * stake.rate) + stake.drift, stake.proceeds)
 
 
-def _row(cut: str, player: str, gain: float, per_million: float | None, from_j: int = 13) -> Opportunity:
-    return Opportunity(cut, player, "DEF", "rival", None, None, from_j, None, gain, per_million, None, None, None, None, None)
+def _row(cut: str, player: str, gain: float, per_million: float | None, from_j: int = 13) -> DecOpportunity:
+    return DecOpportunity(cut, player, "DEF", "rival", None, None, from_j, None, gain, per_million, None, None, None, None, None)
 
 
 def _selftest_lam() -> None:

@@ -88,7 +88,7 @@ def observed(doc: dict[str, Any], degraded: bool = False) -> Seen:
     windows = {"next4": next_four, "season": frozenset(cells)}
     values = {w: decision.window_value(pos, cells, js) for w, js in windows.items()}
     settled = {w: eleven.best_eleven(mine, pos, v) for w, v in values.items()}
-    got = [] if degraded else decision.opportunity_rows(inp)
+    got = [] if degraded else decision.prospects(inp)
     opportunities = {r.player for r in got if r.status == "market" and r.gain > 0}
     doc_board: dict[str, Any] = {"buys": [], "can_bid": 0.0} if degraded else board(inp, got, (), d.extras, loader.health_at(loaded, cut()))
     seen: Seen = {"first": first, "opportunities": opportunities, "board": doc_board, "money": inp.money,

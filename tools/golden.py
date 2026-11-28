@@ -11,7 +11,7 @@ the key per-cut features the sweep makes at pinned cuts, stored under tools/gold
 
 Fixture goldens (decisions-<stamp>.json, features-<stamp>.json): the two latest api_teams snapshots of the real-data
 fixture tools/cases/league.json.xz, each decided CUT_AFTER_MINUTES later, through loader.load, state.sweep,
-decision.decision_at, decision.opportunity_rows and board.board. Live goldens (live-<stamp>.json): the features only
+decision.decision_at, decision.prospects and board.board. Live goldens (live-<stamp>.json): the features only
 (the board document of a live cut holds the live account's sources and auction scoring), at LIVE_CUTS, read through
 loader.load over the parse cache; they need the production files and are not part of selftests.sh.
 
@@ -157,7 +157,7 @@ def features(loaded: loader.Loaded, world: state.World, d: decision.Decided, got
     return {
         "money": inp.money,
         "squad": sorted((p for p in inp.players if p.mine), key=lambda p: p.player),
-        "opportunities": [{k: getattr(r, k) for k in ("player", "status", "gain", "held")} for r in best],
+        "opportunities": [{"player": r.player, "status": r.status, "gain": r.gain, "held": r.held} for r in best],
         "cash": sorted(d.seen.cash, key=lambda c: c.manager),
         "auctions": sorted(d.seen.auctions, key=lambda a: a.player),
         "cells": {name: sorted((c for c in inp.cells if c.player == k), key=lambda c: c.jornada)
@@ -199,7 +199,7 @@ def replayed(loaded: loader.Loaded, cuts: Sequence[Cut], with_document: bool) ->
     def read(world: state.World) -> Replayed:
         clock.set_now(snapshot_stamp(world.cut))
         d = decided_at(loaded, world)
-        got = decision.opportunity_rows(d.inputs)
+        got = decision.prospects(d.inputs)
         document = board(d.inputs, got, (), d.extras, loader.health_at(loaded, world.cut)) if with_document else None
         return Replayed(by_at[world.cut], features(loaded, world, d, got), document)
 
