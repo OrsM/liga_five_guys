@@ -146,18 +146,18 @@ def bless(directory: Path, made: Rendered, kinds: tuple[str, ...] = FIXTURE_KIND
         (directory / name).write_text(text, encoding="utf-8")
 
 
-def features(loaded: loader.Loaded, world: state.World, d: decision.Decided, got: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def features(loaded: loader.Loaded, world: state.World, d: decision.Decided, got: Sequence[decision.Prospect]) -> dict[str, Any]:
     """The key facts of one cut: what the decision, the forecast, the price fold and the ledger say there."""
     inp = d.inputs
     wanted = set(cases.CASES.values())
-    best = sorted(got, key=lambda r: (-r["gain"], r["player"]))[:TOP_OPPORTUNITIES]
+    best = sorted(got, key=lambda r: (-r.gain, r.player))[:TOP_OPPORTUNITIES]
     prices = price_fold.price_momentum_of(price_fold.price_state(world))
     ratios = [r.ratio for r in current.offer_ratios(world)]
     entries = ledger.ledger(world, loaded.identity)
     return {
         "money": inp.money,
         "squad": sorted((p for p in inp.players if p.mine), key=lambda p: p.player),
-        "opportunities": [{k: r[k] for k in ("player", "status", "gain", "held")} for r in best],
+        "opportunities": [{k: getattr(r, k) for k in ("player", "status", "gain", "held")} for r in best],
         "cash": sorted(d.seen.cash, key=lambda c: c.manager),
         "auctions": sorted(d.seen.auctions, key=lambda a: a.player),
         "cells": {name: sorted((c for c in inp.cells if c.player == k), key=lambda c: c.jornada)
@@ -200,7 +200,7 @@ def replayed(loaded: loader.Loaded, cuts: Sequence[Cut], with_document: bool) ->
         clock.set_now(snapshot_stamp(world.cut))
         d = decided_at(loaded, world)
         got = decision.opportunity_rows(d.inputs)
-        document = board(d.inputs, got, [], d.extras, loader.health_at(loaded, world.cut)) if with_document else None
+        document = board(d.inputs, got, (), d.extras, loader.health_at(loaded, world.cut)) if with_document else None
         return Replayed(by_at[world.cut], features(loaded, world, d, got), document)
 
     with empty_store() if with_document else contextlib.nullcontext():

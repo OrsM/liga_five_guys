@@ -59,7 +59,7 @@ def _selftest() -> None:
         assert len(decision_facts.my_squad(d.seen, loaded.league)) == len(mine), "your squad as the app showed it"
         inp = d.inputs
         got = decision.opportunity_rows(inp)
-        doc = board(inp, got, decision.arrivals(got, loaded.previous), d.extras, health_at(loaded, cut()))
+        doc = board(inp, got, loaded.previous, d.extras, health_at(loaded, cut()))
         assert len(doc["squad"]) == len(mine) and sum(r["xi"] for r in doc["squad"]) == 11, "your squad and its eleven"
         assert {"generated_at", "market_at", "sources", "cash", "can_bid", "lock_at", "do", "buys", "sells"} <= set(doc), doc
         assert "market" not in doc, "the market block is gone: one exchange rate, `lambda`"
@@ -69,13 +69,13 @@ def _selftest() -> None:
         assert all(b["gain"] > 0 and b["accepts"] == [] for b in doc["buys"]), doc["buys"]
         assert all((b["advised"] is None) == (b["advised_win"] is None) and (b["win"] is None or 0 < b["win"] <= 1)
                    for b in doc["buys"]), ("a chance is one from a curve or none at all", doc["buys"])
-        kinds = {r["player"]: r["status"] for r in got}
+        kinds = {r.player: r.status for r in got}
         assert {kinds[k] for k in rivals} == {"rival"} and {kinds[k] for k in listed} <= {"market"}, \
             "the market's players are on sale, the rivals' are not: both are judged"
         assert all(b["advised"] is None or b["advised"] >= b["asking"] for b in doc["buys"]), "never a bid advised below the asking price"
         assert {t["status"] for t in doc["targets"]} >= {"rival"} or not doc["targets"], doc["targets"]
-        assert len(doc["targets"]) == min(TOP_TARGETS, sum(1 for r in got if r["gain"] > 0)), "the targets: those with a gain"
-        for_sale = sum(1 for r in got if r["gain"] > 0 and r["status"] == "market" and r["asking"] is not None)
+        assert len(doc["targets"]) == min(TOP_TARGETS, sum(1 for r in got if r.gain > 0)), "the targets: those with a gain"
+        for_sale = sum(1 for r in got if r.gain > 0 and r.buyable)
         assert len(doc["plans"]) + len(doc["rejected"]) == for_sale, \
             "every listing on sale with a gain is a funded plan or in the rejected with its reason: none is dropped silently"
         assert {b["key"] for b in doc["buys"]} <= {p["key"] for p in doc["plans"]} and all(r["reason"] for r in doc["rejected"]), "the buys are funded plans"

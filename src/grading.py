@@ -124,13 +124,13 @@ def graded_opportunities(cut: str, inp: decision.Inputs, now: Season, top: int, 
     got = decision.opportunity_rows(inp)
     band = [(c.player, c.pos, c.asking if c.asking is not None else c.value) for c in inp.universe if c.player in pos]
     out = []
-    for rank, r in enumerate([r for r in got if r["status"] == "market" and r["gain"] > 0][:top], 1):
-        span_j = [j for j in range(r["from_j"], r["from_j"] + span) if j in now.done]
-        if not span_j or r["replaces"] is None:
+    for rank, r in enumerate([r for r in got if r.status == "market" and r.gain > 0][:top], 1):
+        span_j = [j for j in range(r.from_j, r.from_j + span) if j in now.done]
+        if not span_j or r.replaces is None:
             continue
-        gone, k = r["replaces"], r["player"]
+        gone, k = r.replaces, r.player
         lost = points(now.scored, gone, span_j)
-        peers = [b for b, p, pr in band if p == r["pos"] and b != k and pr and abs(pr / r["asking"] - 1) <= 0.3]
+        peers = [b for b, p, pr in band if p == r.pos and b != k and pr and abs(pr / r.ask - 1) <= 0.3]
         out.append(OpportunityGrade(
             cut, k, rank, len(peers), len(span_j),
             sum(cells.get(j, {}).get(k, 0.0) - cells.get(j, {}).get(gone, 0.0) for j in span_j),
@@ -1555,11 +1555,11 @@ def decided_day(loaded: loader.Loaded, world: state.World, cash: float, history:
         """Whether the player's momentum at the cut is in the top class (auction.RISER)."""
         return auction.momentum_class(auction.MOMENTUM_CUTS, change(k, world.cut)) == auction.RISER
     club, rounds, base, found, _ = cover_of(inp, decided.extras, offers, rate, decided.cut)
-    wanted = [r for r in rows if r["status"] == "market" and (r["profit"] > 0 or riser(r["player"]))]
+    wanted = [r for r in rows if r.status == "market" and (r.profit > 0 or riser(r.player))]
     plans = buy_lines(inp, {}, club, wanted, plan_cost(base, found, club), rate, rounds.closes).plans
-    placed = [r for r in with_plans(wanted, [], plans) if r["bid"] is not None]
-    return day._replace(advised={r["player"]: r["bid"] for r in placed}, reserves=reserves, offers=offers,
-                        stated={r["player"]: r["win"] for r in placed}, risers=frozenset(r["player"] for r in wanted if riser(r["player"])))
+    priced = with_plans(wanted, [], plans)
+    return day._replace(advised={r.player: b for r in priced if (b := r.bid) is not None}, reserves=reserves, offers=offers,
+                        stated={r.player: w for r in priced if r.bid is not None and (w := r.win) is not None}, risers=frozenset(r.player for r in wanted if riser(r.player)))
 
 
 DECIDED = HoldPolicy(None, math.inf, None, 28)

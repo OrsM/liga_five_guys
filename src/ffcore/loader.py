@@ -30,34 +30,12 @@ from ffcore.source_health import Health, Snapshot, parser_health, snapshots_of
 from ffcore import forecast_facts, identity, league, ledger, parsed, store
 from ffcore import observations as ob
 from ffcore.current import Identity
+from ffcore.records import DecOpportunity as Opportunity
 
 __all__ = ["SNAPSHOT_FOLDED", "Opportunity", "Loaded", "identity_in", "handles_once", "folded", "previous_opportunities", "daily_opportunities", "snapshots_in", "health_at", "load",
            "loaded", "replay_cuts"]
 
 SNAPSHOT_FOLDED = ("lineups", "api_lineup", "api_standings")
-
-OPPORTUNITY_COLUMNS = ("cut", "player", "pos", "status", "asking", "close_at", "from_j", "replaces", "gain",
-                       "per_million", "price_next", "price_lock", "bid", "win", "placed")
-
-
-class Opportunity(NamedTuple):
-    """A record kept by a live run: dec_opportunity's columns."""
-    cut: str
-    player: str
-    pos: str
-    status: str
-    asking: float | None
-    close_at: str | None
-    from_j: int
-    replaces: str | None
-    gain: float
-    per_million: float | None
-    price_next: float | None
-    price_lock: float | None
-    bid: float | None
-    win: float | None
-    placed: float | None
-
 
 class Loaded(NamedTuple):
     """Everything a decision reads that is not the World's fold of the observations."""
@@ -78,7 +56,7 @@ def previous_opportunities() -> tuple[Opportunity, ...]:
         if o.cut > newest:
             newest, kept = o.cut, {}
         if o.cut == newest:
-            kept[o.player] = Opportunity(**o._asdict())
+            kept[o.player] = o
     return tuple(kept[p] for p in sorted(kept))
 
 
@@ -88,7 +66,7 @@ def daily_opportunities(since: str, until: str) -> tuple[Opportunity, ...]:
     kept: dict[str, tuple[Opportunity, ...]] = {}
     for r in sorted((r for r in store.runs() if since <= r.as_of < until), key=lambda r: r.as_of, reverse=True):
         if r.as_of[:10] not in kept:
-            rows = tuple(Opportunity(**o._asdict()) for o in store.records("dec_opportunity", r.run_id))
+            rows = tuple(store.records("dec_opportunity", r.run_id))
             if rows:
                 kept[r.as_of[:10]] = rows
     return tuple(o for day in sorted(kept) for o in kept[day])
@@ -154,7 +132,6 @@ def replay_cuts(obs: ob.Observations, since: str) -> list[str]:
 
 
 def _selftest() -> None:
-    assert OPPORTUNITY_COLUMNS == Opportunity._fields
     market = [ob.Market(at, "ff", 5.0, "p1", "DEL", "RMA", "Ana Lopez") for at in ("2026-08-17T1800Z", "2026-08-18T1800Z")]
     teams = [ob.ApiTeams("2026-08-18T1800Z", "laliga", 5.0, 0.0, 0.0, "a1", "", "ann", "Ana Lopez", "", "", "t1")]
     spotted = [ob.Lineups("2026-08-18T1800Z", "a", 50.0, slug, name, team, "", "")

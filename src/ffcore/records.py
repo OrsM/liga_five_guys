@@ -88,6 +88,7 @@ class GradeCell(NamedTuple):
 
 
 class DecOpportunity(NamedTuple):
+    """One opportunity of a run's cut as the board stated it (a decision.Prospect with its bid and win chance)."""
     cut: str
     player: str
     pos: str
