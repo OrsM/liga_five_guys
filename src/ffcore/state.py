@@ -103,7 +103,7 @@ def _selftest() -> None:
     """Appending rows after a cut leaves the world at it unchanged; any subset or order of cuts gives each
     cut the same world; a cut alone equals the cut inside a sweep; a snapshot table holds each source's
     newest snapshot only and a keyed table each key's newest row, both in key order whatever the order the rows of a stamp
-    were folded in; out-of-order input is counted."""
+    were folded in; the order of the rows given is no trace."""
     def mk(at: str, ff: str, v: float, source: str = "ff") -> ob.Market:
         return ob.Market(at, source, v, ff, "DEL", "RMA")
 
@@ -133,7 +133,7 @@ def _selftest() -> None:
         moved = ob.reordered(obs, rng)
         assert all(latest(world_at(moved, c, only), t) == latest(alone[c], t) and list(latest(alone[c], t)) == ob.ordered(
             t, latest(alone[c], t)) for c in cuts for t in ("market", "matches")), "latest is in key order, whatever order the rows came in"
-    assert ob.refolds_of(obs) == 0 and ob.refolds_of(ob.of({"market": market[::-1]})) > 0
+    assert ob.of({"market": market[::-1], "matches": matches}) == ob.of({"market": market, "matches": matches}) == obs
     try:
         register(FOLDS["latest_market"])
     except AssertionError:

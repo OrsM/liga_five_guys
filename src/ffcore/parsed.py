@@ -176,7 +176,6 @@ def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | Non
         keeps = {t: ob.keeper(t) for t in wanted}
         shapes = {t: itertools.repeat(ob.TABLES[t].row) for t in wanted}
         got: dict[str, list[Any]] = {t: [] for t in wanted}
-        joined: dict[tuple[str, ...], ob.Part] = {}
         ends: dict[int, list[str]] = defaultdict(list)
         for key, last in {d.key: i for i, (_stamp, ds) in enumerate(walk) for d in ds}.items():
             ends[last].append(key)
@@ -184,16 +183,11 @@ def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | Non
             at = ob.POOL.setdefault(stamp, stamp)
             head = (at,)
             held: dict[str, list[ob.Part]] = defaultdict(list)
-            names_of: dict[str, list[str]] = defaultdict(list)
             for d in ds:
                 for t, p in made.get(d.key, {}).items():
                     held[t].append(p)
-                    names_of[t].append(d.key)
             for t, parts in held.items():
-                together = joined.get((t, *names_of[t]))
-                if together is None:
-                    together = joined[(t, *names_of[t])] = ob.merged(parts)
-                got[t].extend(map(tuple.__new__, shapes[t], map(head.__add__, keeps[t](together))))
+                got[t].extend(map(tuple.__new__, shapes[t], map(head.__add__, keeps[t](ob.merged(parts)))))
             for key in ends[i]:
                 made.pop(key, None)
         return ob.of(got)

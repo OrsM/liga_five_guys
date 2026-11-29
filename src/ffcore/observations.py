@@ -6,8 +6,7 @@ row per key, and the columns that with observed_at hold a row once (unique).
 Row order is not an input: the rows of a table are a set, and of(rows) is the one constructor of an Observations, which
 puts them in the order of order_of(table) (observed_at, then the unique columns), rows of one key by their whole row (whole:
 a None before any number), whatever order they were stored or given in. rows_of gives that order, the one a fold reads.
-refolds, the number of rows that arrived with a stamp before an earlier row of their source, is the one thing the order
-given still says (a fold that already passed them must start again). Selectors: rows_of, stamps_of, refolds_of, key_of,
+Observations equal when their rows are, so the order given leaves no trace. Selectors: rows_of, stamps_of, key_of,
 order_of, ordered. kept(table, rows) and keeper(table) are the rule parsed.read (which builds the Observations from
 the parse cache) applies: the dedupe the tables do on insert, over all of the rows of a stamp at once, so that of rows with
 one key the least is kept.
@@ -231,10 +230,9 @@ TABLES: dict[str, Source] = {
 class Table(NamedTuple):
     rows: tuple[Any, ...]
     stamps: tuple[str, ...]
-    refolds: int
 
 
-EMPTY = Table((), (), 0)
+EMPTY = Table((), ())
 
 POOL: dict[str, str] = {}
 
@@ -440,20 +438,9 @@ def newest_rows(seen: Seen) -> tuple[Any, ...]:
 
 
 def arranged(table: str, rows: Iterable[Any]) -> Table:
-    """The rows of table, in any order, as a Table: rows_of order (`ordered`); refolds counts the rows whose stamp is
-    before an earlier row's of the same source in the order given."""
-    held = list(rows)
-    stamps = tuple(map(operator.attrgetter("observed_at"), held))
-    refolds = 0
-    if not all(map(operator.le, stamps, stamps[1:])):
-        last: dict[str, str] = {}
-        for r in held:
-            if r.observed_at < last.get(r.source, ""):
-                refolds += 1
-            else:
-                last[r.source] = r.observed_at
-    placed = ordered(table, held)
-    return Table(tuple(placed), stamps if placed == held else tuple(map(operator.attrgetter("observed_at"), placed)), refolds)
+    """The rows of table, in any order, as a Table: rows_of order (`ordered`)."""
+    placed = ordered(table, list(rows))
+    return Table(tuple(placed), tuple(map(operator.attrgetter("observed_at"), placed)))
 
 
 def of(tables: Mapping[str, Iterable[Any]]) -> Observations:
@@ -483,13 +470,8 @@ def reordered(obs: Observations, rng: random.Random) -> Observations:
             group = list(run)
             rng.shuffle(group)
             rows.extend(group)
-        tables[name] = Table(tuple(rows), t.stamps, t.refolds)
+        tables[name] = Table(tuple(rows), t.stamps)
     return Observations(tables)
-
-
-def refolds_of(obs: Observations) -> int:
-    """How many rows, over all tables, arrived out of time order."""
-    return sum(t.refolds for t in obs.tables.values())
 
 
 def _selftest_parsed() -> None:
@@ -663,8 +645,7 @@ def _selftest_order() -> None:
 
 
 def _selftest() -> None:
-    """Rows come back in (observed_at, storage) order whatever the storage order; refolds counts exactly the rows
-    behind their source's clock; every table's fields are the stored columns."""
+    """Rows come back in (observed_at, storage) order whatever the storage order; every table's fields are the stored columns."""
     def m(at: str, ff: str, source: str = "ff") -> Market:
         return Market(at, source, 1.0, ff, "DEL", "RMA")
     stored = [m("2026-11-02", "a"), m("2026-11-01", "b"), m("2026-11-02", "c"), m("2026-11-01", "d", "other"),
@@ -672,9 +653,10 @@ def _selftest() -> None:
     obs = of({"market": stored})
     assert [r.ff_id for r in rows_of(obs, "market")] == ["b", "d", "a", "c", "e"]
     assert list(stamps_of(obs, "market")) == sorted(stamps_of(obs, "market"))
-    assert refolds_of(obs) == 1
-    assert refolds_of(of({"market": sorted(stored, key=lambda r: r.observed_at)})) == 0
-    assert refolds_of(of({"market": stored[::-1]})) >= 1
+    for _again in range(5):
+        random.Random(_again).shuffle(stored)
+        assert of({"market": stored}) == obs, "Observations equality is invariant to the order of the rows"
+    assert of({"market": stored[:-1]}) != obs
     _selftest_as_of()
     _selftest_order()
     assert key_of("matches", Matches("t", "s", 1, "m1", "", "", "", "", "")) == ("m1",)
@@ -683,7 +665,6 @@ def _selftest() -> None:
     assert first[0] is second[0] and first[1] == 1.0, "pooled: equal strings are one object, other values unchanged"
     for name, source in TABLES.items():
         assert set(source.grain) <= set(source.row._fields) and source.row._fields[:2] == ("observed_at", "source")
-        assert refolds_of(of({name: []})) == 0
     _selftest_parsed()
     print("ffcore.observations self-test OK")
 
