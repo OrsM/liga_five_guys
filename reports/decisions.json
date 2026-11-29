@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-11-29T19:00Z",
- "market_at": "2026-11-29T18:59Z",
+ "generated_at": "2026-11-29T20:42Z",
+ "market_at": "2026-11-29T20:42Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-11-29T18:59Z",
+   "at": "2026-11-29T20:42Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -58,29 +58,128 @@
  "ping": "",
  "do": [
   {
-   "what": "wait",
-   "label": "wait for the credit of jornada 14",
-   "step": "wait",
-   "needed": false,
-   "n_closes": null,
-   "expected_cover": [],
-   "expected_raised": 0.0,
-   "need": 0.0,
-   "cost_points": 0.0,
-   "last_close": null,
-   "credit_expected": 5481341.418488435,
-   "credit_low": 4142497.013164579,
-   "credit_at": "2026-12-01T03:40Z",
-   "credit_jornadas": [
-    14
+   "what": "cover",
+   "label": "cover the cash: Roger Hinojo",
+   "step": "plan",
+   "needed": true,
+   "sells": [
+    {
+     "name": "Roger Hinojo",
+     "key": "15316",
+     "kind": "wait",
+     "least": 1098037.026377988,
+     "reserves": [
+      {
+       "until": "2026-11-29T21:24Z",
+       "least": null
+      },
+      {
+       "until": "2026-11-30T21:24Z",
+       "least": 1098037.026377988
+      },
+      {
+       "until": "2026-12-01T21:24Z",
+       "least": 152325.1985774712
+      },
+      {
+       "until": "2026-12-02T18:00Z",
+       "least": 152325.1985774712
+      }
+     ],
+     "until": "2026-12-02T18:00Z"
+    }
    ],
-   "risk": {
-    "low_inflow": 4142497.013164579,
-    "p_short": 0.3370474551651458,
-    "shortfall_if_low": 899525.9868354211,
-    "below_points": 50.42023
+   "options": [
+    {
+     "take_now": [],
+     "wait": [
+      {
+       "name": "Roger Hinojo",
+       "key": "15316",
+       "kind": "wait",
+       "least": 1098037.026377988,
+       "reserves": [
+        {
+         "until": "2026-11-29T21:24Z",
+         "least": null
+        },
+        {
+         "until": "2026-11-30T21:24Z",
+         "least": 1098037.026377988
+        },
+        {
+         "until": "2026-12-01T21:24Z",
+         "least": 152325.1985774712
+        },
+        {
+         "until": "2026-12-02T18:00Z",
+         "least": 152325.1985774712
+        }
+       ],
+       "until": "2026-12-02T18:00Z"
+      }
+     ],
+     "fallback": [
+      "Mathew Ryan"
+     ],
+     "points_lost": 1.1780761427686046,
+     "cash_at_lock": 1054543.0535958481,
+     "worst": {
+      "points": 14.772399692764111,
+      "p": 6.866860000000137e-05
+     }
+    },
+    {
+     "take_now": [
+      {
+       "name": "Roger Hinojo",
+       "key": "15316",
+       "kind": "accept",
+       "least": 1115527.0,
+       "until": "2026-11-29T21:24Z"
+      }
+     ],
+     "wait": [],
+     "fallback": [],
+     "points_lost": 1.165868193441156,
+     "cash_at_lock": 963201.9381132806,
+     "worst": {
+      "points": 1.165868193441156,
+      "p": 1.0
+     }
+    }
+   ],
+   "points_lost": 1.1780761427686046,
+   "cash": -5042023.0,
+   "cash_after": 1054543.0535958481,
+   "worst": {
+    "points": 14.772399692764111,
+    "p": 6.866860000000137e-05
    },
-   "why": "cash -5042023 is below 0 now; jornada 14 credits about 5481341 (4142497 at the low case) at 2026-12-01 04:40 CET, before the lock: nothing to sell; if the eleven scores under 50 points the lock cash stays below 0; there is time to fix by hand",
+   "lock": "2026-12-02T18:00Z",
+   "why": "Cash -5.0M; lock Wed 2 Dec 19:00. 1) Do NOT take Roger Hinojo's offer of 1.12M today. on 30 Nov accept his new offer if it is 1.10M or more; on 1 Dec accept his new offer if it is 0.15M or more; on 2 Dec, before 19:00, accept an offer of 0.15M or more. 2) If cash is still below 0 after that, sell Mathew Ryan (offer 16.31M), then, if still short, the cheapest other player. Expected: 1.2 points lost (selling Roger Hinojo today instead: 1.2). Worst case 14.8 points, chance 0.0%.",
+   "accepts": [],
+   "act": []
+  },
+  {
+   "what": "wait",
+   "label": "wait for the offers of Roger Hinojo",
+   "step": "wait",
+   "needed": true,
+   "n_closes": 3,
+   "expected_cover": [
+    "Roger Hinojo"
+   ],
+   "until": "2026-12-02T18:00Z",
+   "need": 152325.06188671943,
+   "cost_points": 1.1780761427686046,
+   "risk": {
+    "low_inflow": 3811855.65453042,
+    "p_short": 0.11110096878054876,
+    "shortfall_if_low": 51222.82146957982,
+    "below_points": 38.63078476
+   },
+   "why": "cash -5.0M; Roger Hinojo waits for the offers still to come (3 closes), each at its reserve or more, at the lock too; if the eleven scores under 39 points the lock cash stays below 0; there is time to fix by hand",
    "accepts": [],
    "act": []
   }
@@ -102,7 +201,7 @@
   "message": "",
   "unmapped": [],
   "points": 43.53516882882163,
-  "best": 48.89072380881089,
+  "best": 48.478570551164815,
   "advice": [
    {
     "in": "Victor Chust",
@@ -113,11 +212,6 @@
     "in": "Mathew Ryan",
     "out": "Alvaro Valles",
     "gain": 2.457313021468539
-   },
-   {
-    "in": "Roger Hinojo",
-    "out": "Aitor Paredes",
-    "gain": 0.41215325764607647
    }
   ],
   "stale": true
@@ -137,13 +231,13 @@
    "advised_win": null,
    "move": "withdraw",
    "to": null,
-   "why": "Your bid of 41.4 million has a 64% chance, against a zero-net price of 31.0 million and a yield of 0.012 points per million per jornada. Counting its chance of winning it nets -5.2 points against the plan with no buy. No bid on this auction nets above 0: withdraw it.",
+   "why": "Your bid of 41.4 million has a 64% chance, against a zero-net price of 32.5 million and a yield of 0.012 points per million per jornada. Counting its chance of winning it nets -4.5 points against the plan with no buy. No bid on this auction nets above 0: withdraw it.",
    "plan": false,
    "done": true,
    "key": "5978",
    "gain": 11.79599541699531,
-   "net": -5.238078001980987,
-   "net_alone": -5.238078001980996,
+   "net": -4.48963874747893,
+   "net_alone": -4.48963874747893,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -155,10 +249,10 @@
    "per_million": 0.28522397579249575,
    "n": 24,
    "yield": 0.011884332324687323,
-   "walk_away": 31027297.29583335,
+   "walk_away": 32503390.043610144,
    "reason": "net_not_positive",
-   "if_won_points": -8.153414836,
-   "if_lost_points": 0.0,
+   "if_won_points": -6.985966095,
+   "if_lost_points": -0.004408357,
    "displaces": [
     "Alvaro Valles",
     "Alvaro Valles"
@@ -173,7 +267,7 @@
     ],
     [
      "walk-away price",
-     31027297.29583335,
+     32503390.043610144,
      "money"
     ],
     [
@@ -215,12 +309,14 @@
     "tonight": [],
     "raises": 0,
     "margin": 48033653.400000006,
-    "lock_margin": 5756950.170654938,
-    "lock_margin_low": 1757654.263457588,
+    "lock_margin": 5165306.690279783,
+    "lock_margin_low": 1427012.904823429,
     "if_won": [
      "Alvaro Valles"
     ],
-    "if_lost": [],
+    "if_lost": [
+     "Roger Hinojo"
+    ],
     "held": [
      "Natan",
      "Dean Huijsen",
@@ -235,13 +331,13 @@
      "Aitor Paredes",
      "Martin Satriano"
     ],
-    "cash_if_lost": 439318.41848843545,
+    "cash_if_lost": 1019032.0474583069,
     "not_listed": [],
     "gain": 11.79599541699531,
     "points_lost_if_won": 15.12153281999258,
-    "points_lost_if_lost": 0.0,
-    "net": -5.238078001980987,
-    "base": -0.0
+    "points_lost_if_lost": 1.165868193441156,
+    "net": -4.48963874747893,
+    "base": 1.1674487407495973
    },
    "accepts": [],
    "act": [
@@ -258,26 +354,26 @@
    "why_not_placed": null
   },
   {
-   "name": "Umar Sadiq",
+   "name": "Tani Oluwaseyi",
    "pos": "DEL",
    "what": "buy",
-   "label": "buy Umar Sadiq",
+   "label": "buy Tani Oluwaseyi",
    "step": "bid",
-   "price": 1268523.0,
-   "asking": 1268523.0,
-   "amount": 1270011.0,
-   "win": 0.9970943004161507,
-   "advised": 1270011.0,
-   "advised_win": 0.9970943004161507,
+   "price": 805258.0,
+   "asking": 805258.0,
+   "amount": 894011.0,
+   "win": 0.9272039269227781,
+   "advised": 894011.0,
+   "advised_win": 0.9272039269227781,
    "move": "bid",
    "to": null,
    "why": null,
    "plan": false,
    "done": false,
-   "key": "8294",
-   "gain": 3.239519348102803,
-   "net": 2.510251413702873,
-   "net_alone": 2.510251413702873,
+   "key": "13440",
+   "gain": 0.5822378758999989,
+   "net": 0.8508721021861538,
+   "net_alone": 0.8508721021861538,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -286,65 +382,67 @@
    "trace": null,
    "flip": null,
    "replaces": "Victor Chust",
-   "per_million": 2.5537726537893306,
+   "per_million": 0.7230451307531236,
    "n": 24,
-   "yield": 0.10640719390788878,
-   "walk_away": 4459546.34980404,
+   "yield": 0.030126880448046817,
+   "walk_away": 964342.1984682224,
    "reason": null,
-   "if_won_points": 2.517566706,
-   "if_lost_points": 0.0,
+   "if_won_points": 0.918021364,
+   "if_lost_points": -0.004408357,
    "displaces": [
     "Roger Hinojo",
     "Victor Chust"
    ],
-   "price_next": -0.0010762408265546641,
-   "price_lock": -0.004102160250041953,
+   "price_next": 0.012502073496779786,
+   "price_lock": 0.047652446995314346,
    "facts": [
     [
      "asking",
-     1268523.0,
+     805258.0,
      "money"
     ],
     [
      "walk-away price",
-     4459546.34980404,
+     964342.1984682224,
      "money"
     ],
     [
      "bid",
-     1270011.0,
+     894011.0,
      "money"
     ],
     [
      "chance to win",
-     0.9970943004161507,
+     0.9272039269227781,
      "chance"
     ],
     [
      "points added",
-     3.239519348102803,
+     0.5822378758999989,
      "points"
     ]
    ],
-   "bids": 0,
+   "bids": 1,
    "auction": {
     "yours": false,
-    "listings": 390,
+    "listings": 20,
     "thin": false,
-    "cell": "0/0/0"
+    "cell": "1/2/*"
    },
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 46763642.400000006,
-    "lock_margin": 340664.52783346176,
-    "lock_margin_low": -1064947.232723061,
+    "margin": 47139642.400000006,
+    "lock_margin": 125021.04745830689,
+    "lock_margin_low": -1019588.59135722,
     "if_won": [
      "Roger Hinojo"
     ],
-    "if_lost": [],
+    "if_lost": [
+     "Roger Hinojo"
+    ],
     "held": [
      "Natan",
      "Dean Huijsen",
@@ -359,54 +457,56 @@
      "Aitor Paredes",
      "Martin Satriano"
     ],
-    "cash_if_lost": 439318.41848843545,
+    "cash_if_lost": 1019032.0474583069,
     "not_listed": [],
-    "gain": 3.2395193481027036,
-    "points_lost_if_won": 0.6915057224466636,
-    "points_lost_if_lost": 0.0,
-    "net": 2.510251413702873,
-    "base": -0.0
+    "gain": 0.5822378759000912,
+    "points_lost_if_won": 0.7537149357951876,
+    "points_lost_if_lost": 1.165868193441156,
+    "net": 0.8508721021861538,
+    "base": 1.1674487407495973
    },
    "accepts": [],
    "act": [],
-   "line": "buy Umar Sadiq at 1.3 million (100% to win), funded by selling Roger Hinojo if won: +2.5 points expected (+2.5 if won, +0.0 if lost); displaces Roger Hinojo, Victor Chust. Cash at the lock 0.3 million if won, 0.4 million if lost; worst case +0.0 points.",
-   "gain_with_better": 3.2395193481028173,
+   "line": "buy Tani Oluwaseyi at 0.9 million (93% to win), funded by selling Roger Hinojo if won; Roger Hinojo if lost: +0.9 points expected (+0.9 if won, -0.0 if lost); displaces Roger Hinojo, Victor Chust. Cash at the lock 0.1 million if won, 1.0 million if lost; worst case -0.0 points.",
+   "gain_with_better": 0.5822378758999989,
    "why_not_placed": "cash"
   }
  ],
  "plans": [
   {
-   "name": "Umar Sadiq",
-   "key": "8294",
+   "name": "Tani Oluwaseyi",
+   "key": "13440",
    "pos": "DEL",
-   "asking": 1268523.0,
-   "bid": 1270011.0,
-   "win": 0.9970943004161507,
-   "walk_away": 4459546.34980404,
-   "net": 2.510251413702873,
-   "net_alone": 2.510251413702873,
-   "gain": 3.239519348102803,
-   "if_won_points": 2.517566706,
-   "if_lost_points": 0.0,
-   "worst": 0.0,
+   "asking": 805258.0,
+   "bid": 894011.0,
+   "win": 0.9272039269227781,
+   "walk_away": 964342.1984682224,
+   "net": 0.8508721021861538,
+   "net_alone": 0.8508721021861538,
+   "gain": 0.5822378758999989,
+   "if_won_points": 0.918021364,
+   "if_lost_points": -0.004408357,
+   "worst": -0.004408357,
    "displaces": [
     "Roger Hinojo",
     "Victor Chust"
    ],
-   "cash_if_won": 340664.52783346176,
-   "cash_if_lost": 439318.41848843545,
+   "cash_if_won": 125021.04745830689,
+   "cash_if_lost": 1019032.0474583069,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 46763642.400000006,
-    "lock_margin": 340664.52783346176,
-    "lock_margin_low": -1064947.232723061,
+    "margin": 47139642.400000006,
+    "lock_margin": 125021.04745830689,
+    "lock_margin_low": -1019588.59135722,
     "if_won": [
      "Roger Hinojo"
     ],
-    "if_lost": [],
+    "if_lost": [
+     "Roger Hinojo"
+    ],
     "held": [
      "Natan",
      "Dean Huijsen",
@@ -421,15 +521,15 @@
      "Aitor Paredes",
      "Martin Satriano"
     ],
-    "cash_if_lost": 439318.41848843545,
+    "cash_if_lost": 1019032.0474583069,
     "not_listed": [],
-    "gain": 3.2395193481027036,
-    "points_lost_if_won": 0.6915057224466636,
-    "points_lost_if_lost": 0.0,
-    "net": 2.510251413702873,
-    "base": -0.0
+    "gain": 0.5822378759000912,
+    "points_lost_if_won": 0.7537149357951876,
+    "points_lost_if_lost": 1.165868193441156,
+    "net": 0.8508721021861538,
+    "base": 1.1674487407495973
    },
-   "line": "buy Umar Sadiq at 1.3 million (100% to win), funded by selling Roger Hinojo if won: +2.5 points expected (+2.5 if won, +0.0 if lost); displaces Roger Hinojo, Victor Chust. Cash at the lock 0.3 million if won, 0.4 million if lost; worst case +0.0 points."
+   "line": "buy Tani Oluwaseyi at 0.9 million (93% to win), funded by selling Roger Hinojo if won; Roger Hinojo if lost: +0.9 points expected (+0.9 if won, -0.0 if lost); displaces Roger Hinojo, Victor Chust. Cash at the lock 0.1 million if won, 1.0 million if lost; worst case -0.0 points."
   }
  ],
  "rejected": [
@@ -439,11 +539,11 @@
    "pos": "MED",
    "asking": 5623680.0,
    "gain": 8.880119536779091,
-   "net": -3.7887753173844865,
-   "net_alone": -3.7887753173844865,
+   "net": -2.6293277979782133,
+   "net_alone": -2.6293277979782133,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -3.8)"
+   "why": "its funded net is not above the floor of 0.5 points (net -2.6)"
   },
   {
    "name": "Aimar Oroz",
@@ -451,23 +551,23 @@
    "pos": "MED",
    "asking": 2281590.0,
    "gain": 6.790364561064017,
-   "net": -1.4454829249879422,
-   "net_alone": -1.4454829249879422,
+   "net": -1.0846714055427855,
+   "net_alone": -1.0846714055427855,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -1.4)"
+   "why": "its funded net is not above the floor of 0.5 points (net -1.1)"
   },
   {
-   "name": "Tani Oluwaseyi",
-   "key": "13440",
+   "name": "Umar Sadiq",
+   "key": "8294",
    "pos": "DEL",
-   "asking": 805258.0,
-   "gain": 0.5822378758999989,
-   "net": -0.058032286597269236,
-   "net_alone": -0.058032286597269236,
+   "asking": 1268523.0,
+   "gain": 3.239519348102803,
+   "net": -7.315439792339834,
+   "net_alone": -7.315439792339834,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -0.1)"
+   "why": "its funded net is not above the floor of 0.5 points (net -7.3)"
   },
   {
    "name": "Mikel Rodriguez",
@@ -475,39 +575,41 @@
    "pos": "MED",
    "asking": 771737.0,
    "gain": 0.021009362471986037,
-   "net": -1.1494575780040275,
-   "net_alone": -1.1494575780040275,
+   "net": 0.014500798137772941,
+   "net_alone": 0.014500798137772941,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -1.1)"
+   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
   }
  ],
  "shadow": {
-  "s": 0.0,
-  "per_jornada": 0.0,
+  "s": 0.6157938949658517,
+  "per_jornada": 0.025658078956910486,
   "bracket": [
-   0.0,
-   null
+   0.6157938949658517,
+   1.0900004808952843
   ],
-  "binding": false,
-  "capacity": 0.43931841848843545,
-  "used": 0.09836723208595242,
-  "to_zero": 0.0,
-  "slots": 10,
-  "cash_all_won": 0.34066452783346174,
+  "binding": true,
+  "capacity": 1.0545430535958482,
+  "used": 0.864441516049701,
+  "to_zero": 0.9254254624538528,
+  "slots": 11,
+  "cash_all_won": 0.1250210474583069,
   "all_won_short": false,
   "exact": true,
-  "break": [],
+  "break": [
+   "Tani Oluwaseyi (buy)"
+  ],
   "funded": [
    {
-    "key": "8294",
-    "name": "Umar Sadiq",
+    "key": "13440",
+    "name": "Tani Oluwaseyi",
     "kind": "buy",
-    "net": 2.510251413702873,
-    "need": 0.09836723208595242,
-    "per_million": 25.51918317178466,
-    "net_at_s": 2.510251413702873,
-    "bid": 1270011.0,
+    "net": 0.8508721021861538,
+    "need": 0.864441516049701,
+    "per_million": 0.9843026814288649,
+    "net_at_s": 0.3185542940477226,
+    "bid": 894011.0,
     "funded": true,
     "reason": null
    }
@@ -517,97 +619,112 @@
     "key": "5978",
     "name": "Ionut Radu",
     "kind": "buy",
-    "net": -5.35001099502244,
-    "need": -3.4466432459596255,
-    "per_million": 1.552238109149841,
-    "net_at_s": -5.35001099502244,
+    "net": -4.588675759566503,
+    "need": -2.64571536198965,
+    "per_million": 1.7343799811162206,
+    "net_at_s": -2.9594603918359086,
     "bid": 41400011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 31027297.29583335,
-    "walk_away_at_s": 31027297.29583335
+    "walk_away": 32503390.043610144,
+    "walk_away_at_s": 38176775.56651635
    },
    {
     "key": "11198",
     "name": "Lorenzo Amatucci",
     "kind": "buy",
-    "net": -3.7887753173844865,
-    "need": -4.558674455774496,
-    "per_million": 0.8311133760791419,
-    "net_at_s": -3.7887753173844865,
+    "net": -2.6293277979782133,
+    "need": -3.3598041478067113,
+    "per_million": 0.7825836513996344,
+    "net_at_s": -0.5603809154778943,
     "bid": 5630011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 1,
-    "walk_away": 796967.1468438618,
-    "walk_away_at_s": 796967.1468438618
+    "walk_away": 2275983.514220328,
+    "walk_away_at_s": 5228454.185044268
    },
    {
     "key": "7203",
     "name": "Aimar Oroz",
     "kind": "buy",
-    "net": -1.4454829249879422,
-    "need": -2.4589943802070704,
-    "per_million": 0.5878349851560941,
-    "net_at_s": -1.4454829249879422,
-    "bid": 2330011.0,
+    "net": -1.9176565714600498,
+    "need": -3.6314274691401076,
+    "per_million": 0.5280723868936683,
+    "net_at_s": 0.3185542940477226,
+    "bid": 2360011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
     "walk_away": null,
-    "walk_away_at_s": null
+    "walk_away_at_s": 2773540.9663960235
    },
    {
     "key": "8294",
     "name": "Umar Sadiq",
     "kind": "buy",
-    "net": 2.510251413702873,
-    "need": 0.09836723208595242,
-    "per_million": 25.51918317178466,
-    "net_at_s": 2.510251413702873,
+    "net": -7.315439792339834,
+    "need": -7.720543659152083,
+    "per_million": 0.9475291009679052,
+    "net_at_s": -2.561176141216664,
     "bid": 1270011.0,
-    "funded": true,
-    "reason": null,
-    "rungs": 1,
-    "walk_away": 4459546.34980404,
-    "walk_away_at_s": 4459546.34980404
-   },
-   {
-    "key": "13440",
-    "name": "Tani Oluwaseyi",
-    "kind": "buy",
-    "net": -0.058032286597269236,
-    "need": -0.10526347574025917,
-    "per_million": 0.5513050579905386,
-    "net_at_s": -0.058032286597269236,
-    "bid": 822011.0,
-    "funded": false,
-    "reason": "net_not_positive",
-    "rungs": 2,
-    "walk_away": 578008.4746892105,
-    "walk_away_at_s": 578008.4746892105
-   },
-   {
-    "key": "16186",
-    "name": "Mikel Rodriguez",
-    "kind": "buy",
-    "net": -1.1494575780040275,
-    "need": -0.39815666096535546,
-    "per_million": 2.8869480048810345,
-    "net_at_s": -1.1494575780040275,
-    "bid": 772011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 1,
     "walk_away": null,
     "walk_away_at_s": null
+   },
+   {
+    "key": "13440",
+    "name": "Tani Oluwaseyi",
+    "kind": "buy",
+    "net": 0.8508721021861538,
+    "need": 0.864441516049701,
+    "per_million": 0.9843026814288649,
+    "net_at_s": 0.3185542940477226,
+    "bid": 894011.0,
+    "funded": true,
+    "reason": null,
+    "rungs": 10,
+    "walk_away": 964342.1984682224,
+    "walk_away_at_s": 964607.1452211494
+   },
+   {
+    "key": "16186",
+    "name": "Mikel Rodriguez",
+    "kind": "buy",
+    "net": 0.014500798137772941,
+    "need": 0.8052225791203503,
+    "per_million": 0.01800843457918686,
+    "net_at_s": -0.4813503501731963,
+    "bid": 772011.0,
+    "funded": false,
+    "reason": "displaced",
+    "rungs": 1,
+    "walk_away": 790437.116475705,
+    "walk_away_at_s": 428417.4698751492
    }
   ],
-  "sales": [],
-  "base_sells": [],
+  "sales": [
+   {
+    "key": "15316",
+    "name": "Roger Hinojo",
+    "kind": "keep",
+    "net": 1.2159249664516738,
+    "need": 1.115527,
+    "per_million": 1.0900004808952843,
+    "net_at_s": 0.5289902501821021,
+    "bid": null,
+    "funded": false,
+    "reason": "cash_binding"
+   }
+  ],
+  "base_sells": [
+   "Roger Hinojo"
+  ],
   "lambda": 0.03288836813367612,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 0.4M it leaves"
+  "line": "cash at the lock is worth 0.616 points per M (up to 1.090): 1.1M of capacity is used; Tani Oluwaseyi is refused; 0.9M more would stop it mattering"
  },
  "base": {
   "feasible": true,
@@ -615,10 +732,14 @@
   "tonight": [],
   "raises": 0,
   "margin": 48033653.400000006,
-  "lock_margin": 439318.41848843545,
-  "lock_margin_low": -899525.9868354211,
-  "if_won": [],
-  "if_lost": [],
+  "lock_margin": 1054543.0535958481,
+  "lock_margin_low": -178225.3844695799,
+  "if_won": [
+   "Roger Hinojo"
+  ],
+  "if_lost": [
+   "Roger Hinojo"
+  ],
   "held": [
    "Natan",
    "Dean Huijsen",
@@ -633,20 +754,20 @@
    "Aitor Paredes",
    "Martin Satriano"
   ],
-  "cash_if_lost": 439318.41848843545,
+  "cash_if_lost": 1054543.0535958481,
   "not_listed": [],
   "gain": 0.0,
-  "points_lost_if_won": 0.0,
-  "points_lost_if_lost": 0.0,
-  "net": 0.0,
+  "points_lost_if_won": 1.1780761427686046,
+  "points_lost_if_lost": 1.1780761427686046,
+  "net": -1.1780761427686046,
   "base": 0.0,
-  "cost": 0.0,
+  "cost": 1.1780761427686046,
   "cash": -5042023.0,
   "risk": {
-   "low_inflow": 4142497.013164579,
-   "p_short": 0.3370474551651458,
-   "shortfall_if_low": 899525.9868354211,
-   "below_points": 50.42023
+   "low_inflow": 3811855.65453042,
+   "p_short": 0.11110096878054876,
+   "shortfall_if_low": 51222.82146957982,
+   "below_points": 38.63078476
   }
  },
  "targets": [
@@ -1152,9 +1273,9 @@
    "act": [],
    "for": [],
    "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 13.5 points and the cash at the lock is covered without him"
+    "kind": "fallback",
+    "until": "2026-12-02T18:00Z",
+    "why": "sell him if the offers fall short of the deficit: the cheapest next (13.5 points lost)"
    }
   },
   {
@@ -1424,19 +1545,19 @@
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
-     "least": 1224570.8579593624
+     "least": null
     },
     {
      "until": "2026-11-30T21:24Z",
-     "least": 1214162.538409677
+     "least": 1098037.026377988
     },
     {
      "until": "2026-12-01T21:24Z",
-     "least": 1197093.8822606714
+     "least": 152325.1985774712
     },
     {
      "until": "2026-12-02T18:00Z",
-     "least": 1163769.6946900534
+     "least": 152325.1985774712
     }
    ],
    "facts": [
@@ -1485,9 +1606,9 @@
    "act": [],
    "for": [],
    "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 1.2 points and the cash at the lock is covered without him"
+    "kind": "wait",
+    "until": "2026-12-02T18:00Z",
+    "why": "accept an offer of 1.10M or more on 30 Nov or 1 Dec, an offer of 0.15M or more on 2 Dec before the lock"
    }
   },
   {
@@ -2195,7 +2316,7 @@
    "pos": "DEF",
    "next": 2.3505745072189708,
    "xi": true,
-   "best": false,
+   "best": true,
    "sold": false
   },
   {
@@ -2267,8 +2388,8 @@
    "pos": "DEF",
    "next": 2.7627277648650472,
    "xi": false,
-   "best": true,
-   "sold": false
+   "best": false,
+   "sold": true
   }
  ]
 }
