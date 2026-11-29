@@ -7,7 +7,7 @@ from typing import Any
 from datetime import date, datetime, timezone
 from functools import lru_cache
 
-__all__ = ["Row", "money", "ratio", "pct100", "count", "text", "snapshot_stamp"]
+__all__ = ["INSTANTS", "Row", "money", "ratio", "pct100", "count", "text", "snapshot_stamp"]
 
 _DOT_GROUPED = re.compile(r"\d{1,3}(?:\.\d{3})+$")
 _CLEAN = str.maketrans({"\u00a0": "", " ": "", "\u202f": ""})
@@ -92,8 +92,9 @@ INSTANTS = 1 << 17
 
 @lru_cache(maxsize=INSTANTS)
 def snapshot_stamp(s: str) -> datetime | None:
-    """The UTC instant of a snapshot stamp's digits (2026-11-01T2224Z, with or without seconds or a zone), None when
-    they are not a date. A pure function of its text: memoised, at most INSTANTS texts held, one definition for every reader."""
+    """The instant (UTC) of the digits of a snapshot stamp (2026-11-01T2224Z, seconds optional): every non-digit, a zone
+    offset included, is dropped and the wall time read as UTC; None when the digits are not a date. A pure function of its
+    text: memoised, at most INSTANTS texts held."""
     digits = re.sub(r"\D", "", s or "")
     if len(digits) < 8:
         return None

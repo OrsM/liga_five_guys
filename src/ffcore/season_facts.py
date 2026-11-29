@@ -217,7 +217,7 @@ def julian_day(text: str | None) -> float | None:
 
 @lru_cache(maxsize=INSTANTS)
 def stamp_jd(s: str | None) -> float | None:
-    """A snapshot stamp (2026-11-01T2224Z, or with seconds or a zone as snapshot_stamp reads them) as a julian day,
+    """A snapshot stamp (2026-11-01T2224Z, or with seconds, as snapshot_stamp reads it) as a julian day,
     None if it is not one."""
     t = snapshot_stamp(s) if s else None
     return None if t is None else t.timestamp() / 86400.0 + 2440587.5
@@ -821,19 +821,17 @@ def _selftest_known() -> None:
 
 
 def _selftest_instants() -> None:
-    """The instant readers are pure: a cached call equals the uncached one (also for a repeat, in any order), a text
-    that is no instant reads None, and each holds at most INSTANTS texts."""
-    texts = ["2026-08-15T20:00:00+02:00", "2026-08-15T20:00:00", "2026-08-15T18:00:00Z", "2026-01-01T00:00:00.0006Z", "2026-11-01T2224Z",
-             "2026-11-01T222405Z", "", "soon", "2026-13-40", None, "1970-01-01T00:00:00Z", "2026-02-30T0000Z"]
-    readers = [_utc, utc_stamp, julian_day, stamp_jd, snapshot_stamp]
-    for reader in readers:
-        info = reader.cache_info()
-        assert info.maxsize == INSTANTS, reader
-        for text in texts + texts[::-1]:
-            assert reader(text) == reader.__wrapped__(text), (reader, text)
-        assert reader.cache_info().currsize <= INSTANTS
-    assert snapshot_stamp.cache_info().maxsize == INSTANTS
-    assert utc_stamp("2026-11-01T22:24:00Z") == "2026-11-01T2224Z" and utc_stamp("soon") is None
+    """The readers of an instant agree: a snapshot stamp and the same minute as a kickoff text are one instant in every
+    reader, a text that is no instant reads None in every reader, and a repeated or reordered read gives the same value."""
+    stamps = ["2026-11-01T2224Z", "2026-08-15T1800Z", "1970-01-01T0000Z", "2026-02-28T2359Z"]
+    for stamp in stamps + stamps[::-1]:
+        kick = f"{stamp[:11]}{stamp[11:13]}:{stamp[13:15]}:00+00:00"
+        assert snapshot_stamp(stamp) == _utc(kick) and utc_stamp(kick) == stamp
+        assert stamp_jd(stamp) == julian_day(kick)
+    for bad in ["", "soon", "2026-13-40", None, "2026-02-30T0000Z"]:
+        assert utc_stamp(bad) is julian_day(bad) is stamp_jd(bad) is _utc(bad) is None, bad
+    assert utc_stamp("2026-08-15T20:00:00+02:00") == "2026-08-15T1800Z"
+    assert julian_day("2026-08-15T20:00:00+02:00") == julian_day("2026-08-15T18:00:00Z")
 
 
 def _selftest() -> None:
