@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Iterable, Mapping, NamedTuple, Sequence
+from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence
 
 import eleven
 from ffcore import current, forecast_facts, jornadas, price_fold, season_facts, state
@@ -917,7 +917,7 @@ def _selftest_known_cells() -> None:
     stamp = lambda h: (day + timedelta(hours=h)).strftime("%Y-%m-%dT%H%MZ")  # noqa: E731
     kick = lambda h: (day + timedelta(hours=h)).isoformat()  # noqa: E731
     games = [("m0", "A", "B", 0.0), ("m1", "C", "D", 480.0), ("m2", "E", "F", 482.0)]
-    rows = {"matches": [ob.Matches(stamp(-48), "s", 1, m, "", h, a, "", kick(k)) for m, h, a, k in games]
+    rows: dict[str, list[Any]] = {"matches": [ob.Matches(stamp(-48), "s", 1, m, "", h, a, "", kick(k)) for m, h, a, k in games]
             + [ob.Matches(stamp(6), "s", 1, "m0", "", "A", "B", "1-0", "")],
             "points": [ob.Points(stamp(-40), "s", 0.0, 0.0, 0.0, i, "", "", "", "26") for i in ("ida", "idb", "idc")]
             + [ob.Points(stamp(6), "s", 7.0, 1.0, 0.0, "ida", "", "", "", "26"), ob.Points(stamp(6), "s", 2.0, 1.0, 0.0, "idb", "", "", "", "26")],
