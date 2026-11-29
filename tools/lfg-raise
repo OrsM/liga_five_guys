@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # DRY RUN ONLY: what raising the owner's placed bids to the board's advised bids would have done, for the experiment in docs/notes/lfg.md.
-# It cannot send a bid (act.py raise_bid is not wired) and does nothing unless ~/.local/state/lfg/RAISE_MODE says dry; the kill switch is a
+# It cannot send a bid (act.py raise never calls the app's bid functions) and does nothing unless ~/.local/state/lfg/RAISE_MODE says dry; the kill switch is a
 # file ~/.local/state/lfg/NO_RAISE. Its unit (lfg-raise.timer) is NOT enabled. Rows go to ~/.local/state/lfg/place_dry.jsonl.
 # Silent when it did nothing; a pass that weighed lines is appended to raise.log. Takes the run lock (a look or a run in flight is waited for).
 

@@ -365,17 +365,16 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   amount placed, `to`, target, delta, would-raise, skip reason) appended to `~/.local/state/lfg/place_dry.jsonl` (run-record line format,
   versioned reader, kind in `ffcore.records.KINDS`). It implements no rule: `to`, `amount`, `walk_away` and `funding.lock_margin` are the
   board's; its own checks, in order: kill switch file `NO_RAISE`; `RAISE_MODE` file off (default, also when missing or garbled) | dry | live
-  (live is REFUSED: `raise_bid`, the one function that would hold the app's bid call, raises NotImplementedError and nothing reaches it);
-  Madrid clock in [22:00, 22:22:30); a board over 20 min old, or whose `market_at` is before the latest look (newest raw snapshot), is STALE: the evening's flip-run board always is, so a dry pass still weighs it and marks each row `stale` with `age_min` (the gap to what the owner placed from that same board is the measurement; live, refused here, would skip it); the
+  (live is REFUSED; the app's bid calls exist in `act.py` as `place`, `raise_to`, `withdraw` and the guarded `send_raise`, each only on an `App` a caller builds, called by no timer, CLI or service);
+  Madrid clock in [22:00, 22:22:30); a board over 20 min old, or whose `market_at` is before the latest look (newest raw snapshot), is STALE and marks each row `stale` with `age_min`; a board over 20 min old is refused by `bid_limit` (skip "the board is over 20 min old"), as a tap would be; the
   market read now (a GET, as `ensure_listed` does; the login is made only in dry mode): a bid of yours on him, not closing within 90 s,
   holding exactly the board's `amount` (else "owner changed it"); one entry per (market item, evening, pass) in `raise.dry.done.jsonl`
-  so a repeat writes nothing, at most 2 raises of an auction per evening; target = floor(min(`to`, walk-away, can_bid + amount)), above
-  the placed bid only (never lowers, withdraws or opens a bid); lines in board-net order, cumulative delta within the smallest `lock_margin`
-  of the lines raised so far (a later roomy margin never lifts an earlier tighter cap) and `can_bid`. Until `approach.stand` itself keeps a raise within `lock_margin` (separate fix), `lock_margin` is the cap here.
+  so a repeat writes nothing, at most 2 raises of an auction per evening; the decision is `act.bid_limit` (the one definition of what may be sent, also asked by `send_raise`): target = floor(min(`to`, walk-away, placed + the
+  cash room)), above the placed bid only (never lowers, withdraws or opens a bid), the room being `approach.Spend.left(approach.funded_room(funding))`, cumulative over the
+  lines in board-net order (the least `lock_margin` or `margin` so far, seeded with `can_bid`), a raise the room does not allow in full is cut back to it.
   **The experiment:** `RAISE_MODE=dry` for 10 evenings; compare each night's would-raise `to` with the amount the owner finally placed
   (flips: placed lost and `to` was above the rival's price; waste: placed won and `to` above it: pure extra spend). Not yet approved by
-  the owner, all three needed before anything goes live: one supervised capture of the app's own bid call, wiring `raise_bid` (and the
-  re-read check after it), and switching the mode file to live (first capped). Design: `~/.cache/place-design/DESIGN.md`.
+  the owner, all three needed before anything goes live: one supervised capture of the app's own bid call, a dashboard tap by the owner that calls `send_raise` (nothing the assistant runs sends a bid), and switching the mode file to live (first capped). Design: `~/.cache/place-design/DESIGN.md`.
 - **`dec_offer`** (the record of each standing offer at a run's cut, version 3): `delta_next4`, `delta_season` (the
   sale's Delta, 0 for a bench player, null when no eleven remains), `fields` (the squad after the sale fields a legal eleven),
   `gap`, and from 2026-11-27 `verdict` (the sells row's word after `board.settle`: sell, wait, hold or needs_replacement) and
@@ -512,7 +511,7 @@ design (about 4 s when the grades stand, 2 min or more when the code changed the
 | `lfg-accept` | does the lines accepted on the report page (timer: every 5 s) | the owner (`accept.json` beside the report) | a read of one file each tick; an account action only on a press | 2027-02-01 | none |
 | `lfg-list` | lists every squad player without a listing (timer: every 5 min and 22:19 Madrid) | the owner (the market listings, `list.log`) | one GET a pass, one POST a listing; `list.log` grows only when it lists | 2027-02-01 | none |
 | `lfg-look` | stores a look at the open auctions at 22:04, 22:14 and 22:19 Madrid (`lfg-run` with `LFG_LOOK=1`) | the board (`market_at`), grading of the auctions | three raw snapshots a night | 2027-02-01 | none |
-| `lfg-raise` | EXPERIMENT, DRY RUN ONLY since 2026-11-28: weighs raising the owner's placed bids to the board's `to` (22:06 and 22:20:30; unit not enabled) | the owner, reading `place_dry.jsonl` against the amounts he placed | two market GETs a night, a few `place_dry` rows | 2026-12-15 | about 10 evenings of would-raise against the owner's placed amounts; then either wire `raise_bid` and go live with the owner's explicit go, or remove `act.py raise`, `tools/lfg-raise` and its units |
+| `lfg-raise` | EXPERIMENT, DRY RUN ONLY since 2026-11-28: weighs raising the owner's placed bids to the board's `to` (22:06 and 22:20:30; unit not enabled) | the owner, reading `place_dry.jsonl` against the amounts he placed | two market GETs a night, a few `place_dry` rows | 2026-12-15 | about 10 evenings of would-raise against the owner's placed amounts; then either wire a tap to `send_raise` and go live with the owner's explicit go, or remove `act.py raise`, `tools/lfg-raise` and its units |
 
 ---
 

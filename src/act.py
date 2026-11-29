@@ -9,7 +9,9 @@ player's place in your team, value), so nothing here reads the store. The calls 
     python src/act.py ensure                # what lfg-list runs: the squad's unlisted players listed, one JSON line
     python src/act.py raise [--dry]         # what lfg-raise runs: DRY ONLY, what raising the placed bids to the board's `to` would do
 
-The raiser cannot send a bid in this build: raise_bid, the one place the app's bid call goes, is not wired, and mode "live" is refused.
+The app's bid calls (place, raise_to, withdraw, and send_raise, the guarded raise) are functions of an App a caller builds from a call; nothing here
+builds one for them, no timer, CLI or service calls them, and the raiser above is dry: mode "live" is refused. bid_limit is the one definition of what
+may be sent, read by the dry raiser and by send_raise alike.
 """
 from __future__ import annotations
 
@@ -17,12 +19,14 @@ import json
 import math
 import os
 import sys
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from typing import Any, NamedTuple
 
+from approach import Spend, funded_room
 from ffcore import records as rec
 from ffcore.auth import API_BASE, TokenStore
 from ffcore.decision_facts import TEAM_SELLER
@@ -32,9 +36,13 @@ from ingest import HEADERS, TIMEOUT
 
 # One call to the app: (method, url, JSON body or None) to (status, JSON reply).
 Call = Callable[[str, str, dict[str, Any] | None], tuple[int, Any]]
+Nap = Callable[[float], None]
 
 LEAGUE = "{base}/v1/competition/1/league/{league}"
 SELL_URL = LEAGUE + "/market/sell?x-lang=es"
+BID_URL = LEAGUE + "/market/{market}/bid?x-lang=es"
+REBID_URL = LEAGUE + "/market/{market}/bid/{bid}?x-lang=es"
+CANCEL_URL = LEAGUE + "/market/{market}/bid/{bid}/cancel?x-lang=es"
 PLAYER_URL = "{base}/v1/competition/1/player/{player}/league/{league}?x-lang=es"
 OK = (200, 201, 204)
 ALREADY_LISTED = "030.01.52"
@@ -49,6 +57,8 @@ SECOND_PASS = timedelta(hours=22, minutes=12)       # the 22:06 pass is 1, the 2
 BOARD_MAX_AGE = timedelta(minutes=20)
 CLOSE_MARGIN = timedelta(seconds=90)
 PER_NIGHT = 2                                       # raises of one auction in one evening
+READS = 5                                           # the market shows a placed bid a moment late: read back this many times,
+READ_WAIT = 2.0                                     # this many seconds apart
 
 
 def _now() -> str:
@@ -58,8 +68,8 @@ def _now() -> str:
 class App:
     """The app, as one request acts on it: your league in it, and each call made through call."""
 
-    def __init__(self, call: Call, base: str, league: str) -> None:
-        self.call, self.base, self.league = call, base, league
+    def __init__(self, call: Call, base: str, league: str, nap: Nap = time.sleep) -> None:
+        self.call, self.base, self.league, self.nap = call, base, league, nap
 
     def url(self, template: str, **ids: Any) -> str:
         return template.format(base=self.base, league=self.league, **ids)
@@ -69,10 +79,14 @@ class App:
         status, reply = self.call("GET", self.url(template, **ids), None)
         return reply if status == 200 else None
 
+    def change(self, method: str, template: str, body: dict[str, Any] | None = None, **ids: Any) -> tuple[str | None, Any]:
+        """A change: (None if the app takes it, else what it said, and its reply)."""
+        status, reply = self.call(method, self.url(template, **ids), body)
+        return (None if status in OK else "the app said %d: %s" % (status, json.dumps(reply)[:200])), reply
+
     def send(self, method: str, template: str, body: dict[str, Any] | None = None, **ids: Any) -> str | None:
         """A change, None if the app takes it, else what it said."""
-        status, reply = self.call(method, self.url(template, **ids), body)
-        return None if status in OK else "the app said %d: %s" % (status, json.dumps(reply)[:200])
+        return self.change(method, template, body, **ids)[0]
 
 
 def home(call: Call, base: str) -> tuple[str, str] | str:
@@ -167,10 +181,194 @@ def accept(req: dict[str, Any], board: dict[str, Any], call: Call, base: str) ->
     return done(*list_all(App(call, base, h[0]), line))
 
 
-def raise_bid(app: App, market_id: str, bid_id: str, target: float) -> str | None:
-    """THE one place the app's bid call goes (URL, method, body and reply are not known: the design's step 0 is a supervised capture
-    of the app's own call). Not wired: nothing in this build can send a bid, and raise_bids never reaches it."""
-    raise NotImplementedError("the app's bid call is not captured: raising is dry-run only")
+class Bid(NamedTuple):
+    """A bid of yours on an auction as the app states it (`id`, `money` in whole euros, `status`: pending while the auction is open); the
+    reply to a place or a raise has the same fields."""
+    id: str
+    money: int
+    status: str
+
+
+class Item(NamedTuple):
+    """An auction on the market: its `market` id (the app's), the `player` on it and when it `closes` (UTC, None if unstated)."""
+    market: str
+    player: str
+    closes: datetime | None
+
+
+class OnMarket(NamedTuple):
+    """An auction and the bid of yours on it (None when there is none)."""
+    item: Item
+    bid: Bid | None
+
+
+class Outcome(NamedTuple):
+    """What a bid call did: `bid` as the app holds it afterwards, and `why` it was refused or failed (None when it is done)."""
+    bid: Bid | None
+    why: str | None
+
+
+def bid_of(doc: Any) -> Bid | None:
+    """The Bid in a document of the app (a market item's `bid`, or the reply to a place or a raise), None if it is not one."""
+    if not isinstance(doc, dict) or doc.get("id") is None or doc.get("money") is None:
+        return None
+    return Bid(str(doc["id"]), int(doc["money"]), str(doc.get("status") or ""))
+
+
+def on_market(market: Any) -> dict[str, OnMarket]:
+    """The market as the app reads it (a list of items), by the player on each; {} when it is not a list."""
+    rows = parse_api_market(json.dumps([it for it in market if isinstance(it, dict)] if isinstance(market, list) else []), "")
+    return {r["player_id"]: OnMarket(Item(r["market_id"], r["player_id"], _utc_or_none(r["expires_at"])),
+                                     Bid(r["bid_id"], int(float(r["bid_money"] or 0)), r["bid_status"]) if r["bid_id"] else None) for r in rows}
+
+
+def _utc_or_none(text: str) -> datetime | None:
+    try:
+        return _utc(text) if text else None
+    except ValueError:
+        return None
+
+
+NOT_ADVISED = "the board does not advise a raise on him"
+WRONG_ITEM = "the auction is another player's"
+NO_BID = "no bid of yours on the market for him"
+NOT_PENDING = "your bid is not pending"
+NO_TIME = "the board has no readable time"
+STALE = "the board is over %d min old" % (BOARD_MAX_AGE.total_seconds() / 60)
+CLOSING = "closes within 90 s (or no close time)"
+CHANGED = "the app's bid is not the one the board placed"
+NOT_ABOVE = "the advised bid is not above the placed one"
+NO_ROOM = "no room above the bid (walk-away)"
+NO_CASH = "cash at the lock or the bid limit leaves no room"
+ABOVE_LIMIT = "above the most that may be sent"
+
+
+class BoardBuy(NamedTuple):
+    """A buy line of the board (`line`, as decisions.json states it) and when the board was made (`made`, UTC; None if it states no readable time)."""
+    line: dict[str, Any]
+    made: datetime | None
+
+
+def board_buys(board: dict[str, Any]) -> list[BoardBuy]:
+    """Each buy line of the board with the board's time."""
+    try:
+        made: datetime | None = _utc(board["generated_at"])
+    except (KeyError, ValueError):
+        made = None
+    return [BoardBuy(b, made) for b in board.get("buys") or []]
+
+
+class Limit(NamedTuple):
+    """The most that may be sent on a bid, `amount` in whole euros (None when `why` names the refusal)."""
+    amount: int | None
+    why: str | None
+
+
+def bid_limit(board_buy: BoardBuy, placed_bid: Bid | None, market_item: Item, now: datetime, cash_room: Spend) -> Limit:
+    """THE one definition of what may be sent on a bid placed: the raise of the board's `board_buy`, as the app holds the bid (`placed_bid`) on
+    `market_item`, at `now`, with `cash_room` the raises already advised this pass (approach.Spend, seeded with floor = the board's can_bid).
+    Raise only: an amount above the placed bid's money and never above min(the line's `to` (the advised cleared amount), its walk-away, the
+    placed money plus cash_room.left(approach.funded_room of the line's funding)), floored to the euro; so a bid is never lowered, withdrawn or
+    opened through it. Refused (with the reason, a constant above) when the line advises no raise, the auction or the bid is not the line's, the board
+    is over BOARD_MAX_AGE old, the auction closes within CLOSE_MARGIN of `now`, the app's money is not the board's `amount` (the owner moved it), or
+    nothing above the placed bid is left. Pure: the same inputs give the same Limit; the amount scales with the money."""
+    buy = board_buy.line
+    if buy.get("move") != "raise" or buy.get("to") is None:
+        return Limit(None, NOT_ADVISED)
+    if market_item.player != str(buy.get("key")):
+        return Limit(None, WRONG_ITEM)
+    if placed_bid is None:
+        return Limit(None, NO_BID)
+    if placed_bid.status != "pending":
+        return Limit(None, NOT_PENDING)
+    if board_buy.made is None:
+        return Limit(None, NO_TIME)
+    if now - board_buy.made > BOARD_MAX_AGE:
+        return Limit(None, STALE)
+    if market_item.closes is None or market_item.closes - now <= CLOSE_MARGIN:
+        return Limit(None, CLOSING)
+    if abs(placed_bid.money - float(buy.get("amount") or 0.0)) > 0.5:
+        return Limit(None, CHANGED)
+    to, walk = float(buy["to"]), buy.get("walk_away")
+    if not to > placed_bid.money:
+        return Limit(None, NOT_ABOVE)
+    if math.floor(to if walk is None else min(to, walk)) <= placed_bid.money:
+        return Limit(None, NO_ROOM)
+    left = cash_room.left(funded_room(buy.get("funding") or {}))
+    if not left > 0:
+        return Limit(None, NO_CASH)
+    amount = math.floor(min(to, math.inf if walk is None else walk, placed_bid.money + left))
+    return Limit(None, NO_CASH) if amount <= placed_bid.money else Limit(amount, None)
+
+
+def _read_back(app: App, market: str, money: int) -> Bid | None:
+    """The bid of yours on the auction as the market shows it, read again (READS times, READ_WAIT apart) until it is `money`."""
+    got = None
+    for i in range(READS):
+        if i:
+            app.nap(READ_WAIT)
+        held = next((h for h in on_market(app.get(API_MARKET_URL)).values() if h.item.market == market), None)
+        if (got := held.bid if held else None) is not None and got.money == money:
+            break
+    return got
+
+
+def _taken(app: App, market: str, money: int, why: str | None, reply: Any) -> Outcome:
+    """What a place or raise to `money` did, from what the app said: its own reply (pending, at `money`) is the bid; else the market is read back."""
+    if why:
+        return Outcome(None, why)
+    sent = bid_of(reply)
+    if sent is not None and sent.money == money and sent.status == "pending":
+        return Outcome(sent, None)
+    got = _read_back(app, market, money)
+    return Outcome(got, None) if got is not None and got.money == money else Outcome(None, "sent, but the market shows %s" % (got.money if got else None))
+
+
+def place(app: App, market: str, money: float) -> Outcome:
+    """A first bid of `money` (whole euros, up) on the auction `market`; a bid of yours already there at that money is done and nothing is sent, one at
+    another money is refused (that is raise_to's)."""
+    to = math.ceil(money)
+    held = next((h for h in on_market(app.get(API_MARKET_URL)).values() if h.item.market == market), None)
+    if held is not None and held.bid is not None:
+        return Outcome(held.bid, None) if held.bid.money == to else Outcome(None, "a bid of yours is already on it, at %d" % held.bid.money)
+    why, reply = app.change("POST", BID_URL, {"money": to}, market=market)
+    return _taken(app, market, to, why, reply)
+
+
+def raise_to(app: App, market: str, bid: Bid, money: float) -> Outcome:
+    """Your `bid` on the auction `market` raised to `money` (whole euros, up). Already at that money: done, nothing sent; below it: refused, never lowered."""
+    to = math.ceil(money)
+    if to == bid.money:
+        return Outcome(bid, None)
+    if to < bid.money:
+        return Outcome(None, "never lowered: the bid is %d, not %d" % (bid.money, to))
+    why, reply = app.change("PUT", REBID_URL, {"money": to}, market=market, bid=bid.id)
+    return _taken(app, market, to, why, reply)
+
+
+def withdraw(app: App, market: str, bid: Bid) -> str | None:
+    """Your `bid` on the auction `market` taken back: None if the app took it, else what it said."""
+    return app.send("DELETE", CANCEL_URL, market=market, bid=bid.id)
+
+
+def send_raise(app: App, board_buy: BoardBuy, now: datetime, cash_room: Spend, target: float | None = None) -> Outcome:
+    """The board's raise on `board_buy`, as the app holds the bid now (the market is read, not trusted from the caller), to `target` whole euros up (the
+    most bid_limit allows if None). A bid already at the target is done and nothing is sent (a second call does nothing); a refusal sends nothing.
+    The only way a bid is changed from a board line; it needs an App, which only a caller builds."""
+    held = on_market(app.get(API_MARKET_URL)).get(str(board_buy.line.get("key")))
+    if held is None or held.bid is None:
+        return Outcome(None, NO_BID)
+    if target is not None and held.bid.money == math.ceil(target):
+        return Outcome(held.bid, None)
+    limit = bid_limit(board_buy, held.bid, held.item, now, cash_room)
+    if limit.amount is None:
+        return Outcome(None, limit.why)
+    money = limit.amount if target is None else math.ceil(target)
+    if money <= held.bid.money:
+        return Outcome(None, NOT_ABOVE)
+    if money > limit.amount:
+        return Outcome(None, ABOVE_LIMIT)
+    return raise_to(app, held.item.market, held.bid, money)
 
 
 def raise_mode(state: Path) -> str:
@@ -212,25 +410,19 @@ def _done(path: Path) -> list[list[Any]]:
         return []
 
 
-def _target(b: dict[str, Any], amount: float, room: float) -> float:
-    """What a raise would be: the advised `to`, held to the walk-away and to the bid limit's room, floored to the euro. A belt: `to`
-    is already cleared against both by the board."""
-    return float(math.floor(min(x for x in (float(b["to"]), b.get("walk_away"), room + amount) if x is not None)))
-
-
 def raise_bids(app: App | None, board: dict[str, Any], now: datetime, state: Path, mode: str, look: str | None = None,
                market: list[dict[str, Any]] | None = None) -> RaisePass:
     """Weigh each buy line of the board whose move is raise, in the design's order (~/.cache/place-design/DESIGN.md), and write what
-    raising it would be. DRY ONLY: raise_bid is never called, mode live is refused, and the app is read (GET the market, as
+    raising it would be. DRY ONLY: no bid call of this module is made, mode live is refused, and the app is read (GET the market, as
     ensure_listed does), never changed. The market may be given (a parsed snapshot) instead of read with app.
-    The board decides: the line's `to` and `amount`, its `walk_away`, its funding.lock_margin; nothing here re-derives a raise.
-    A stale board (over 20 min old, or made before the last look) is still weighed in dry mode, each row marked stale with the board's age
-    (what the owner saw and placed from it is the gap measured); live mode, which this build refuses, would skip it. A pass that stops (kill switch, mode, clock) or finds no raise line writes nothing. A line weighed in an earlier pass
+    `would_raise` is bid_limit's answer, the same function send_raise asks, so a row predicts what a tap would send (a stale board is refused by it, the
+    row marked stale with the board's age, also when the board is older than the last look). The board decides the line's `to` and `amount`, its
+    `walk_away` and its funding; nothing here re-derives a raise. The per-evening count (PER_NIGHT) is the raiser's own pacing. A pass that stops (kill switch, mode, clock) or finds no raise line writes nothing. A line weighed in an earlier pass
     of the same look is not written again (state/raise.dry.done.jsonl, [market id, evening, pass, raised], appended before the rows are returned), so a repeat is a no-op."""
     if (state / "NO_RAISE").exists():
         return RaisePass(mode, "kill switch: NO_RAISE", [])
     if mode == "live":
-        return RaisePass(mode, "live is refused: the app's bid call is not wired in this build", [])
+        return RaisePass(mode, "live is refused: a bid is sent only by a caller that passes an App (send_raise), never by this raiser", [])
     if mode != "dry":
         return RaisePass(mode, "mode is off", [])
     local = now.astimezone(MADRID)
@@ -243,48 +435,41 @@ def raise_bids(app: App | None, board: dict[str, Any], now: datetime, state: Pat
         return RaisePass(mode, "the board has no readable time", [])
     age = (now - made).total_seconds() / 60
     stale = now - made > BOARD_MAX_AGE or bool(look and _stamp(read) < _stamp(look))
-    lines = sorted((b for b in board.get("buys") or [] if b.get("move") == "raise" and b.get("to") is not None),
-                   key=lambda b: (-(b.get("net") or 0.0), str(b.get("key"))))
+    lines = sorted((b for b in board_buys(board) if b.line.get("move") == "raise" and b.line.get("to") is not None),
+                   key=lambda b: (-(b.line.get("net") or 0.0), str(b.line.get("key"))))
     if not lines:
         return RaisePass(mode, None, [])
     if market is None and app is not None:
         got = app.get(API_MARKET_URL)
         market = got if isinstance(got, list) else None
-    items = None if market is None else {r["player_id"]: r for r in parse_api_market(json.dumps(market), "") if r["bid_id"]}
+    held = None if market is None else on_market(market)
     date, number = local.strftime("%Y-%m-%d"), 2 if since_midnight >= SECOND_PASS else 1
     done_path = state / "raise.dry.done.jsonl"
     past = _done(done_path)
-    room, spent, cap, rows, fresh = float(board.get("can_bid") or 0.0), 0.0, float("inf"), [], []
+    cash, rows, fresh = Spend(floor=float(board.get("can_bid") or 0.0)), [], []
     for b in lines:
-        amount, item = float(b.get("amount") or 0.0), None if items is None else items.get(str(b.get("key")))
-        mid = item["market_id"] if item else None
-        key = [mid or str(b.get("key")), date, number]
+        line = b.line
+        amount, on = float(line.get("amount") or 0.0), None if held is None else held.get(str(line.get("key")))
+        mid = on.item.market if on else None
+        key = [mid or str(line.get("key")), date, number]
         if key in [k[:3] for k in past]:
             continue                                    # this look's line, written before
         target, skip = None, None
-        if items is None:
+        if held is None:
             skip = "market not readable"
-        elif item is None:
-            skip = "no bid of yours on the market for him"
-        elif not float(b["to"]) > amount:
-            skip = "the advised bid is not above the placed one"
-        elif not item["expires_at"] or _utc(item["expires_at"]) - now <= CLOSE_MARGIN:
-            skip = "closes within 90 s (or no close time)"
-        elif abs(float(item["bid_money"] or 0) - amount) > 0.5:
-            skip = "owner changed it: the app holds %s, the board %s" % (item["bid_money"], amount)
-        elif sum(1 for k in past if k[:2] == key[:2] and k[3]) >= PER_NIGHT:
-            skip = "already raised %d times this evening" % PER_NIGHT
-        elif (target := _target(b, amount, room)) <= amount:
-            skip = "no room above the bid (walk-away or limit)"
-        elif (margin := (b.get("funding") or {}).get("lock_margin")) is None or spent + target - amount > min(cap, margin):
-            skip = "cash at the lock: +%.0f in all would pass the margin %s" % (spent + target - amount, margin if margin is None else min(cap, margin))
-        elif spent + target - amount > room:
-            skip = "over the bid limit"
+        elif on is None:
+            skip = NO_BID
         else:
-            spent += target - amount
-            cap = min(cap, margin)
-        rows.append(rec.PlaceDry(board["generated_at"], now.strftime("%Y-%m-%dT%H:%M:%SZ"), date, number, b["name"], mid, amount,
-                                 float(b["to"]), target, None if target is None else target - amount, skip is None, skip, stale, round(age, 1)))
+            limit = bid_limit(b, on.bid, on.item, now, cash)
+            if limit.amount is None or on.bid is None:
+                skip = limit.why or NO_BID
+            elif sum(1 for k in past if k[:2] == key[:2] and k[3]) >= PER_NIGHT:
+                skip = "already raised %d times this evening" % PER_NIGHT
+            else:
+                target = limit.amount
+                cash = cash.after(target - on.bid.money, funded_room(line["funding"]))
+        rows.append(rec.PlaceDry(board["generated_at"], now.strftime("%Y-%m-%dT%H:%M:%SZ"), date, number, line["name"], mid, amount,
+                                 float(line["to"]), target, None if target is None else target - amount, skip is None, skip, stale, round(age, 1)))
         fresh.append([*key, skip is None])
     if fresh:
         done_path.parent.mkdir(parents=True, exist_ok=True)
@@ -424,7 +609,7 @@ def _selftest_raise() -> None:
     def buy(key: str, amount: float, to: float, net: float = 1.0, margin: float | None = 1e9, walk: float | None = 1e9,
             move: str = "raise") -> dict[str, Any]:
         return {"name": "P" + key, "key": key, "amount": amount, "to": to, "net": net, "walk_away": walk, "move": move,
-                "funding": {"lock_margin": margin}}
+                "funding": {"feasible": True, "margin": 1e12, "lock_margin": margin}}
 
     def board(*buys: dict[str, Any], can_bid: float = 1e9) -> dict[str, Any]:
         return {"generated_at": "2026-11-27T21:00Z", "market_at": "2026-11-27T21:04Z", "can_bid": can_bid, "buys": list(buys)}
@@ -435,9 +620,10 @@ def _selftest_raise() -> None:
 
     def run(b: dict[str, Any], market: list[dict[str, Any]], state: Path, mode: str = "dry", at: datetime = now,
             look: str | None = "2026-11-27T2104Z") -> RaisePass:
-        with mock.patch.object(sys.modules[__name__], "raise_bid", side_effect=AssertionError("a bid was sent")) as sent:
+        me = sys.modules[__name__]
+        with mock.patch.multiple(me, **{f: mock.DEFAULT for f in ("place", "raise_to", "withdraw", "send_raise")}) as sends:
             got = raise_bids(None, b, at, state, mode, look, market)
-            assert not sent.called, "raise_bid is never called, in any mode"
+            assert not any(m.called for m in sends.values()), "no bid call is made by the raiser, in any mode"
         return got
 
     def one(b: dict[str, Any], money: float | None, can_bid: float = 1e9, ends: str = close) -> rec.PlaceDry:
@@ -483,12 +669,6 @@ def _selftest_raise() -> None:
         (d / "NO_RAISE").touch()
         got = run(two, market, d)
         assert got.rows == [] and "NO_RAISE" in (got.stopped or ""), "the kill switch beats dry"
-    try:
-        raise_bid(App(lambda m, u, b: (500, {}), "x", "1"), "m", "b", 1.0)
-    except NotImplementedError:
-        pass
-    else:
-        raise AssertionError("raise_bid is not wired")
 
     # clock window, board age, the last look
     with tempfile.TemporaryDirectory() as t:
@@ -500,8 +680,8 @@ def _selftest_raise() -> None:
         assert run(two, market, d, at=datetime(2026, 11, 27, 21, 22, 29, tzinfo=timezone.utc)).rows, "just inside the window"
         old = {**two, "generated_at": "2026-11-27T20:40Z"}
         got = run(old, market, d)
-        assert got.stopped is None and [r.would_raise for r in got.rows] == [True] * 3 and all(r.stale and r.age_min == 26.0 for r in got.rows), \
-            "dry weighs a board over 20 min old, each row stale with its age"
+        assert got.stopped is None and [(r.would_raise, r.skip) for r in got.rows] == [(False, STALE)] * 3 and all(r.stale and r.age_min == 26.0 for r in got.rows), \
+            "dry weighs a board over 20 min old as a tap would, refused, each row stale with its age"
         got = run(two, market, Path(tempfile.mkdtemp()))
         assert got.rows and not any(r.stale for r in got.rows) and all(r.age_min == 6.0 for r in got.rows), "a fresh board: stale false"
         got = run(two, market, Path(tempfile.mkdtemp()), look="2026-11-27T2105Z")
@@ -524,15 +704,15 @@ def _selftest_raise() -> None:
     assert not one(buy("1", 10e6, 9e6), 10e6).would_raise, "to below the bid: no lowering"
     assert not one(buy("1", 10e6, 10e6), 10e6).would_raise, "to equal: nothing"
     seen = one(buy("1", 10e6, 12e6), None)
-    assert not seen.would_raise and seen.target is None and seen.market_id is None, "no bid held: no new bid"
+    assert not seen.would_raise and seen.target is None and seen.skip == NO_BID, "no bid held: no new bid"
     assert not one(buy("1", 10e6, 12e6), 11e6).would_raise, "the owner changed it"
     assert not one(buy("1", 10e6, 12e6), 10e6, ends="2026-11-27T21:07:00Z").would_raise, "closing within 90 s"
     for to, walk, can_bid in ((12e6, 11e6, 1e9), (12e6, 1e9, 0.5e6), (12e6, None, 1e9), (12.7e6, 1e9, 1e9), (12e6, 1e9, 1e9)):
         seen = one(buy("1", 10e6, to, walk=walk), 10e6, can_bid)
         assert seen.target is not None and 10e6 < seen.target <= min(to, walk or to, can_bid + 10e6) and seen.target == int(seen.target), seen
         assert seen.would_raise and seen.delta == seen.target - 10e6
-    assert one(buy("1", 10e6, 12e6, walk=10e6), 10e6).skip == "no room above the bid (walk-away or limit)"
-    assert one(buy("1", 10e6, 12e6), 10e6, 0.0).skip == "no room above the bid (walk-away or limit)"
+    assert one(buy("1", 10e6, 12e6, walk=10e6), 10e6).skip == NO_ROOM
+    assert one(buy("1", 10e6, 12e6), 10e6, 0.0).skip == NO_CASH
 
     # cash at the lock: the cumulative delta stays within each raised line's margin and the bid limit, whatever the order
     rng = random.Random(5)
@@ -559,7 +739,8 @@ def _selftest_raise() -> None:
             rows_ = run(board(*pair), [item("1", 10e6), item("2", 10e6)], Path(t)).rows
         assert sum(r.delta or 0 for r in rows_ if r.would_raise) <= 0.5e6 + 1e-6 and len(rows_) == 2, rows_
     seen = one(buy("1", 10e6, 12e6, margin=1e6), 10e6)
-    assert not seen.would_raise and "cash at the lock" in (seen.skip or "")
+    assert seen.would_raise and seen.target == 11e6, "a raise the cash at the lock does not allow is cut back to the room, not sent whole"
+    assert one(buy("1", 10e6, 12e6, margin=0.0), 10e6).skip == NO_CASH
     assert not one(buy("1", 10e6, 12e6, margin=None), 10e6).would_raise, "no margin stated: not raised"
 
     # records: appended in the run records' format, read back through the versioned reader
@@ -598,6 +779,195 @@ def _selftest_raise() -> None:
         with mock.patch.object(sys.modules[__name__], "latest_look", return_value=None):
             r = raise_run(two, False, lambda: call, now, d)
         assert [x["would_raise"] for x in r["rows"]] == [True] * 3 and {m for m, _ in calls} == {"GET"}, (r, calls)
+
+
+def _selftest_bid() -> None:
+    import inspect
+    import random
+
+    base, league, now = "https://api", "77", datetime(2026, 11, 29, 21, 6, 0, tzinfo=timezone.utc)
+    moment = "2026-11-29T21:00Z"
+    reasons = {v for k, v in globals().items() if k.isupper() and isinstance(v, str) and k in (
+        "NOT_ADVISED", "WRONG_ITEM", "NO_BID", "NOT_PENDING", "NO_TIME", "STALE", "CLOSING", "CHANGED", "NOT_ABOVE", "NO_ROOM", "NO_CASH")}
+
+    class FakeApp:
+        """The app: a market of {market id: [player, bid or None, close]}, every call recorded, a change shown on the market `lag` reads late."""
+
+        def __init__(self, market: dict[str, list[Any]], lag: int = 0, answer: int = 200, echo: bool = True) -> None:
+            self.market, self.lag, self.answer, self.echo, self.hidden = market, lag, answer, echo, 0
+            self.calls: list[tuple[str, str, Any]] = []
+            self.naps: list[float] = []
+
+        def call(self, method: str, url: str, body: dict[str, Any] | None) -> tuple[int, Any]:
+            self.calls.append((method, url, body))
+            if method == "GET":
+                hide, self.hidden = self.hidden, max(0, self.hidden - 1)
+                return 200, [{"id": m, "discr": "marketPlayerLeague", "expirationDate": close, "playerMaster": {"id": player},
+                              "bid": None if bid is None or hide else {"id": bid.id, "money": bid.money, "status": bid.status}}
+                             for m, (player, bid, close) in self.market.items()]
+            if self.answer not in OK:
+                return self.answer, {"message": "no"}
+            market = url.split("/market/")[1].split("/")[0]
+            if method == "DELETE":
+                self.market[market][1] = None
+                return 204, None
+            old = self.market[market][1]
+            self.market[market][1] = got = Bid(old.id if old else "900", int((body or {})["money"]), "pending")
+            self.hidden = self.lag
+            return 201, {"id": got.id, "money": got.money, "status": "pending"} if self.echo else {}
+
+        def app(self) -> App:
+            return App(self.call, base, league, self.naps.append)
+
+        def changes(self) -> list[tuple[str, str, Any]]:
+            return [c for c in self.calls if c[0] != "GET"]
+
+    def fake(placed: int | None = 10, lag: int = 0, **kw: Any) -> FakeApp:
+        return FakeApp({"m1": ["p1", None if placed is None else Bid("b1", placed, "pending"), "2026-11-29T22:24:00+01:00"]}, lag, **kw)
+
+    def line(key: str = "p1", amount: float = 10.0, to: float = 12.0, walk: float | None = 100.0, lock: float = 100.0, margin: float = 100.0,
+             move: str = "raise") -> dict[str, Any]:
+        return {"key": key, "name": "P", "amount": amount, "to": to, "walk_away": walk, "move": move, "net": 1.0,
+                "funding": {"feasible": True, "margin": margin, "lock_margin": lock}}
+
+    def buy(ln: dict[str, Any], made: str = moment) -> BoardBuy:
+        return BoardBuy(ln, _utc(made))
+
+    item = Item("m1", "p1", datetime(2026, 11, 29, 21, 24, tzinfo=timezone.utc))
+    free = Spend(floor=1e9)
+
+    # the field shapes, as the stored market snapshot states them (data/raw dt=2026-11-28T2138Z, api_market)
+    shown = {"discr": "marketPlayerLeague", "id": "760541116", "salePrice": 41356956, "expirationDate": "2026-11-29T22:24:00+01:00", "status": "on_sale",
+             "numberOfBids": 2, "playerMaster": {"id": "2713", "marketValue": 41356956},
+             "bid": {"id": "63722946", "money": 41356956, "status": "pending", "createdAt": "2026-11-28T22:25:13+01:00"}}
+    assert on_market([shown, {**shown, "id": "7", "playerMaster": {"id": "5"}, "bid": None}, "junk"]) == {
+        "2713": OnMarket(Item("760541116", "2713", datetime(2026, 11, 29, 21, 24, tzinfo=timezone.utc)), Bid("63722946", 41356956, "pending")),
+        "5": OnMarket(Item("7", "5", datetime(2026, 11, 29, 21, 24, tzinfo=timezone.utc)), None)}
+    assert on_market(None) == {} and bid_of({"money": 3}) is None and bid_of({"id": 1, "money": 3.0}) == Bid("1", 3, "")
+
+    # the calls: URL, method, body, reply, whole euros up, read back, already bid
+    f = fake(None)
+    got = place(f.app(), "m1", 12.2)
+    assert got == Outcome(Bid("900", 13, "pending"), None) and f.changes() == [
+        ("POST", base + "/v1/competition/1/league/77/market/m1/bid?x-lang=es", {"money": 13})], f.calls
+    assert place(f.app(), "m1", 13).why is None and len(f.changes()) == 1, "already bid 13: done, nothing sent"
+    assert "already on it" in (place(f.app(), "m1", 14).why or "") and len(f.changes()) == 1, "another money is raise_to's"
+    f = fake(10)
+    assert raise_to(f.app(), "m1", Bid("b1", 10, "pending"), 11.5) == Outcome(Bid("b1", 12, "pending"), None) and f.changes() == [
+        ("PUT", base + "/v1/competition/1/league/77/market/m1/bid/b1?x-lang=es", {"money": 12})]
+    assert withdraw(f.app(), "m1", Bid("b1", 12, "pending")) is None and f.changes()[-1] == (
+        "DELETE", base + "/v1/competition/1/league/77/market/m1/bid/b1/cancel?x-lang=es", None)
+    f = fake(10, lag=2, echo=False)
+    assert raise_to(f.app(), "m1", Bid("b1", 10, "pending"), 12).bid == Bid("b1", 12, "pending") and f.naps == [READ_WAIT] * 2, \
+        "the market shows it late: read again before calling it lost"
+    f = fake(10, lag=READS + 3, echo=False)
+    got = raise_to(f.app(), "m1", Bid("b1", 10, "pending"), 12)
+    assert got.bid is None and "sent, but" in (got.why or "") and len(f.changes()) == 1 and len(f.naps) == READS - 1
+    f = fake(10, answer=409)
+    assert "the app said 409" in (raise_to(f.app(), "m1", Bid("b1", 10, "pending"), 12).why or "") and place(fake(None, answer=500).app(), "m1", 1).bid is None
+    f = fake(10)
+    assert raise_to(f.app(), "m1", Bid("b1", 10, "pending"), 10) == Outcome(Bid("b1", 10, "pending"), None) and f.calls == [], "already bid 10: nothing at all"
+    assert "never lowered" in (raise_to(f.app(), "m1", Bid("b1", 10, "pending"), 9).why or "") and f.calls == []
+
+    # the limit: each refusal named, and the edges
+    pend = Bid("b1", 10, "pending")
+    for what, args, why in (
+            ("move", (buy(line(move="hold")), pend, item, now, free), NOT_ADVISED),
+            ("no to", (buy({**line(), "to": None}), pend, item, now, free), NOT_ADVISED),
+            ("other player", (buy(line(key="p2")), pend, item, now, free), WRONG_ITEM),
+            ("no bid", (buy(line()), None, item, now, free), NO_BID),
+            ("won or lost", (buy(line()), Bid("b1", 10, "accepted"), item, now, free), NOT_PENDING),
+            ("no board time", (BoardBuy(line(), None), pend, item, now, free), NO_TIME),
+            ("old board", (buy(line(), "2026-11-29T20:45Z"), pend, item, now, free), STALE),
+            ("closing", (buy(line()), pend, item._replace(closes=now + CLOSE_MARGIN), now, free), CLOSING),
+            ("no close", (buy(line()), pend, item._replace(closes=None), now, free), CLOSING),
+            ("owner moved it", (buy(line()), Bid("b1", 11, "pending"), item, now, free), CHANGED),
+            ("lower", (buy(line(to=9.0)), pend, item, now, free), NOT_ABOVE),
+            ("equal", (buy(line(to=10.0)), pend, item, now, free), NOT_ABOVE),
+            ("walk-away", (buy(line(walk=10.9)), pend, item, now, free), NO_ROOM),
+            ("no lock room", (buy(line(lock=0.0)), pend, item, now, free), NO_CASH),
+            ("unfunded", (buy({**line(), "funding": {"feasible": False}}), pend, item, now, free), NO_CASH),
+            ("no bid limit", (buy(line()), pend, item, now, Spend(floor=0.0)), NO_CASH),
+            ("spent already", (buy(line(lock=5.0)), pend, item, now, Spend(total=5.0)), NO_CASH)):
+        lim = bid_limit(*args)
+        assert lim == Limit(None, why) and why in reasons, (what, lim)
+    assert bid_limit(buy(line()), pend, item._replace(closes=now + CLOSE_MARGIN + timedelta(seconds=1)), now, free) == Limit(12, None)
+    assert bid_limit(buy(line(), "2026-11-29T20:46Z"), pend, item, now, free) == Limit(12, None), "a board 20 min old is fresh"
+    assert bid_limit(buy(line(to=12.9, walk=None)), pend, item, now, free) == Limit(12, None), "whole euros down: never above what was cleared"
+    assert bid_limit(buy(line(walk=11.5)), pend, item, now, free) == Limit(11, None)
+    assert bid_limit(buy(line(lock=1.5)), pend, item, now, free) == Limit(11, None), "cut back to the cash room, not refused"
+
+    # over random boards and markets: never above any limit, never lowers, named refusals, scale, cumulative room
+    rng, allowed = random.Random(158), 0
+    for _ in range(600):
+        placed = rng.randint(1, 50)
+        ln = line(amount=float(placed), to=float(placed + rng.randint(-5, 30)) + rng.choice([0.0, 0.0, 0.5]),
+                 walk=rng.choice([None, float(placed + rng.randint(-3, 30))]), lock=float(rng.randint(-2, 40)), margin=float(rng.randint(0, 40)))
+        made = now - timedelta(minutes=rng.randint(0, 30))
+        closes = now + timedelta(seconds=rng.randint(-10, 300))
+        room = Spend(total=float(rng.randint(0, 20)), floor=rng.choice([math.inf, float(rng.randint(0, 60))]))
+        bid = Bid("b", placed, "pending")
+        lim = bid_limit(BoardBuy(ln, made), bid, item._replace(closes=closes), now, room)
+        if lim.amount is None:
+            assert lim.why in reasons, lim
+        else:
+            allowed += 1
+            assert lim.why is None and isinstance(lim.amount, int) and lim.amount > placed, "raise only, never lowers"
+            assert lim.amount <= ln["to"] and (ln["walk_away"] is None or lim.amount <= ln["walk_away"]), "never above what was cleared or the walk-away"
+            assert lim.amount - placed <= room.left(min(ln["funding"]["margin"], ln["funding"]["lock_margin"])) + 1e-9, "within the cash room"
+            assert now - made <= BOARD_MAX_AGE and closes - now > CLOSE_MARGIN, "fresh board, auction open"
+        k = rng.choice([2, 3, 10])
+        scaled = {**ln, "amount": ln["amount"] * k, "to": math.floor(ln["to"]) * k, "walk_away": None if ln["walk_away"] is None else math.floor(ln["walk_away"]) * k,
+                  "funding": {"feasible": True, "margin": ln["funding"]["margin"] * k, "lock_margin": ln["funding"]["lock_margin"] * k}}
+        base_l = {**ln, "to": math.floor(ln["to"]), "walk_away": None if ln["walk_away"] is None else math.floor(ln["walk_away"])}
+        small = bid_limit(BoardBuy(base_l, made), bid, item._replace(closes=closes), now, Spend(room.total, room.floor))
+        big = bid_limit(BoardBuy(scaled, made), Bid("b", placed * k, "pending"), item._replace(closes=closes), now, Spend(room.total * k, room.floor * k))
+        assert big == Limit(None if small.amount is None else small.amount * k, small.why), ("scale invariance", k, small, big)
+        assert bid_limit(BoardBuy(ln, made), bid, item._replace(closes=closes), now, room) == lim, "pure"
+    assert 60 < allowed < 540, "the random boards reach both the allowed and the refused"
+    for _ in range(100):
+        olds = [rng.randint(1, 20) for _ in range(4)]
+        cap, margins = float(rng.randint(1, 40)), [float(rng.randint(1, 30)) for _ in olds]
+        room, total, lowest = Spend(floor=cap), 0.0, math.inf
+        for i, (p, m) in enumerate(zip(olds, margins)):
+            lim = bid_limit(buy(line(key="p%d" % i, amount=float(p), to=p + 15.0, lock=m, margin=m)), Bid("b", p, "pending"), item._replace(player="p%d" % i), now, room)
+            if lim.amount is not None:
+                room, total, lowest = room.after(lim.amount - p, m), total + lim.amount - p, min(lowest, m)
+                assert total <= min(cap, lowest) + 1e-9, "the raises of one pass share the cash room: the least margin and the bid limit"
+
+    # send_raise: nothing is sent when refused, one change when allowed, a second call does nothing
+    for ln, at in ((line(move="hold"), now), (line(to=10.0), now), (line(), now + timedelta(minutes=30)), (line(lock=0.0), now), (line(key="p9"), now)):
+        f = fake(10)
+        got = send_raise(f.app(), buy(ln), at, free)
+        assert got.bid is None and got.why and f.changes() == [], ("refused: no change recorded", ln, got)
+    f = fake(None)
+    assert send_raise(f.app(), buy(line()), now, free) == Outcome(None, NO_BID) and f.changes() == [], "no bid of yours: never opens one"
+    f = fake(10)
+    assert send_raise(f.app(), buy(line()), now, free) == Outcome(Bid("b1", 12, "pending"), None)
+    again = send_raise(f.app(), buy(line()), now, free, 12.0)
+    assert again == Outcome(Bid("b1", 12, "pending"), None) and len(f.changes()) == 1, "the same target twice: one send"
+    assert send_raise(f.app(), buy(line()), now, free).why == CHANGED and len(f.changes()) == 1, "the board's bid is no longer the app's: refused"
+    f = fake(10)
+    assert send_raise(f.app(), buy(line()), now, free, 11.2).bid == Bid("b1", 12, "pending") and len(f.changes()) == 1, "a target is whole euros up"
+    f = fake(10)
+    assert send_raise(f.app(), buy(line()), now, free, 13.0).why == ABOVE_LIMIT and f.changes() == [], "a target above the limit is not sent"
+    assert send_raise(f.app(), buy(line()), now, free, 9.0).why == NOT_ABOVE and f.changes() == [], "a target below the bid is not a lowering"
+    for _ in range(100):
+        placed = rng.randint(1, 30)
+        ln = line(amount=float(placed), to=float(placed + rng.randint(-3, 20)), lock=float(rng.randint(0, 25)))
+        f = fake(placed)
+        got = send_raise(f.app(), buy(ln), now, free)
+        sent = f.changes()
+        assert len(sent) <= 1 and all(m == "PUT" for m, _u, _b in sent), "at most one send, never a withdraw or a first bid"
+        assert all(b["money"] > placed and b["money"] <= ln["to"] for _m, _u, b in sent), "never lowers, never above the advised amount"
+        assert (got.why is None) == (len(sent) == 1) and not (got.why and sent)
+
+    # nothing builds a client or a call: the functions take what they are given, and no module-level entry point reaches them
+    for fn in (bid_limit, place, raise_to, withdraw, send_raise):
+        assert "http_call" not in inspect.getsource(fn) and "httpx" not in inspect.getsource(fn), fn.__name__
+    src = Path(__file__).read_text()
+    main = src[src.rindex('if __name__ == "__main__":'):]
+    assert not any(n in main for n in ("send_raise", "place(", "raise_to", "withdraw")), "no CLI or entry point reaches a bid call"
 
 
 def _selftest() -> None:
@@ -657,6 +1027,7 @@ def _selftest() -> None:
         ("a tap made on an older board is done while its line is still on the board as it stands", got)
     _selftest_ensure()
     _selftest_raise()
+    _selftest_bid()
     print("act self-test OK")
 
 

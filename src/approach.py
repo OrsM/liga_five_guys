@@ -9,7 +9,7 @@ from functools import lru_cache, reduce
 from itertools import combinations, product
 from operator import or_
 from statistics import NormalDist
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import eleven
 import hurdle
@@ -994,10 +994,19 @@ class Spend(NamedTuple):
         return Spend(self.total + delta, min(self.floor, room))
 
 
+def _room(feasible: bool | None, margin: float | None, lock_margin: float | None) -> float:
+    return min(margin, lock_margin) if feasible and margin is not None and lock_margin is not None else -math.inf
+
+
 def room(found: Approach | None) -> float:
     """What a bid funded as `found` can still spend before the cash at the lock, if it is won, or the bid limit, would be below 0: the least of `lock_margin`
     and `margin` (-inf when it is not funded)."""
-    return min(found.margin, found.lock_margin) if found is not None and found.feasible else -math.inf
+    return -math.inf if found is None else _room(found.feasible, found.margin, found.lock_margin)
+
+
+def funded_room(funding: Mapping[str, Any]) -> float:
+    """`room` of a funding as the board states it (board.funding_doc: feasible, margin, lock_margin); -inf when any is missing."""
+    return _room(funding.get("feasible"), funding.get("margin"), funding.get("lock_margin"))
 
 
 class Stand(NamedTuple):
