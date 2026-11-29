@@ -80,7 +80,7 @@ def identity_in(obs: ob.Observations, cut: str | None = None) -> Identity:
 
 
 def handles_once(obs: ob.Observations) -> ob.Observations:
-    """obs with only the first line-ups row of each handle (rule identity_reads_each_handle_once)."""
+    """obs with only the first line-ups row of each handle in rows_of order (rule identity_reads_each_handle_once)."""
     first: dict[identity.Handle, Any] = {}
     for r in ob.rows_of(obs, "lineups"):
         first.setdefault(identity.handle_of(r), r)

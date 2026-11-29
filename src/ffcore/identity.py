@@ -5,7 +5,8 @@ explicit input of kept_identity.
 
 Named rules, each tested:
   registry_is_newest_row: a registry player is each non-empty ff_id of the market, named (trimmed of spaces) and
-    clubbed by his newest row (the last of its observed_at in storage order), whatever the source.
+    clubbed by his newest row (the last in rows_of order: the newest observed_at, of those the greatest source),
+    whatever the source.
   link_by_value: an app id links to the player whose positive value it equalled at the most distinct market stamps (an
     api_teams or api_market row at its own stamp; an api_players_all row from its stamp until that player's next
     row, a row of value 0 or none still ending the one before it).
@@ -17,7 +18,8 @@ Named rules, each tested:
   identity_order: a futbolfantasy row (slug, name, team) is its slug's player, else the player whose id is the name's
     key, else the player the name_key names, else the one the name_key names within the team; else nobody.
   slug_is_first_given: a player's slug is the first of a row about him (by name only, no slugs yet): the line-ups
-    in order, then each key's newest starters row (non-empty match, team and slug) at or before the cut.
+    in rows_of order (the oldest observed_at, of those the least key), then each key's newest starters row
+    (non-empty match, team and slug) at or before the cut.
   kept_survives_sources: the kept identities are those of the current rows, and each previous one whose row is no
     longer among the observations unchanged.
   app_player_only_with_player: Identity keeps an identity row only when it names a player.
@@ -134,7 +136,7 @@ def key_of(name: str) -> str:
 
 
 def newest_by(rows: Iterable[Any], key: Any) -> dict[Any, Any]:
-    """The last of rows (in storage order) for each key(row)."""
+    """The last of rows for each key(row), rows given in rows_of order."""
     held: dict[Any, Any] = {}
     for row in rows:
         held[key(row)] = row
@@ -334,7 +336,7 @@ def kept_identity(now: Iterable[Kept], previous: Iterable[Kept], observed: Colle
 def unmatched(people: Iterable[Person], obs: ob.Observations, cut: str) -> tuple[Unmatched, ...]:
     """The players without an app id or a slug (rule unmatched_value)."""
     market: dict[str, list[Any]] = defaultdict(list)
-    for r in ob.newest_rows(ob.as_of(obs, "market", cut)):
+    for r in ob.ordered("market", ob.newest_rows(ob.as_of(obs, "market", cut))):
         market[r.ff_id].append(r)
     out: list[Unmatched] = []
     for p in people:
@@ -372,10 +374,12 @@ def _selftest() -> None:
         return tuple(Person(*r) for r in rows)
 
     obs = ob.of({"market": [mk("1", "a", " Old Name ", "x"), mk("2", "a", " New  Name ", "y", source="other"),
-                            mk("1", "b", "Bee", "z"), mk("3", "", "No Id"), mk("2", "a", "Same Stamp", "w")]})
+                            mk("1", "b", "Bee", "z"), mk("3", "", "No Id"), mk("2", "a", "Same Stamp", "w", source="zz")]})
     got = {r.player_id: r for r in registry(obs, [AppLink("9", "a")])}
     assert set(got) == {"a", "b"} and got["a"] == Registered("a", "Same Stamp", "w", "9") and got["b"].app_id == "", \
-        "registry_is_newest_row"
+        "registry_is_newest_row: of two rows at the newest stamp, the greatest source"
+    assert registry(ob.of({"market": reversed(obs.tables["market"].rows)}), [AppLink("9", "a")]) == registry(obs, [AppLink("9", "a")]), \
+        "registry_is_newest_row: whatever order the rows were stored in"
 
     stamps = ["1", "2", "3"]
     market = [mk(t, "p", "Jonny Castro", value=5.0) for t in stamps] + [mk(t, "q", "Zeta Qux", value=7.0) for t in stamps]
@@ -421,6 +425,10 @@ def _selftest() -> None:
                   "api_players_all": [held(t, rng.choice("xyz"), rng.choice(draws), "Ana") for t in at[::3]]}
         rand = ob.of(league)
         assert evidence(rand) == spec_evidence(rand), "link_by_value: the index of the market rows is the specification"
+        moved = ob.of({t: rng.sample(ob.rows_of(rand, t), len(ob.rows_of(rand, t))) for t in rand.tables})
+        assert evidence(moved) == evidence(rand) and registered(moved) == registered(rand) and all(
+            crosswalk(moved, c) == crosswalk(rand, c) and unmatched(crosswalk(moved, c), moved, c) == unmatched(crosswalk(rand, c), rand, c)
+            for c in ("2", "4", "9")), "order_is_not_an_input: the crosswalk is the same whatever order the rows of a stamp were stored in"
 
     calls: list[ob.Observations] = []
     real = evidence

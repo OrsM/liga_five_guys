@@ -32,7 +32,9 @@ cash_set (key, why with the joint net J with and without, net), so a change of t
 Rules (one assertion each in the self-test):
 golden_is_deterministic: two replays of one cut give identical text, in any process and under any hash seed.
 generated_at_is_pinned: the document's wall-clock field is the cut, whatever the clock says.
-bless_is_explicit: check never writes; only bless changes a golden file."""
+bless_is_explicit: check never writes; only bless changes a golden file.
+order_is_not_an_input: the rows of every table of the fixture stored in another order (ob.of of a shuffle) give the same
+features at every cut and the same decision document at the last, byte for byte (#99 phase 2)."""
 from __future__ import annotations
 
 import argparse
@@ -40,6 +42,7 @@ import contextlib
 import json
 import math
 import os
+import random
 import sys
 import tempfile
 import time
@@ -53,6 +56,7 @@ import cases
 import decision
 from board import board, stamped
 from ffcore import clock, current, ledger, loader, parsed, price_fold, state
+from ffcore import observations as ob
 from ffcore.league import Config, load_config
 from ffcore.parse import snapshot_stamp, stamp
 from stats import percentile
@@ -291,6 +295,14 @@ def _selftest() -> None:
     finally:
         del os.environ["LFG_NOW"]
     assert len(cuts) == FIXTURE_CUTS and set(made) == {"%s-%s.json" % (k, c.name) for c in cuts for k in ("decisions", "features")} | {"audit-%s.json" % last.name}
+
+    rng = random.Random(1)
+    shuffled = loader.loaded(ob.of({t: rng.sample(ob.rows_of(loaded.obs, t), len(ob.rows_of(loaded.obs, t))) for t in loaded.obs.tables}), Config())
+    mixed = replayed(shuffled, cuts, with_document=False)
+    assert [text_of(r.features) for r in mixed] == [made["features-%s.json" % c.name] for c in cuts], \
+        "order_is_not_an_input: the features of every cut are the same whatever order the stored rows were in"
+    assert text_of(replayed(shuffled, [last], with_document=True)[0].document) == made["decisions-%s.json" % last.name], \
+        "order_is_not_an_input: the decision document of the last cut is the same, byte for byte"
 
     found = check(GOLDEN, made)
     assert not found, "the sweep no longer makes the goldens (tools/golden.py bless, if the change is meant):\n" + "\n".join(found[:20])

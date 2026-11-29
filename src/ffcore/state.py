@@ -1,7 +1,8 @@
 """The world as of a cut (ingest): the composition of independent per-fact folds over the observations.
 
 A Fold is one fact's: the table it reads, start() its empty state, and step(state, row) -> state, applied to
-the table's rows in (observed_at, rowid) order. A step may update its state in place. register(fold) adds it
+the table's rows in rows_of order (observed_at, then the unique columns), so a state, floats included, is a function of
+the set of rows and not of the order they were stored in. A step may update its state in place. register(fold) adds it
 (one fold per fact name); a new fact is a new module that registers, nothing here is edited. A World is the
 cut and each fact's state. sweep(obs, cuts, read) folds forward once through the sorted cuts and returns
 read(world) for each cut in the order given: the result at a cut is the same alone, in any subset, in any
@@ -13,6 +14,7 @@ newest snapshot (snapshot tables) or each key's newest row, a key with an empty 
 Selectors: fact, latest."""
 from __future__ import annotations
 
+import random
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, NamedTuple, TypeVar
 
@@ -87,11 +89,10 @@ def _keyed_step(table: str) -> Callable[[dict[Any, Any], Any], dict[Any, Any]]:
 
 
 def latest(world: World, table: str) -> tuple[Any, ...]:
-    """The live rows of table at the world's cut (order unspecified)."""
+    """The live rows of table at the world's cut, in ob.order_of order (the key: observed_at, then the unique columns),
+    whatever order the fold took them in: the one order a rule that keeps a first row or breaks a tie reads."""
     state = fact(world, latest_fact(table))
-    if ob.TABLES[table].grain:
-        return tuple(state.values())
-    return ob.newest_rows(state)
+    return tuple(ob.ordered(table, state.values() if ob.TABLES[table].grain else ob.newest_rows(state)))
 
 
 for _table, _source in ob.TABLES.items():
@@ -101,7 +102,8 @@ for _table, _source in ob.TABLES.items():
 def _selftest() -> None:
     """Appending rows after a cut leaves the world at it unchanged; any subset or order of cuts gives each
     cut the same world; a cut alone equals the cut inside a sweep; a snapshot table holds each source's
-    newest snapshot only and a keyed table each key's newest row; out-of-order input is counted."""
+    newest snapshot only and a keyed table each key's newest row, both in key order whatever the order the rows of a stamp
+    were folded in; out-of-order input is counted."""
     def mk(at: str, ff: str, v: float, source: str = "ff") -> ob.Market:
         return ob.Market(at, source, v, ff, "DEL", "RMA")
 
@@ -126,6 +128,11 @@ def _selftest() -> None:
     assert snap(alone["03"])[1] == sorted([mk("03", "a", 5), mk("02", "z", 9, "other")])
     assert snap(alone["03"])[2] == sorted([mt("02", "m1", "1-0"), mt("03", "m2", "")])
     assert snap(alone["00"])[1:] == ([], [])
+    rng = random.Random(5)
+    for _again in range(5):
+        moved = ob.reordered(obs, rng)
+        assert all(latest(world_at(moved, c, only), t) == latest(alone[c], t) and list(latest(alone[c], t)) == ob.ordered(
+            t, latest(alone[c], t)) for c in cuts for t in ("market", "matches")), "latest is in key order, whatever order the rows came in"
     assert ob.refolds_of(obs) == 0 and ob.refolds_of(ob.of({"market": market[::-1]})) > 0
     try:
         register(FOLDS["latest_market"])

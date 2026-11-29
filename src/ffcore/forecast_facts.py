@@ -713,7 +713,7 @@ def _selftest() -> None:
     assert all(other[k] == priors[k] for k in priors if k not in ("r1", "r2")), "another position's data is not used"
 
     broken = _tables()
-    broken["points"].append(_p(D1, "q3", None, 10.0, "25"))
+    broken["points"] = [r for r in broken["points"] if (r.ff_id, r.season) != ("q3", "25")] + [_p(D1, "q3", None, 10.0, "25")]
     try:
         _inp(state.world_at(ob.of(broken), D1))
     except ValueError:

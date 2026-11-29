@@ -500,8 +500,8 @@ def _credited(world: st.World) -> tuple[Credited, ...]:
 
 
 def scored(world: st.World) -> tuple[Scored, ...]:
-    """The points changes of the latest season at the cut, credited to a jornada (rules first_fetch, last_game), in the
-    order stored: what each player did in each match played, whenever it was."""
+    """The points changes of the latest season at the cut, credited to a jornada (rules first_fetch, last_game), in
+    rows_of order (observed_at, then player): what each player did in each match played, whenever it was."""
     return tuple(c.scored for c in _credited(world))
 
 
@@ -911,7 +911,7 @@ def _selftest() -> None:
     assert end[5] == NextDeadline(None, None) and [c.state for c in end[3]] == ["done", "under way", "done"]
     assert {k.home + k.away: k.kick for k in end[1]}["BD"] == "2026-08-22T2000Z"
     assert [(s.player, s.jornada, s.pts) for s in end[10] if s.at > "2026-08-16T1000Z"] == [
-        ("ida", 1, 4.0), ("idc", 2, 3.0), ("idb", 2, 2.0)]
+        ("ida", 1, 4.0), ("idb", 2, 2.0), ("idc", 2, 3.0)]
     assert [(r.player, r.pts, r.apps, r.squads) for r in end[14]] == [
         ("ida", 4.0, 2.0, 2.0), ("idb", 4.0, 1.0, 2.0), ("idc", 6.0, 0.0, 2.0)]
     ida_club = next(c.club for c in player_club(worlds[cuts[-1]]) if c.player == "ida")

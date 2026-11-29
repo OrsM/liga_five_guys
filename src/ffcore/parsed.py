@@ -167,7 +167,8 @@ def _steady() -> Iterator[None]:
 
 def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | None = None) -> ob.Observations:
     """The named tables from paths: rows of the snapshots at most until (all when None), deduped as the tables
-    dedupe on insert, in the order the snapshots were taken."""
+    dedupe on insert (the whole of a stamp's rows of a table at once), in the order of ob.of: the Observations are
+    the same whatever order the documents hold their rows in."""
     with _steady():
         wanted = list(names)
         walk = list(documents(paths.snaps, until))
@@ -175,15 +176,24 @@ def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | Non
         keeps = {t: ob.keeper(t) for t in wanted}
         shapes = {t: itertools.repeat(ob.TABLES[t].row) for t in wanted}
         got: dict[str, list[Any]] = {t: [] for t in wanted}
+        joined: dict[tuple[str, ...], ob.Part] = {}
         ends: dict[int, list[str]] = defaultdict(list)
         for key, last in {d.key: i for i, (_stamp, ds) in enumerate(walk) for d in ds}.items():
             ends[last].append(key)
         for i, (stamp, ds) in enumerate(walk):
             at = ob.POOL.setdefault(stamp, stamp)
             head = (at,)
+            held: dict[str, list[ob.Part]] = defaultdict(list)
+            names_of: dict[str, list[str]] = defaultdict(list)
             for d in ds:
-                for t, held in made.get(d.key, {}).items():
-                    got[t].extend(map(tuple.__new__, shapes[t], map(head.__add__, keeps[t](at, held))))
+                for t, p in made.get(d.key, {}).items():
+                    held[t].append(p)
+                    names_of[t].append(d.key)
+            for t, parts in held.items():
+                together = joined.get((t, *names_of[t]))
+                if together is None:
+                    together = joined[(t, *names_of[t])] = ob.merged(parts)
+                got[t].extend(map(tuple.__new__, shapes[t], map(head.__add__, keeps[t](together))))
             for key in ends[i]:
                 made.pop(key, None)
         return ob.of(got)

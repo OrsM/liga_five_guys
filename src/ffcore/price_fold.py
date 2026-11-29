@@ -13,6 +13,9 @@ Named rules, each tested:
   last_snapshot_of_a_day: a day closes on the rows of its last snapshot; earlier ones that day are dropped.
   step_needs_positive_prev: a value's change is None for a player's first day or after a value of 0.
   signal_falls_back: a missing older change counts as the next newer one (x = w0*c + w1*(c1|c) + w2*(c2|c1|c)).
+  sums_in_rows_order: the pairs of a day add into the sums player after player in rows_of order (observed_at, source, ff_id), and
+    two rows of one player in a closed snapshot chain in it, so every figure here is a function of the set of rows and not of the
+    order the page listed them in.
   live_rows_not_chained: two rows of one player in the live snapshot are each worked out against the last closed
     day, while two in a closed snapshot chain.
   zero_start_no_y: a pair whose start value is 0 has no change (None): it adds x*x, nothing to x*y.
@@ -970,6 +973,10 @@ def _selftest() -> None:
     assert all(read(alone[c]) == inside[c] for c in cuts)
     for order in (cuts[::-1], [cuts[3], cuts[0], cuts[3]], [cuts[2]]):
         assert st.sweep(obs, order, read, only) == [inside[c] for c in order]
+    for _again in range(3):
+        shuffled = ob.of({"market": random.Random(_again).sample(rows, len(rows))})
+        assert ob.rows_of(shuffled, "market") == ob.rows_of(obs, "market") and st.sweep(shuffled, cuts, read, only) == [inside[c] for c in cuts], \
+            "sums_in_rows_order: the rows in any order give the same sums, trends and series, to the last digit"
     later = ob.of({"market": rows + [ob.Market("2026-10-12T0800Z", "", 9e6, "p1", "DEL", "RMA"),
                                       ob.Market("2026-10-13T0800Z", "", 1e6, "p2", "DEL", "RMA")]})
     assert [read(st.world_at(later, c, only)) for c in cuts] == [inside[c] for c in cuts]

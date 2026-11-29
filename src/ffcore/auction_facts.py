@@ -475,9 +475,11 @@ def _selftest() -> None:
         r.by_me is not True for c in _CUTS if c < _stamp("2043") for r in alone[c][1]), "mine_is_as_of_standings"
     standings_late = _tables()
     standings_late["api_standings"] = [_standing("2100", "u1", "ann")]
-    assert _results_at(standings_late, _stamp("2045"))[0].by_me is False
-    assert _results_at(standings_late, _stamp("2100"))[0].by_me is True
-    assert _results_at(standings_late, _stamp("2100"), League("zed", 0.0))[0].by_me is False
+    def p1_by_me(cut: str, league: League = _ME) -> bool | None:
+        return next(r for r in _results_at(standings_late, cut, league) if r.player == "p1").by_me
+    assert p1_by_me(_stamp("2045")) is False
+    assert p1_by_me(_stamp("2100")) is True
+    assert p1_by_me(_stamp("2100"), League("zed", 0.0)) is False
 
     hold = SETTLE_SECONDS
     base: dict[str, list[Any]] = {"api_market": [_listing("1800", "a1", LEAGUE_SELLER, "2026-08-18T10:00:00+00:00", 10.0)],

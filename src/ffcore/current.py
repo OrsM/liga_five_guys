@@ -4,13 +4,15 @@ player_roster hold, as selectors over a World (state.py) and, for offer_ratios, 
 team_values).
 
 A selector takes the World at a cut (and an Identity where the player is named by a futbolfantasy or app row) and returns
-tuples of named rows, in no particular order. Identity is the one identity type, used by season_facts too: its ff
+tuples of named rows, in the order of the rows it read (state.latest: ob.order_of, the key observed_at then the unique
+columns, so by player or id), where a rule keeps the first of a key or breaks a tie, the first in that key order; a result
+is a function of the set of rows read, never of the order they were stored in. Identity is the one identity type, used by season_facts too: its ff
 maps a futbolfantasy row (slug, name, team) to a player id, its app maps an app player_id to a player id; a row with
 none has no player. Named rules, each tested:
   one_status_per_player: of a player's futbolfantasy rows, the flagged one, then the highest start_pct (none is
-    lowest), a tie to the first in observation order (the order of rows_of, which state.latest keeps for a snapshot table: ob.newest_rows); the app's out_of_league word makes his status gone.
+    lowest), a tie to the first in key order (state.latest's); the app's out_of_league word makes his status gone.
   one_row_per_key: users, owners, player_club and player_value keep one row per user_id / player, the first in
-    observation order.
+    key order.
   zero_value_is_none: player_value has no row for a value that is none or 0.
   empty_club_is_none: player_club.club is None for an empty club.
   no_league_mean_no_ratings: club_rating has no rows when the league's mean goals for is 0 or there is no goal data.
@@ -21,7 +23,7 @@ none has no player. Named rules, each tested:
   roles_from_kind: a feed event's buyer is its user for a buy or transfer; its seller is its user for a sell and its
     counterparty for a transfer; no other kind has either.
   paid_is_last_buy_to_owner: price_paid is, per owned player, the amount of the latest (by stamp, ties to the first
-    in feed order) event whose buyer owns him now.
+    in key order of the feed's rows) event whose buyer owns him now.
   offer_first_sighting: offer_ratios holds each offer once, at its first sighting that has a team value other than 0
     at that stamp; only market offers with money other than 0 and an offer id count.
   roster_market_rows: player_roster has one row per latest market row with a ff_id that is not a coach; no
@@ -35,6 +37,7 @@ those). Selectors: player_status, player_club, player_value, club_rating, listin
 users, app_lineup, feed_ledger, price_paid, offer_ratios, player_roster."""
 from __future__ import annotations
 
+import random
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, NamedTuple
 
@@ -458,9 +461,11 @@ def _selftest() -> None:
     assert {s.player for s in two["player_status"]} == {"p1", "p2", "p3", "p5", "p9"}
     assert {s.player: s.status for s in two["player_status"]}["p1"] == "gone"
     only = {n: state.FOLDS[n] for n in FACT_NAMES}
-    tied = state.world_at(ob.of({"lineups": [ln("01", "s1", 50.0, "", "first"), ln("01", "s1", 50.0, "", "second")]}),
-                          "01", only)
-    assert player_status(tied, ident)[0].note == "first", "a tie goes to the first in observation order"
+    twin = Identity({**ident.ff, ("s0", "n0", "t"): "p1"}, ident.app)
+    for stored in ([ln("01", "s1", 50.0, "", "second"), ln("01", "s0", 50.0, "", "first")],
+                   [ln("01", "s0", 50.0, "", "first"), ln("01", "s1", 50.0, "", "second")]):
+        tied = state.world_at(ob.of({"lineups": stored}), "01", only)
+        assert player_status(tied, twin)[0].note == "first", "a tie goes to the first in key order, whatever the order stored"
 
     assert {c.player: c for c in one["player_club"]} == {"p1": PlayerClub("p1", "RMA", "POR"),
                                                          "p2": PlayerClub("p2", None, "DEL"),
@@ -527,6 +532,11 @@ def _selftest() -> None:
     assert state.sweep(obs, cuts, read) == [alone[c] for c in cuts]
     for order in (cuts[::-1], ["02", "00", "02"], ["01"], ["01", "03"]):
         assert state.sweep(obs, order, read) == [alone[c] for c in order]
+    rng = random.Random(3)
+    for _again in range(5):
+        moved = ob.reordered(obs, rng)
+        assert state.sweep(moved, cuts, lambda w: facts(w, ident, k), only) == state.sweep(obs, cuts, lambda w: facts(w, ident, k), only), (
+            "order_is_not_an_input: a selector's rows, in their order, are the same whatever order the rows of a stamp were folded in")
     more = {n: list(rows) for n, rows in tables.items()}
     more["api_teams"].append(team("03", "a2", "dan", "t2", 99.0))
     more["api_offers"].append(made("03", "o9", "t2", 1.0))
