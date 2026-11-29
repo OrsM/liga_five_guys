@@ -53,7 +53,7 @@ VERDICT_MIN_N = SALE_GATE_N // 2
 COST_RUNS = 14
 COST_FACTOR = 1.5
 COST_FLOOR_S = 2.0
-COST_FLOORS = {"parse": 8.0}  # new snapshots make parse jump from 1.4 s to 3-7 s: only more than that is drift
+COST_FLOORS = {"parse": 20.0}  # new snapshots make parse jump from 1.4 s to 3-7 s, and rebuilding the typed cache adds 8-12 s: only more than that is drift
 COST_SKIP = ("grade",)  # bimodal by design: about 4 s when the grades stand, 2 min or more when the code changed them
 
 

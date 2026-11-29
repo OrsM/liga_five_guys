@@ -2,8 +2,7 @@
 # src/run.py on a persistent scratch copy: data/raw linked in read-only, the parse cache (data/tidy/parsed.jsonl,
 # snapindex.json and, when there is one, typed.marshal) and the record store (store/) of the tracked tree refreshed into
 # the scratch by rsync (only what changed since the last run, made writable so repeated runs and rm work), everything
-# written (store, reports) under the
-# scratch dir, nothing published or sent, the tracked tree's data/ and store/ never written.
+# written (store, reports) under the scratch dir, nothing published or sent, the tracked tree's data/ and store/ never written.
 # The scratch store is reset to the tracked tree's every run (a run adds a run to it, which a later run would read).
 # For checking and timing a change; the tracked repo is never touched. The scratch is kept: rm -rf it when done.
 #

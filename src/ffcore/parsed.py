@@ -12,10 +12,13 @@ see key_of) is the key of the inputs read now and each table's bytes match their
 bounded by until, is the one construction, from the parse cache."""
 from __future__ import annotations
 
+import ast
 import contextlib
 import functools
 import gc
 import hashlib
+import importlib.util
+import io
 import itertools
 import json
 import marshal
@@ -23,19 +26,18 @@ import os
 import sys
 import tempfile
 import time
+import traceback
+import types
 import typing
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from ffcore import laliga_api, tidy
 from ffcore import observations as ob
-from ffcore import parse as numbers
 from ffcore.laliga_api import ROW_TABLE
 from ffcore.tidy import cell
 import ingest
-import sources
 from ingest import fingerprint
 from sources import source, source_for
 
@@ -191,7 +193,8 @@ def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | Non
     """The named tables from paths: rows of the snapshots at most until (all when None), deduped as the tables
     dedupe on insert (the whole of a stamp's rows of a table at once), in the order of ob.of: the Observations are
     the same whatever order the documents hold their rows in. From the typed cache when it is valid for paths and
-    until is None, else from the parse cache; the same Observations either way."""
+    until is None, else from the parse cache; equal Observations either way (restored strings are not the pooled objects of
+    ob.POOL: that saves memory only)."""
     with _steady():
         wanted = list(names)
         walk = list(documents(paths.snaps, until))
@@ -223,13 +226,35 @@ def _built(paths: Paths, wanted: list[str], walk: list[tuple[str, list[Doc]]]) -
 
 
 @functools.cache
+def _modules() -> tuple[Path, ...]:
+    """The source files of the project modules this one imports, directly or not (every import statement of a file counts,
+    a lazy one too): the code the rows are a function of, as far as the parsers' own fingerprints do not cover it."""
+    root = Path(str(ingest.__file__)).parent
+    found: dict[str, Path] = {}
+    todo = [__name__ if __name__ != "__main__" else "ffcore.parsed"]
+    while todo:
+        name = todo.pop()
+        try:
+            spec = importlib.util.find_spec(name)
+        except (ImportError, ValueError, AttributeError):
+            continue
+        if name in found or spec is None or not spec.origin or not Path(spec.origin).is_relative_to(root):
+            continue
+        found[name] = Path(spec.origin)
+        for node in ast.walk(ast.parse(found[name].read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                todo.extend(a.name for a in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                todo.extend([node.module, *("%s.%s" % (node.module, a.name) for a in node.names)])
+    return tuple(sorted(found.values()))
+
+
+@functools.cache
 def _code() -> str:
-    """The digest of the source of every module the rows are a function of: this one (typing, routing, dedupe), the
-    tables and their order (observations), the cells (tidy, parse), the row routing (laliga_api) and the pages' tables
-    (sources). The parsers themselves are in the documents' keys."""
+    """The digest of the source of _modules()."""
     h = hashlib.blake2b(digest_size=16)
-    for mod in (sys.modules[__name__], ob, tidy, numbers, laliga_api, sources):
-        h.update(Path(str(mod.__file__)).read_bytes())
+    for path in _modules():
+        h.update(path.name.encode() + path.read_bytes())
     return h.hexdigest()
 
 
@@ -251,7 +276,8 @@ def _digest(body: bytes | memoryview) -> str:
 
 def _verified(file: Path, key: str, names: Iterable[str]) -> dict[str, memoryview] | None:
     """The bytes of each of the named tables of the typed cache file when it is whole, made for key, and each of those
-    tables matches its digest; None for a file missing, damaged, of another key or without one of them."""
+    tables matches its digest; None for a file missing, damaged, of another key or without one of them. A digest guards
+    against damage, not against a writer of the data directory, who could also write the parse cache."""
     wanted = set(names)
     try:
         raw = file.read_bytes()
@@ -343,8 +369,9 @@ def parse() -> dict[str, int]:
     counts = ingest.parse()
     try:
         refresh(paths_in())
-    except OSError as e:
-        print("  warn: typed cache not written: %s" % e)
+    except Exception:
+        traceback.print_exc()
+        print("  warn: typed cache not refreshed; reads take the parse cache")
     return counts
 
 
@@ -384,8 +411,11 @@ def _selftest() -> None:
         with mock.patch.object(sys.modules[__name__], "_restored", lambda *a, **k: None):
             return read(paths, ob.TABLES if names is None else names)
 
+    def shaped(obs: ob.Observations) -> dict[str, tuple[Any, ...]]:
+        return {n: (t.rows, t.stamps, [(type(r), tuple(map(type, r))) for r in t.rows]) for n, t in obs.tables.items()}
+
     rng = random.Random(5)
-    with tempfile.TemporaryDirectory(dir=Path.home() / ".cache") as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         for trial in range(25):
             home = Path(tmp) / str(trial)
             home.mkdir()
@@ -395,8 +425,7 @@ def _selftest() -> None:
             assert read(paths) == want and read(paths).tables == want.tables
             for names in (["market"], ["points", "market"], ["matches"], []):
                 assert read(paths, names) == plain(paths, names), names
-            assert all(type(r) is ob.TABLES[n].row for n, t in read(paths).tables.items() for r in t.rows[:1])
-            assert all(t.stamps == tuple(r.observed_at for r in t.rows) for t in read(paths).tables.values())
+            assert shaped(read(paths)) == shaped(want), "the same rows of the same classes and column types, the same stamps"
 
         paths = make(Path(tmp), rng)
         want = plain(paths)
@@ -419,10 +448,23 @@ def _selftest() -> None:
         paths.cache.write_bytes(raw)
         assert key_of(paths, walk) == base and trusted()
         with mock.patch.object(sys.modules[__name__], "_code", lambda: "another"):
-            assert key_of(paths, walk) != base and not trusted(), "the code is in the key"
+            assert not trusted(), "a file of other code is not trusted"
+        for owner, name, other in ((sys.modules[__name__], "_code", lambda: "another"), (marshal, "version", 99),
+                                   (sys, "version_info", (3, 0, 0, "final", 0)), (ob, "TABLES", dict(list(ob.TABLES.items())[1:]))):
+            with mock.patch.object(owner, name, other):
+                assert key_of(paths, walk) != base, "%s is in the key" % name
+        here = Path(str(ingest.__file__)).parent
+        homes = [v if isinstance(v, types.ModuleType) else sys.modules.get(getattr(v, "__module__", "")) for v in globals().values()]
+        imported = {Path(str(m.__file__)) for m in homes if m is not None and Path(str(getattr(m, "__file__", "/"))).is_relative_to(here)}
+        assert imported >= {here / "ffcore" / "observations.py", here / "ingest.py", here / "sources.py"}
+        assert imported - {Path(str(sys.modules[__name__].__file__))} <= set(_modules()) and {
+            here / "ffcore" / n for n in ("source.py", "futbolfantasy.py", "laliga_api.py", "tidy.py", "parse.py")} <= set(_modules()), \
+            "every project module this one takes a name from, and what they import, is hashed into the code digest"
         assert key_of(paths, walk[:-1]) != base and key_of(paths, [(walk[0][0], [])] + walk[1:]) != base, "the documents are in the key"
-        for damaged in (good[:-5], good[:40], b"", b"garbage", good[:good.index(b"\n") + 1] + good[good.index(b"\n") + 1:][::-1],
-                        bytes(b ^ 1 if i == len(good) - 3 else b for i, b in enumerate(good)),
+        start = good.index(b"\n") + 1
+        ends = list(itertools.accumulate(size for _name, size, _sum in json.loads(good[:start])["tables"]))
+        flips = [bytes(b ^ 1 if i == start + end - 2 else b for i, b in enumerate(good)) for end in ends]
+        for damaged in (good[:-5], good[:40], b"", b"garbage", good[:start] + good[start:][::-1], *flips,
                         good.replace(b'"key": "', b'"key": "0', 1)):
             file.write_bytes(damaged)
             assert read(paths) == plain(paths) == want and not trusted(), "damaged: the parse cache is read"
@@ -457,15 +499,22 @@ def _selftest() -> None:
 
         stop = threading.Event()
         errors: list[str] = []
+        now = key_of(paths, list(documents(paths.snaps, None)))
+        _written(file, now, want)
 
         def writer() -> None:
-            while not stop.is_set():
-                _written(file, key_of(paths, list(documents(paths.snaps, None))), want)
+            try:
+                while not stop.is_set():
+                    _written(file, now, want)
+            except Exception as e:
+                errors.append("writer: %r" % e)
 
         def reader() -> None:
             for _ in range(15):
                 if read(paths) != want:
                     errors.append("a read differs")
+                if _verified(file, now, ob.TABLES) is None:
+                    errors.append("the file seen was not whole")
         threads = [threading.Thread(target=writer) for _ in range(2)]
         for t in threads:
             t.start()
@@ -473,9 +522,10 @@ def _selftest() -> None:
         stop.set()
         for t in threads:
             t.join()
-        assert not errors, "readers racing two writers see the parse cache's Observations"
+        assert not errors, "racing two writers, every file seen is whole and every read is the Observations"
         with mock.patch.object(sys.modules[__name__], "refresh", side_effect=OSError("disk")), \
-                mock.patch.object(ingest, "parse", return_value={"rows": 1}):
+                mock.patch.object(ingest, "parse", return_value={"rows": 1}), \
+                contextlib.redirect_stderr(io.StringIO()):
             assert parse() == {"rows": 1}, "a typed cache that cannot be written is no failure of the parse stage"
     print("ffcore.parsed self-test OK")
 
