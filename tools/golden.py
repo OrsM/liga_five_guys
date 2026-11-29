@@ -2,7 +2,7 @@
 the key per-cut features the sweep makes at pinned cuts, stored under tools/golden/ and compared on every run.
 
     python tools/golden.py --selftest              # replay the fixture cuts, compare with tools/golden/ (UNITS: one process each, in turn)
-    python tools/golden.py --selftest --unit NAME  # one unit of the self-test: what the gate runs (cut1, cut2, order, again)
+    python tools/golden.py --selftest --unit NAME  # one unit of the self-test: what the gate runs (cut1, cut2, order, again, leak)
     python tools/golden.py check                   # the same, printing every difference
     python tools/golden.py bless                   # regenerate the fixture goldens: the only way a golden file changes
     python tools/golden.py --live [check|bless] [TIDY]   # the 5 live cuts from the parse cache in TIDY (default FF_ROOT/tidy), no database
@@ -291,7 +291,8 @@ def report(found: list[str], what: str, first: int = 20) -> int:
 
 # The self-test, in units (selftest_units): the gate runs each as its own check. Peak memory is the Side memo of one board
 # (520 to 574 MB measured); "again" runs under another hash seed on purpose.
-UNITS = {"cut1": (580, {}), "cut2": (580, {}), "order": (580, {}), "again": (580, {"PYTHONHASHSEED": "1"})}
+UNITS = {"cut1": (580, {}), "cut2": (580, {}), "order": (580, {}), "again": (580, {"PYTHONHASHSEED": "1"}),
+         "leak": (580, {})}
 
 
 def names_of(cut: Cut, audit: bool) -> set[str]:
@@ -406,8 +407,22 @@ def _selftest_again() -> None:
     done("again", t0)
 
 
+def _selftest_leak() -> None:
+    """No state leaks from one replay to the next: in one process the fixture cuts are replayed with documents, the
+    first again after the last, each in a sweep of its own; every decision document and feature set is byte for byte
+    its golden file, so a cache or memo that outlives a run (a shared World, an observation cache) shows."""
+    t0 = time.monotonic()
+    loaded, cuts = fixture()
+    stored = stored_texts()
+    for cut in [*cuts, cuts[0]]:
+        r = replayed(loaded, [cut], with_document=True, audit=False)[0]
+        for kind, made in (("decisions", r.document), ("features", r.features)):
+            assert text_of(made) == stored[file_of(kind, cut)], "no_leak_between_replays: %s differs from its golden file in a process that replayed before" % file_of(kind, cut)
+    done("leak", t0)
+
+
 def _selftest() -> None:
-    selftest_units.dispatch(__file__, {"cut1": _selftest_cut1, "cut2": _selftest_cut2, "order": _selftest_order, "again": _selftest_again})
+    selftest_units.dispatch(__file__, {"cut1": _selftest_cut1, "cut2": _selftest_cut2, "order": _selftest_order, "again": _selftest_again, "leak": _selftest_leak})
 
 
 def main() -> int:
