@@ -23,7 +23,7 @@ OWNS = {**dict.fromkeys(["rules", "pricing", "parse", "text", "names", "clock", 
                          "loader"], "decision"),
         **dict.fromkeys(["board", "shadow"], "board"),
         **dict.fromkeys(["grading", "salegrade", "health"], "grading"),
-        **dict.fromkeys(["act", "run"], "run")}
+        **dict.fromkeys(["act", "run", "bidlimit", "bidcall"], "run")}
 
 
 class Crossing(NamedTuple):

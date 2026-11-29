@@ -881,6 +881,13 @@ def list_line(inp: decision.Inputs, names: dict[str, str], extras: decision.Extr
                       "pos": known.get(k, decision.UNKNOWN).pos, "value": got[k].value} for k in todo if k in got]}]
 
 
+def bid_act(placed: decision.Placed | None, pos: str) -> list[Doc]:
+    """What acts on a bid of yours, as the app knows it (the shape of a list line's `act`): [] when none stands on the market, else its one entry with
+    the app's player id, market id and bid id (the app's, never the line's key)."""
+    return [] if placed is None else [{"player_team": None, "player": placed.player_id, "market": placed.market, "bid": placed.bid, "pos": pos,
+                                       "value": None}]
+
+
 def replacement_row(inp: decision.Inputs, names: dict[str, str], club: Club, sold: str, r: decision.Prospect, offer: Offer) -> Doc:
     """The row of the pair that sells `sold` and buys the market row r, funded as found says: the buy's asking and bid and chance,
     the pair's Delta (valuation.read, the buy arriving at its close) and its net (Approach.net, the bid lost counted), the cash at
@@ -1265,8 +1272,10 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
     sells = offer_lines(inp, names, offered, known, offers, rate, clock.n_closes, untils_of(clock))
     can_bid = max(0.0, bid_limit(cash, club.team_value, club.debt) - bids)
     room = Room(cash, can_bid, decision.funds_of(inp).slots, frozenset(c["key"] for c in price_of_cash.get("candidates", []) if c.get("reason") == shadow.BINDING))
+    on_market = {x.player: x for x in extras.placed}
     for b in buys:
         b["why_not_placed"] = why_not_placed(b, room)
+        b["act"] = bid_act(on_market.get(b["key"]), b["pos"])
     funds(buys, sells)
     replacement_rows(inp, names, club, got, sells, rate, cost0, rounds.closes)
     settle(sells, found.sells if found is not None and found.feasible else frozenset(), found.now if found is not None else frozenset())
@@ -1415,9 +1424,12 @@ def _selftest_world() -> None:
     assert moment_at(loaded, state.world_at(obs, _CUTS[0])).params == [], "no decision, no params"
     mine = decision.squad_of(d.inputs)
     hand = decision.Extras(dict(d.extras.known), frozenset(d.extras.held_names), list(d.extras.offers), list(d.extras.held),
-                           frozenset(d.extras.listed), d.extras.market_read)
+                           frozenset(d.extras.listed), d.extras.market_read, d.extras.placed)
     names = {k: f.name for k, f in hand.known.items()}
     assert list_line(d.inputs, names, hand) == list_line(d.inputs, names, d.extras)
+    assert bid_act(None, "MED") == [] and bid_act(decision.Placed("k", "app1", "m1", "b1"), "MED") == [
+        {"player_team": None, "player": "app1", "market": "m1", "bid": "b1", "pos": "MED", "value": None}], "a bid act carries the app's ids, not the key"
+    assert hand.placed == d.extras.placed
     listed_all = hand._replace(listed=frozenset(mine))
     assert list_line(d.inputs, names, listed_all) == [], "every player of yours listed: nothing to list"
     assert market_at(None) is None and market_at("2026-10-30T1809Z") == "2026-10-30T18:09Z"

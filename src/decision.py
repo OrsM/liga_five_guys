@@ -40,7 +40,7 @@ from valuation import Window, window_at
 
 __all__ = ["Inputs", "squad_of", "Lineup", "lineup_of", "cells_of", "lock_times", "deadline_times", "window_of", "next_close", "arrival", "window_value", "curves_of", "clock_of", "prospects", "Prospect",
            "Fact", "UNKNOWN", "Offer", "Held",
-           "Extras", "extras_at", "Stale", "Decided", "fresh", "arrivals", "decision_at", "decisions"]
+           "Extras", "Placed", "extras_at", "Stale", "Decided", "fresh", "arrivals", "decision_at", "decisions"]
 
 
 class Player(NamedTuple):
@@ -549,15 +549,25 @@ class Held(NamedTuple):
     value: float
 
 
+class Placed(NamedTuple):
+    """A bid of yours on the market as the app has it: `player` the player's key here, and the app's own ids `player_id` (playerMaster.id, not
+    the key), `market` (the auction's) and `bid`."""
+    player: str
+    player_id: str
+    market: str
+    bid: str
+
+
 class Extras(NamedTuple):
     """What the board reads beside the inputs, at the cut: the facts about players, your players' names in the squads,
-    the offers on them, who is held and who is listed, and the stamp of the market read."""
+    the offers on them, who is held and who is listed, the stamp of the market read and the bids of yours standing on the market (`placed`)."""
     known: dict[str, Fact]
     held_names: frozenset[str]
     offers: list[Offer]
     held: list[Held]
     listed: frozenset[str]
     market_read: str | None
+    placed: tuple[Placed, ...] = ()
 
 
 class Stale(NamedTuple):
@@ -601,7 +611,9 @@ def extras_at(world: state.World, identity: Identity, league: League, seen: Seen
         sorted((Held(s.player, s.player_team_id, s.player_id, s.market_value or 0.0) for s in squads if s.player in names),
                key=lambda x: (x.player, x.player_team)),
         frozenset(x.player for x in current.listings(world, identity) if x.player is not None),
-        max(stamps) if stamps else None)
+        max(stamps) if stamps else None,
+        tuple(sorted((Placed(x.player, x.player_id, x.market_id, x.bid_id) for x in current.listings(world, identity)
+                      if x.player is not None and x.bid_id), key=lambda x: (x.player, x.market))))
 
 
 def arrivals(got: Sequence[Prospect], previous: Sequence[DecOpportunity]) -> list[Prospect]:
@@ -924,6 +936,9 @@ def _selftest_decision_at() -> None:
     assert alone[_CUTS[2]].extras.market_read == _ST  # type: ignore[union-attr]
     assert extras_at(state.world_at(obs, _CUTS[0]), ident, league, decided.seen).market_read is None
     assert ex.known["p1"] == Fact("Ana", "DEL", decided.seen.facts[0].trend)
+    assert all(p.bid and ident.app.get(p.player_id) == p.player for p in ex.placed) and \
+        {(p.player, p.market) for p in ex.placed} == {(x.player, x.market_id) for x in current.listings(w, ident) if x.player is not None and x.bid_id}, \
+        "placed: each bid of yours on the market, by the key the crosswalk gives its app player id (the app's id kept apart)"
 
     tables = _tables()
     tables["market"][2] = ob.Market(_ST, "laliga", 15.0, "p3", "MED", "ATM", "nico van gaal")

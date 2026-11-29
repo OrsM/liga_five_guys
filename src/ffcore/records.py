@@ -144,7 +144,8 @@ class PlaceDry(NamedTuple):
     the walk-away and the room, floored to the euro; None when no bid was read), `delta` target less amount, `would_raise` whether
     the line passed every check and `skip` why not (None when it did); `stale` whether the board was over 20 min old or made before
     the last look (a dry pass still weighs it: the gap to what the owner placed from that board is what is measured) and `age_min` its age
-    in minutes (None: not recorded, version 1). Nothing here was sent."""
+    in minutes (None: not recorded, version 1) and `would_have` what the limit gives on the same board as if it were fresh (whole euros; None when
+    it gives none or no bid was read; version 3): the amount a stale board would have sent, never an actionable one. Nothing here was sent."""
     cut: str
     at: str
     look_date: str
@@ -159,6 +160,7 @@ class PlaceDry(NamedTuple):
     skip: str | None
     stale: bool = False
     age_min: float | None = None
+    would_have: float | None = None
 
 
 class SaleScore(NamedTuple):
@@ -195,7 +197,7 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("place_dry", PlaceDry, "place_dry.jsonl"),
     KindSpec("sale_score", SaleScore, "sale_score.jsonl"))}
 
-LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 2}.get(name, 1) for name in KINDS}
+LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3}.get(name, 1) for name in KINDS}
 
 PLAYER_BYTES = 24
 GRADE_CELL_DTYPE = np.dtype([("from_j", "<i4"), ("jornada", "<i4"), ("player", f"S{PLAYER_BYTES}"),
@@ -226,7 +228,7 @@ def _dec_offer_v1(obj: Mapping[str, Any]) -> DecOffer:
 
 READERS: Mapping[tuple[str, int], Callable[[Mapping[str, Any]], Any]] = {
     (name, v): _read_v1(name) for name, v in LATEST.items()} | {("dec_offer", 1): _dec_offer_v1, ("dec_offer", 2): _read_v1("dec_offer", ("verdict", "reserve")),
-    ("place_dry", 1): _read_v1("place_dry", ("stale", "age_min"))}
+    ("place_dry", 1): _read_v1("place_dry", ("stale", "age_min", "would_have")), ("place_dry", 2): _read_v1("place_dry", ("would_have",))}
 
 
 def header(kind: str) -> str:
