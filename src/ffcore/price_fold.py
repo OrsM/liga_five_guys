@@ -865,7 +865,8 @@ def _selftest() -> None:
                 stamps_, values_ = expect.get(ff, ([], []))
                 for probe in (now, "2026-08-30T0000Z"):
                     i = bisect.bisect_right(stamps_, probe)
-                    then = bisect.bisect_right(stamps_, stamp(snapshot_stamp(probe) - timedelta(days=MOMENTUM_DAYS))) if snapshot_stamp(probe) else 0
+                    moment = snapshot_stamp(probe)
+                    then = 0 if moment is None else bisect.bisect_right(stamps_, stamp(moment - timedelta(days=MOMENTUM_DAYS)))
                     want = values_[i - 1] / values_[then - 1] - 1 if i and then else None
                     assert change(ff, probe) == want, "price_change_at reads the series as the rows give it"
 
