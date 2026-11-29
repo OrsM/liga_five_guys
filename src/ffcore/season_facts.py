@@ -443,16 +443,13 @@ def jornadas_done(world: st.World) -> tuple[int, ...]:
 
 
 def club_games(world: st.World) -> tuple[ClubGame, ...]:
-    """When each club's games count as played: the kickoff, else when the result was first seen; a row a club and fixture, with
-    whether it counts for its jornada (`counts`, the same end as `games`: a game of a match in `games` has the same flag)."""
-    spans = _spans(world)
-
-    def counting(j: int, at: str) -> bool:
-        return counts(spans[j].end if j in spans else None, at)
-    rows = [(k.home, k.away, k.jornada, k.kick) for k in kickoffs(world)]
-    rows += [(b.home, b.away, b.jornada, b.seen) for b in blind_results(world)]
-    out = [ClubGame(home, j, at, counting(j, at)) for home, _, j, at in rows if home != ""]
-    return tuple(out + [ClubGame(away, j, at, counting(j, at)) for _, away, j, at in rows if away != ""])
+    """`games` seen per club: a row a club and game that has a time (`Game.at`), with the game's `counts`; the games with no
+    time are not here."""
+    out = []
+    for g in games(world):
+        if g.at is not None:
+            out += [ClubGame(club, g.jornada, g.at, g.counts) for club in (g.home, g.away) if club != ""]
+    return tuple(out)
 
 
 class Credited(NamedTuple):
@@ -727,8 +724,6 @@ def _selftest_counts() -> None:
                 assert {s.player for s in scored(late)} == everyone and {r.player for r in season_record(late, ids)} == everyone, \
                     "what was done stays a fact and teaches the rates"
                 assert {g.match_id for g in counting_games(late)} == {"m%d" % i for i in range(n)}
-                assert {(g.home, g.at): g.counts for g in games(late)} == {(c.club, c.at): c.counts for c in club_games(late) if c.club.startswith("H")}, \
-                    "a game and its match agree on whether it counts"
         wait = world(1.0, before, 0)
         row, = jornada_calendar(wait)
         assert (row.state, row.next) == ("done", None) and not club_fixture(wait), \
@@ -761,6 +756,8 @@ def _selftest_counts() -> None:
     assert counting_games(blind) == games(blind) and all(g.counts for g in games(blind)) and all(c.counts for c in club_games(blind)), \
         "a jornada with a blind result has no end: every match counts, the blind one (at = when its result was first seen) too"
     assert {f.club for f in club_fixture(blind)} == {"B1", "C1"}
+    assert {(c.club, c.at) for c in club_games(blind)} == {("B0", seen(0)), ("C0", seen(0)), ("B1", seen(900)), ("C1", seen(900))}, \
+        "a club's game is its match's time: the kickoff, else when the blind result was first seen"
 
 
 def _selftest() -> None:
@@ -854,8 +851,9 @@ def _selftest() -> None:
     assert lock_day[5] == NextDeadline("2026-08-22T1900Z", stamp_jd("2026-08-22T1900Z"))
     assert [f.opp for f in lock_day[7] if f.club == "A"] == ["C", "D"]
     assert lock_day[8] == (1, 3) and not lock_day[6]
-    assert [(s.player, s.jornada, s.pts, s.id) for s in lock_day[10]] == [("idb", 1, 2.0, 6), ("idc", 1, 3.0, 7)]
-    assert {(c.club, c.jornada) for c in lock_day[9] if c.club in ("C", "D")} == {("C", 1), ("D", 1), ("C", 2), ("D", 2)}
+    assert [(s.player, s.jornada, s.pts, s.id) for s in lock_day[10]] == [("idb", 1, 2.0, 6), ("idc", 2, 3.0, 7)]
+    assert {(c.club, c.jornada) for c in lock_day[9] if c.club in ("C", "D")} == {("C", 3), ("D", 3), ("C", 2), ("D", 2)}, \
+        "a match whose jornada changed after its result was first seen is a game of its current jornada only"
     end = views[cuts[-1]]
     assert end[5] == NextDeadline(None, None) and [c.state for c in end[3]] == ["done", "under way", "done"]
     assert {k.home + k.away: k.kick for k in end[1]}["BD"] == "2026-08-22T2000Z"

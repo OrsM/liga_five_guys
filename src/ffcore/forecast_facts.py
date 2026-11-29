@@ -85,8 +85,8 @@ from ffcore import state
 from ffcore.current import (LIST_SOURCE, ClubRating, Identity, Listing, PlayerClub, PlayerStatus, Squad, club_rating, listings,
                             player_club, player_status, player_value, squads)
 from ffcore.parse import snapshot_stamp, year_for
-from ffcore.season_facts import (Calendar, Fixture, Kickoff, LastSeason, ListingClose, PlayedPoints, SeasonRecord, club_fixture,
-                                 jornada_calendar, kickoffs, last_season, listing_close, pick, played_points, season_record,
+from ffcore.season_facts import (Calendar, Fixture, Game, LastSeason, ListingClose, PlayedPoints, SeasonRecord, club_fixture,
+                                 counting_games, jornada_calendar, last_season, listing_close, pick, played_points, season_record,
                                  stamp_jd)
 from stats import shrink
 
@@ -412,12 +412,12 @@ class Used(NamedTuple):
     e: float
 
 
-def _late(clubs: tuple[PlayerClub, ...], close: tuple[ListingClose, ...], kicks: tuple[Kickoff, ...],
+def _late(clubs: tuple[PlayerClub, ...], close: tuple[ListingClose, ...], games: tuple[Game, ...],
           calendar: tuple[Calendar, ...]) -> frozenset[Late]:
     """The Late pairs: a player whose listing close is after the deadline (the earliest known kickoff of the jornada, Calendar.deadline) of an
-    open jornada in which his club has a fixture (rule late_means_after_lock)."""
+    open jornada in which his club has a game that counts (counting_games: a match put back past the credit is no fixture) (rule late_means_after_lock)."""
     locks = {c.jornada: jd for c in calendar if c.state in ("under way", "ahead") and (jd := stamp_jd(c.deadline)) is not None}
-    playing = {(club, k.jornada) for k in kicks for club in (k.home, k.away)}
+    playing = {(club, k.jornada) for k in games for club in (k.home, k.away)}
     closes = {c.player: c.t for c in close}
     return frozenset(Late(c.player, jornada) for c in clubs
                      if c.club is not None and (t := closes.get(c.player)) is not None
@@ -526,7 +526,7 @@ def cell_total(inp: Inputs) -> tuple[Total, ...]:
 def inputs(world: state.World, identity: Identity, knobs: Knobs) -> Inputs:
     """The shared pieces of one cut, each built once: the one place the ingest selectors are called for this group.
     rate is the Rate of every player_club row, prior his Prior, prog and nxt as in fit_of, now the forecast_now rows,
-    late the late pairs of listing_close against the kickoffs and calendar, used the forecast_used rows, spread the
+    late the late pairs of listing_close against the counting games and calendar, used the forecast_used rows, spread the
     Spread of the played points, held the players of the latest squads and listings, pool the PoolCell rows."""
     clubs = player_club(world)
     status_rows = player_status(world, identity)
@@ -545,7 +545,7 @@ def inputs(world: state.World, identity: Identity, knobs: Knobs) -> Inputs:
     by_club = {c: tuple(fs) for c, fs in fixtures.items()}
     rate = _rate_map(clubs, status, record, last, prior, knobs)
     now = _now_rows(clubs, rate, by_club, prog, nxt, rating, knobs)
-    late = _late(clubs, listing_close(world, identity), kickoffs(world), jornada_calendar(world))
+    late = _late(clubs, listing_close(world, identity), counting_games(world), jornada_calendar(world))
     used = _used(now, late)
     spread = _spread(played_points(world, identity), knobs)
     held_players = _held(squads(world, identity), listings(world, identity))
@@ -851,8 +851,8 @@ def _selftest() -> None:
         assert found is not None
         return found
     cal = tuple(Calendar(j, lock, lock, None, None, "ahead") for j, lock in ((1, "2026-08-15T1800Z"), (2, "2026-08-22T1900Z")))
-    kicks = (Kickoff("A", "B", 1, "2026-08-15T1800Z", jd("2026-08-15T1800Z")), Kickoff("E", "F", 1, "2026-08-16T1800Z", jd("2026-08-16T1800Z")),
-             Kickoff("E", "A", 2, "2026-08-22T2100Z", jd("2026-08-22T2100Z")), Kickoff("C", "D", 2, "2026-08-22T1900Z", jd("2026-08-22T1900Z")))
+    kicks = tuple(Game(j, home + away, home, away, "", at, True) for home, away, j, at in (
+        ("A", "B", 1, "2026-08-15T1800Z"), ("E", "F", 1, "2026-08-16T1800Z"), ("E", "A", 2, "2026-08-22T2100Z"), ("C", "D", 2, "2026-08-22T1900Z")))
     pcs = tuple(PlayerClub(p, c, "DEL") for p, c in (("a", "A"), ("e", "E"), ("n", None)))
 
     def late_at(stamp: str, calendar: tuple[Calendar, ...] = cal) -> set[Late]:
@@ -867,6 +867,16 @@ def _selftest() -> None:
     assert late_at("2026-08-22T2000Z") == {Late("a", 1), Late("e", 1), Late("a", 2), Late("e", 2)}
     assert late_at("2026-08-16T1000Z", (cal[0]._replace(state="behind"), cal[1]._replace(lock=None))) == set(), \
         "a jornada not open, or with no lock, is never late"
+    ident = IDENTITY._replace(app={**IDENTITY.app, "api-m1": "m1"})
+    t6 = _tables()
+    t6["api_market"] = t6["api_market"] + [_listing(D1, "api-m1", 5.0, LEAGUE, "2026-08-23T18:00:00+00:00")]
+    assert Late("m1", 2) in inputs(state.world_at(ob.of(t6), D1), ident, knobs()).late, \
+        "a club with a fixture in an open jornada and a listing closing after its deadline is late"
+    t6["matches"] = [_m(D1, mid, j, h, a, "2026-09-30T20:00:00+00:00" if mid == "FG" else k) for j, ms in ((1, MATCHES_1), (2, MATCHES_2))
+                     for mid, h, a, k in ms]
+    put_back = inputs(state.world_at(ob.of(t6), D1), ident, knobs()).late
+    assert Late("m1", 2) not in put_back and Late("m1", 1) in put_back, \
+        "a match put back past its jornada's credit is no fixture: no Late pair for a club with no other fixture there"
     assert [u for u in used1 if u.player != "q1"] == [u for u in forecast_used(_inp(w5)) if u.player != "q1"], \
         "a player's used rows do not change when another player's listing row changes"
 
