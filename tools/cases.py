@@ -15,6 +15,7 @@ CASES = {"raphinha": "4288", "garcia": "7279", "diarra": "10832", "rodri": "2733
          "correia": "8091"}
 DEGRADED_CLUB = "getafe"
 CUT_AFTER_MINUTES = 10
+PEAK_MB = 520   # the gate (tools/gate.py) schedules this self-test by its peak memory; measured 510 MB
 AHEAD = 4
 
 

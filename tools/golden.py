@@ -1,7 +1,8 @@
 """The permanent golden regression test of the sweep (#80 step 10b, #107): the decision documents (decisions.json) and
 the key per-cut features the sweep makes at pinned cuts, stored under tools/golden/ and compared on every run.
 
-    python tools/golden.py --selftest              # replay the fixture cuts, compare with tools/golden/ (seconds)
+    python tools/golden.py --selftest              # replay the fixture cuts, compare with tools/golden/ (UNITS: one process each, in turn)
+    python tools/golden.py --selftest --unit NAME  # one unit of the self-test: what the gate runs (cut1, cut2, order, again)
     python tools/golden.py check                   # the same, printing every difference
     python tools/golden.py bless                   # regenerate the fixture goldens: the only way a golden file changes
     python tools/golden.py --live [check|bless] [TIDY]   # the 5 live cuts from the parse cache in TIDY (default FF_ROOT/tidy), no database
@@ -54,6 +55,7 @@ from typing import Any, NamedTuple
 
 import cases
 import decision
+import selftest_units
 from board import board, stamped
 from ffcore import clock, current, ledger, loader, parsed, price_fold, state
 from ffcore import observations as ob
@@ -135,12 +137,12 @@ def stored_in(directory: Path, kinds: tuple[str, ...]) -> list[Path]:
     return [p for k in kinds for p in sorted(directory.glob("%s-*.json" % k))] if directory.is_dir() else []
 
 
-def check(directory: Path, made: Rendered, kinds: tuple[str, ...] = FIXTURE_KINDS) -> list[str]:
+def check(directory: Path, made: Rendered, kinds: tuple[str, ...] = FIXTURE_KINDS, whole: bool = True) -> list[str]:
     """The differences between the golden files of the kinds in directory and the texts made, each prefixed with its
-    file; a missing or unexpected file is one. Reads only."""
+    file; a missing or unexpected file is one (with whole False, a file nothing makes is not: `made` is one part of them). Reads only."""
     stored = {p.name for p in stored_in(directory, kinds)}
     found = ["%s: no golden file (bless it)" % n for n in sorted(made.keys() - stored)]
-    found += ["%s: golden file that nothing makes" % n for n in sorted(stored - made.keys())]
+    found += ["%s: golden file that nothing makes" % n for n in sorted(stored - made.keys()) if whole]
     for name in sorted(made.keys() & stored):
         found += ["%s%s" % (name, d) for d in differences(json.loads((directory / name).read_text(encoding="utf-8")),
                                                           json.loads(made[name]))]
@@ -206,10 +208,10 @@ def audited(document: dict[str, Any]) -> dict[str, Any]:
     return {"kept": [b["key"] for b in document["buys"]], "cash_set": [x for x in document["rejected"] if x["reason"] == "cash_set"]}
 
 
-def replayed(loaded: loader.Loaded, cuts: Sequence[Cut], with_document: bool) -> list[Replayed]:
+def replayed(loaded: loader.Loaded, cuts: Sequence[Cut], with_document: bool, audit: bool = True) -> list[Replayed]:
     """Each cut decided in one state.sweep of the loaded observations, in the order given; the wall clock is set to
-    the cut before anything reads it. With documents, the last cut also gets its audit: the board again with the cash
-    set to DEFICIT_CASH."""
+    the cut before anything reads it. With documents (and audit), the last cut also gets its audit: the board again
+    with the cash set to DEFICIT_CASH."""
     by_at = {c.at: c for c in cuts}
 
     def read(world: state.World) -> Replayed:
@@ -219,8 +221,8 @@ def replayed(loaded: loader.Loaded, cuts: Sequence[Cut], with_document: bool) ->
         health = loader.health_at(loaded, world.cut)
         document = board(d.inputs, got, (), d.extras, health) if with_document else None
         short = d.inputs._replace(money=d.inputs.money._replace(cash=DEFICIT_CASH))
-        audit = audited(board(short, got, (), d.extras, health)) if with_document and world.cut == cuts[-1].at else None
-        return Replayed(by_at[world.cut], features(loaded, world, d, got), document, audit)
+        audit_doc = audited(board(short, got, (), d.extras, health)) if with_document and audit and world.cut == cuts[-1].at else None
+        return Replayed(by_at[world.cut], features(loaded, world, d, got), document, audit_doc)
 
     with empty_store() if with_document else contextlib.nullcontext():
         return state.sweep(loaded.obs, [c.at for c in cuts], read)
@@ -245,10 +247,10 @@ def fixture_loaded(doc: dict[str, Any]) -> loader.Loaded:
     return loader.loaded(cases.observations(doc), Config())
 
 
-def rendered(loaded: loader.Loaded, cuts: Sequence[Cut]) -> Rendered:
+def rendered(loaded: loader.Loaded, cuts: Sequence[Cut], audit: bool = True) -> Rendered:
     """The fixture goldens' texts: decisions-<stamp>.json and features-<stamp>.json of each of the cuts, audit-<stamp>.json of the last."""
     out: Rendered = {}
-    for r in replayed(loaded, cuts, with_document=True):
+    for r in replayed(loaded, cuts, with_document=True, audit=audit):
         out["decisions-%s.json" % r.cut.name] = text_of(r.document)
         out["features-%s.json" % r.cut.name] = text_of(r.features)
         if r.audit is not None:
@@ -282,64 +284,131 @@ def report(found: list[str], what: str, first: int = 20) -> int:
     return 1 if found else 0
 
 
-def _selftest() -> None:
-    t0 = time.monotonic()
+# The self-test, in units (selftest_units): the gate runs each as its own check. Peak memory is the Side memo of one board
+# (574 MB measured); "again" runs under another hash seed on purpose.
+UNITS = {"cut1": (560, {}), "cut2": (560, {}), "order": (560, {}), "again": (560, {"PYTHONHASHSEED": "1"})}
+
+
+def names_of(cut: Cut, audit: bool) -> set[str]:
+    """The golden files a fixture cut makes: its decision and its features, and the cash audit if it has one."""
+    return {"%s-%s.json" % (k, cut.name) for k in ("decisions", "features") + (("audit",) if audit else ())}
+
+
+def stored_texts() -> Rendered:
+    """The fixture golden files as they are on disk, by name."""
+    return {p.name: p.read_text(encoding="utf-8") for p in stored_in(GOLDEN, FIXTURE_KINDS)}
+
+
+def fixture() -> tuple[loader.Loaded, list[Cut]]:
     doc = cases.load()
     cuts = fixture_cuts(doc)
-    loaded = fixture_loaded(doc)
-    made = rendered(loaded, cuts)
-    last = cuts[-1]
-    os.environ["LFG_NOW"] = "2031-01-01T0000Z"
-    try:
-        again = replayed(loaded, [last], with_document=True)[0]
-    finally:
-        del os.environ["LFG_NOW"]
-    assert len(cuts) == FIXTURE_CUTS and set(made) == {"%s-%s.json" % (k, c.name) for c in cuts for k in ("decisions", "features")} | {"audit-%s.json" % last.name}
+    assert len(cuts) == FIXTURE_CUTS
+    return fixture_loaded(doc), cuts
 
-    rng = random.Random(1)
-    shuffled = loader.loaded(ob.of({t: rng.sample(ob.rows_of(loaded.obs, t), len(ob.rows_of(loaded.obs, t))) for t in loaded.obs.tables}), Config())
-    mixed = replayed(shuffled, cuts, with_document=False)
-    assert [text_of(r.features) for r in mixed] == [made["features-%s.json" % c.name] for c in cuts], \
-        "order_is_not_an_input: the features of every cut are the same whatever order the stored rows were in"
-    assert text_of(replayed(shuffled, [last], with_document=True)[0].document) == made["decisions-%s.json" % last.name], \
-        "order_is_not_an_input: the decision document of the last cut is the same, byte for byte"
 
-    found = check(GOLDEN, made)
+def done(unit: str, t0: float) -> None:
+    print("golden unit %s OK (%s)" % (unit, timing(time.monotonic() - t0)))
+
+
+def _unit_cut1() -> None:
+    """The earlier cuts make their golden files; the golden files are exactly those the cuts make, once each; and the
+    mechanics of check, bless and differences."""
+    t0 = time.monotonic()
+    loaded, cuts = fixture()
+    early, last = cuts[:-1], cuts[-1]
+    made = rendered(loaded, early, audit=False)
+    assert set(made) == set().union(*(names_of(c, False) for c in early)), "the earlier cuts make a decision and features each"
+    assert {p.name for p in stored_in(GOLDEN, FIXTURE_KINDS)} == set(made) | names_of(last, True), \
+        "the golden files are those of the cuts made here and of the last cut (unit cut2), no more and no fewer"
+    found = check(GOLDEN, made, whole=False)
     assert not found, "the sweep no longer makes the goldens (tools/golden.py bless, if the change is meant):\n" + "\n".join(found[:20])
 
-    assert text_of(again.document) == made["decisions-%s.json" % last.name], "golden_is_deterministic"
-    assert again.audit is not None and again.audit["cash_set"] and again.audit["kept"], "the deficit cut drops a bid to the cash audit and keeps one"
-    assert text_of(again.audit) == made["audit-%s.json" % last.name], "golden_is_deterministic"
-    assert text_of(again.features) == made["features-%s.json" % last.name], "golden_is_deterministic"
-    assert json.loads(made["decisions-%s.json" % last.name])["generated_at"] == stamped(last.at), "generated_at_is_pinned"
-
+    stored = stored_texts()
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
         d = Path(tmp)
-        assert check(d, made) == [f"{n}: no golden file (bless it)" for n in sorted(made)] and not list(d.iterdir()), "bless_is_explicit"
-        bless(d, made)
+        assert check(d, stored) == [f"{n}: no golden file (bless it)" for n in sorted(stored)] and not list(d.iterdir()), "bless_is_explicit"
+        bless(d, stored)
         before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in d.iterdir()}
-        assert check(d, made) == [] and before == {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in d.iterdir()}, "bless_is_explicit"
+        assert check(d, stored) == [] and before == {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in d.iterdir()}, "bless_is_explicit"
         name = "features-%s.json" % last.name
-        edited = json.loads(made[name])
+        edited = json.loads(stored[name])
         edited["money"]["cash"] *= 1.001
         edited["squad"].pop()
         (d / name).write_text(text_of(edited), encoding="utf-8")
-        found = check(d, made)
+        found = check(d, stored)
         assert any(x.startswith(name + "/money/cash: ") and "!=" in x for x in found) and any("rows in the golden" in x for x in found), found
-        bless(d, made)
-        assert check(d, made) == []
+        bless(d, stored)
+        assert check(d, stored) == []
 
     assert same(1.0, 1.0 + 1e-12) and not same(1.0, 1.0 + 1e-6) and same(float("nan"), float("nan"))
     assert not same(1, "1") and not same(True, 1) and same(5, 5) and not same(5, 6)
     assert differences({"a": [1, 2], "b": "x"}, {"a": [1, 3], "c": 1}) == [
         "/b: only in the golden", "/c: only in what was made", "/a[1]: 2 != 3"]
     assert plain({"s": frozenset({"b", "a"}), 2: (cases.Market("p", 1.0),)}) == {"2": [{"player": "p", "value": 1.0}], "s": ["a", "b"]}
-    print("golden self-test OK (%d cuts, %s)" % (len(cuts), timing(time.monotonic() - t0)))
+    done("cut1", t0)
+
+
+def _unit_cut2() -> None:
+    """The last cut makes its golden files, the cash audit among them, and its document is stamped with the cut."""
+    t0 = time.monotonic()
+    loaded, cuts = fixture()
+    last = cuts[-1]
+    made = rendered(loaded, [last])
+    assert set(made) == names_of(last, True), "the last cut makes a decision, features and the cash audit"
+    found = check(GOLDEN, made, whole=False)
+    assert not found, "the sweep no longer makes the goldens (tools/golden.py bless, if the change is meant):\n" + "\n".join(found[:20])
+    audit = json.loads(made["audit-%s.json" % last.name])
+    assert audit["cash_set"] and audit["kept"], "the deficit cut drops a bid to the cash audit and keeps one"
+    assert json.loads(made["decisions-%s.json" % last.name])["generated_at"] == stamped(last.at), "generated_at_is_pinned"
+    done("cut2", t0)
+
+
+def _unit_order() -> None:
+    """order_is_not_an_input: rows stored in another order give the features of every cut and the last cut's decision
+    document unchanged (the document byte for byte against its golden file)."""
+    t0 = time.monotonic()
+    loaded, cuts = fixture()
+    last = cuts[-1]
+    rng = random.Random(1)
+    shuffled = loader.loaded(ob.of({t: rng.sample(ob.rows_of(loaded.obs, t), len(ob.rows_of(loaded.obs, t))) for t in loaded.obs.tables}), Config())
+    plain_order = replayed(loaded, cuts, with_document=False)
+    mixed = replayed(shuffled, cuts, with_document=False)
+    assert [text_of(r.features) for r in mixed] == [text_of(r.features) for r in plain_order], \
+        "order_is_not_an_input: the features of every cut are the same whatever order the stored rows were in"
+    document = replayed(shuffled, [last], with_document=True, audit=False)[0].document
+    assert text_of(document) == stored_texts()["decisions-%s.json" % last.name], \
+        "order_is_not_an_input: the decision document of the last cut is the same, byte for byte"
+    done("order", t0)
+
+
+def _unit_again() -> None:
+    """golden_is_deterministic: the last cut replayed in a process of its own, under hash seed 1 (the other units run
+    under the gate's 0) and a wall clock years later, gives its golden files byte for byte."""
+    t0 = time.monotonic()
+    assert os.environ.get("PYTHONHASHSEED") == "1", "the unit runs under hash seed 1 (UNITS)"
+    loaded, cuts = fixture()
+    last = cuts[-1]
+    os.environ["LFG_NOW"] = "2031-01-01T0000Z"
+    try:
+        again = replayed(loaded, [last], with_document=True)[0]
+    finally:
+        del os.environ["LFG_NOW"]
+    stored = stored_texts()
+    assert again.audit is not None and again.audit["cash_set"] and again.audit["kept"], "the deficit cut drops a bid to the cash audit and keeps one"
+    for kind, made in (("decisions", again.document), ("audit", again.audit), ("features", again.features)):
+        name = "%s-%s.json" % (kind, last.name)
+        assert text_of(made) == stored[name], "golden_is_deterministic: %s differs from its golden file under another process and hash seed" % name
+    done("again", t0)
+
+
+def _selftest() -> None:
+    selftest_units.dispatch(__file__, {"cut1": _unit_cut1, "cut2": _unit_cut2, "order": _unit_order, "again": _unit_again})
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--selftest", action="store_true")
+    p.add_argument("--unit", help="with --selftest: one unit of UNITS only")
     p.add_argument("--live", action="store_true")
     p.add_argument("command", nargs="?", choices=("check", "bless"), default="check")
     p.add_argument("tidy", nargs="?", type=Path)

@@ -5,7 +5,7 @@ import math
 import random
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from functools import lru_cache, reduce
+from functools import lru_cache, partial, reduce
 from itertools import combinations, product
 from operator import or_
 from statistics import NormalDist
@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 
 import eleven
 import hurdle
+import selftest_units
 import valuation
 import worth
 from ffcore.auction import Curve
@@ -1518,7 +1519,91 @@ def _selftest_gain() -> None:
     assert seen >= 10, seen
 
 
+SEARCH_ITERATIONS = 70
+SEARCH_CHUNKS = 6
+UNITS: dict[str, tuple[int, dict[str, str]]] = {
+    "search0": (150, {}), "search1": (150, {}), "search2": (150, {}), "search3": (150, {}), "search4": (150, {}), "search5": (150, {}),
+    "rest": (150, {})}
+
+
+class _Scenario(NamedTuple):
+    """One iteration of the exhaustive search of secure's options that reached the search: a club, the plan it was
+    drawn to, and the offers, the closes and the money rate secure is asked under."""
+    crowd: Club
+    wing: Side
+    first: Plan
+    closes: int
+    seen: worth.OfferDistribution
+    rate: float
+    lack: float
+    quotes: Mapping[str, float]
+
+
+def _search_scenarios() -> list[_Scenario]:
+    """The scenarios of the seed-77 search, all drawn here, in the draw order of the single loop this replaced: the
+    draws that follow a plan depend on whether it is feasible, so each iteration plans before it draws on; an iteration
+    with no feasible plan with sales is skipped, as it always was. Cheap: the work of the search is in
+    `_selftest_search`, which every chunk repeats this draw to deal the same scenarios."""
+    rng = random.Random(77)
+    found = []
+    for _ in range(SEARCH_ITERATIONS):
+        shape = ["POR"] * 2 + ["DEF"] * 6 + ["MED"] * 5 + ["DEL"] * 3
+        big = {"m%02d" % i: p for i, p in enumerate(shape)}
+        sizes = {k: rng.choice([0.5e6, 1e6, 2e6, 4e6, 8e6, 16e6, 32e6]) for k in big}
+        grid = {1: {k: rng.choice([0, 0, 0.5, 1, 2, 3, 5, 8]) for k in big}}
+        quotes = {k: sizes[k] * rng.choice([0.85, 0.92, 1.0, 1.08]) for k in rng.sample(sorted(big), rng.randint(0, 8))}
+        lack = rng.uniform(0.1, 0.8) * sum(sizes.values())
+        crowd = Club(frozenset(big), big, sizes, quotes, -lack, 5e7)
+        span = Rounds(grid, valuation.Window((1,)), valuation.Window((1,)))
+        wing = Side(crowd.squad, big, grid, span.arrives)
+        closes = rng.choice([1, 3])
+        first = plan(crowd, approach(crowd, None, 0.0, 1.0, span), span, closes, wing, rate=hurdle.FALLBACK_LAMBDA)
+        assert first is not None
+        if not first.feasible or not first.sells:
+            continue
+        seen = rng.choice([NO_OFFERS, offer_ratio_distribution([0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1, 1.2])])
+        rate = rng.choice([0.0, hurdle.FALLBACK_LAMBDA])
+        found.append(_Scenario(crowd, wing, first, closes, seen, rate, lack, quotes))
+    return found
+
+
+def _selftest_search(chunk: int) -> None:
+    """secure's best option is not beaten, by more than a quarter point, by any split of up to four players (brute
+    force), on this chunk's share of the scenarios of the seed-77 search (selftest_units.partition)."""
+    scenarios = _search_scenarios()
+    assert len(scenarios) >= 8, len(scenarios)
+    checked = 0
+    for crowd, wing, first, closes, seen, rate, lack, quotes in selftest_units.partition(scenarios, SEARCH_CHUNKS)[chunk]:
+        big = crowd.squad
+        chosen = secure(crowd, first, wing, seen, closes, rate)
+        if not chosen.options:
+            continue
+        judge = Closer(crowd, wing, seen, closes, rate)
+        floor = chosen.options[0].net
+        owned = frozenset(quotes)
+        for size in range(1, 5):
+            for members in combinations(sorted(big), size):
+                group = frozenset(members)
+                if (c := wing.cost(group)) is None or 0.7 * c - 3.0 >= floor or len(group - owned) > WAITERS:
+                    continue
+                if rate > 0 and any(sum(judge.pricing[j].now for j in group - {k}) >= lack for k in group):
+                    continue
+                offered = sorted(group & owned)
+                for m in range(min(len(offered), WAITERS - len(group - owned)) + 1):
+                    for held in combinations(offered, m):
+                        other = judge.outcome(frozenset(offered) - frozenset(held), (group - owned) | frozenset(held))
+                        assert other is None or other.net >= floor - 0.25, "no split of up to four players has a net smaller by more than a quarter point (the search bound ignores that a waiter may not be sold)"
+        checked += 1
+    assert checked >= 1, "the search checked a scenario in this chunk"
+    print("approach search chunk %d OK (%d scenarios checked)" % (chunk, checked))
+
+
 def _selftest() -> None:
+    selftest_units.dispatch(__file__, {**{"search%d" % i: partial(_selftest_search, i) for i in range(SEARCH_CHUNKS)},
+                                       "rest": _selftest_rest})
+
+
+def _selftest_rest() -> None:
     rng = random.Random(5)
     made = 0
     seen_early = 0
@@ -1781,45 +1866,6 @@ def _selftest() -> None:
     alone = secure(only, only_found, flat_side, seen_offers, 3).options[0]
     assert (alone.now | {r.player for r in alone.wait}) == frozenset({"m07"}) and all(r.least[-1] <= only.worth[r.player] for r in alone.wait), \
         "when one sale alone covers the deficit it is still sold, and the last close declines only an offer that leaves the gap uncovered at a loss"
-    rng = random.Random(77)
-    checked = 0
-    for _ in range(70):
-        shape = ["POR"] * 2 + ["DEF"] * 6 + ["MED"] * 5 + ["DEL"] * 3
-        big = {"m%02d" % i: p for i, p in enumerate(shape)}
-        sizes = {k: rng.choice([0.5e6, 1e6, 2e6, 4e6, 8e6, 16e6, 32e6]) for k in big}
-        grid = {1: {k: rng.choice([0, 0, 0.5, 1, 2, 3, 5, 8]) for k in big}}
-        quotes = {k: sizes[k] * rng.choice([0.85, 0.92, 1.0, 1.08]) for k in rng.sample(sorted(big), rng.randint(0, 8))}
-        lack = rng.uniform(0.1, 0.8) * sum(sizes.values())
-        crowd = Club(frozenset(big), big, sizes, quotes, -lack, 5e7)
-        span = Rounds(grid, valuation.Window((1,)), valuation.Window((1,)))
-        wing = Side(crowd.squad, big, grid, span.arrives)
-        closes = rng.choice([1, 3])
-        first = plan(crowd, approach(crowd, None, 0.0, 1.0, span), span, closes, wing, rate=hurdle.FALLBACK_LAMBDA)
-        assert first is not None
-        if not first.feasible or not first.sells:
-            continue
-        seen = rng.choice([NO_OFFERS, offer_ratio_distribution([0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1, 1.2])])
-        rate = rng.choice([0.0, hurdle.FALLBACK_LAMBDA])
-        chosen = secure(crowd, first, wing, seen, closes, rate)
-        if not chosen.options:
-            continue
-        judge = Closer(crowd, wing, seen, closes, rate)
-        floor = chosen.options[0].net
-        owned = frozenset(quotes)
-        for size in range(1, 5):
-            for members in combinations(sorted(big), size):
-                group = frozenset(members)
-                if (c := wing.cost(group)) is None or 0.7 * c - 3.0 >= floor or len(group - owned) > WAITERS:
-                    continue
-                if rate > 0 and any(sum(judge.pricing[j].now for j in group - {k}) >= lack for k in group):
-                    continue
-                offered = sorted(group & owned)
-                for m in range(min(len(offered), WAITERS - len(group - owned)) + 1):
-                    for held in combinations(offered, m):
-                        other = judge.outcome(frozenset(offered) - frozenset(held), (group - owned) | frozenset(held))
-                        assert other is None or other.net >= floor - 0.25, "no split of up to four players has a net smaller by more than a quarter point (the search bound ignores that a waiter may not be sold)"
-        checked += 1
-    assert checked >= 8, checked
     rng = random.Random(21)
     for case in range(30):
         squad_pos = {"m%02d" % i: p for i, p in enumerate(["POR"] + ["DEF"] * 4 + ["MED"] * 4 + ["DEL"] * 2)}

@@ -17,6 +17,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
@@ -25,7 +26,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import frontiers  # noqa: E402
+import selftest_units  # noqa: E402
 
 ROOT = frontiers.ROOT
 WORKERS = 4
@@ -33,6 +36,8 @@ LOCK = Path.home() / ".cache" / "lfg-heavy.lock"
 MYPY_CACHE = Path.home() / ".cache" / "lfg-mypy"
 TIMES = Path.home() / ".cache" / "lfg-gate-times.json"
 UNKNOWN_SECONDS = 5.0
+DEFAULT_MB = 150
+MYPY_MB = 250
 UV = str(Path.home() / ".local/bin/uv")
 RUN = [UV, "run", "--frozen"]
 DOCS = (".md", ".txt")
@@ -41,6 +46,8 @@ DOCS = (".md", ".txt")
 class Check(NamedTuple):
     name: str
     argv: Sequence[str]
+    mb: int = DEFAULT_MB
+    env: Mapping[str, str] = {}
 
 
 class Result(NamedTuple):
@@ -54,6 +61,14 @@ def suites() -> list[str]:
     """Every .py file under src/ and tools/ with a top-level `_selftest`, as a path relative to the repo, sorted."""
     found = (f for d in ("src", "tools") for f in (ROOT / d).rglob("*.py") if "__pycache__" not in f.parts)
     return sorted(str(f.relative_to(ROOT)) for f in found if re.search(r"(?m)^def _selftest", f.read_text()))
+
+
+def checks_of(suite: str) -> list[Check]:
+    """The checks of one suite: itself, or one per unit it declares (named `suite:unit`)."""
+    argv = [*RUN, "python", suite, "--selftest"]
+    source = (ROOT / suite).read_text()
+    units = selftest_units.declared(source)
+    return [Check(f"{suite}:{u.name}", [*argv, "--unit", u.name], u.mb, u.env) for u in units] or [Check(suite, argv, selftest_units.peak_mb(source) or DEFAULT_MB)]
 
 
 def sources() -> dict[str, Path]:
@@ -84,8 +99,8 @@ def plan(changed: Sequence[str] | None) -> list[Check]:
     hit = None if changed is None else affected(changed, frontiers.import_graph(sources()))
     files = ["src", "tools"] if hit is None else sorted(hit)
     run = every if hit is None else [s for s in every if s in hit]
-    lint = [Check("ruff", [*RUN, "ruff", "check", "-q", *files]), Check("mypy", [*RUN, "mypy", *files])] if files else []
-    return lint + [Check("frontiers", [*RUN, "python", "tools/frontiers.py"])] + [Check(s, [*RUN, "python", s, "--selftest"]) for s in run]
+    lint = [Check("ruff", [*RUN, "ruff", "check", "-q", *files]), Check("mypy", [*RUN, "mypy", *files], MYPY_MB)] if files else []
+    return lint + [Check("frontiers", [*RUN, "python", "tools/frontiers.py"])] + [c for s in run for c in checks_of(s)]
 
 
 def priorities(times: Mapping[str, float], checks: Sequence[Check]) -> list[Check]:
@@ -95,15 +110,53 @@ def priorities(times: Mapping[str, float], checks: Sequence[Check]) -> list[Chec
 
 def run_check(check: Check, env: Mapping[str, str]) -> Result:
     start = time.monotonic()
-    done = subprocess.run(check.argv, cwd=ROOT, env=dict(env), capture_output=True, text=True)
+    done = subprocess.run(check.argv, cwd=ROOT, env={**env, **check.env}, capture_output=True, text=True)
     return Result(check.name, done.returncode == 0, time.monotonic() - start, done.stdout + done.stderr)
 
 
+def cap_megabytes() -> int:
+    """The memory cap of the gate's scope (LFG_CAP, as tools/capped takes it: 1500M, 2G), in MB."""
+    cap = os.environ.get("LFG_CAP", "1500M")
+    return int(float(cap[:-1]) * (1024 if cap[-1] in "Gg" else 1))
+
+
 def run_pool(checks: Sequence[Check], env: Mapping[str, str], workers: int = WORKERS,
-             runner: Callable[[Check, Mapping[str, str]], Result] = run_check) -> list[Result]:
-    """Every check run once, `workers` at a time, started in the order given; the results in that order."""
+             runner: Callable[[Check, Mapping[str, str]], Result] = run_check, budget: int | None = None) -> list[Result]:
+    """Every check run once, `workers` at a time and never more than `budget` MB (default: the cap) of declared peak
+    memory at once. A worker takes the first check in the order given that fits what is running, so a heavy check that
+    must wait lets a lighter one behind it go first; with nothing running, the first check starts whatever its weight.
+    The results in the order given."""
+    room = cap_megabytes() if budget is None else budget
+    waiting = list(range(len(checks)))
+    results: list[Result | None] = [None] * len(checks)
+    used = [0, 0]   # checks running, MB they declare
+    cond = threading.Condition()
+
+    def worker() -> None:
+        while True:
+            with cond:
+                while True:
+                    if not waiting:
+                        return
+                    pick = next((i for i in waiting if used[0] == 0 or used[1] + checks[i].mb <= room), None)
+                    if pick is not None:
+                        break
+                    cond.wait()
+                waiting.remove(pick)
+                used[0] += 1
+                used[1] += checks[pick].mb
+            try:
+                results[pick] = runner(checks[pick], env)
+            finally:
+                with cond:
+                    used[0] -= 1
+                    used[1] -= checks[pick].mb
+                    cond.notify_all()
+
     with ThreadPoolExecutor(workers) as pool:
-        return list(pool.map(lambda c: runner(c, env), checks))
+        for f in [pool.submit(worker) for _ in range(workers)]:
+            f.result()
+    return [r for r in results if r is not None]
 
 
 def table(results: Sequence[Result]) -> str:
@@ -233,14 +286,21 @@ def _selftest() -> None:
     full = plan(None)
     own = ("ruff", "mypy", "frontiers")
     assert sorted(c.name for c in full if c.name in own) == sorted(own), "ruff, mypy and frontiers"
-    assert sorted(c.name for c in full if c.name not in own) == every, "--full runs every suite and no other"
+    assert sorted(c.name for c in full if c.name not in own) == sorted(c.name for s in every for c in checks_of(s)), "--full runs every suite and no other"
+    for s in every:
+        units = selftest_units.declared((ROOT / s).read_text())
+        have = [c for c in full if c.name == s or c.name.startswith(s + ":")]
+        assert [c.name for c in have] == ([f"{s}:{u.name}" for u in units] or [s]), "a suite runs as itself or once per unit it declares, never both"
+        assert [a[a.index("--unit") + 1] for a in (c.argv for c in have) if "--unit" in a] == [u.name for u in units], "each unit selected by its own name"
+        assert [(c.mb, c.env) for c in have if units] == [(u.mb, u.env) for u in units], "each unit runs with its declared memory and environment"
+    assert {"tools/golden.py:again", "src/approach.py:rest"} <= {c.name for c in full}, "the two long suites are split"
     graph = {"src/a.py": {"src/b.py"}, "src/b.py": set(), "tools/t.py": {"src/b.py"}, "src/c.py": set()}
     assert affected(["src/b.py"], graph) == {"src/a.py", "src/b.py", "tools/t.py"}, "importers of the changed module"
     assert affected(["src/c.py", "docs/x.md"], graph) == {"src/c.py"}, "documentation maps to nothing"
     assert affected(["src/b.py", "pyproject.toml"], graph) is None, "a file that is no module cannot be mapped"
     only = plan(["src/eleven.py"])
     wanted = frontiers.dependents(frontiers.import_graph(sources()), {"src/eleven.py"})
-    assert {c.name for c in only if c.name.endswith(".py")} == {s for s in every if s in wanted}, "--changed runs the dependents' suites"
+    assert {c.name.split(":")[0] for c in only if c.name not in own} == {s for s in every if s in wanted}, "--changed runs the dependents' suites"
     assert "src/eleven.py" in [a for c in only if c.name == "mypy" for a in c.argv], "mypy on the changed files"
     assert "src" not in [a for c in only for a in c.argv], "not the whole tree"
     assert plan(["pyproject.toml"]) == full, "an unmappable change falls back to --full"
@@ -255,6 +315,21 @@ def _selftest() -> None:
     got = run_pool([Check(n, []) for n in ("a", "bad", "c", "d", "e")], {}, 2, fake)
     assert sorted(ran) == sorted(r.name for r in got) == ["a", "bad", "c", "d", "e"], "every check runs once"
     assert [r.name for r in got if not r.ok] == ["bad"], "a failure is reported as the check's own"
+    live = [0, 0]
+    lock = threading.Lock()
+
+    def weighed(check: Check, env: Mapping[str, str]) -> Result:
+        with lock:
+            live[0] += check.mb
+            live[1] = max(live[1], live[0])
+        time.sleep(0.02)
+        with lock:
+            live[0] -= check.mb
+        return Result(check.name, True, 0.0, "")
+    heavy = [Check(f"h{i}", [], 600) for i in range(3)] + [Check(f"l{i}", [], 100) for i in range(4)]
+    got = run_pool(heavy, {}, 4, weighed, budget=1500)
+    assert [r.name for r in got] == [c.name for c in heavy] and live[1] <= 1500, "every check runs, in the order given, within the memory budget"
+    assert run_pool([Check("big", [], 9000)], {}, 4, weighed, budget=1500)[0].name == "big", "a check heavier than the budget runs alone"
     mine = run_check(Check("x", [sys.executable, "-c", "import sys; print('out'); sys.exit(3)"]), {})
     assert not mine.ok and mine.output.strip() == "out", "a nonzero exit is a failure with its output"
     floor = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["requires-python"]
