@@ -339,7 +339,7 @@ class Newest(NamedTuple):
 
 
 class Seen:
-    """What advance has taken in: by source its Newest, how many rows in all, and (flat) newest_rows kept until the next advance. Built empty (Seen()) for a fold's start."""
+    """What advance has taken in: by source its Newest, how many rows in all, and (flat) newest_rows kept until the next advance. Built empty for a fold start."""
     __slots__ = ("sources", "taken", "flat")
 
     def __init__(self) -> None:
@@ -467,7 +467,7 @@ def _selftest_parsed() -> None:
             json.dumps({"k": "%s:%s" % (ck, fingerprint(source(page).parse)), "r": rows}) + "\n"
             for (page, ck), rows in docs.items()), encoding="utf-8")
         paths.snaps.write_text(json.dumps({"snaps": {at: {"size": 0, "pages": {
-            page: [ck, at] for page, ck, flat in entries}} for at, entries in stamps.items()}}), encoding="utf-8")
+            page: [ck, at] for page, ck, _rows in entries}} for at, entries in stamps.items()}}), encoding="utf-8")
 
         def seen(table: str, **kw: Any) -> list[tuple[str, str, float | None, float | None]]:
             return [(r.observed_at, r.ff_id, r.points, r.games)
