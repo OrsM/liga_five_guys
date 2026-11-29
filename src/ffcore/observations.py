@@ -437,10 +437,15 @@ def newest_rows(seen: Seen) -> tuple[Any, ...]:
     return seen.flat
 
 
+def tabled(rows: Iterable[Any]) -> Table:
+    """The Table of rows already in the order of `ordered`: the one place a Table's stamps come from its rows."""
+    placed = tuple(rows)
+    return Table(placed, tuple(map(operator.attrgetter("observed_at"), placed)))
+
+
 def arranged(table: str, rows: Iterable[Any]) -> Table:
     """The rows of table, in any order, as a Table: rows_of order (`ordered`)."""
-    placed = ordered(table, list(rows))
-    return Table(tuple(placed), tuple(map(operator.attrgetter("observed_at"), placed)))
+    return tabled(ordered(table, list(rows)))
 
 
 def of(tables: Mapping[str, Iterable[Any]]) -> Observations:

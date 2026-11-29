@@ -37,7 +37,7 @@ class Stage(NamedTuple):
 # Every run, in order. A stage that makes the report stops the run when it fails; one after it (the report is out)
 # is noted and the run goes on.
 STAGES: list[Stage] = [
-    Stage("parse", "ingest:parse", True),
+    Stage("parse", "ffcore.parsed:parse", True),
     Stage("crosswalk", "crosswalk:main", True),
     Stage("board", "board:main", True),
     Stage("publish", "publish:main", False),

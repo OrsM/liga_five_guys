@@ -31,6 +31,8 @@ data/tidy/parsed.json
 # parser signatures the tracked tidy tables were built from, and it has to
 # travel with them or a clone cannot tell whether they are current.
 data/tidy/parsed.jsonl
+# The typed cache (ffcore/parsed.py): read(paths) of the parse cache as plain tuples, keyed by its inputs; derived, disposable.
+data/tidy/typed.marshal*
 data/tidy/parsed_points.jsonl
 data/tidy/startcal.json
 
