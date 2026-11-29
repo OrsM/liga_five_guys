@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from typing import Any
-from datetime import date, datetime, timezone, tzinfo
+from datetime import date, datetime, timezone
 from functools import lru_cache
 
 __all__ = ["Row", "money", "ratio", "pct100", "count", "text", "snapshot_stamp"]
@@ -87,8 +87,13 @@ def count(v: object) -> int | None:
     return None if x is None or x != int(x) else int(x)
 
 
-@lru_cache(maxsize=4096)
-def _digits_to_dt(s: str, tz: tzinfo) -> datetime | None:
+INSTANTS = 1 << 17
+
+
+@lru_cache(maxsize=INSTANTS)
+def snapshot_stamp(s: str) -> datetime | None:
+    """The UTC instant of a snapshot stamp's digits (2026-11-01T2224Z, with or without seconds or a zone), None when
+    they are not a date. A pure function of its text: memoised, at most INSTANTS texts held, one definition for every reader."""
     digits = re.sub(r"\D", "", s or "")
     if len(digits) < 8:
         return None
@@ -97,7 +102,7 @@ def _digits_to_dt(s: str, tz: tzinfo) -> datetime | None:
             int(digits[:4]), int(digits[4:6]), int(digits[6:8]),
             int(digits[8:10]) if len(digits) >= 10 else 0,
             int(digits[10:12]) if len(digits) >= 12 else 0,
-            tzinfo=tz)
+            tzinfo=timezone.utc)
     except ValueError:
         return None
 
@@ -112,10 +117,6 @@ def year_for(month: int, seen: date, start: int) -> int:
 def stamp(when: datetime) -> str:
     """A time as the tables stamp it, in UTC: snapshot_stamp reads it back."""
     return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H%MZ")
-
-
-def snapshot_stamp(s: str) -> datetime | None:
-    return _digits_to_dt(s, timezone.utc)
 
 
 def _selftest() -> None:

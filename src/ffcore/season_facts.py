@@ -49,12 +49,13 @@ import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any, NamedTuple
 
 from ffcore import observations as ob
 from ffcore import state as st
 from ffcore.current import Identity, listings, player_club
-from ffcore.parse import snapshot_stamp
+from ffcore.parse import INSTANTS, snapshot_stamp
 from ffcore.rules import MATCH_LEN, block_is_clear, main_block
 from stats import shrink
 
@@ -184,7 +185,10 @@ class ListingClose(NamedTuple):
     t: float | None
 
 
+@lru_cache(maxsize=INSTANTS)
 def _utc(text: str | None) -> datetime | None:
+    """The UTC instant of a kickoff or listing text (no zone means UTC), None when it is not one. Pure and memoised,
+    like utc_stamp, julian_day, stamp_jd and parse.snapshot_stamp: a text has one reading, held at most INSTANTS texts."""
     if not text:
         return None
     try:
@@ -194,12 +198,14 @@ def _utc(text: str | None) -> datetime | None:
     return t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
 
 
+@lru_cache(maxsize=INSTANTS)
 def utc_stamp(text: str | None) -> str | None:
     """The stamp YYYY-MM-DDTHHMMZ (UTC) of an instant's text, None when it is not one."""
     t = _utc(text)
     return None if t is None else t.strftime(STAMP)
 
 
+@lru_cache(maxsize=INSTANTS)
 def julian_day(text: str | None) -> float | None:
     """The julian day of an instant's text (rounded to the millisecond), None when it is not one."""
     t = _utc(text)
@@ -209,6 +215,7 @@ def julian_day(text: str | None) -> float | None:
     return (millis + JULIAN_EPOCH_MS) / 86400000.0
 
 
+@lru_cache(maxsize=INSTANTS)
 def stamp_jd(s: str | None) -> float | None:
     """A snapshot stamp (2026-11-01T2224Z, or with seconds or a zone as snapshot_stamp reads them) as a julian day,
     None if it is not one."""
@@ -813,6 +820,22 @@ def _selftest_known() -> None:
     assert {(p.player, p.pts) for p in player_jornadas(_advanced(done), ids)} == {("ida", 7.0), ("idb", 2.0), ("idc", 5.0)}
 
 
+def _selftest_instants() -> None:
+    """The instant readers are pure: a cached call equals the uncached one (also for a repeat, in any order), a text
+    that is no instant reads None, and each holds at most INSTANTS texts."""
+    texts = ["2026-08-15T20:00:00+02:00", "2026-08-15T20:00:00", "2026-08-15T18:00:00Z", "2026-01-01T00:00:00.0006Z", "2026-11-01T2224Z",
+             "2026-11-01T222405Z", "", "soon", "2026-13-40", None, "1970-01-01T00:00:00Z", "2026-02-30T0000Z"]
+    readers = [_utc, utc_stamp, julian_day, stamp_jd, snapshot_stamp]
+    for reader in readers:
+        info = reader.cache_info()
+        assert info.maxsize == INSTANTS, reader
+        for text in texts + texts[::-1]:
+            assert reader(text) == reader.__wrapped__(text), (reader, text)
+        assert reader.cache_info().currsize <= INSTANTS
+    assert snapshot_stamp.cache_info().maxsize == INSTANTS
+    assert utc_stamp("2026-11-01T22:24:00Z") == "2026-11-01T2224Z" and utc_stamp("soon") is None
+
+
 def _selftest() -> None:
     """The named rules on a small league; later rows leave a cut unchanged, any subset or order of cuts gives each
     the same view, and a cut alone equals the cut inside a sweep."""
@@ -821,6 +844,7 @@ def _selftest() -> None:
     assert stamp_jd("1970-01-01T0000Z") == 2440587.5 and stamp_jd("x") is None and stamp_jd(None) is None
     assert julian_day("1970-01-01T00:00:00Z") == 2440587.5 and julian_day("x") is None
     assert julian_day("2026-01-01T00:00:00.0006Z") == julian_day("2026-01-01T00:00:00.001Z") != julian_day("2026-01-01T00:00:00Z")
+    _selftest_instants()
     obs = _scratch()
     cuts = ["2026-08-13T0000Z", "2026-08-14T1000Z", "2026-08-15T1000Z", "2026-08-16T1000Z", "2026-08-20T1000Z", "2026-08-23T1000Z"]
     worlds = {c: st.world_at(obs, c) for c in cuts}
