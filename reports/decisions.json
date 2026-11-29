@@ -1,226 +1,88 @@
 {
- "generated_at": "2026-11-29T06:27Z",
- "market_at": "2026-11-29T06:22Z",
+ "generated_at": "2026-11-29T17:28Z",
+ "market_at": "2026-11-29T17:23Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-11-29T06:22Z",
+   "at": "2026-11-29T17:23Z",
    "hours": 0.1,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-02T18:00:00+00:00",
- "cash": -10575692.0,
+ "cash": -5042023.0,
  "cash_locked": 41356956.0,
- "can_bid": 43521679.80000001,
+ "can_bid": 48033653.400000006,
  "ping": "",
  "do": [
   {
-   "what": "cover",
-   "label": "cover the cash: Sergio Carreira",
-   "step": "plan",
-   "needed": true,
-   "sells": [
-    {
-     "name": "Sergio Carreira",
-     "key": "7199",
-     "kind": "accept",
-     "least": 5333669.0,
-     "until": "2026-11-29T21:24Z"
-    }
+   "what": "wait",
+   "label": "wait for the credit of jornada 14",
+   "step": "wait",
+   "needed": false,
+   "n_closes": null,
+   "expected_cover": [],
+   "expected_raised": 0.0,
+   "need": 0.0,
+   "cost_points": 0.0,
+   "last_close": null,
+   "credit_expected": 5481341.418488435,
+   "credit_low": 4142497.013164579,
+   "credit_at": "2026-12-01T03:40Z",
+   "credit_jornadas": [
+    14
    ],
-   "options": [
-    {
-     "take_now": [
-      {
-       "name": "Sergio Carreira",
-       "key": "7199",
-       "kind": "accept",
-       "least": 5333669.0,
-       "until": "2026-11-29T21:24Z"
-      }
-     ],
-     "wait": [],
-     "fallback": [],
-     "points_lost": 5.42802791245299,
-     "cash_at_lock": 602605.4418448517,
-     "worst": {
-      "points": 5.42802791245299,
-      "p": 1.0
-     }
-    }
-   ],
-   "points_lost": 5.42802791245299,
-   "cash": -10575692.0,
-   "cash_after": 602605.4418448517,
-   "worst": {
-    "points": 5.42802791245299,
-    "p": 1.0
+   "risk": {
+    "low_inflow": 4142497.013164579,
+    "p_short": 0.3370474551651458,
+    "shortfall_if_low": 899525.9868354211,
+    "below_points": 50.42023
    },
-   "lock": "2026-12-02T18:00Z",
-   "why": "Cash -10.6M; lock Wed 2 Dec 19:00. 1) Accept Sergio Carreira's offer of 5.33M before 22:24 tonight. Expected: 5.4 points lost. Worst case 5.4 points, chance 100.0%.",
+   "why": "cash -5042023 is below 0 now; jornada 14 credits about 5481341 (4142497 at the low case) at 2026-12-01 04:40 CET, before the lock: nothing to sell; if the eleven scores under 50 points the lock cash stays below 0; there is time to fix by hand",
    "accepts": [],
    "act": []
-  },
-  {
-   "name": "Sergio Carreira",
-   "pos": "DEF",
-   "what": "sell",
-   "label": "sell Sergio Carreira",
-   "step": "take offer",
-   "offer": 5333669.0,
-   "waiting": null,
-   "trend": -12.529002745384533,
-   "plan": false,
-   "amount": 5333669.0,
-   "done": false,
-   "key": "7199",
-   "gain": -5.42802791245299,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "ratio": 1.044082022880792,
-   "delta": {
-    "points": -5.42802791245299,
-    "window": {
-     "lock": 0.0,
-     "next4": 0.0,
-     "season": -5.42802791245299
-    },
-    "gap": []
-   },
-   "feasible": true,
-   "why_infeasible": null,
-   "replacement": null,
-   "replacement_why_not": null,
-   "offer_percentile": 0.7411111111111112,
-   "offers_seen": 900,
-   "per_million": 1.0176911826461277,
-   "verdict": "sell",
-   "your_call": false,
-   "call": null,
-   "points_lost": 5.42802791245299,
-   "rent": 4.189944312217937,
-   "reserve": 6765985.400569069,
-   "reserves": [
-    {
-     "until": "2026-11-29T21:24Z",
-     "least": 5245161.383113115
-    },
-    {
-     "until": "2026-11-30T21:24Z",
-     "least": 5202423.084723429
-    },
-    {
-     "until": "2026-12-01T21:24Z",
-     "least": 5125058.371706474
-    },
-    {
-     "until": "2026-12-02T18:00Z",
-     "least": 4949857.169147447
-    }
-   ],
-   "facts": [
-    [
-     "value",
-     5108477.0,
-     "money"
-    ],
-    [
-     "offer",
-     5333669.0,
-     "money"
-    ],
-    [
-     "offer over value",
-     1.044082022880792,
-     "ratio"
-    ],
-    [
-     "offer percentile",
-     0.7411111111111112,
-     "chance"
-    ],
-    [
-     "offers seen",
-     900,
-     "count"
-    ],
-    [
-     "points, lock",
-     0.0,
-     "points"
-    ],
-    [
-     "points, next4",
-     0.0,
-     "points"
-    ],
-    [
-     "points, season",
-     -5.42802791245299,
-     "points"
-    ]
-   ],
-   "accepts": [],
-   "act": [],
-   "for": [
-    "Umar Sadiq"
-   ],
-   "needed": true,
-   "why": "cash -10.6M; sells Sergio Carreira now; expects +0.60M at the lock; if the eleven scores under 52 points the lock cash stays below 0; there is time to fix by hand",
-   "set_points_lost": 5.42802791245299,
-   "set_cash_after": 602605.4418448517,
-   "risk": {
-    "low_inflow": 4306708.441844852,
-    "p_short": 0.3077735493164552,
-    "shortfall_if_low": 935314.5581551483,
-    "below_points": 52.42023
-   }
   }
  ],
  "lineup": {
@@ -232,25 +94,30 @@
    "Aitor Paredes",
    "Pepelu",
    "Pablo Fornals",
-   "Guido Rodriguez",
    "Javier Hernandez",
+   "Guido Rodriguez",
    "Mikel Oyarzabal",
    "Martin Satriano"
   ],
   "message": "",
   "unmapped": [],
-  "points": 45.94999244347348,
-  "best": 49.9434129942151,
+  "points": 43.53516882882163,
+  "best": 48.89072380881089,
   "advice": [
+   {
+    "in": "Victor Chust",
+    "out": "Guido Rodriguez",
+    "gain": 2.4860887008746424
+   },
    {
     "in": "Mathew Ryan",
     "out": "Alvaro Valles",
     "gain": 2.457313021468539
    },
    {
-    "in": "Victor Chust",
+    "in": "Roger Hinojo",
     "out": "Aitor Paredes",
-    "gain": 1.5361075292730866
+    "gain": 0.41215325764607647
    }
   ],
   "stale": true
@@ -270,13 +137,13 @@
    "advised_win": null,
    "move": "withdraw",
    "to": null,
-   "why": "Your bid of 41.4 million has a 64% chance, against a zero-net price of 36.1 million and a yield of 0.011 points per million per jornada. Counting its chance of winning it nets -2.7 points against the plan with no buy. No bid on this auction nets above 0: withdraw it.",
+   "why": "Your bid of 41.4 million has a 64% chance, against a zero-net price of 31.0 million and a yield of 0.012 points per million per jornada. Counting its chance of winning it nets -5.2 points against the plan with no buy. No bid on this auction nets above 0: withdraw it.",
    "plan": false,
    "done": true,
    "key": "5978",
-   "gain": 11.027008191356188,
-   "net": -2.6596075319668344,
-   "net_alone": -2.659607531966839,
+   "gain": 11.79599541699531,
+   "net": -5.184289306829188,
+   "net_alone": -5.184289306829197,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -285,13 +152,13 @@
    "trace": null,
    "flip": null,
    "replaces": "Alvaro Valles",
-   "per_million": 0.26663007285536655,
+   "per_million": 0.28522397579249575,
    "n": 24,
-   "yield": 0.011109586368973606,
-   "walk_away": 36095232.2977368,
+   "yield": 0.011884332324687323,
+   "walk_away": 30952942.620320786,
    "reason": "net_not_positive",
-   "if_won_points": -4.00337073,
-   "if_lost_points": -0.245225645,
+   "if_won_points": -8.069689174,
+   "if_lost_points": 0.0,
    "displaces": [
     "Alvaro Valles",
     "Alvaro Valles"
@@ -306,7 +173,7 @@
     ],
     [
      "walk-away price",
-     36095232.2977368,
+     30952942.620320786,
      "money"
     ],
     [
@@ -331,7 +198,7 @@
     ],
     [
      "points added",
-     11.027008191356188,
+     11.79599541699531,
      "points"
     ]
    ],
@@ -347,15 +214,13 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 43521679.80000001,
-    "lock_margin": 586568.1940113539,
-    "lock_margin_low": -3611803.3078621393,
+    "margin": 48033653.400000006,
+    "lock_margin": 5756950.170654938,
+    "lock_margin_low": 1757654.263457588,
     "if_won": [
      "Alvaro Valles"
     ],
-    "if_lost": [
-     "Sergio Carreira"
-    ],
+    "if_lost": [],
     "held": [
      "Natan",
      "Dean Huijsen",
@@ -366,18 +231,17 @@
      "Pepelu",
      "Alvaro Valles",
      "Aymeric Laporte",
-     "Sergio Carreira",
      "Guido Rodriguez",
      "Aitor Paredes",
      "Martin Satriano"
     ],
-    "cash_if_lost": 290440.81091857515,
+    "cash_if_lost": 439318.41848843545,
     "not_listed": [],
-    "gain": 11.027008191356117,
-    "points_lost_if_won": 15.4645591307426,
-    "points_lost_if_lost": 5.42802791245299,
-    "net": -2.6596075319668344,
-    "base": 5.239085808620202
+    "gain": 11.79599541699531,
+    "points_lost_if_won": 15.12153281999258,
+    "points_lost_if_lost": 0.0,
+    "net": -5.184289306829188,
+    "base": -0.0
    },
    "accepts": [],
    "act": [
@@ -390,7 +254,7 @@
      "value": null
     }
    ],
-   "gain_with_better": 11.027008191356188,
+   "gain_with_better": 11.79599541699531,
    "why_not_placed": null
   },
   {
@@ -411,9 +275,9 @@
    "plan": false,
    "done": false,
    "key": "8294",
-   "gain": 2.579550749915299,
-   "net": 2.5348400002730016,
-   "net_alone": 2.5348400002730016,
+   "gain": 3.239519348102803,
+   "net": 2.510777893781333,
+   "net_alone": 2.510777893781333,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -421,17 +285,17 @@
    "detail": null,
    "trace": null,
    "flip": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 2.0335072757177435,
+   "replaces": "Victor Chust",
+   "per_million": 2.5537726537893306,
    "n": 24,
-   "yield": 0.08472946982157264,
-   "walk_away": 4506186.961642807,
+   "yield": 0.10640719390788878,
+   "walk_away": 4516516.608555753,
    "reason": null,
-   "if_won_points": 2.542226948,
+   "if_won_points": 2.518094721,
    "if_lost_points": 0.0,
    "displaces": [
     "Roger Hinojo",
-    "Aitor Paredes"
+    "Victor Chust"
    ],
    "price_next": -0.0010762408265546641,
    "price_lock": -0.004102160250041953,
@@ -443,7 +307,7 @@
     ],
     [
      "walk-away price",
-     4506186.961642807,
+     4516516.608555753,
      "money"
     ],
     [
@@ -458,7 +322,7 @@
     ],
     [
      "points added",
-     2.579550749915299,
+     3.239519348102803,
      "points"
     ]
    ],
@@ -472,17 +336,11 @@
    "funding": {
     "feasible": true,
     "short": 0.0,
-    "tonight": [
-     {
-      "name": "Sergio Carreira",
-      "offer": 5333669.0,
-      "ratio": 1.044082022880792
-     }
-    ],
-    "raises": 5333669.0,
-    "margin": 46563642.400000006,
-    "lock_margin": 503951.551189878,
-    "lock_margin_low": -1100735.8040427882,
+    "tonight": [],
+    "raises": 0,
+    "margin": 46763642.400000006,
+    "lock_margin": 340664.52783346176,
+    "lock_margin_low": -1064947.232723061,
     "if_won": [
      "Roger Hinojo"
     ],
@@ -501,18 +359,18 @@
      "Aitor Paredes",
      "Martin Satriano"
     ],
-    "cash_if_lost": 602605.4418448517,
+    "cash_if_lost": 439318.41848843545,
     "not_listed": [],
-    "gain": 2.57955074991537,
-    "points_lost_if_won": 5.435049666330997,
-    "points_lost_if_lost": 5.42802791245299,
-    "net": 2.5348400002730016,
-    "base": 5.239085808620202
+    "gain": 3.2395193481027036,
+    "points_lost_if_won": 0.6915057224466636,
+    "points_lost_if_lost": 0.0,
+    "net": 2.510777893781333,
+    "base": -0.0
    },
    "accepts": [],
    "act": [],
-   "line": "buy Umar Sadiq at 1.3 million (100% to win), funded by selling tonight Sergio Carreira, then Roger Hinojo if won: +2.5 points expected (+2.5 if won, +0.0 if lost); displaces Roger Hinojo, Aitor Paredes. Cash at the lock 0.5 million if won, 0.6 million if lost; worst case +0.0 points.",
-   "gain_with_better": 2.579550749915306,
+   "line": "buy Umar Sadiq at 1.3 million (100% to win), funded by selling Roger Hinojo if won: +2.5 points expected (+2.5 if won, +0.0 if lost); displaces Roger Hinojo, Victor Chust. Cash at the lock 0.3 million if won, 0.4 million if lost; worst case +0.0 points.",
+   "gain_with_better": 3.2395193481028173,
    "why_not_placed": "cash"
   }
  ],
@@ -524,33 +382,27 @@
    "asking": 1268523.0,
    "bid": 1270011.0,
    "win": 0.9970943004161507,
-   "walk_away": 4506186.961642807,
-   "net": 2.5348400002730016,
-   "net_alone": 2.5348400002730016,
-   "gain": 2.579550749915299,
-   "if_won_points": 2.542226948,
+   "walk_away": 4516516.608555753,
+   "net": 2.510777893781333,
+   "net_alone": 2.510777893781333,
+   "gain": 3.239519348102803,
+   "if_won_points": 2.518094721,
    "if_lost_points": 0.0,
    "worst": 0.0,
    "displaces": [
     "Roger Hinojo",
-    "Aitor Paredes"
+    "Victor Chust"
    ],
-   "cash_if_won": 503951.551189878,
-   "cash_if_lost": 602605.4418448517,
+   "cash_if_won": 340664.52783346176,
+   "cash_if_lost": 439318.41848843545,
    "funding": {
     "feasible": true,
     "short": 0.0,
-    "tonight": [
-     {
-      "name": "Sergio Carreira",
-      "offer": 5333669.0,
-      "ratio": 1.044082022880792
-     }
-    ],
-    "raises": 5333669.0,
-    "margin": 46563642.400000006,
-    "lock_margin": 503951.551189878,
-    "lock_margin_low": -1100735.8040427882,
+    "tonight": [],
+    "raises": 0,
+    "margin": 46763642.400000006,
+    "lock_margin": 340664.52783346176,
+    "lock_margin_low": -1064947.232723061,
     "if_won": [
      "Roger Hinojo"
     ],
@@ -569,15 +421,15 @@
      "Aitor Paredes",
      "Martin Satriano"
     ],
-    "cash_if_lost": 602605.4418448517,
+    "cash_if_lost": 439318.41848843545,
     "not_listed": [],
-    "gain": 2.57955074991537,
-    "points_lost_if_won": 5.435049666330997,
-    "points_lost_if_lost": 5.42802791245299,
-    "net": 2.5348400002730016,
-    "base": 5.239085808620202
+    "gain": 3.2395193481027036,
+    "points_lost_if_won": 0.6915057224466636,
+    "points_lost_if_lost": 0.0,
+    "net": 2.510777893781333,
+    "base": -0.0
    },
-   "line": "buy Umar Sadiq at 1.3 million (100% to win), funded by selling tonight Sergio Carreira, then Roger Hinojo if won: +2.5 points expected (+2.5 if won, +0.0 if lost); displaces Roger Hinojo, Aitor Paredes. Cash at the lock 0.5 million if won, 0.6 million if lost; worst case +0.0 points."
+   "line": "buy Umar Sadiq at 1.3 million (100% to win), funded by selling Roger Hinojo if won: +2.5 points expected (+2.5 if won, +0.0 if lost); displaces Roger Hinojo, Victor Chust. Cash at the lock 0.3 million if won, 0.4 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
@@ -586,39 +438,63 @@
    "key": "11198",
    "pos": "MED",
    "asking": 5623680.0,
-   "gain": 4.5443177523420815,
-   "net": -4.665866314801449,
-   "net_alone": -4.665866314801449,
+   "gain": 8.880119536779091,
+   "net": -3.7721057748795173,
+   "net_alone": -3.7721057748795173,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -4.7)"
+   "why": "its funded net is not above the floor of 0.5 points (net -3.8)"
   },
   {
    "name": "Aimar Oroz",
    "key": "7203",
    "pos": "MED",
    "asking": 2281590.0,
-   "gain": 3.4162726740138822,
-   "net": -1.1757040575468887,
-   "net_alone": -1.1757040575468887,
+   "gain": 6.790364561064017,
+   "net": -1.4447649790581922,
+   "net_alone": -1.4447649790581922,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -1.2)"
+   "why": "its funded net is not above the floor of 0.5 points (net -1.4)"
+  },
+  {
+   "name": "Tani Oluwaseyi",
+   "key": "13440",
+   "pos": "DEL",
+   "asking": 805258.0,
+   "gain": 0.5822378758999989,
+   "net": -0.057921929069643614,
+   "net_alone": -0.057921929069643614,
+   "covered_by": null,
+   "reason": "net_not_positive",
+   "why": "its funded net is not above the floor of 0.5 points (net -0.1)"
+  },
+  {
+   "name": "Mikel Rodriguez",
+   "key": "16186",
+   "pos": "MED",
+   "asking": 771737.0,
+   "gain": 0.021009362471986037,
+   "net": -1.1493186901572252,
+   "net_alone": -1.1493186901572252,
+   "covered_by": null,
+   "reason": "net_not_positive",
+   "why": "its funded net is not above the floor of 0.5 points (net -1.1)"
   }
  ],
  "shadow": {
-  "s": 0.6147278779906503,
-  "per_jornada": 0.025613661582943762,
+  "s": 0.0,
+  "per_jornada": 0.0,
   "bracket": [
-   0.6147278779906503,
-   0.9822667677015956
+   0.0,
+   null
   ],
-  "binding": true,
-  "capacity": 0.6026054418448518,
+  "binding": false,
+  "capacity": 0.43931841848843545,
   "used": 0.09836723208595242,
-  "to_zero": 4.8294307902411004,
+  "to_zero": 0.0,
   "slots": 10,
-  "cash_all_won": 0.503951551189878,
+  "cash_all_won": 0.34066452783346174,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -627,10 +503,10 @@
     "key": "8294",
     "name": "Umar Sadiq",
     "kind": "buy",
-    "net": 2.5348400002730016,
+    "net": 2.510777893781333,
     "need": 0.09836723208595242,
-    "per_million": 25.7691504225521,
-    "net_at_s": 2.4743709204289903,
+    "per_million": 25.524535361404062,
+    "net_at_s": 2.510777893781333,
     "bid": 1270011.0,
     "funded": true,
     "reason": null
@@ -641,40 +517,40 @@
     "key": "5978",
     "name": "Ionut Radu",
     "kind": "buy",
-    "net": -2.7230660670674505,
-    "need": 0.14679587037741149,
-    "per_million": -18.55001819919362,
-    "net_at_s": -2.8133055809623473,
+    "net": -5.294915807815916,
+    "need": -3.4466432459596255,
+    "per_million": 1.5362529365413589,
+    "net_at_s": -5.294915807815916,
     "bid": 41400011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 36095232.2977368,
-    "walk_away_at_s": 38325406.38411506
+    "walk_away": 30952942.620320786,
+    "walk_away_at_s": 30952942.620320786
    },
    {
     "key": "11198",
     "name": "Lorenzo Amatucci",
     "kind": "buy",
-    "net": -4.665866314801449,
-    "need": -5.380096663333908,
-    "per_million": 0.8672458148568155,
-    "net_at_s": -1.3585709095656182,
+    "net": -3.7721057748795173,
+    "need": -4.558674455774496,
+    "per_million": 0.8274567116985885,
+    "net_at_s": -3.7721057748795173,
     "bid": 5630011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 1,
-    "walk_away": null,
-    "walk_away_at_s": 4653136.336291729
+    "walk_away": 733312.0026401756,
+    "walk_away_at_s": 733312.0026401756
    },
    {
     "key": "7203",
     "name": "Aimar Oroz",
     "kind": "buy",
-    "net": -1.1757040575468887,
-    "need": 0.1318030297155929,
-    "per_million": -8.920159575116333,
-    "net_at_s": -1.2567270543166937,
+    "net": -1.4447649790581922,
+    "need": -2.4589943802070704,
+    "per_million": 0.5875430178642903,
+    "net_at_s": -1.4447649790581922,
     "bid": 2330011.0,
     "funded": false,
     "reason": "net_not_positive",
@@ -686,64 +562,61 @@
     "key": "8294",
     "name": "Umar Sadiq",
     "kind": "buy",
-    "net": 2.5348400002730016,
+    "net": 2.510777893781333,
     "need": 0.09836723208595242,
-    "per_million": 25.7691504225521,
-    "net_at_s": 2.4743709204289903,
+    "per_million": 25.524535361404062,
+    "net_at_s": 2.510777893781333,
     "bid": 1270011.0,
     "funded": true,
     "reason": null,
     "rungs": 1,
-    "walk_away": 4506186.961642807,
-    "walk_away_at_s": 3042198.4350677533
-   }
-  ],
-  "sales": [
-   {
-    "key": "7199",
-    "name": "Sergio Carreira",
-    "kind": "keep",
-    "net": 5.239085808620202,
-    "need": 5.333669,
-    "per_million": 0.9822667677015957,
-    "net_at_s": 1.9603307823456886,
-    "bid": null,
-    "funded": false,
-    "reason": "cash_binding"
+    "walk_away": 4516516.608555753,
+    "walk_away_at_s": 4516516.608555753
    },
    {
-    "key": "2715",
-    "name": "Pepelu",
-    "kind": "sale",
-    "net": -41.873301452064425,
-    "need": -68.116809,
-    "per_million": 0.6147278779906502,
-    "net_at_s": 0.0,
-    "bid": null,
+    "key": "13440",
+    "name": "Tani Oluwaseyi",
+    "kind": "buy",
+    "net": -0.057921929069643614,
+    "need": -0.10526347574025917,
+    "per_million": 0.550256664643753,
+    "net_at_s": -0.057921929069643614,
+    "bid": 822011.0,
     "funded": false,
-    "reason": "costs_points"
+    "reason": "net_not_positive",
+    "rungs": 2,
+    "walk_away": 574174.4714586779,
+    "walk_away_at_s": 574174.4714586779
+   },
+   {
+    "key": "16186",
+    "name": "Mikel Rodriguez",
+    "kind": "buy",
+    "net": -1.1493186901572252,
+    "need": -0.39815666096535546,
+    "per_million": 2.886599177747349,
+    "net_at_s": -1.1493186901572252,
+    "bid": 772011.0,
+    "funded": false,
+    "reason": "net_not_positive",
+    "rungs": 1,
+    "walk_away": null,
+    "walk_away_at_s": null
    }
   ],
-  "base_sells": [
-   "Sergio Carreira"
-  ],
-  "lambda": 0.03273187987651291,
-  "line": "cash at the lock is worth 0.615 points per M (up to 0.982): 0.6M of capacity is used; nothing is refused; 4.8M more would stop it mattering"
+  "sales": [],
+  "base_sells": [],
+  "lambda": 0.032318013891701074,
+  "line": "cash at the lock does not bind: every move that adds points fits in the 0.4M it leaves"
  },
  "base": {
   "feasible": true,
   "short": 0.0,
-  "tonight": [
-   {
-    "name": "Sergio Carreira",
-    "offer": 5333669.0,
-    "ratio": 1.044082022880792
-   }
-  ],
-  "raises": 5333669.0,
-  "margin": 43521679.80000001,
-  "lock_margin": 602605.4418448517,
-  "lock_margin_low": -1239333.6911551487,
+  "tonight": [],
+  "raises": 0,
+  "margin": 48033653.400000006,
+  "lock_margin": 439318.41848843545,
+  "lock_margin_low": -899525.9868354211,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -760,20 +633,20 @@
    "Aitor Paredes",
    "Martin Satriano"
   ],
-  "cash_if_lost": 602605.4418448517,
+  "cash_if_lost": 439318.41848843545,
   "not_listed": [],
   "gain": 0.0,
-  "points_lost_if_won": 5.42802791245299,
-  "points_lost_if_lost": 5.42802791245299,
-  "net": -5.42802791245299,
+  "points_lost_if_won": 0.0,
+  "points_lost_if_lost": 0.0,
+  "net": 0.0,
   "base": 0.0,
-  "cost": 5.42802791245299,
-  "cash": -10575692.0,
+  "cost": 0.0,
+  "cash": -5042023.0,
   "risk": {
-   "low_inflow": 4306708.441844852,
-   "p_short": 0.3077735493164552,
-   "shortfall_if_low": 935314.5581551483,
-   "below_points": 52.42023
+   "low_inflow": 4142497.013164579,
+   "p_short": 0.3370474551651458,
+   "shortfall_if_low": 899525.9868354211,
+   "below_points": 50.42023
   }
  },
  "targets": [
@@ -781,388 +654,176 @@
    "name": "Lamine Yamal",
    "pos": "DEL",
    "status": "rival",
-   "gain": 172.67791274514605,
+   "gain": 181.0443591895787,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.9605375004600046,
+   "replaces": "Victor Chust",
+   "per_million": 1.0070766636205446,
    "price_next": -0.00014226840637754368,
    "price_lock": -0.0005422650647318727,
    "n": 24,
-   "yield": 0.04002239585250019,
+   "yield": 0.04196152765085603,
    "available": false
   },
   {
    "name": "Kylian Mbappe",
    "pos": "DEL",
    "status": "unlisted",
-   "gain": 147.1837781761344,
+   "gain": 163.18884582083493,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.7966767242462615,
+   "replaces": "Victor Chust",
+   "per_million": 0.8833089945991865,
    "price_next": -0.0007237332289020681,
    "price_lock": -0.0027585551579007994,
    "n": 24,
-   "yield": 0.033194863510260894,
+   "yield": 0.036804541441632775,
    "available": false
   },
   {
    "name": "Raphinha",
    "pos": "DEL",
    "status": "rival",
-   "gain": 134.51268271019615,
+   "gain": 138.8063793481044,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.8273915167494396,
+   "replaces": "Victor Chust",
+   "per_million": 0.8538021726230927,
    "price_next": -0.00333298379618574,
    "price_lock": -0.012703879378480054,
    "n": 24,
-   "yield": 0.03447464653122665,
+   "yield": 0.035575090525962194,
    "available": false
   },
   {
    "name": "Arda Guler",
    "pos": "MED",
    "status": "unlisted",
-   "gain": 90.44148707610586,
+   "gain": 102.46846674403619,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.6000267053676147,
+   "replaces": "Victor Chust",
+   "per_million": 0.67981872581061,
    "price_next": -0.0012812604368537261,
    "price_lock": -0.004883605513124389,
    "n": 24,
-   "yield": 0.025001112723650614,
+   "yield": 0.028325780242108748,
+   "available": false
+  },
+  {
+   "name": "Fermin Lopez",
+   "pos": "MED",
+   "status": "unlisted",
+   "gain": 94.35051963662596,
+   "asking": null,
+   "bid": null,
+   "win": null,
+   "placed": null,
+   "replaces": "Victor Chust",
+   "per_million": 0.762485601741845,
+   "price_next": -0.017922276314298102,
+   "price_lock": -0.06831189420878447,
+   "n": 24,
+   "yield": 0.03177023340591021,
    "available": false
   },
   {
    "name": "Alex Grimaldo",
    "pos": "DEF",
    "status": "unlisted",
-   "gain": 76.9092382582939,
+   "gain": 84.88212235257336,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.7916797907767937,
+   "replaces": "Victor Chust",
+   "per_million": 0.8737501812082854,
    "price_next": 0.019001512298370216,
    "price_lock": 0.07242547069189165,
    "n": 24,
-   "yield": 0.03298665794903307,
-   "available": false
-  },
-  {
-   "name": "Nico Williams",
-   "pos": "DEL",
-   "status": "unlisted",
-   "gain": 65.63771106711305,
-   "asking": null,
-   "bid": null,
-   "win": null,
-   "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.733129861485484,
-   "price_next": 0.013104674769202296,
-   "price_lock": 0.04994930000940179,
-   "n": 24,
-   "yield": 0.030547077561895165,
-   "available": false
-  },
-  {
-   "name": "Yassir Zabiri",
-   "pos": "DEL",
-   "status": "rival",
-   "gain": 65.34628452015859,
-   "asking": null,
-   "bid": null,
-   "win": null,
-   "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.8659827093131445,
-   "price_next": 0.02436793589617192,
-   "price_lock": 0.09287993499451441,
-   "n": 24,
-   "yield": 0.036082612888047684,
+   "yield": 0.036406257550345225,
    "available": false
   },
   {
    "name": "Julian Alvarez",
    "pos": "DEL",
    "status": "unlisted",
-   "gain": 60.812135767254404,
+   "gain": 71.94425636969542,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.6997004230703688,
+   "replaces": "Victor Chust",
+   "per_million": 0.8277858684658352,
    "price_next": 0.012065459308903792,
    "price_lock": 0.04598826429389913,
    "n": 24,
-   "yield": 0.029154184294598703,
+   "yield": 0.034491077852743135,
    "available": false
   },
   {
-   "name": "Ante Budimir",
+   "name": "Nico Williams",
    "pos": "DEL",
-   "status": "rival",
-   "gain": 58.86491048090219,
+   "status": "unlisted",
+   "gain": 71.52173745243977,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.8602951291160368,
-   "price_next": 0.01187492222390718,
-   "price_lock": 0.04526202009562397,
+   "replaces": "Victor Chust",
+   "per_million": 0.7988505482480189,
+   "price_next": 0.013104674769202296,
+   "price_lock": 0.04994930000940179,
    "n": 24,
-   "yield": 0.03584563037983487,
+   "yield": 0.03328543951033412,
+   "available": false
+  },
+  {
+   "name": "Yassir Zabiri",
+   "pos": "DEL",
+   "status": "rival",
+   "gain": 71.18771482841399,
+   "asking": null,
+   "bid": null,
+   "win": null,
+   "placed": null,
+   "replaces": "Victor Chust",
+   "per_million": 0.9433945726157384,
+   "price_next": 0.02436793589617192,
+   "price_lock": 0.09287993499451441,
+   "n": 24,
+   "yield": 0.03930810719232244,
    "available": false
   },
   {
    "name": "Pedri Gonzalez",
    "pos": "MED",
    "status": "rival",
-   "gain": 58.83130893044553,
+   "gain": 69.1353351088272,
    "asking": null,
    "bid": null,
    "win": null,
    "placed": null,
-   "replaces": "Aitor Paredes",
-   "per_million": 0.6177868731899371,
+   "replaces": "Victor Chust",
+   "per_million": 0.725989329156634,
    "price_next": 0.01811271653187463,
    "price_lock": 0.06903776919073645,
    "n": 24,
-   "yield": 0.025741119716247377,
+   "yield": 0.030249555381526416,
    "available": false
   }
  ],
- "lambda": 0.03273187987651291,
+ "lambda": 0.032318013891701074,
  "alerts": [],
  "sells": [
-  {
-   "name": "Sergio Carreira",
-   "pos": "DEF",
-   "what": "sell",
-   "label": "sell Sergio Carreira",
-   "step": "take offer",
-   "offer": 5333669.0,
-   "waiting": null,
-   "trend": -12.529002745384533,
-   "plan": false,
-   "amount": 5333669.0,
-   "done": false,
-   "key": "7199",
-   "gain": -5.42802791245299,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "ratio": 1.044082022880792,
-   "delta": {
-    "points": -5.42802791245299,
-    "window": {
-     "lock": 0.0,
-     "next4": 0.0,
-     "season": -5.42802791245299
-    },
-    "gap": []
-   },
-   "feasible": true,
-   "why_infeasible": null,
-   "replacement": null,
-   "replacement_why_not": null,
-   "offer_percentile": 0.7411111111111112,
-   "offers_seen": 900,
-   "per_million": 1.0176911826461277,
-   "verdict": "sell",
-   "your_call": false,
-   "call": null,
-   "points_lost": 5.42802791245299,
-   "rent": 4.189944312217937,
-   "reserve": 6765985.400569069,
-   "reserves": [
-    {
-     "until": "2026-11-29T21:24Z",
-     "least": 5333669.0
-    }
-   ],
-   "facts": [
-    [
-     "value",
-     5108477.0,
-     "money"
-    ],
-    [
-     "offer",
-     5333669.0,
-     "money"
-    ],
-    [
-     "offer over value",
-     1.044082022880792,
-     "ratio"
-    ],
-    [
-     "offer percentile",
-     0.7411111111111112,
-     "chance"
-    ],
-    [
-     "offers seen",
-     900,
-     "count"
-    ],
-    [
-     "points, lock",
-     0.0,
-     "points"
-    ],
-    [
-     "points, next4",
-     0.0,
-     "points"
-    ],
-    [
-     "points, season",
-     -5.42802791245299,
-     "points"
-    ]
-   ],
-   "accepts": [],
-   "act": [],
-   "for": [
-    "Umar Sadiq"
-   ],
-   "action": {
-    "kind": "accept",
-    "until": "2026-11-29T21:24Z",
-    "why": "in the cover of the cash at the lock: accept the offer of 5.33M before the close"
-   }
-  },
-  {
-   "name": "Roger Hinojo",
-   "pos": "DEF",
-   "what": "sell",
-   "label": "sell Roger Hinojo",
-   "step": "take offer",
-   "offer": 1115527.0,
-   "waiting": null,
-   "trend": -5.731975591550648,
-   "plan": false,
-   "amount": 1115527.0,
-   "done": false,
-   "key": "15316",
-   "gain": -0.2900128901130756,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "ratio": 0.9433695957351086,
-   "delta": {
-    "points": -0.2900128901130756,
-    "window": {
-     "lock": 0.0,
-     "next4": 0.0,
-     "season": -0.2900128901130756
-    },
-    "gap": []
-   },
-   "feasible": true,
-   "why_infeasible": null,
-   "replacement": null,
-   "replacement_why_not": null,
-   "offer_percentile": 0.21888888888888888,
-   "offers_seen": 900,
-   "per_million": 0.2599783690695749,
-   "verdict": "hold",
-   "your_call": false,
-   "call": null,
-   "points_lost": 0.2900128901130756,
-   "rent": 0.8763190983121636,
-   "reserve": 353956.91262279026,
-   "reserves": [
-    {
-     "until": "2026-11-29T21:24Z",
-     "least": 1224570.8579593624
-    },
-    {
-     "until": "2026-11-30T21:24Z",
-     "least": 1214162.538409677
-    },
-    {
-     "until": "2026-12-01T21:24Z",
-     "least": 1197093.8822606714
-    },
-    {
-     "until": "2026-12-02T18:00Z",
-     "least": 1163769.6946900534
-    }
-   ],
-   "facts": [
-    [
-     "value",
-     1182492.0,
-     "money"
-    ],
-    [
-     "offer",
-     1115527.0,
-     "money"
-    ],
-    [
-     "offer over value",
-     0.9433695957351086,
-     "ratio"
-    ],
-    [
-     "offer percentile",
-     0.21888888888888888,
-     "chance"
-    ],
-    [
-     "offers seen",
-     900,
-     "count"
-    ],
-    [
-     "points, lock",
-     0.0,
-     "points"
-    ],
-    [
-     "points, next4",
-     0.0,
-     "points"
-    ],
-    [
-     "points, season",
-     -0.2900128901130756,
-     "points"
-    ]
-   ],
-   "accepts": [],
-   "act": [],
-   "for": [],
-   "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 0.3 points and the cash at the lock is covered without him"
-   }
-  },
   {
    "name": "Pepelu",
    "pos": "MED",
@@ -1171,12 +832,12 @@
    "step": "take offer",
    "offer": 68116809.0,
    "waiting": null,
-   "trend": 30.7488792418737,
+   "trend": 30.748879241873684,
    "plan": false,
    "amount": 68116809.0,
    "done": false,
    "key": "2715",
-   "gain": -38.745425813365046,
+   "gain": -48.356616927559344,
    "per": "season",
    "more": false,
    "detail": null,
@@ -1184,11 +845,11 @@
    "flip": null,
    "ratio": 1.0125890546304008,
    "delta": {
-    "points": -38.745425813365046,
+    "points": -48.356616927559344,
     "window": {
-     "lock": -1.6913570456270435,
-     "next4": -6.3246831020246645,
-     "season": -38.745425813365046
+     "lock": -3.088414647862969,
+     "next4": -10.995154464896757,
+     "season": -48.356616927559344
     },
     "gap": []
    },
@@ -1198,13 +859,13 @@
    "replacement_why_not": null,
    "offer_percentile": 0.5688888888888889,
    "offers_seen": 900,
-   "per_million": 0.568808586047609,
+   "per_million": 0.7099072554552481,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 38.7 points over the season and raises 68.1M (101% of his value)",
-   "points_lost": 38.745425813365046,
-   "rent": 53.510189034224965,
-   "reserve": 51339822.22691093,
+   "call": "your call: selling him loses 48.4 points over the season and raises 68.1M (101% of his value)",
+   "points_lost": 48.356616927559344,
+   "rent": 52.83359950848836,
+   "reserve": 64362865.09311228,
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
@@ -1251,17 +912,17 @@
     ],
     [
      "points, lock",
-     -1.6913570456270435,
+     -3.088414647862969,
      "points"
     ],
     [
      "points, next4",
-     -6.3246831020246645,
+     -10.995154464896757,
      "points"
     ],
     [
      "points, season",
-     -38.745425813365046,
+     -48.356616927559344,
      "points"
     ]
    ],
@@ -1271,118 +932,7 @@
    "action": {
     "kind": "keep",
     "until": null,
-    "why": "keeping him protects 38.7 points and the cash at the lock is covered without him"
-   }
-  },
-  {
-   "name": "Dean Huijsen",
-   "pos": "DEF",
-   "what": "sell",
-   "label": "sell Dean Huijsen",
-   "step": "take offer",
-   "offer": 62749936.0,
-   "waiting": null,
-   "trend": 14.12391070951015,
-   "plan": false,
-   "amount": 62749936.0,
-   "done": false,
-   "key": "11830",
-   "gain": -46.72891827802209,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "ratio": 0.9438343817000089,
-   "delta": {
-    "points": -46.72891827802209,
-    "window": {
-     "lock": -1.8098457752841028,
-     "next4": -8.865920127975642,
-     "season": -46.72891827802209
-    },
-    "gap": []
-   },
-   "feasible": true,
-   "why_infeasible": null,
-   "replacement": null,
-   "replacement_why_not": null,
-   "offer_percentile": 0.22111111111111112,
-   "offers_seen": 900,
-   "per_million": 0.7446847161409391,
-   "verdict": null,
-   "your_call": true,
-   "call": "your call: selling him loses 46.7 points over the season and raises 62.7M (94% of his value)",
-   "points_lost": 46.72891827802209,
-   "rent": 49.294160817860956,
-   "reserve": 61478983.52471849,
-   "reserves": [
-    {
-     "until": "2026-11-29T21:24Z",
-     "least": 70661759.29069185
-    },
-    {
-     "until": "2026-11-30T21:24Z",
-     "least": 69996347.69392091
-    },
-    {
-     "until": "2026-12-01T21:24Z",
-     "least": 69220795.94575843
-    },
-    {
-     "until": "2026-12-02T18:00Z",
-     "least": 68273139.89314
-    }
-   ],
-   "facts": [
-    [
-     "value",
-     66484054.0,
-     "money"
-    ],
-    [
-     "offer",
-     62749936.0,
-     "money"
-    ],
-    [
-     "offer over value",
-     0.9438343817000089,
-     "ratio"
-    ],
-    [
-     "offer percentile",
-     0.22111111111111112,
-     "chance"
-    ],
-    [
-     "offers seen",
-     900,
-     "count"
-    ],
-    [
-     "points, lock",
-     -1.8098457752841028,
-     "points"
-    ],
-    [
-     "points, next4",
-     -8.865920127975642,
-     "points"
-    ],
-    [
-     "points, season",
-     -46.72891827802209,
-     "points"
-    ]
-   ],
-   "accepts": [],
-   "act": [],
-   "for": [],
-   "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 46.7 points and the cash at the lock is covered without him"
+    "why": "keeping him protects 48.4 points and the cash at the lock is covered without him"
    }
   },
   {
@@ -1393,7 +943,7 @@
    "step": "take offer",
    "offer": 47946584.0,
    "waiting": null,
-   "trend": -8.900580217566468,
+   "trend": -8.900580217566462,
    "plan": false,
    "amount": 47946584.0,
    "done": false,
@@ -1409,7 +959,7 @@
     "points": -38.78372649755465,
     "window": {
      "lock": 0.0,
-     "next4": -1.5850382695398366,
+     "next4": -1.5850382695398082,
      "season": -38.78372649755465
     },
     "gap": []
@@ -1425,8 +975,8 @@
    "your_call": true,
    "call": "your call: selling him loses 38.8 points over the season and raises 47.9M (101% of his value)",
    "points_lost": 38.78372649755465,
-   "rent": 37.665163871451256,
-   "reserve": 48425349.18997858,
+   "rent": 37.18892082651869,
+   "reserve": 49057589.84011966,
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
@@ -1478,7 +1028,7 @@
     ],
     [
      "points, next4",
-     -1.5850382695398366,
+     -1.5850382695398082,
      "points"
     ],
     [
@@ -1497,117 +1047,6 @@
    }
   },
   {
-   "name": "Natan",
-   "pos": "DEF",
-   "what": "sell",
-   "label": "sell Natan",
-   "step": "take offer",
-   "offer": 60763043.0,
-   "waiting": null,
-   "trend": 2.426811040336243,
-   "plan": false,
-   "amount": 60763043.0,
-   "done": false,
-   "key": "11813",
-   "gain": -49.6626928489618,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "ratio": 1.0133957673499268,
-   "delta": {
-    "points": -49.6626928489618,
-    "window": {
-     "lock": -1.4108268337478123,
-     "next4": -8.175322887483787,
-     "season": -49.6626928489618
-    },
-    "gap": []
-   },
-   "feasible": true,
-   "why_infeasible": null,
-   "replacement": null,
-   "replacement_why_not": null,
-   "offer_percentile": 0.5744444444444444,
-   "offers_seen": 900,
-   "per_million": 0.8173174086913618,
-   "verdict": null,
-   "your_call": true,
-   "call": "your call: selling him loses 49.7 points over the season and raises 60.8M (101% of his value)",
-   "points_lost": 49.6626928489618,
-   "rent": 47.733326985777325,
-   "reserve": 63545821.02877109,
-   "reserves": [
-    {
-     "until": "2026-11-29T21:24Z",
-     "least": 62764091.153574005
-    },
-    {
-     "until": "2026-11-30T21:24Z",
-     "least": 62203939.06172349
-    },
-    {
-     "until": "2026-12-01T21:24Z",
-     "least": 61403770.82902509
-    },
-    {
-     "until": "2026-12-02T18:00Z",
-     "least": 60105730.42653546
-    }
-   ],
-   "facts": [
-    [
-     "value",
-     59959835.0,
-     "money"
-    ],
-    [
-     "offer",
-     60763043.0,
-     "money"
-    ],
-    [
-     "offer over value",
-     1.0133957673499268,
-     "ratio"
-    ],
-    [
-     "offer percentile",
-     0.5744444444444444,
-     "chance"
-    ],
-    [
-     "offers seen",
-     900,
-     "count"
-    ],
-    [
-     "points, lock",
-     -1.4108268337478123,
-     "points"
-    ],
-    [
-     "points, next4",
-     -8.175322887483787,
-     "points"
-    ],
-    [
-     "points, season",
-     -49.6626928489618,
-     "points"
-    ]
-   ],
-   "accepts": [],
-   "act": [],
-   "for": [],
-   "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 49.7 points and the cash at the lock is covered without him"
-   }
-  },
-  {
    "name": "Mathew Ryan",
    "pos": "POR",
    "what": "sell",
@@ -1615,7 +1054,7 @@
    "step": "take offer",
    "offer": 16305336.0,
    "waiting": null,
-   "trend": -16.206518774258612,
+   "trend": -16.206518774258605,
    "plan": false,
    "amount": 16305336.0,
    "done": false,
@@ -1631,7 +1070,7 @@
     "points": -13.523060988071848,
     "window": {
      "lock": -2.4573130214685364,
-     "next4": -4.856255122100038,
+     "next4": -4.856255122100009,
      "season": -13.523060988071848
     },
     "gap": []
@@ -1647,8 +1086,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 13.523060988071848,
-   "rent": 12.808903183156357,
-   "reserve": 16722781.289066339,
+   "rent": 12.646945808564485,
+   "reserve": 16943230.163971003,
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
@@ -1700,7 +1139,7 @@
     ],
     [
      "points, next4",
-     -4.856255122100038,
+     -4.856255122100009,
      "points"
     ],
     [
@@ -1719,6 +1158,339 @@
    }
   },
   {
+   "name": "Dean Huijsen",
+   "pos": "DEF",
+   "what": "sell",
+   "label": "sell Dean Huijsen",
+   "step": "take offer",
+   "offer": 62749936.0,
+   "waiting": null,
+   "trend": 14.123910709510143,
+   "plan": false,
+   "amount": 62749936.0,
+   "done": false,
+   "key": "11830",
+   "gain": -54.63526905519075,
+   "per": "season",
+   "more": false,
+   "detail": null,
+   "trace": null,
+   "flip": null,
+   "ratio": 0.9438343817000089,
+   "delta": {
+    "points": -54.63526905519075,
+    "window": {
+     "lock": -2.023572516245409,
+     "next4": -10.487943216186494,
+     "season": -54.63526905519075
+    },
+    "gap": []
+   },
+   "feasible": true,
+   "why_infeasible": null,
+   "replacement": null,
+   "replacement_why_not": null,
+   "offer_percentile": 0.22111111111111112,
+   "offers_seen": 900,
+   "per_million": 0.8706824665955157,
+   "verdict": null,
+   "your_call": true,
+   "call": "your call: selling him loses 54.6 points over the season and raises 62.7M (94% of his value)",
+   "points_lost": 54.63526905519075,
+   "rent": 48.67087928043248,
+   "reserve": 72434170.28141898,
+   "reserves": [
+    {
+     "until": "2026-11-29T21:24Z",
+     "least": 70661759.29069185
+    },
+    {
+     "until": "2026-11-30T21:24Z",
+     "least": 69996347.69392091
+    },
+    {
+     "until": "2026-12-01T21:24Z",
+     "least": 69220795.94575843
+    },
+    {
+     "until": "2026-12-02T18:00Z",
+     "least": 68273139.89314
+    }
+   ],
+   "facts": [
+    [
+     "value",
+     66484054.0,
+     "money"
+    ],
+    [
+     "offer",
+     62749936.0,
+     "money"
+    ],
+    [
+     "offer over value",
+     0.9438343817000089,
+     "ratio"
+    ],
+    [
+     "offer percentile",
+     0.22111111111111112,
+     "chance"
+    ],
+    [
+     "offers seen",
+     900,
+     "count"
+    ],
+    [
+     "points, lock",
+     -2.023572516245409,
+     "points"
+    ],
+    [
+     "points, next4",
+     -10.487943216186494,
+     "points"
+    ],
+    [
+     "points, season",
+     -54.63526905519075,
+     "points"
+    ]
+   ],
+   "accepts": [],
+   "act": [],
+   "for": [],
+   "action": {
+    "kind": "keep",
+    "until": null,
+    "why": "keeping him protects 54.6 points and the cash at the lock is covered without him"
+   }
+  },
+  {
+   "name": "Natan",
+   "pos": "DEF",
+   "what": "sell",
+   "label": "sell Natan",
+   "step": "take offer",
+   "offer": 60763043.0,
+   "waiting": null,
+   "trend": 2.4268110403362417,
+   "plan": false,
+   "amount": 60763043.0,
+   "done": false,
+   "key": "11813",
+   "gain": -56.268127872830064,
+   "per": "season",
+   "more": false,
+   "detail": null,
+   "trace": null,
+   "flip": null,
+   "ratio": 1.0133957673499268,
+   "delta": {
+    "points": -56.268127872830064,
+    "window": {
+     "lock": -1.8229800913938874,
+     "next4": -10.406621897702138,
+     "season": -56.268127872830064
+    },
+    "gap": []
+   },
+   "feasible": true,
+   "why_infeasible": null,
+   "replacement": null,
+   "replacement_why_not": null,
+   "offer_percentile": 0.5744444444444444,
+   "offers_seen": 900,
+   "per_million": 0.9260255098288949,
+   "verdict": null,
+   "your_call": true,
+   "call": "your call: selling him loses 56.3 points over the season and raises 60.8M (101% of his value)",
+   "points_lost": 56.268127872830064,
+   "rent": 47.1297808266247,
+   "reserve": 72871600.80215427,
+   "reserves": [
+    {
+     "until": "2026-11-29T21:24Z",
+     "least": 62764091.153574005
+    },
+    {
+     "until": "2026-11-30T21:24Z",
+     "least": 62203939.06172349
+    },
+    {
+     "until": "2026-12-01T21:24Z",
+     "least": 61403770.82902509
+    },
+    {
+     "until": "2026-12-02T18:00Z",
+     "least": 60105730.42653546
+    }
+   ],
+   "facts": [
+    [
+     "value",
+     59959835.0,
+     "money"
+    ],
+    [
+     "offer",
+     60763043.0,
+     "money"
+    ],
+    [
+     "offer over value",
+     1.0133957673499268,
+     "ratio"
+    ],
+    [
+     "offer percentile",
+     0.5744444444444444,
+     "chance"
+    ],
+    [
+     "offers seen",
+     900,
+     "count"
+    ],
+    [
+     "points, lock",
+     -1.8229800913938874,
+     "points"
+    ],
+    [
+     "points, next4",
+     -10.406621897702138,
+     "points"
+    ],
+    [
+     "points, season",
+     -56.268127872830064,
+     "points"
+    ]
+   ],
+   "accepts": [],
+   "act": [],
+   "for": [],
+   "action": {
+    "kind": "keep",
+    "until": null,
+    "why": "keeping him protects 56.3 points and the cash at the lock is covered without him"
+   }
+  },
+  {
+   "name": "Roger Hinojo",
+   "pos": "DEF",
+   "what": "sell",
+   "label": "sell Roger Hinojo",
+   "step": "take offer",
+   "offer": 1115527.0,
+   "waiting": null,
+   "trend": -5.731975591550645,
+   "plan": false,
+   "amount": 1115527.0,
+   "done": false,
+   "key": "15316",
+   "gain": -1.165868193441156,
+   "per": "season",
+   "more": false,
+   "detail": null,
+   "trace": null,
+   "flip": null,
+   "ratio": 0.9433695957351086,
+   "delta": {
+    "points": -1.165868193441156,
+    "window": {
+     "lock": -0.41215325764607513,
+     "next4": -0.4121532576460538,
+     "season": -1.165868193441156
+    },
+    "gap": []
+   },
+   "feasible": true,
+   "why_infeasible": null,
+   "replacement": null,
+   "replacement_why_not": null,
+   "offer_percentile": 0.21888888888888888,
+   "offers_seen": 900,
+   "per_million": 1.045127722987571,
+   "verdict": "hold",
+   "your_call": false,
+   "call": null,
+   "points_lost": 1.165868193441156,
+   "rent": 0.8652388099816228,
+   "reserve": 1487899.148814612,
+   "reserves": [
+    {
+     "until": "2026-11-29T21:24Z",
+     "least": 1224570.8579593624
+    },
+    {
+     "until": "2026-11-30T21:24Z",
+     "least": 1214162.538409677
+    },
+    {
+     "until": "2026-12-01T21:24Z",
+     "least": 1197093.8822606714
+    },
+    {
+     "until": "2026-12-02T18:00Z",
+     "least": 1163769.6946900534
+    }
+   ],
+   "facts": [
+    [
+     "value",
+     1182492.0,
+     "money"
+    ],
+    [
+     "offer",
+     1115527.0,
+     "money"
+    ],
+    [
+     "offer over value",
+     0.9433695957351086,
+     "ratio"
+    ],
+    [
+     "offer percentile",
+     0.21888888888888888,
+     "chance"
+    ],
+    [
+     "offers seen",
+     900,
+     "count"
+    ],
+    [
+     "points, lock",
+     -0.41215325764607513,
+     "points"
+    ],
+    [
+     "points, next4",
+     -0.4121532576460538,
+     "points"
+    ],
+    [
+     "points, season",
+     -1.165868193441156,
+     "points"
+    ]
+   ],
+   "accepts": [],
+   "act": [],
+   "for": [],
+   "action": {
+    "kind": "keep",
+    "until": null,
+    "why": "keeping him protects 1.2 points and the cash at the lock is covered without him"
+   }
+  },
+  {
    "name": "Aymeric Laporte",
    "pos": "DEF",
    "what": "sell",
@@ -1726,12 +1498,12 @@
    "step": "take offer",
    "offer": 30254294.0,
    "waiting": null,
-   "trend": -13.756836829377361,
+   "trend": -13.756836829377354,
    "plan": false,
    "amount": 30254294.0,
    "done": false,
    "key": "697",
-   "gain": -26.31764449464322,
+   "gain": -32.459377472829374,
    "per": "season",
    "more": false,
    "detail": null,
@@ -1739,11 +1511,11 @@
    "flip": null,
    "ratio": 0.9618361041991492,
    "delta": {
-    "points": -26.31764449464322,
+    "points": -32.459377472829374,
     "window": {
-     "lock": -0.06726719614029264,
-     "next4": -2.8593474497501177,
-     "season": -26.31764449464322
+     "lock": -0.4794204537863678,
+     "next4": -5.09064645996844,
+     "season": -32.459377472829374
     },
     "gap": []
    },
@@ -1753,13 +1525,13 @@
    "replacement_why_not": null,
    "offer_percentile": 0.3211111111111111,
    "offers_seen": 900,
-   "per_million": 0.8698812966729026,
+   "per_million": 1.0728849753634764,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 26.3 points over the season and raises 30.3M (96% of his value)",
-   "points_lost": 26.31764449464322,
-   "rent": 23.766718006960925,
-   "reserve": 32557902.335439537,
+   "call": "your call: selling him loses 32.5 points over the season and raises 30.3M (96% of his value)",
+   "points_lost": 32.459377472829374,
+   "rent": 23.4662086506146,
+   "reserve": 40905280.71231227,
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
@@ -1806,17 +1578,17 @@
     ],
     [
      "points, lock",
-     -0.06726719614029264,
+     -0.4794204537863678,
      "points"
     ],
     [
      "points, next4",
-     -2.8593474497501177,
+     -5.09064645996844,
      "points"
     ],
     [
      "points, season",
-     -26.31764449464322,
+     -32.459377472829374,
      "points"
     ]
    ],
@@ -1826,7 +1598,7 @@
    "action": {
     "kind": "keep",
     "until": null,
-    "why": "keeping him protects 26.3 points and the cash at the lock is covered without him"
+    "why": "keeping him protects 32.5 points and the cash at the lock is covered without him"
    }
   },
   {
@@ -1837,12 +1609,12 @@
    "step": "take offer",
    "offer": 52641634.0,
    "waiting": null,
-   "trend": -15.812291443327043,
+   "trend": -15.812291443327034,
    "plan": false,
    "amount": 52641634.0,
    "done": false,
    "key": "2632",
-   "gain": -55.01129366807254,
+   "gain": -63.59334207952497,
    "per": "season",
    "more": false,
    "detail": null,
@@ -1850,11 +1622,11 @@
    "flip": null,
    "ratio": 0.9229540506755827,
    "delta": {
-    "points": -55.01129366807254,
+    "points": -63.59334207952497,
     "window": {
-     "lock": -1.2592516440950376,
-     "next4": -8.895925631299235,
-     "season": -55.01129366807254
+     "lock": -2.55061913256511,
+     "next4": -13.18495178965972,
+     "season": -63.59334207952497
     },
     "gap": []
    },
@@ -1864,13 +1636,13 @@
    "replacement_why_not": null,
    "offer_percentile": 0.12,
    "offers_seen": 900,
-   "per_million": 1.0450149337703412,
+   "per_million": 1.2080427077838232,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 55.0 points over the season and raises 52.6M (92% of his value)",
-   "points_lost": 55.01129366807254,
-   "rent": 41.35343137419259,
-   "reserve": 68316587.71540365,
+   "call": "your call: selling him loses 63.6 points over the season and raises 52.6M (92% of his value)",
+   "points_lost": 63.59334207952497,
+   "rent": 40.83055341345224,
+   "reserve": 80277948.39170519,
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
@@ -1917,17 +1689,17 @@
     ],
     [
      "points, lock",
-     -1.2592516440950376,
+     -2.55061913256511,
      "points"
     ],
     [
      "points, next4",
-     -8.895925631299235,
+     -13.18495178965972,
      "points"
     ],
     [
      "points, season",
-     -55.01129366807254,
+     -63.59334207952497,
      "points"
     ]
    ],
@@ -1937,7 +1709,118 @@
    "action": {
     "kind": "keep",
     "until": null,
-    "why": "keeping him protects 55.0 points and the cash at the lock is covered without him"
+    "why": "keeping him protects 63.6 points and the cash at the lock is covered without him"
+   }
+  },
+  {
+   "name": "Mikel Oyarzabal",
+   "pos": "DEL",
+   "what": "sell",
+   "label": "sell Mikel Oyarzabal",
+   "step": "take offer",
+   "offer": 46645593.0,
+   "waiting": null,
+   "trend": 15.10269193034282,
+   "plan": false,
+   "amount": 46645593.0,
+   "done": false,
+   "key": "2675",
+   "gain": -60.99128018655961,
+   "per": "season",
+   "more": false,
+   "detail": null,
+   "trace": null,
+   "flip": null,
+   "ratio": 1.0083782204919953,
+   "delta": {
+    "points": -60.99128018655961,
+    "window": {
+     "lock": -4.216167453124079,
+     "next4": -12.325427983136109,
+     "season": -60.99128018655961
+    },
+    "gap": []
+   },
+   "feasible": true,
+   "why_infeasible": null,
+   "replacement": null,
+   "replacement_why_not": null,
+   "offer_percentile": 0.55,
+   "offers_seen": 900,
+   "per_million": 1.3075464639619783,
+   "verdict": null,
+   "your_call": true,
+   "call": "your call: selling him loses 61.0 points over the season and raises 46.6M (101% of his value)",
+   "points_lost": 60.99128018655961,
+   "rent": 36.17983014145523,
+   "reserve": 80022008.23249383,
+   "reserves": [
+    {
+     "until": "2026-11-29T21:24Z",
+     "least": 49164781.574644655
+    },
+    {
+     "until": "2026-11-30T21:24Z",
+     "least": 48701803.91684399
+    },
+    {
+     "until": "2026-12-01T21:24Z",
+     "least": 48162193.34556764
+    },
+    {
+     "until": "2026-12-02T18:00Z",
+     "least": 47502836.66803
+    }
+   ],
+   "facts": [
+    [
+     "value",
+     46258033.0,
+     "money"
+    ],
+    [
+     "offer",
+     46645593.0,
+     "money"
+    ],
+    [
+     "offer over value",
+     1.0083782204919953,
+     "ratio"
+    ],
+    [
+     "offer percentile",
+     0.55,
+     "chance"
+    ],
+    [
+     "offers seen",
+     900,
+     "count"
+    ],
+    [
+     "points, lock",
+     -4.216167453124079,
+     "points"
+    ],
+    [
+     "points, next4",
+     -12.325427983136109,
+     "points"
+    ],
+    [
+     "points, season",
+     -60.99128018655961,
+     "points"
+    ]
+   ],
+   "accepts": [],
+   "act": [],
+   "for": [],
+   "action": {
+    "kind": "keep",
+    "until": null,
+    "why": "keeping him protects 61.0 points and the cash at the lock is covered without him"
    }
   },
   {
@@ -1948,12 +1831,12 @@
    "step": "take offer",
    "offer": 18547959.0,
    "waiting": null,
-   "trend": -11.603439518154303,
+   "trend": -11.603439518154298,
    "plan": false,
    "amount": 18547959.0,
    "done": false,
    "key": "7916",
-   "gain": -20.17893830044636,
+   "gain": -25.483608981401176,
    "per": "season",
    "more": false,
    "detail": null,
@@ -1961,11 +1844,11 @@
    "flip": null,
    "ratio": 0.9275476098068424,
    "delta": {
-    "points": -20.17893830044636,
+    "points": -25.483608981401176,
     "window": {
      "lock": 0.0,
-     "next4": -0.9962534654034982,
-     "season": -20.17893830044636
+     "next4": -2.815399217975738,
+     "season": -25.483608981401176
     },
     "gap": []
    },
@@ -1975,13 +1858,13 @@
    "replacement_why_not": null,
    "offer_percentile": 0.1388888888888889,
    "offers_seen": 900,
-   "per_million": 1.0879330874327662,
+   "per_million": 1.3739306293162055,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 20.2 points over the season and raises 18.5M (93% of his value)",
-   "points_lost": 20.17893830044636,
-   "rent": 14.570629582619677,
-   "reserve": 25166119.796100646,
+   "call": "your call: selling him loses 25.5 points over the season and raises 18.5M (93% of his value)",
+   "points_lost": 25.483608981401176,
+   "rent": 14.386396718992845,
+   "reserve": 32334226.98083486,
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
@@ -2033,12 +1916,12 @@
     ],
     [
      "points, next4",
-     -0.9962534654034982,
+     -2.815399217975738,
      "points"
     ],
     [
      "points, season",
-     -20.17893830044636,
+     -25.483608981401176,
      "points"
     ]
    ],
@@ -2048,229 +1931,7 @@
    "action": {
     "kind": "keep",
     "until": null,
-    "why": "keeping him protects 20.2 points and the cash at the lock is covered without him"
-   }
-  },
-  {
-   "name": "Mikel Oyarzabal",
-   "pos": "DEL",
-   "what": "sell",
-   "label": "sell Mikel Oyarzabal",
-   "step": "take offer",
-   "offer": 46645593.0,
-   "waiting": null,
-   "trend": 15.102691930342827,
-   "plan": false,
-   "amount": 46645593.0,
-   "done": false,
-   "key": "2675",
-   "gain": -52.40923177510717,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "ratio": 1.0083782204919953,
-   "delta": {
-    "points": -52.40923177510717,
-    "window": {
-     "lock": -2.9247999646540066,
-     "next4": -8.036401824775623,
-     "season": -52.40923177510717
-    },
-    "gap": []
-   },
-   "feasible": true,
-   "why_infeasible": null,
-   "replacement": null,
-   "replacement_why_not": null,
-   "offer_percentile": 0.55,
-   "offers_seen": 900,
-   "per_million": 1.123562343287332,
-   "verdict": null,
-   "your_call": true,
-   "call": "your call: selling him loses 52.4 points over the season and raises 46.6M (101% of his value)",
-   "points_lost": 52.40923177510717,
-   "rent": 36.64315072427307,
-   "reserve": 68103065.58693567,
-   "reserves": [
-    {
-     "until": "2026-11-29T21:24Z",
-     "least": 49164781.574644655
-    },
-    {
-     "until": "2026-11-30T21:24Z",
-     "least": 48701803.91684399
-    },
-    {
-     "until": "2026-12-01T21:24Z",
-     "least": 48162193.34556764
-    },
-    {
-     "until": "2026-12-02T18:00Z",
-     "least": 47502836.66803
-    }
-   ],
-   "facts": [
-    [
-     "value",
-     46258033.0,
-     "money"
-    ],
-    [
-     "offer",
-     46645593.0,
-     "money"
-    ],
-    [
-     "offer over value",
-     1.0083782204919953,
-     "ratio"
-    ],
-    [
-     "offer percentile",
-     0.55,
-     "chance"
-    ],
-    [
-     "offers seen",
-     900,
-     "count"
-    ],
-    [
-     "points, lock",
-     -2.9247999646540066,
-     "points"
-    ],
-    [
-     "points, next4",
-     -8.036401824775623,
-     "points"
-    ],
-    [
-     "points, season",
-     -52.40923177510717,
-     "points"
-    ]
-   ],
-   "accepts": [],
-   "act": [],
-   "for": [],
-   "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 52.4 points and the cash at the lock is covered without him"
-   }
-  },
-  {
-   "name": "Martin Satriano",
-   "pos": "DEL",
-   "what": "sell",
-   "label": "sell Martin Satriano",
-   "step": "take offer",
-   "offer": 17689917.0,
-   "waiting": null,
-   "trend": -11.652500745575729,
-   "plan": false,
-   "amount": 17689917.0,
-   "done": false,
-   "key": "8496",
-   "gain": -42.550790297607364,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "ratio": 0.9485561127998837,
-   "delta": {
-    "points": -42.550790297607364,
-    "window": {
-     "lock": -2.0856880300798295,
-     "next4": -5.946714792161856,
-     "season": -42.550790297607364
-    },
-    "gap": []
-   },
-   "feasible": true,
-   "why_infeasible": null,
-   "replacement": null,
-   "replacement_why_not": null,
-   "offer_percentile": 0.24666666666666667,
-   "offers_seen": 900,
-   "per_million": 2.4053696971900638,
-   "verdict": null,
-   "your_call": true,
-   "call": "your call: selling him loses 42.6 points over the season and raises 17.7M (95% of his value)",
-   "points_lost": 42.550790297607364,
-   "rent": 13.896581718467607,
-   "reserve": 53677847.989118725,
-   "reserves": [
-    {
-     "until": "2026-11-29T21:24Z",
-     "least": 19169142.663032483
-    },
-    {
-     "until": "2026-11-30T21:24Z",
-     "least": 19012059.654789004
-    },
-    {
-     "until": "2026-12-01T21:24Z",
-     "least": 18731097.388830382
-    },
-    {
-     "until": "2026-12-02T18:00Z",
-     "least": 18106839.29116197
-    }
-   ],
-   "facts": [
-    [
-     "value",
-     18649310.0,
-     "money"
-    ],
-    [
-     "offer",
-     17689917.0,
-     "money"
-    ],
-    [
-     "offer over value",
-     0.9485561127998837,
-     "ratio"
-    ],
-    [
-     "offer percentile",
-     0.24666666666666667,
-     "chance"
-    ],
-    [
-     "offers seen",
-     900,
-     "count"
-    ],
-    [
-     "points, lock",
-     -2.0856880300798295,
-     "points"
-    ],
-    [
-     "points, next4",
-     -5.946714792161856,
-     "points"
-    ],
-    [
-     "points, season",
-     -42.550790297607364,
-     "points"
-    ]
-   ],
-   "accepts": [],
-   "act": [],
-   "for": [],
-   "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 42.6 points and the cash at the lock is covered without him"
+    "why": "keeping him protects 25.5 points and the cash at the lock is covered without him"
    }
   },
   {
@@ -2281,12 +1942,12 @@
    "step": "take offer",
    "offer": 10059721.0,
    "waiting": null,
-   "trend": -9.741899212976366,
+   "trend": -9.74189921297636,
    "plan": false,
    "amount": 10059721.0,
    "done": false,
    "key": "7676",
-   "gain": -27.79868816132671,
+   "gain": -14.772399692764111,
    "per": "season",
    "more": false,
    "detail": null,
@@ -2294,11 +1955,11 @@
    "flip": null,
    "ratio": 0.9706275705820675,
    "delta": {
-    "points": -27.79868816132671,
+    "points": -14.772399692764111,
     "window": {
-     "lock": -1.0307197232628553,
-     "next4": -3.7802097038085662,
-     "season": -27.79868816132671
+     "lock": 0.0,
+     "next4": 0.0,
+     "season": -14.772399692764111
     },
     "gap": []
    },
@@ -2308,13 +1969,13 @@
    "replacement_why_not": null,
    "offer_percentile": 0.37,
    "offers_seen": 900,
-   "per_million": 2.7633657197179433,
+   "per_million": 1.4684701188794511,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 27.8 points over the season and raises 10.1M (97% of his value)",
-   "points_lost": 27.79868816132671,
-   "rent": 7.9025659047176235,
-   "reserve": 35160139.8985812,
+   "call": "your call: selling him loses 14.8 points over the season and raises 10.1M (97% of his value)",
+   "points_lost": 14.772399692764111,
+   "rent": 7.802644872591288,
+   "reserve": 18818894.39956877,
    "reserves": [
     {
      "until": "2026-11-29T21:24Z",
@@ -2361,17 +2022,17 @@
     ],
     [
      "points, lock",
-     -1.0307197232628553,
+     0.0,
      "points"
     ],
     [
      "points, next4",
-     -3.7802097038085662,
+     0.0,
      "points"
     ],
     [
      "points, season",
-     -27.79868816132671,
+     -14.772399692764111,
      "points"
     ]
    ],
@@ -2381,7 +2042,118 @@
    "action": {
     "kind": "keep",
     "until": null,
-    "why": "keeping him protects 27.8 points and the cash at the lock is covered without him"
+    "why": "keeping him protects 14.8 points and the cash at the lock is covered without him"
+   }
+  },
+  {
+   "name": "Martin Satriano",
+   "pos": "DEL",
+   "what": "sell",
+   "label": "sell Martin Satriano",
+   "step": "take offer",
+   "offer": 17689917.0,
+   "waiting": null,
+   "trend": -11.652500745575724,
+   "plan": false,
+   "amount": 17689917.0,
+   "done": false,
+   "key": "8496",
+   "gain": -51.1328387090598,
+   "per": "season",
+   "more": false,
+   "detail": null,
+   "trace": null,
+   "flip": null,
+   "ratio": 0.9485561127998837,
+   "delta": {
+    "points": -51.1328387090598,
+    "window": {
+     "lock": -3.377055518549895,
+     "next4": -10.235740950522342,
+     "season": -51.1328387090598
+    },
+    "gap": []
+   },
+   "feasible": true,
+   "why_infeasible": null,
+   "replacement": null,
+   "replacement_why_not": null,
+   "offer_percentile": 0.24666666666666667,
+   "offers_seen": 900,
+   "per_million": 2.890507553487096,
+   "verdict": null,
+   "your_call": true,
+   "call": "your call: selling him loses 51.1 points over the season and raises 17.7M (95% of his value)",
+   "points_lost": 51.1328387090598,
+   "rent": 13.720871600376935,
+   "reserve": 65436081.285370156,
+   "reserves": [
+    {
+     "until": "2026-11-29T21:24Z",
+     "least": 19169142.663032483
+    },
+    {
+     "until": "2026-11-30T21:24Z",
+     "least": 19012059.654789004
+    },
+    {
+     "until": "2026-12-01T21:24Z",
+     "least": 18731097.388830382
+    },
+    {
+     "until": "2026-12-02T18:00Z",
+     "least": 18106839.29116197
+    }
+   ],
+   "facts": [
+    [
+     "value",
+     18649310.0,
+     "money"
+    ],
+    [
+     "offer",
+     17689917.0,
+     "money"
+    ],
+    [
+     "offer over value",
+     0.9485561127998837,
+     "ratio"
+    ],
+    [
+     "offer percentile",
+     0.24666666666666667,
+     "chance"
+    ],
+    [
+     "offers seen",
+     900,
+     "count"
+    ],
+    [
+     "points, lock",
+     -3.377055518549895,
+     "points"
+    ],
+    [
+     "points, next4",
+     -10.235740950522342,
+     "points"
+    ],
+    [
+     "points, season",
+     -51.1328387090598,
+     "points"
+    ]
+   ],
+   "accepts": [],
+   "act": [],
+   "for": [],
+   "action": {
+    "kind": "keep",
+    "until": null,
+    "why": "keeping him protects 51.1 points and the cash at the lock is covered without him"
    }
   }
  ],
@@ -2397,7 +2169,7 @@
   {
    "name": "Dean Huijsen",
    "pos": "DEF",
-   "next": 4.572573540149153,
+   "next": 4.374147023464379,
    "xi": true,
    "best": true,
    "sold": false
@@ -2429,7 +2201,7 @@
   {
    "name": "Pepelu",
    "pos": "MED",
-   "next": 4.4540848104920885,
+   "next": 4.559774924257946,
    "xi": true,
    "best": true,
    "sold": false
@@ -2443,19 +2215,19 @@
    "sold": false
   },
   {
-   "name": "Guido Rodriguez",
-   "pos": "MED",
-   "next": 3.7934474881279012,
-   "xi": true,
-   "best": true,
-   "sold": false
-  },
-  {
    "name": "Javier Hernandez",
    "pos": "MED",
    "next": 3.5548566451749815,
    "xi": true,
    "best": true,
+   "sold": false
+  },
+  {
+   "name": "Guido Rodriguez",
+   "pos": "MED",
+   "next": 1.4713602763949762,
+   "xi": true,
+   "best": false,
    "sold": false
   },
   {
@@ -2485,7 +2257,7 @@
   {
    "name": "Victor Chust",
    "pos": "DEF",
-   "next": 3.8866820364920573,
+   "next": 3.9574489772696184,
    "xi": false,
    "best": true,
    "sold": false
@@ -2495,16 +2267,8 @@
    "pos": "DEF",
    "next": 2.7627277648650472,
    "xi": false,
-   "best": false,
+   "best": true,
    "sold": false
-  },
-  {
-   "name": "Sergio Carreira",
-   "pos": "DEF",
-   "next": 1.4711874187087122,
-   "xi": false,
-   "best": false,
-   "sold": true
   }
  ]
 }
