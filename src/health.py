@@ -257,8 +257,8 @@ def _selftest() -> None:
     assert slow_stages(secs(99, new=50.0), flat) == [], "a stage never seen before: silent"
     real = [m for i in range(COST_RUNS) for m in secs(i, board=7.0 + i % 3 * 0.5, grade=(4.0, 120.0)[i % 2], parse=(1.4, 1.4, 4.2, 1.5, 3.1, 1.3, 7.0)[i % 7])]
     assert slow_stages(secs(99, board=7.5, grade=4.0, parse=7.0), real) == [], "spiky parse and bimodal grade: silent"
-    assert slow_stages(secs(99, board=7.5, grade=360.0, parse=7.9), real) == [], "grade is never judged, parse under its floor"
-    assert slow_stages(secs(99, board=15.0, grade=360.0, parse=9.0), real) == ["board", "parse"], "board doubling and parse past its floor"
+    assert slow_stages(secs(99, board=7.5, grade=360.0, parse=COST_FLOORS["parse"] - 0.1), real) == [], "grade is never judged, parse under its floor"
+    assert slow_stages(secs(99, board=15.0, grade=360.0, parse=COST_FLOORS["parse"] + 1.0), real) == ["board", "parse"], "board doubling and parse past its floor"
     assert text((), (), (), (), ["board"]) == "parser trouble:\nstages slower than their usual: board" and text((), (), (), (), []) == "", "told in words, no figure"
 
     snaps = (feed("market", 1, 5) + feed("lineups", 1, 3) + feed("api_standings", 30, 10)
