@@ -26,7 +26,7 @@ Named rules, each tested:
     no_slug say what he lacks."""
 from __future__ import annotations
 
-from bisect import bisect_left, bisect_right
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any, NamedTuple
@@ -139,11 +139,6 @@ def newest_by(rows: Iterable[Any], key: Any) -> dict[Any, Any]:
     for row in rows:
         held[key(row)] = row
     return held
-
-
-def until(obs: ob.Observations, table: str, cut: str) -> tuple[Any, ...]:
-    """The rows of table observed at or before cut, in order."""
-    return ob.rows_of(obs, table)[:bisect_right(ob.stamps_of(obs, table), cut)]
 
 
 def positive(value: float | None) -> bool:
@@ -296,11 +291,11 @@ def ff_identity_now(obs: ob.Observations, people: Iterable[Person]) -> tuple[Kep
 def first_slugs(obs: ob.Observations, kept: Iterable[Kept], cut: str) -> dict[str, str]:
     """For each player the first slug a row about him gave (rule slug_is_first_given)."""
     who = {Handle(k.player_slug, k.player_name, k.team_slug): k.player for k in kept}
-    starters = newest_by((r for r in until(obs, "starters", cut)
+    starters = newest_by((r for r in ob.until(obs, "starters", cut)
                           if r.match_id != "" and r.team_slug != "" and r.player_slug != ""),
                          lambda r: (r.match_id, r.team_slug, r.player_slug))
     slugs: dict[str, str] = {}
-    for r in (*until(obs, "lineups", cut), *starters.values()):
+    for r in (*ob.until(obs, "lineups", cut), *starters.values()):
         player = who.get(handle_of(r))
         if player is not None and r.player_slug != "":
             slugs.setdefault(player, r.player_slug)

@@ -8,7 +8,7 @@ tuples of named rows, in no particular order. Identity is the one identity type,
 maps a futbolfantasy row (slug, name, team) to a player id, its app maps an app player_id to a player id; a row with
 none has no player. Named rules, each tested:
   one_status_per_player: of a player's futbolfantasy rows, the flagged one, then the highest start_pct (none is
-    lowest), a tie to the first in observation order; the app's out_of_league word makes his status gone.
+    lowest), a tie to the first in observation order (the order of rows_of, which state.latest keeps for a snapshot table: ob.newest_rows); the app's out_of_league word makes his status gone.
   one_row_per_key: users, owners, player_club and player_value keep one row per user_id / player, the first in
     observation order.
   zero_value_is_none: player_value has no row for a value that is none or 0.

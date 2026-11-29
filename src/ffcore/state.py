@@ -13,7 +13,6 @@ newest snapshot (snapshot tables) or each key's newest row, a key with an empty 
 Selectors: fact, latest."""
 from __future__ import annotations
 
-import bisect
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, NamedTuple, TypeVar
 
@@ -60,9 +59,8 @@ def sweep(obs: ob.Observations, cuts: Iterable[str], read: Callable[[World], T],
     asked = list(cuts)
     for cut in sorted(set(asked)):
         for name, f in folds.items():
-            rows, stamps = ob.rows_of(obs, f.table), ob.stamps_of(obs, f.table)
-            end = bisect.bisect_right(stamps, cut)
-            for row in rows[done[name]:end]:
+            end = ob.count_until(obs, f.table, cut)
+            for row in ob.rows_of(obs, f.table)[done[name]:end]:
                 states[name] = f.step(states[name], row)
             done[name] = max(done[name], end)
         out[cut] = read(World(cut, states))
@@ -97,7 +95,7 @@ def latest(world: World, table: str) -> tuple[Any, ...]:
 
 
 for _table, _source in ob.TABLES.items():
-    register(Fold(latest_fact(_table), _table, dict, _keyed_step(_table) if _source.grain else ob.advance))
+    register(Fold(latest_fact(_table), _table, dict if _source.grain else ob.Seen, _keyed_step(_table) if _source.grain else ob.advance))
 
 
 def _selftest() -> None:

@@ -9,7 +9,8 @@ rows_of, stamps_of, refolds_of, key_of. kept(table, rows) and keeper(table) are 
 Observations from the parse cache) applies: the dedupe the tables do on insert.
 The newest snapshot of a snapshot table at a cut is defined once, here: as_of(obs, table, cut) gives, for each source, the
 stamp of its newest snapshot at or before the cut and that snapshot's rows; advance(seen, row) is the same rule one row
-at a time (the form a fold takes). Nothing else reads a snapshot table by a rule of its own."""
+at a time (the form a fold takes); newest_rows flattens either in the order of rows_of. until(obs, table, cut) and
+count_until are the rows at or before a cut. Nothing else reads a snapshot table by a rule of its own."""
 from __future__ import annotations
 
 import bisect
@@ -330,41 +331,70 @@ def kept(table: str, rows: Iterable[Stamped]) -> Iterator[Stamped]:
 
 
 class Newest(NamedTuple):
-    """One source's newest snapshot: its stamp and every row of the table with that source and stamp."""
+    """One source's newest snapshot: its stamp, the rows of the table with that source and stamp, and the place of each
+    among the rows taken in (the place it has in rows_of)."""
     stamp: str
     rows: list[Any]
+    places: list[int]
 
 
-Seen = dict[str, Newest]
+class Seen:
+    """What advance has taken in: by source its Newest, and how many rows in all. Built empty (Seen()) for a fold's start."""
+    __slots__ = ("sources", "taken", "_rows")
+
+    def __init__(self) -> None:
+        self.sources: dict[str, Newest] = {}
+        self.taken = 0
+        self._rows: tuple[Any, ...] | None = None
 
 
 def advance(seen: Seen, row: Any) -> Seen:
     """seen with row taken in, in place: the row's source holds the snapshot of the row's stamp (a stamp not the held one
-    replaces it, an equal one adds the row to it). Rows of one source must come with stamps not decreasing (rows_of
-    order); the rows of a Newest are the caller's to read, not to change."""
-    held = seen.get(row.source)
+    replaces it, an equal one adds the row to it). Rows must come in rows_of order (stamps not decreasing); the
+    rows of a Newest are the caller's to read, not to change."""
+    held = seen.sources.get(row.source)
     if held is None or held.stamp != row.observed_at:
-        seen[row.source] = Newest(row.observed_at, [row])
+        seen.sources[row.source] = Newest(row.observed_at, [row], [seen.taken])
     else:
         held.rows.append(row)
+        held.places.append(seen.taken)
+    seen.taken += 1
+    seen._rows = None
     return seen
 
 
-def as_of(obs: Observations, table: str, cut: str) -> Mapping[str, Newest]:
-    """For each source of the snapshot table with a row observed at or before cut, its newest snapshot at or before it:
-    the greatest stamp of the source not after cut and every row of that stamp. A source with no row at or before cut is
-    absent, so is every source of a table not read. The order of the sources, and of the rows within a snapshot beyond
-    the order of rows_of, is not promised. A table with a grain keeps a row per key, not a snapshot: it is refused."""
-    assert not TABLES[table].grain, "%s keeps a row per key, it has no snapshots" % table
-    seen: Seen = {}
-    for row in rows_of(obs, table)[:bisect.bisect_right(stamps_of(obs, table), cut)]:
+def count_until(obs: Observations, table: str, cut: str) -> int:
+    """How many rows of rows_of(obs, table) are observed at or before cut."""
+    return bisect.bisect_right(stamps_of(obs, table), cut)
+
+
+def until(obs: Observations, table: str, cut: str) -> tuple[Any, ...]:
+    """The rows of table observed at or before cut, in rows_of order."""
+    return rows_of(obs, table)[:count_until(obs, table, cut)]
+
+
+def as_of(obs: Observations, table: str, cut: str) -> Seen:
+    """The newest snapshot at or before cut of each source of the snapshot table: the greatest stamp of the source not
+    after cut and every row of that stamp. A source with no row at or before cut is absent, so is every source of a
+    table not read. A table with a grain keeps a row per key, not a snapshot: ValueError. The order of the sources in
+    .sources is not promised; the order of the rows is newest_rows's."""
+    if TABLES[table].grain:
+        raise ValueError("as_of: %s keeps a row per key, it has no snapshots" % table)
+    seen = Seen()
+    for row in until(obs, table, cut):
         advance(seen, row)
     return seen
 
 
-def newest_rows(seen: Mapping[str, Newest]) -> tuple[Any, ...]:
-    """The rows of every source's newest snapshot in seen (an as_of or a fold's state), the sources in the order of seen."""
-    return tuple(r for n in seen.values() for r in n.rows)
+def newest_rows(seen: Seen) -> tuple[Any, ...]:
+    """The rows of every source's newest snapshot in seen (an as_of or a fold's state), in rows_of order restricted to
+    them: by stamp, rows of one stamp in the order the table holds them. That order is load-bearing (a reader that keeps
+    the first row of a key, a tie going to the first in observation order, reads it) until it is made a non-input."""
+    if seen._rows is None:
+        held = [(n.stamp, i, r) for n in seen.sources.values() for i, r in zip(n.places, n.rows)]
+        held.sort(key=lambda p: p[:2])
+        seen._rows = tuple(r for _stamp, _i, r in held)
+    return seen._rows
 
 
 def arranged(rows: Iterable[Any]) -> Table:
@@ -463,20 +493,30 @@ def _selftest_parsed() -> None:
 def _selftest_as_of() -> None:
     """as_of is, for every cut, the brute-force newest snapshot of each source at or before it, over random snapshot
     sequences (rows in any storage order, equal stamps, sources of unequal cadence, a table of one snapshot, a cut before
-    all data or after all of it, a cut between snapshots or on one); advance over the rows up to a cut gives as_of at it;
-    a table not read has no snapshots; a table with a grain is refused."""
+    all data or after all of it, a cut between snapshots or on one); newest_rows is the rows of that snapshot in rows_of
+    order, as the rule it replaced (the rows of rows_of up to the cut whose stamp is their source's greatest) gives them,
+    sources interleaved; advance over the rows up to a cut gives as_of at it; a table not read has no snapshots; a table
+    with a grain is refused."""
     import random
+
+    def old_rule(held: Iterable[Market]) -> list[Market]:
+        rows = list(held)
+        top: dict[str, str] = {}
+        for r in rows:
+            if r.observed_at > top.get(r.source, ""):
+                top[r.source] = r.observed_at
+        return [r for r in rows if r.observed_at == top[r.source]]
 
     def brute(rows: list[Market], cut: str) -> dict[str, tuple[str, list[Market]]]:
         out: dict[str, tuple[str, list[Market]]] = {}
         for src in {r.source for r in rows}:
             stamps = [r.observed_at for r in rows if r.source == src and r.observed_at <= cut]
             if stamps:
-                out[src] = (max(stamps), [r for r in rows if r.source == src and r.observed_at == max(stamps)])
+                out[src] = (max(stamps), sorted(r for r in rows if r.source == src and r.observed_at == max(stamps)))
         return out
 
-    def view(seen: Mapping[str, Newest]) -> dict[str, tuple[str, list[Market]]]:
-        return {src: (n.stamp, sorted(n.rows)) for src, n in seen.items()}
+    def view(seen: Seen) -> dict[str, tuple[str, list[Market]]]:
+        return {src: (n.stamp, sorted(n.rows)) for src, n in seen.sources.items()}
 
     rng = random.Random(7)
     for trial in range(200):
@@ -487,18 +527,25 @@ def _selftest_as_of() -> None:
         rng.shuffle(rows)
         obs = of({"market": rows})
         for cut in ["", *stamps, "99", *("%02d" % t + "x" for t in range(len(stamps)))]:
-            want = {src: (at, sorted(held)) for src, (at, held) in brute(rows, cut).items()}
-            assert view(as_of(obs, "market", cut)) == want, (trial, cut)
-            assert sorted(newest_rows(as_of(obs, "market", cut))) == sorted(r for _, held in want.values() for r in held)
-            seen: Seen = {}
-            for r in rows_of(obs, "market")[:bisect.bisect_right(stamps_of(obs, "market"), cut)]:
+            want = brute(rows, cut)
+            got = as_of(obs, "market", cut)
+            assert view(got) == want, (trial, cut)
+            assert newest_rows(got) == tuple(old_rule(r for r in rows_of(obs, "market") if r.observed_at <= cut)), (trial, cut)
+            assert until(obs, "market", cut) == tuple(r for r in rows_of(obs, "market") if r.observed_at <= cut)
+            seen = Seen()
+            for r in until(obs, "market", cut):
                 advance(seen, r)
-            assert view(seen) == want, "advance over the rows up to a cut is as_of at it"
-    assert as_of(Observations({}), "market", "99") == {} and as_of(of({"market": []}), "market", "99") == {}
+            assert view(seen) == want and newest_rows(seen) == newest_rows(got), "advance over the rows up to a cut is as_of at it"
+    ordered = of({"market": [Market(at, src, 1.0, ff, "DEL", "RMA") for at, src, ff in
+                             [("01", "a", "a1"), ("02", "b", "b1"), ("02", "b", "b2"), ("03", "a", "a3")]]})
+    assert [r.ff_id for r in newest_rows(as_of(obs=ordered, table="market", cut="03"))] == ["b1", "b2", "a3"], \
+        "sources interleave by stamp, as rows_of does"
+    assert [r.ff_id for r in newest_rows(as_of(ordered, "market", "02"))] == ["a1", "b1", "b2"]
+    assert not as_of(Observations({}), "market", "99").sources and not as_of(of({"market": []}), "market", "99").sources
     try:
         as_of(of({}), "matches", "99")
-    except AssertionError:
-        pass
+    except ValueError as e:
+        assert "matches" in str(e)
     else:
         raise AssertionError("a table with a grain has no snapshots")
 

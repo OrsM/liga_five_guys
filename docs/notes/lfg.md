@@ -112,6 +112,8 @@ into a `Loaded`. `state.world_at` (or `state.sweep` over many cuts) folds the ob
 stamps (`loader.replay_cuts(obs, since)`). The sweep is the one place a derived fact is computed: no SQL view
 computes one, and a fact is never stored twice.
 
+**The newest snapshot (#99 phase 3).** `observations.as_of(obs, table, cut)` is the one definition of each source's newest snapshot of a snapshot table at or before a cut (`ValueError` for a keyed table); `advance` is the same rule row by row (the form the sweep's `latest_<table>` folds take), `until` and `count_until` the rows at or before a cut. `newest_rows` flattens either in the order of `rows_of` restricted to the snapshot (stamp, then the table's own order, sources interleaved). That order is load-bearing: `current.py` keeps the first row of a key and a tie goes to the first in observation order, so it holds until the design's phase 2 makes order a non-input. `loader.folded`, `identity` and `state.latest` read snapshots through it and nothing else.
+
 **No SQL (#80, step 6):** the raw observations are the parse cache (`data/tidy/parsed.jsonl`, `snapindex.json`, read by
 `ffcore/parsed.py`) and the records (`runs`, `run_measures`, `params`, `measure_log`, `grade_cell`, `auction_calibration`,
 `auction_brier`, `dec_opportunity`) are the record store (`store/`, `ffcore/store.py`). `tools/peek.py` looks at a store. Nothing in the code opens a database: the old `data/lfg.db` is an archive.
