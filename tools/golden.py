@@ -247,14 +247,19 @@ def fixture_loaded(doc: dict[str, Any]) -> loader.Loaded:
     return loader.loaded(cases.observations(doc), Config())
 
 
+def file_of(kind: str, cut: Cut) -> str:
+    """The name of the golden file of a kind (decisions, features, audit) at a cut."""
+    return "%s-%s.json" % (kind, cut.name)
+
+
 def rendered(loaded: loader.Loaded, cuts: Sequence[Cut], audit: bool = True) -> Rendered:
     """The fixture goldens' texts: decisions-<stamp>.json and features-<stamp>.json of each of the cuts, audit-<stamp>.json of the last."""
     out: Rendered = {}
     for r in replayed(loaded, cuts, with_document=True, audit=audit):
-        out["decisions-%s.json" % r.cut.name] = text_of(r.document)
-        out["features-%s.json" % r.cut.name] = text_of(r.features)
+        out[file_of("decisions", r.cut)] = text_of(r.document)
+        out[file_of("features", r.cut)] = text_of(r.features)
         if r.audit is not None:
-            out["audit-%s.json" % r.cut.name] = text_of(r.audit)
+            out[file_of("audit", r.cut)] = text_of(r.audit)
     return out
 
 
@@ -285,13 +290,13 @@ def report(found: list[str], what: str, first: int = 20) -> int:
 
 
 # The self-test, in units (selftest_units): the gate runs each as its own check. Peak memory is the Side memo of one board
-# (574 MB measured); "again" runs under another hash seed on purpose.
-UNITS = {"cut1": (560, {}), "cut2": (560, {}), "order": (560, {}), "again": (560, {"PYTHONHASHSEED": "1"})}
+# (520 to 574 MB measured); "again" runs under another hash seed on purpose.
+UNITS = {"cut1": (580, {}), "cut2": (580, {}), "order": (580, {}), "again": (580, {"PYTHONHASHSEED": "1"})}
 
 
 def names_of(cut: Cut, audit: bool) -> set[str]:
     """The golden files a fixture cut makes: its decision and its features, and the cash audit if it has one."""
-    return {"%s-%s.json" % (k, cut.name) for k in ("decisions", "features") + (("audit",) if audit else ())}
+    return {file_of(k, cut) for k in ("decisions", "features") + (("audit",) if audit else ())}
 
 
 def stored_texts() -> Rendered:
@@ -310,7 +315,7 @@ def done(unit: str, t0: float) -> None:
     print("golden unit %s OK (%s)" % (unit, timing(time.monotonic() - t0)))
 
 
-def _unit_cut1() -> None:
+def _selftest_cut1() -> None:
     """The earlier cuts make their golden files; the golden files are exactly those the cuts make, once each; and the
     mechanics of check, bless and differences."""
     t0 = time.monotonic()
@@ -330,7 +335,7 @@ def _unit_cut1() -> None:
         bless(d, stored)
         before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in d.iterdir()}
         assert check(d, stored) == [] and before == {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in d.iterdir()}, "bless_is_explicit"
-        name = "features-%s.json" % last.name
+        name = file_of("features", last)
         edited = json.loads(stored[name])
         edited["money"]["cash"] *= 1.001
         edited["squad"].pop()
@@ -348,7 +353,7 @@ def _unit_cut1() -> None:
     done("cut1", t0)
 
 
-def _unit_cut2() -> None:
+def _selftest_cut2() -> None:
     """The last cut makes its golden files, the cash audit among them, and its document is stamped with the cut."""
     t0 = time.monotonic()
     loaded, cuts = fixture()
@@ -357,13 +362,13 @@ def _unit_cut2() -> None:
     assert set(made) == names_of(last, True), "the last cut makes a decision, features and the cash audit"
     found = check(GOLDEN, made, whole=False)
     assert not found, "the sweep no longer makes the goldens (tools/golden.py bless, if the change is meant):\n" + "\n".join(found[:20])
-    audit = json.loads(made["audit-%s.json" % last.name])
+    audit = json.loads(made[file_of("audit", last)])
     assert audit["cash_set"] and audit["kept"], "the deficit cut drops a bid to the cash audit and keeps one"
-    assert json.loads(made["decisions-%s.json" % last.name])["generated_at"] == stamped(last.at), "generated_at_is_pinned"
+    assert json.loads(made[file_of("decisions", last)])["generated_at"] == stamped(last.at), "generated_at_is_pinned"
     done("cut2", t0)
 
 
-def _unit_order() -> None:
+def _selftest_order() -> None:
     """order_is_not_an_input: rows stored in another order give the features of every cut and the last cut's decision
     document unchanged (the document byte for byte against its golden file)."""
     t0 = time.monotonic()
@@ -376,14 +381,14 @@ def _unit_order() -> None:
     assert [text_of(r.features) for r in mixed] == [text_of(r.features) for r in plain_order], \
         "order_is_not_an_input: the features of every cut are the same whatever order the stored rows were in"
     document = replayed(shuffled, [last], with_document=True, audit=False)[0].document
-    assert text_of(document) == stored_texts()["decisions-%s.json" % last.name], \
+    assert text_of(document) == stored_texts()[file_of("decisions", last)], \
         "order_is_not_an_input: the decision document of the last cut is the same, byte for byte"
     done("order", t0)
 
 
-def _unit_again() -> None:
+def _selftest_again() -> None:
     """golden_is_deterministic: the last cut replayed in a process of its own, under hash seed 1 (the other units run
-    under the gate's 0) and a wall clock years later, gives its golden files byte for byte."""
+    under the gate's 0; by hand: PYTHONHASHSEED=1) and a wall clock years later, gives its golden files byte for byte."""
     t0 = time.monotonic()
     assert os.environ.get("PYTHONHASHSEED") == "1", "the unit runs under hash seed 1 (UNITS)"
     loaded, cuts = fixture()
@@ -396,13 +401,13 @@ def _unit_again() -> None:
     stored = stored_texts()
     assert again.audit is not None and again.audit["cash_set"] and again.audit["kept"], "the deficit cut drops a bid to the cash audit and keeps one"
     for kind, made in (("decisions", again.document), ("audit", again.audit), ("features", again.features)):
-        name = "%s-%s.json" % (kind, last.name)
+        name = file_of(kind, last)
         assert text_of(made) == stored[name], "golden_is_deterministic: %s differs from its golden file under another process and hash seed" % name
     done("again", t0)
 
 
 def _selftest() -> None:
-    selftest_units.dispatch(__file__, {"cut1": _unit_cut1, "cut2": _unit_cut2, "order": _unit_order, "again": _unit_again})
+    selftest_units.dispatch(__file__, {"cut1": _selftest_cut1, "cut2": _selftest_cut2, "order": _selftest_order, "again": _selftest_again})
 
 
 def main() -> int:

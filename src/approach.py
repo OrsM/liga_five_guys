@@ -1520,7 +1520,7 @@ def _selftest_gain() -> None:
 
 
 SEARCH_ITERATIONS = 70
-SEARCH_CHUNKS = 6
+SEARCH_CHUNKS = 6   # as many "searchN" units as UNITS names below (selftest_units.dispatch asserts they agree)
 UNITS: dict[str, tuple[int, dict[str, str]]] = {
     "search0": (150, {}), "search1": (150, {}), "search2": (150, {}), "search3": (150, {}), "search4": (150, {}), "search5": (150, {}),
     "rest": (150, {})}
