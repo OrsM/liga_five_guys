@@ -16,7 +16,7 @@ import numpy as np
 import numpy.typing as npt
 
 __all__ = ["AuctionBrier", "AuctionCalibration", "DEC_OFFER_V1", "DecOffer", "DecOpportunity", "GRADE_CELL_DTYPE", "GradeCell", "KINDS", "KindSpec",
-           "LATEST", "Latest", "MeasureLog", "PLAYER_BYTES", "Param", "PlaceDry", "READERS", "Run", "RunMeasure", "SaleScore", "StoreError",
+           "LATEST", "Latest", "MeasureLog", "PLAYER_BYTES", "Param", "PlaceDry", "PriceGrade", "READERS", "Run", "RunMeasure", "SaleScore", "StoreError",
            "change", "decode", "encode", "grade_cell_array", "grade_cell_rows", "header", "latest", "parse_header"]
 
 
@@ -177,6 +177,22 @@ class SaleScore(NamedTuple):
     bootstrap_hi: float
 
 
+class PriceGrade(NamedTuple):
+    """One cell of the price forecast's overshoot table at a run: the pairs of a value band and a sign (fall or rise) at h nights, the
+    ratio of what they realised to what was fitted, its player-cluster interval and the ratio of the early and the late half."""
+    run_id: int
+    band: str
+    sign: str
+    h: int
+    n: int
+    players: int
+    ratio: float
+    lo: float
+    hi: float
+    early: float | None
+    late: float | None
+
+
 class KindSpec(NamedTuple):
     """A kind's name, its row type and the file (inside a run directory) that holds it."""
     name: str
@@ -195,7 +211,8 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("dec_opportunity", DecOpportunity, "opportunity.jsonl"),
     KindSpec("dec_offer", DecOffer, "offer.jsonl"),
     KindSpec("place_dry", PlaceDry, "place_dry.jsonl"),
-    KindSpec("sale_score", SaleScore, "sale_score.jsonl"))}
+    KindSpec("sale_score", SaleScore, "sale_score.jsonl"),
+    KindSpec("price_grade", PriceGrade, "price_grade.jsonl"))}
 
 LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3}.get(name, 1) for name in KINDS}
 
@@ -325,7 +342,8 @@ def _selftest() -> None:
         "dec_offer": DecOffer("2026-11-01T1000Z", "Pedri", "49892747", "2026-11-01T09:00:00Z", 6795815.0, 1 / 3, None, 0.1 + 0.2,
                               752, 0.0, -0.0, True, "14;15", "Gavi;Raphinha", None, "wait", 1.5e6),
         "place_dry": PlaceDry("2026-11-01T20:00Z", "2026-11-01T21:06:00Z", "2026-11-01", 1, "Pedri ñ", "m1", 1 / 3, 0.1 + 0.2, None, None, False, "x"),
-        "sale_score": SaleScore(7, "m1", "eleven-proxy bound", "season", 12, -3.5, -0.25, -9.0, 2.0, -11.5, 4.5)}
+        "sale_score": SaleScore(7, "m1", "eleven-proxy bound", "season", 12, -3.5, -0.25, -9.0, 2.0, -11.5, 4.5),
+        "price_grade": PriceGrade(7, ">30M", "rise", 14, 120, 40, 0.69, 0.55, 0.82, None, 1 / 3)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():
         assert type(row) is KINDS[kind].row, kind

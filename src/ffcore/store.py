@@ -260,7 +260,8 @@ def _selftest() -> None:
                                        5, 0.0, -3.0, True, "", "", 0.1)],
             "place_dry": [rec.PlaceDry("2026-11-0%dT20:00Z" % i, "2026-11-0%dT21:06:00Z" % i, "2026-11-0%d" % i, 1, "Pedri", "m%d" % i,
                                        2e6, 2.5e6, 2.4e6, 4e5, True, None), rec.PlaceDry("c", "a", "d", 2, "Gavi", None, 1.0, 2.0, None, None, False, "no bid")],
-            "sale_score": [rec.SaleScore(i, "miguel", "all", "lock", 30, rng.random(), 0.05, -1.0, 1.0, -2.0, 2.0)]}
+            "sale_score": [rec.SaleScore(i, "miguel", "all", "lock", 30, rng.random(), 0.05, -1.0, 1.0, -2.0, 2.0)],
+            "price_grade": [rec.PriceGrade(i, ">30M", "fall", 14, 90, 30, rng.random(), 0.3, 0.9, 0.5, None)]}
 
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["FF_ROOT"] = str(Path(tmp) / "data")

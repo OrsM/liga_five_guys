@@ -17,6 +17,7 @@ import numpy.typing as npt
 
 import decision
 import hurdle
+import pricegrade
 import salegrade
 import valuation
 import worth
@@ -288,6 +289,7 @@ def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> di
     standing = bool(now.done) and graded(sha, max(now.done))
     scored = {} if auctions_scored(sha, loaded, results_seen(loaded, moment)) else record_auction(records, loaded, cuts)
     record_sales(loaded, records)
+    record_prices(loaded, records)
     if standing:
         print("  grade: this code's grades stand (every jornada done graded)")
         return {"resolved": resolved, "forecasts": 0, **scored}
@@ -1771,10 +1773,17 @@ def accuracy(ahead: int = 5) -> list[Accuracy]:
 
 
 def price_grades(loaded: loader.Loaded) -> list[price_fold.Grade]:
-    """price_fold.price_grade of the price state at the run's moment (folding only the price fold, PRICE_FOLDS), ordered by
-    scope descending and h."""
-    got = state.sweep(loaded.obs, [stamp(run_now())], lambda world: price_fold.price_grade(price_fold.price_state(world)), PRICE_FOLDS)[0]
-    return sorted(sorted(got, key=lambda g: g.h), key=lambda g: g.scope, reverse=True)
+    """price_fold.price_grade of the price state at the run's moment (folding only the price fold, PRICE_FOLDS): the cells of the
+    standing grade table, by value band, sign and h."""
+    return state.sweep(loaded.obs, [stamp(run_now())], lambda world: price_fold.price_grade(price_fold.price_state(world)), PRICE_FOLDS)[0]
+
+
+def record_prices(loaded: loader.Loaded, records: RunRecords) -> None:
+    """The grade table of the price forecast (price_grades) is printed (pricegrade.table) and its fall and rise cells added to the
+    run's records as price_grade (pricegrade.record_rows)."""
+    grades = price_grades(loaded)
+    records.add("price_grade", pricegrade.record_rows(grades))
+    print(pricegrade.table(grades))
 
 
 def _season(entries: tuple[ledger.LedgerEntry, ...] = (), locks: dict[int, dt.datetime] | None = None, done: set[int] | None = None,
@@ -1844,7 +1853,8 @@ def _selftest_stand() -> None:
         "read_storage": lambda obs=None: (None, []), "season": lambda loaded: _season(done={1, 2}),
         "results_seen": lambda loaded, moment: Results(1, 1, "c"),
         "graded": lambda sha, last: held["graded"], "auctions_scored": lambda sha, loaded, now: held["scored"],
-        "record_auction": auction_scored, "backtest": regraded, "record_sales": lambda loaded, records: None}
+        "record_auction": auction_scored, "backtest": regraded, "record_sales": lambda loaded, records: None,
+        "record_prices": lambda loaded, records: entered.append("prices")}
     kept = {k: globals()[k] for k in stub}
     try:
         globals().update(stub)
@@ -1852,7 +1862,7 @@ def _selftest_stand() -> None:
             held.update(graded=g, scored=a)
             entered.clear()
             record_grades(RunRecords(5, "c"))
-            assert entered == want, (g, a, entered)
+            assert [e for e in entered if e != "prices"] == want and entered.count("prices") == 1, (g, a, entered)
     finally:
         globals().update(kept)
 
@@ -2610,12 +2620,14 @@ if __name__ == "__main__":
             print("  %s %-6s ask %6.1fM rival %d  %.2f / %.2f / %.2f  -> %s" % (r.close[:10], r.player, r.ask / 1e6, r.rival, at[0], at[1], at[2], what))
         raise SystemExit(0)
     if sys.argv[1:2] == ["price"]:
-        # price: momentum's price forecasts against what happened, by horizon (rmse in %, with 'no change' and 'the last change again')
+        # price: the overshoot table, then momentum's price forecasts against what happened, by value band, sign and horizon (rmse in %, with 'no change' and 'the last change again')
         loaded, _ = read_storage()
-        for g in price_grades(loaded):
+        grades = price_grades(loaded)
+        print(pricegrade.table(grades))
+        for g in grades:
             fig = ["-" if v is None else "%.2f" % v for v in (g.rmse, g.rmse_none, g.rmse_again)]
             fig += ["-" if v is None else "%+.2f" % v for v in (g.predicted, g.actual)]
-            print("%-5s h=%2d  n=%d  rmse=%s  none=%s  again=%s  predicted=%s  actual=%s" % (g.scope, g.h, g.n, fig[0], fig[1], fig[2], fig[3], fig[4]), flush=True)
+            print("%-6s %-4s h=%2d  n=%d  rmse=%s  none=%s  again=%s  predicted=%s  actual=%s" % (g.band, g.sign, g.h, g.n, fig[0], fig[1], fig[2], fig[3], fig[4]), flush=True)
         os._exit(0)
     if sys.argv[1:2] == ["opportunities"]:
         loaded, cuts = read_storage()

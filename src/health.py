@@ -15,6 +15,8 @@ Named rules, each tested:
 
   slow_is_above_the_usual: a stage is told when its seconds this run are above COST_FACTOR times the median of its seconds in the
     last COST_RUNS runs and above its floor (COST_FLOORS, else COST_FLOOR_S); grade is never judged; silent for a stage with fewer than COST_RUNS earlier runs.
+  price_gate_is_told_from_the_latest_cells: the price gate line (informational, never a notice) is that of the newest run that has
+    price_grade cells, this run's when it graded the prices, and names the signs whose call moved since the run before it.
   sale_gate_is_the_latest_sale_score: the bench sales told are Miguel's n at the season horizon of the newest sale_score,
     this run's when it graded the sales, else the latest published run's that has any; told from SALE_GATE_N on.
 
@@ -32,13 +34,14 @@ from ffcore import identity, parsed, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.identity import Unmatched
+import pricegrade
 import salegrade
-from ffcore.records import AuctionCalibration, RunMeasure, SaleScore
+from ffcore.records import AuctionCalibration, PriceGrade, RunMeasure, SaleScore
 from ffcore.source_health import HEALTH_SOURCES, Health, Snapshot, parser_health, snapshots_of, tenth
 from ffcore.store import RunRecords
 from publish import notify
 
-__all__ = ["drifting", "main", "said", "sale_gate_line", "sale_scores", "slow_stages", "text", "trouble", "verdicts"]
+__all__ = ["drifting", "main", "price_gate", "said", "sale_gate_line", "sale_scores", "slow_stages", "text", "trouble", "verdicts"]
 
 SENT = Path.home() / ".local/state/lfg/health.sent"
 UNMATCHED_FROM = 5e6
@@ -88,6 +91,16 @@ def sale_scores(pending: Iterable[SaleScore] = ()) -> list[SaleScore]:
             break
         held = list(store.records("sale_score", run.run_id))
     return held
+
+
+def price_gate(pending: Iterable[PriceGrade] = ()) -> str:
+    """The price gate line (pricegrade.gate_line) of the price_grade cells of the newest run that has any (rule
+    price_gate_is_told_from_the_latest_cells; pending is this run's), with the cells of the run before it to say what moved."""
+    kept: dict[int, list[PriceGrade]] = {}
+    for row in store.records("price_grade"):
+        kept.setdefault(row.run_id, []).append(row)
+    runs = ([held] if (held := list(pending)) else []) + [kept[r] for r in sorted(kept, reverse=True)]
+    return pricegrade.gate_line(*(runs + [[], []])[:2])
 
 
 def sale_gate_line(scores: Iterable[SaleScore]) -> str | None:
@@ -197,6 +210,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
     excluded = offers_excluded(records)
     stated = verdicts(sale_scores(records.rows("sale_score") if records is not None else ()))
     print("health: %s" % (stated.line if stated else "no sell verdict has been graded yet"))
+    print("health: %s" % price_gate(records.rows("price_grade") if records is not None else ()))
     print("health: %d dec_offer rows excluded from grading as made up (grading.FABRICATED_FROM)" % excluded)
     if not told:
         sent.unlink(missing_ok=True)
@@ -298,6 +312,16 @@ def _selftest() -> None:
             assert "has 40 bench" in text((), (), (), sale_scores()), "the latest run that has sale_score: told from the store"
             assert "has 41 bench" in text((), (), (), sale_scores(bench(41, 6))), "this run's sale_score replaces it"
             assert text((), (), drifting(), bench(SALE_GATE_N)).count("\n") == 2, "the gate is one line beside the others"
+
+            def cells(run: int, lo: float, sign: str = "rise") -> list[PriceGrade]:
+                return [PriceGrade(run, pricegrade.GATE_BAND, sign, pricegrade.GATE_H, 80, 30, 0.8, lo, 1.0, 1.0, 1.0)]
+            assert "no >30M pairs" in price_gate(), "no price_grade yet: a line saying so, no notice"
+            store.publish(Run(6, "t", "a", "service", "c", "f", 1, 1.0), price_grade=cells(6, 0.9))
+            store.publish(Run(7, "t", "a", "service", "c", "f", 1, 1.0), price_grade=cells(7, 0.9))
+            store.publish(Run(8, "t", "a", "service", "c", "f", 1, 1.0), sale_score=bench(1, 8))
+            assert "raise" in price_gate() and "MOVED" not in price_gate(), "the newest run that has cells; the same call as the run before: not moved"
+            assert "MOVED: rise was raise" in price_gate(cells(9, 0.1)) and "drop" in price_gate(cells(9, 0.1)), "this run's cells replace them and name what moved"
+            assert "price" not in text((), (), drifting(), bench(SALE_GATE_N)), "the price gate is not a notice"
 
             def stated(take: tuple[int, int, int, int], hold: tuple[int, int, int, int]) -> list[SaleScore]:
                 rows = []

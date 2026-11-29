@@ -28,6 +28,12 @@ Named rules, each tested:
   forecast_follows_slope: expected_value is value * (1 + slope * x / 100) for h up to the longest horizon, with a spread
     only for a player worth PRICE_FOCUS.
   grade_days: price_grade fits from the day a quarter through the distinct change days.
+  grade_partitions_the_pairs: each graded pair is in exactly one value band and one sign (fall, flat, rise by the fit against
+    MOVE), so the cells of the bands and signs at a horizon hold each pair once; the ">30M" cell is the 30-60M and >60M pairs.
+  overshoot_is_realised_over_fitted: a fall or rise cell's ratio is the sum of the realised changes over the sum of the fitted
+    ones (a flat cell has none); its interval is the percentiles of that ratio over resamples of its players (GRADE_DRAWS under
+    GRADE_SEED), so the rows in any order give the same cell; its halves are the ratio of the pairs starting before and from the
+    calendar middle of its start days.
   momentum_reads_no_later_row: price_change_at (player, stamp) is the newest value above 0 observed at or before the stamp
     over the same MOMENTUM_DAYS earlier, less 1; None when either has none; a row after the stamp changes nothing, and
     several snapshots on one day each count.
@@ -43,6 +49,8 @@ from datetime import date, timedelta
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, NamedTuple, TypeVar, cast
 
+import numpy as np
+
 from ffcore import observations as ob
 from ffcore import pricing
 from ffcore import state as st
@@ -50,7 +58,12 @@ from ffcore.parse import snapshot_stamp, stamp
 
 T = TypeVar("T")
 MOMENTUM_DAYS = 3
-GRADE_HORIZONS = (1, 2, 3, 5, 7, 10)
+GRADE_HORIZONS = (1, 3, 7, 14, 21)
+MOVE = 5.0  # a fitted change of this many % or more, either way, is a move (a fall or a rise); under it the pair is flat
+GRADE_DRAWS = 400
+GRADE_SEED = 57
+GRADE_TAIL = 5.0  # the interval is the GRADE_TAIL and 100 - GRADE_TAIL percentiles
+SIGNS = ("fall", "flat", "rise")
 
 
 class Prices(NamedTuple):
@@ -129,10 +142,22 @@ class Acc:
 
 class Predicted(NamedTuple):
     h: int
+    ff_id: str
+    day: str
     value: float
     fit: float
     actual: float | None
     again: float
+
+
+class Band(NamedTuple):
+    """A value band: the values above the previous band's top and up to hi."""
+    name: str
+    hi: float
+
+
+BANDS = (Band("<=10M", 10e6), Band("10-30M", 30e6), Band("30-60M", 60e6), Band(">60M", math.inf))
+ROLLUPS = {">30M": ("30-60M", ">60M")}
 
 
 class DayFit(NamedTuple):
@@ -210,9 +235,15 @@ class Expected(NamedTuple):
 
 
 class Grade(NamedTuple):
-    scope: str
+    """One cell of the grade table: the pairs of a value band (a BANDS name or a ROLLUPS one) and a sign (SIGNS) at h updates,
+    the forecast's errors in % (rmse, rmse_none for no change, rmse_again for the last change again, mae, mae_none), its mean and
+    the mean realised change, and for a fall or a rise the ratio of realised to fitted with its player-cluster interval (lo, hi)
+    and the ratio of the early and the late half (None for a flat cell, or a half with no pairs)."""
+    band: str
+    sign: str
     h: int
     n: int
+    players: int
     rmse: float | None
     rmse_none: float | None
     rmse_again: float | None
@@ -220,6 +251,11 @@ class Grade(NamedTuple):
     mae_none: float | None
     predicted: float | None
     actual: float | None
+    ratio: float | None
+    lo: float | None
+    hi: float | None
+    early: float | None
+    late: float | None
 
 
 class ValueSeries(NamedTuple):
@@ -658,7 +694,7 @@ def price_forecast(s: PriceState, next_lock: float | None, floor: int = 1) -> li
 
 
 def _mean(xs: list[float]) -> float | None:
-    return sum(xs) / len(xs) if xs else None
+    return math.fsum(xs) / len(xs) if xs else None
 
 
 def _root(xs: list[float]) -> float | None:
@@ -666,14 +702,62 @@ def _root(xs: list[float]) -> float | None:
     return None if m is None else math.sqrt(m)
 
 
+def band_of(value: float) -> str:
+    """The name of the band of BANDS the value is in (up to its top)."""
+    return next(b.name for b in BANDS if value <= b.hi)
+
+
+def sign_of(fit: float) -> str:
+    """fall when the fitted change is at most -MOVE %, rise when at least MOVE %, else flat."""
+    return "fall" if fit <= -MOVE else "rise" if fit >= MOVE else "flat"
+
+
+def _ratio(rows: list[Predicted]) -> float | None:
+    """The sum of the realised changes over the sum of the fitted ones (None for no rows, or fits that sum to 0)."""
+    fit = math.fsum(r.fit for r in rows)
+    return math.fsum(r.actual for r in rows if r.actual is not None) / fit if rows and fit != 0 else None
+
+
+def _interval(rows: list[Predicted]) -> tuple[float, float]:
+    """The GRADE_TAIL and 100 - GRADE_TAIL percentiles of _ratio over GRADE_DRAWS resamples of the players of rows (all of one
+    sign, so a draw's fitted sum is not 0), under GRADE_SEED: the same for the rows in any order."""
+    by_player: dict[str, list[Predicted]] = defaultdict(list)
+    for r in rows:
+        by_player[r.ff_id].append(r)
+    sums = np.array([(math.fsum(r.actual or 0.0 for r in by_player[p]), math.fsum(r.fit for r in by_player[p])) for p in sorted(by_player)])
+    draws = np.random.default_rng(GRADE_SEED).integers(0, len(sums), (GRADE_DRAWS, len(sums)))
+    lo, hi = np.percentile(sums[:, 0][draws].sum(axis=1) / sums[:, 1][draws].sum(axis=1), [GRADE_TAIL, 100 - GRADE_TAIL])
+    return float(lo), float(hi)
+
+
+def _halves(rows: list[Predicted]) -> tuple[list[Predicted], list[Predicted]]:
+    """The rows starting before the calendar middle of their start days, and those from it on."""
+    days = [date.fromisoformat(r.day).toordinal() for r in rows]
+    middle = (min(days) + max(days)) / 2 if days else 0.0
+    return ([r for r, d in zip(rows, days) if d < middle], [r for r, d in zip(rows, days) if d >= middle])
+
+
+def _cell(band: str, sign: str, h: int, rows: list[Predicted]) -> Grade:
+    both = [(r.fit, r.actual, r.again) for r in rows if r.actual is not None]
+    actual = [a for _, a, _ in both]
+    moved = sign != "flat"
+    early, late = _halves(rows) if moved else ([], [])
+    lo, hi = _interval(rows) if moved else (None, None)
+    return Grade(band, sign, h, len(rows), len({r.ff_id for r in rows}),
+                 _root([(p - a) ** 2 for p, a, _ in both]), _root([a * a for a in actual]), _root([(g - a) ** 2 for _, a, g in both]),
+                 _mean([abs(p - a) for p, a, _ in both]), _mean([abs(a) for a in actual]), _mean([p for p, _, _ in both]), _mean(actual),
+                 _ratio(rows) if moved else None, lo, hi, _ratio(early), _ratio(late))
+
+
 def price_grade(s: PriceState) -> list[Grade]:
     """Momentum's forecast of a change over h updates, each day refitted on the pairs ended by it (from the day a
-    quarter through the change days), against what happened: per scope (focus, all) and h in GRADE_HORIZONS."""
+    quarter through the change days), against what happened: one Grade per value band of the pair's start (BANDS, then ROLLUPS),
+    sign of its fit (SIGNS) and h in GRADE_HORIZONS that has pairs, in that order (rule grade_partitions_the_pairs)."""
     top = price_hmax(s)
     changes = price_series(s)
     days = sorted({c.day for c in changes})
     first = days[len(days) // 4] if days else ""
-    pred: list[Predicted] = []
+    cells: dict[tuple[str, str, int], list[Predicted]] = defaultdict(list)
     ends_of = {h: [d.end_day for d in s.days.get(h, [])] for h in GRADE_HORIZONS}
     for ch, b in _ends(s):
         for h in GRADE_HORIZONS:
@@ -688,21 +772,14 @@ def price_grade(s: PriceState) -> list[Grade]:
             fit = s.cum[h][at]
             act = 100 * (b.value / a.value - 1) if a.value != 0 else None
             p = fit.sxy / fit.sxx * a.x
-            again = h * _clip(a.step, s.k.clip)
-            pred.append(Predicted(h, a.value, p, act, again))
-    out = []
-    for scope in ("focus", "all"):
-        for h in GRADE_HORIZONS:
-            rows = [r for r in pred if r.h == h and (scope == "all" or r.value >= s.k.focus)]
-            if not rows:
-                continue
-            both = [(p, act, again) for _, _, p, act, again in rows if act is not None]
-            actual = [act for _, _, _, act, _ in rows if act is not None]
-            out.append(Grade(scope, h, len(rows), _root([(p - act) ** 2 for p, act, _ in both]),
-                             _root([a * a for a in actual]), _root([(g - act) ** 2 for _, act, g in both]),
-                             _mean([abs(p - act) for p, act, _ in both]), _mean([abs(a) for a in actual]),
-                             _mean([p for p, _, _ in both]), _mean(actual)))
-    return out
+            cells[(band_of(a.value), sign_of(p), h)].append(Predicted(h, a.ff_id, a.day, a.value, p, act, h * _clip(a.step, s.k.clip)))
+    for name, parts in ROLLUPS.items():
+        for sign in SIGNS:
+            for h in GRADE_HORIZONS:
+                if any(cells.get((part, sign, h)) for part in parts):
+                    cells[(name, sign, h)] = [r for part in parts for r in cells.get((part, sign, h), [])]
+    return [_cell(band, sign, h, cells[(band, sign, h)]) for band in [b.name for b in BANDS] + list(ROLLUPS)
+            for sign in SIGNS for h in GRADE_HORIZONS if cells.get((band, sign, h))]
 
 
 def price_momentum_of(s: PriceState) -> Prices:
@@ -743,6 +820,88 @@ def _market(rng: random.Random) -> list[ob.Market]:
             rows.append(ob.Market(at, "", 1.0, "", "DEL", "RMA"))
     rows.append(ob.Market("2026-10-10T2000Z", "", 6e6, "p1", "DEL", "RMA"))
     return rows
+
+
+def _selftest_grade() -> None:
+    """The cell of known pairs recovers its ratio and halves, its interval is fixed by the seed and covers the ratio of players with
+    a spread of ratios, the same for the rows in any order; the cells of a market partition its pairs by band, sign and horizon with
+    the roll-up their parts; a market whose rich players give back the move they were fitted on has a lower ratio there than the
+    cheap ones; the grade of a cut is the same with later rows."""
+    rng = random.Random(5)
+
+    def pairs(kappa: float, n: int = 120, players: int = 12) -> list[Predicted]:
+        out = []
+        for i in range(n):
+            fit = rng.choice((-1, 1)) * rng.uniform(MOVE, 30)
+            out.append(Predicted(7, "p%d" % (i % players), "2026-10-%02d" % (1 + i % 28), 40e6, fit, kappa * fit, 0.0))
+        return out
+    known = pairs(0.6)
+    for sign, rows in (("rise", [r for r in known if r.fit > 0]), ("fall", [r for r in known if r.fit < 0])):
+        cell = _cell(">30M", sign, 7, rows)
+        assert cell.ratio is not None and math.isclose(cell.ratio, 0.6) and cell.lo is not None and cell.hi is not None, "a cell recovers its ratio"
+        assert math.isclose(cell.lo, 0.6) and math.isclose(cell.hi, 0.6) and cell.early is not None and cell.late is not None \
+            and math.isclose(cell.early, 0.6) and math.isclose(cell.late, 0.6), "a ratio the same on every pair has no spread and the same in both halves"
+        assert cell.n == len(rows) and cell.players == len({r.ff_id for r in rows})
+        assert _cell(">30M", sign, 7, rows[::-1]) == _cell(">30M", sign, 7, sorted(rows, key=repr)) == cell, "rows in any order give one cell"
+    by_player = [r._replace(actual=r.fit * (0.2 if r.ff_id < "p5" else 1.0)) for r in known if r.fit > 0]
+    spread = _cell(">30M", "rise", 7, by_player)
+    assert spread.ratio is not None and spread.lo is not None and spread.hi is not None and spread.lo < spread.ratio < spread.hi \
+        and spread.lo > 0.2 and spread.hi < 1.0, "players with different ratios give an interval around the pooled one"
+    assert _cell(">30M", "rise", 7, by_player) == spread, "the bootstrap seed is fixed"
+    early = [r for r in by_player if r.day < "2026-10-15"]
+    late = [r._replace(actual=r.fit * 0.5) for r in by_player if r.day >= "2026-10-15"]
+    halves = _cell(">30M", "rise", 7, early + late)
+    assert halves.late is not None and math.isclose(halves.late, 0.5) and halves.early is not None and halves.early != halves.late, "halves split the days"
+    flat = _cell("<=10M", "flat", 7, [r._replace(fit=1.0, actual=3.0) for r in known])
+    assert (flat.ratio, flat.lo, flat.hi, flat.early, flat.late) == (None,) * 5 and flat.n == len(known), "a flat cell has no ratio"
+    assert band_of(10e6) == "<=10M" and band_of(10e6 + 1) == "10-30M" and band_of(30e6) == "10-30M" and band_of(60e6) == "30-60M" \
+        and band_of(1e12) == ">60M" and sign_of(MOVE) == "rise" and sign_of(-MOVE) == "fall" and sign_of(MOVE - 0.01) == "flat" == sign_of(0.0), \
+        "band tops and the move are inclusive of the larger move"
+
+    for value in (1.0, 5e6, 10e6, 10e6 + 0.01, 29.99e6, 30e6, 30e6 + 1, 60e6, 60e6 + 1, 1e15):
+        assert [b.name for b in BANDS if band_of(value) == b.name] == [band_of(value)] and band_of(value) in {b.name for b in BANDS}
+        for fit in (-1e3, -MOVE, -MOVE + 1e-9, 0.0, MOVE - 1e-9, MOVE, 1e3):
+            assert sign_of(fit) in SIGNS and (sign_of(fit) == "fall") == (fit <= -MOVE) and (sign_of(fit) == "rise") == (fit >= MOVE), \
+                "every value is in one band and every fit has one sign"
+    assert sorted(b.hi for b in BANDS) == [b.hi for b in BANDS] and all(name in {b.name for b in BANDS} for parts in ROLLUPS.values() for name in parts)
+
+    def market(giveback: float) -> list[ob.Market]:
+        out = []
+        for p in range(40):
+            rich = p < 14
+            v = (40e6 if rich else 4e6) * (1 + p / 100)
+            drift = random.Random(p)
+            rate = 0.0
+            for d in range(70):
+                if d % 10 == 0:
+                    rate = drift.choice((-0.03, -0.02, 0.02, 0.03))
+                v *= 1 + (0.0 if rich and d % 10 >= 3 and giveback else rate)
+                at = (date(2026, 8, 1) + timedelta(days=d)).isoformat() + "T0800Z"
+                out.append(ob.Market(at, "", v, "m%d" % p, "DEL", "RMA"))
+        return out
+    cut = "2026-10-12T0900Z"
+    cells = price_grade(price_state(st.world_at(ob.of({"market": market(True)}), cut, {"price": FOLD})))
+    kept = price_grade(price_state(st.world_at(ob.of({"market": market(False)}), cut, {"price": FOLD})))
+    assert cells and kept
+    for h in GRADE_HORIZONS:
+        atoms = [c for c in cells if c.h == h and c.band in {b.name for b in BANDS}]
+        assert len({(c.band, c.sign) for c in atoms}) == len(atoms), "one cell per band and sign"
+        for c in cells:
+            if c.band in ROLLUPS and c.h == h:
+                parts = [x for x in atoms if x.band in ROLLUPS[c.band] and x.sign == c.sign]
+                assert c.n == sum(x.n for x in parts), "a roll-up holds its parts' pairs"
+    def at(grades: list[Grade], band: str, h: int) -> float:
+        moved = [c for c in grades if c.band == band and c.h == h and c.sign != "flat" and c.ratio is not None]
+        return math.fsum((c.ratio or 0.0) * c.n for c in moved) / sum(c.n for c in moved)
+    assert at(cells, ">30M", 7) < at(kept, ">30M", 7) - 0.15 and at(cells, ">30M", 7) < at(cells, "<=10M", 7) - 0.15, \
+        "rich players that give a move back are fitted above what they realise"
+    shuffled = price_grade(price_state(st.world_at(ob.of({"market": market(True)[::-1]}), cut, {"price": FOLD})))
+    assert len(shuffled) == len(cells) and all(a[:5] == b[:5] and all(x is None if y is None else math.isclose(x, y, rel_tol=1e-9)  # type: ignore[arg-type]
+                                                                  for x, y in zip(a[5:], b[5:])) for a, b in zip(shuffled, cells)), \
+        "rows in any order give one grade (to the last digits of the fold's own sums)"
+    earlier = ob.of({"market": [r for r in market(True) if r.observed_at <= "2026-10-01T0800Z"]})
+    assert price_grade(price_state(st.world_at(earlier, cut, {"price": FOLD}))) == price_grade(
+        price_state(st.world_at(ob.of({"market": market(True)}), "2026-10-01T0900Z", {"price": FOLD}))), "the grade of a cut reads no later row"
 
 
 def _selftest() -> None:
@@ -928,7 +1087,7 @@ def _selftest() -> None:
 
     def graded(index: int) -> int:
         return sum(1 for b in range(1, len(ch)) if ch[b - 1].day >= gdays[index])
-    n_all = [r.n for r in price_grade(g) if r.scope == "all" and r.h == 1]
+    n_all = [sum(r.n for r in price_grade(g) if r.h == 1 and r.band in {b.name for b in BANDS})]
     assert len(gdays) == 11 and n_all == [graded(11 // 4)] == [8] and graded(len(gdays) // 3) == 7, "grade_days"
 
     once = [r for n in range(3) for r in mk("2026-08-%02dT0800Z" % (10 + n), {"up": 100.0 * 1.05 ** n, "flat": 100.0, **(
@@ -957,9 +1116,9 @@ def _selftest() -> None:
     trend = {t.ff_id: t.trend for t in price_trend(mixed)}
     assert trend["up0"] > 0 > trend["down0"] and trend["flat0"] == 0.0, "trend_follows_the_signal"
     assert price_trend(after(daily([100.0]), "2026-09-01T0900Z")) == [], "trend_follows_the_signal: one day gives none"
-    graded_all = {x.h: x for x in price_grade(mixed) if x.scope == "all"}
-    assert graded_all[1].rmse is not None and graded_all[1].rmse_none is not None and graded_all[1].rmse < graded_all[1].rmse_none \
-        and graded_all[3].n > 0, "grade_beats_no_change"
+    graded_h1 = [x for x in price_grade(mixed) if x.h == 1 and x.band in {b.name for b in BANDS}]
+    assert graded_h1 and all(x.rmse is not None and x.rmse_none is not None and x.rmse < x.rmse_none for x in graded_h1) \
+        and any(x.h == 3 for x in price_grade(mixed)), "grade_beats_no_change"
     from ffcore.forecast import set_constants
     with set_constants(PRICE_FOCUS=0.0):
         focused = run(by)
@@ -985,6 +1144,7 @@ def _selftest() -> None:
     for i, (hm, level, widest, facts) in enumerate(swept):
         assert widest <= level <= max(seen[:i + 1]), "level bounded by the horizons in use"
         assert facts == read(st.world_at(obs, cuts_[i], only)), "a cut alone equals the cut inside a sweep"
+    _selftest_grade()
     print("ffcore.price_fold self-test OK")
 
 

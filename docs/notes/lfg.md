@@ -108,7 +108,7 @@ into a `Loaded`. `state.world_at` (or `state.sweep` over many cuts) folds the ob
 (`state.register`) in its module, and a fact is a selector over the World. `decision.decisions(loaded, cuts)` (also
 `replay`, `decision_at`) decides at each cut; a live run is one cut. Where the facts live, one module per group:
 `current`, `season_facts`, `ledger`, `auction_facts` (ingest), `price_fold`, `forecast_facts` (forecast),
-`decision_facts`, `decision`, `auction` (decision), `board`, `grading`/`salegrade`. Replay cuts are the app's snapshot
+`decision_facts`, `decision`, `auction` (decision), `board`, `grading`/`salegrade`/`pricegrade`. Replay cuts are the app's snapshot
 stamps (`loader.replay_cuts(obs, since)`). The sweep is the one place a derived fact is computed: no SQL view
 computes one, and a fact is never stored twice.
 
@@ -116,7 +116,7 @@ computes one, and a fact is never stored twice.
 
 **No SQL (#80, step 6):** the raw observations are the parse cache (`data/tidy/parsed.jsonl`, `snapindex.json`, read by
 `ffcore/parsed.py`) and the records (`runs`, `run_measures`, `params`, `measure_log`, `grade_cell`, `auction_calibration`,
-`auction_brier`, `dec_opportunity`) are the record store (`store/`, `ffcore/store.py`). `tools/peek.py` looks at a store. Nothing in the code opens a database: the old `data/lfg.db` is an archive.
+`auction_brier`, `dec_opportunity`, `price_grade`) are the record store (`store/`, `ffcore/store.py`). `tools/peek.py` looks at a store. Nothing in the code opens a database: the old `data/lfg.db` is an archive.
 
 **Rules.** A layer reads ingest's facts, the cut and earlier layers' exports; never a later layer, never a raw table.
 A test seeds its module's inputs as rows (no Python mirror of a table). A change is judged by its layer's measure; old
@@ -332,7 +332,7 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
 - **Holds (#145)**: a listing that rises is bought to hold. `decision.exit_of` is the one reader of the price forecast: the sale side reads the rows
   up to the next lock (`Inputs.nights`), the rise held within +-`TREND_CAP`; the hold reads the row at `HOLD_NIGHTS` (14, the fit is calibrated
   there: fitted against realised rise over the 58-day panel agree up to a rise of 0.5, `HOLD_BOUND`) and credits `HOLD_EDGE` (0.5: a conservative choice, the replay at half the
-  appreciation stays positive; at 0.75 and 1.0 the decided replay earns more) of it, and for a player worth more than `HOLD_VALUE` (30M) `HOLD_ABOVE_FACTOR` (0.5) of that credit (a factor, no longer zero: out of sample the realised/fitted 14-night rise above 30M is 0.88 pooled, 90% CI 0.71-1.05, 116 episodes, 72 players, passes the level test and fails only halves stability, 0.66 then 1.04; 0.5 is below both halves and the CI's lower bound; falsifier: re-run `~/.cache/wt-credit2/scratch/gate1.py` after jornadas 14-16, drop the factor to 0 if the pooled interval falls below 0.4, raise it if the halves converge near 1.0; the credit steps 1 -> 0.5 across 30M by design and never rises with value): `Exit.hold`, `hurdle.held_rise`. The price after the hold is
+  appreciation stays positive; at 0.75 and 1.0 the decided replay earns more) of it, and for a player worth more than `HOLD_VALUE` (30M) `HOLD_ABOVE_FACTOR` (0.5) of that credit (a factor, no longer zero: out of sample the realised/fitted 14-night rise above 30M is 0.88 pooled, 90% CI 0.71-1.05, 116 episodes, 72 players, passes the level test and fails only halves stability, 0.66 then 1.04; 0.5 is below both halves and the CI's lower bound; falsifier: the `health:` price gate line (`pricegrade.gate_line`, from the standing `price_grade` table: realised/fitted change by value band, sign and 14 nights, player-cluster 90% interval, early and late halves) after jornadas 14-16, drop the factor to 0 if the lower bound of the interval is 0.4 or less, raise it if both halves are within 0.8-1.2; informational, no decision reads it; the credit steps 1 -> 0.5 across 30M by design and never rises with value): `Exit.hold`, `hurdle.held_rise`. The price after the hold is
   `hurdle.held(exit)` = `draw(value)` x (1 + hold), and the buy's Stake is `hurdle.hold_stake` (cap = max(W, held): the capital is free, k = 0) only when the hold is funded: `decision.held_bids` gives the cash at the lock (`rules.cash_at_lock` after the bids placed and
   the expected credit) and the free squad slots (`SQUAD_MAX`, bids pending counted) to the holds, best expected profit first; any other buy keeps
   k = n (cap W: the points alone). `prospects` carries `profit` (`hurdle.profit`: the points of the proceeds over the bid and over his own points; money x n x
