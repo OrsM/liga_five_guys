@@ -146,13 +146,6 @@ def until(obs: ob.Observations, table: str, cut: str) -> tuple[Any, ...]:
     return ob.rows_of(obs, table)[:bisect_right(ob.stamps_of(obs, table), cut)]
 
 
-def newest_snapshot(obs: ob.Observations, table: str, cut: str) -> tuple[Any, ...]:
-    """The rows of table that are of their source's newest stamp at or before cut."""
-    held = until(obs, table, cut)
-    stamp = {r.source: r.observed_at for r in held}
-    return tuple(r for r in held if r.observed_at == stamp[r.source])
-
-
 def positive(value: float | None) -> bool:
     return value is not None and value > 0
 
@@ -346,7 +339,7 @@ def kept_identity(now: Iterable[Kept], previous: Iterable[Kept], observed: Colle
 def unmatched(people: Iterable[Person], obs: ob.Observations, cut: str) -> tuple[Unmatched, ...]:
     """The players without an app id or a slug (rule unmatched_value)."""
     market: dict[str, list[Any]] = defaultdict(list)
-    for r in newest_snapshot(obs, "market", cut):
+    for r in ob.newest_rows(ob.as_of(obs, "market", cut)):
         market[r.ff_id].append(r)
     out: list[Unmatched] = []
     for p in people:

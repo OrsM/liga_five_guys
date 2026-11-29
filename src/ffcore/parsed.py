@@ -165,10 +165,9 @@ def _steady() -> Iterator[None]:
             gc.enable()
 
 
-def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | None = None,
-         latest: bool = False) -> ob.Observations:
+def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | None = None) -> ob.Observations:
     """The named tables from paths: rows of the snapshots at most until (all when None), deduped as the tables
-    dedupe on insert, in the order the snapshots were taken; with latest, only each source's newest snapshot of that range."""
+    dedupe on insert, in the order the snapshots were taken."""
     with _steady():
         wanted = list(names)
         walk = list(documents(paths.snaps, until))
@@ -187,4 +186,4 @@ def read(paths: Paths, names: Iterable[str] = tuple(ob.TABLES), until: str | Non
                     got[t].extend(map(tuple.__new__, shapes[t], map(head.__add__, keeps[t](at, held))))
             for key in ends[i]:
                 made.pop(key, None)
-        return ob.of({t: ob.newest(rows) if latest else rows for t, rows in got.items()})
+        return ob.of(got)

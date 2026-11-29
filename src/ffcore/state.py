@@ -79,15 +79,6 @@ def latest_fact(table: str) -> str:
     return "latest_" + table
 
 
-def _snapshot_step(state: dict[str, Any], row: Any) -> dict[str, Any]:
-    held = state.get(row.source)
-    if held is None or held[0] != row.observed_at:
-        state[row.source] = (row.observed_at, [row])
-    else:
-        held[1].append(row)
-    return state
-
-
 def _keyed_step(table: str) -> Callable[[dict[Any, Any], Any], dict[Any, Any]]:
     def step(state: dict[Any, Any], row: Any) -> dict[Any, Any]:
         key = ob.key_of(table, row)
@@ -102,11 +93,11 @@ def latest(world: World, table: str) -> tuple[Any, ...]:
     state = fact(world, latest_fact(table))
     if ob.TABLES[table].grain:
         return tuple(state.values())
-    return tuple(r for _, rows in state.values() for r in rows)
+    return ob.newest_rows(state)
 
 
 for _table, _source in ob.TABLES.items():
-    register(Fold(latest_fact(_table), _table, dict, _keyed_step(_table) if _source.grain else _snapshot_step))
+    register(Fold(latest_fact(_table), _table, dict, _keyed_step(_table) if _source.grain else ob.advance))
 
 
 def _selftest() -> None:

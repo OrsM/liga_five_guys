@@ -5,10 +5,14 @@ grain: () for a snapshot table (every fetch repeats the whole table) or the key 
 row per key, and the columns that with observed_at hold a row once (unique). of(rows) gives an Observations: for each table its rows in (observed_at, storage)
 order, their stamps, and refolds, the number of rows that arrived with a stamp before an earlier row of their
 source (storage order is not time order there, so a fold that already passed them must start again). Selectors:
-rows_of, stamps_of, refolds_of, key_of. kept(table, rows), keeper(table) and newest(rows) are the rules parsed.read (which
-builds the Observations from the parse cache) applies: the dedupe the tables do on insert, and the newest snapshot."""
+rows_of, stamps_of, refolds_of, key_of. kept(table, rows) and keeper(table) are the rule parsed.read (which builds the
+Observations from the parse cache) applies: the dedupe the tables do on insert.
+The newest snapshot of a snapshot table at a cut is defined once, here: as_of(obs, table, cut) gives, for each source, the
+stamp of its newest snapshot at or before the cut and that snapshot's rows; advance(seen, row) is the same rule one row
+at a time (the form a fold takes). Nothing else reads a snapshot table by a rule of its own."""
 from __future__ import annotations
 
+import bisect
 import itertools
 import operator
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -325,14 +329,42 @@ def kept(table: str, rows: Iterable[Stamped]) -> Iterator[Stamped]:
             yield Stamped(at, body)
 
 
-def newest(rows: Iterable[Any]) -> list[Any]:
-    """The rows whose observed_at is the greatest of their source's, in their order."""
-    held = list(rows)
-    top: dict[str, str] = {}
-    for r in held:
-        if r.observed_at > top.get(r.source, ""):
-            top[r.source] = r.observed_at
-    return [r for r in held if r.observed_at == top[r.source]]
+class Newest(NamedTuple):
+    """One source's newest snapshot: its stamp and every row of the table with that source and stamp."""
+    stamp: str
+    rows: list[Any]
+
+
+Seen = dict[str, Newest]
+
+
+def advance(seen: Seen, row: Any) -> Seen:
+    """seen with row taken in, in place: the row's source holds the snapshot of the row's stamp (a stamp not the held one
+    replaces it, an equal one adds the row to it). Rows of one source must come with stamps not decreasing (rows_of
+    order); the rows of a Newest are the caller's to read, not to change."""
+    held = seen.get(row.source)
+    if held is None or held.stamp != row.observed_at:
+        seen[row.source] = Newest(row.observed_at, [row])
+    else:
+        held.rows.append(row)
+    return seen
+
+
+def as_of(obs: Observations, table: str, cut: str) -> Mapping[str, Newest]:
+    """For each source of the snapshot table with a row observed at or before cut, its newest snapshot at or before it:
+    the greatest stamp of the source not after cut and every row of that stamp. A source with no row at or before cut is
+    absent, so is every source of a table not read. The order of the sources, and of the rows within a snapshot beyond
+    the order of rows_of, is not promised. A table with a grain keeps a row per key, not a snapshot: it is refused."""
+    assert not TABLES[table].grain, "%s keeps a row per key, it has no snapshots" % table
+    seen: Seen = {}
+    for row in rows_of(obs, table)[:bisect.bisect_right(stamps_of(obs, table), cut)]:
+        advance(seen, row)
+    return seen
+
+
+def newest_rows(seen: Mapping[str, Newest]) -> tuple[Any, ...]:
+    """The rows of every source's newest snapshot in seen (an as_of or a fold's state), the sources in the order of seen."""
+    return tuple(r for n in seen.values() for r in n.rows)
 
 
 def arranged(rows: Iterable[Any]) -> Table:
@@ -414,8 +446,6 @@ def _selftest_parsed() -> None:
                                   ("s3", "p1", 11.0, None), ("s4", "p1", 10.0, None)], \
             "repeats dropped, a change kept, None equals None, gone-and-back kept"
         assert seen("points", until="s3") == seen("points")[:3]
-        assert seen("points", latest=True, until="s3") == [("s3", "p1", 11.0, None)], \
-            "latest: only the newest snapshot's kept rows"
         market = rows_of(parsed.read(paths, ["market"]), "market")
         assert [(r.observed_at, r.ff_id) for r in market] == [(at, ff) for at in stamps for ff in "ab"], \
             "a snapshot keeps every fetch once per key"
@@ -428,6 +458,49 @@ def _selftest_parsed() -> None:
     assert [list(keep(at, part("points", rows))) for at in ("t", "u")] == [rows, []], "a Part the table holds adds nothing"
     again = [Stamped(at, b) for at in ("t", "u") for b in rows]
     assert [r.body for r in kept("points", again)] == rows, "keeper over Parts and kept over rows give the same rows"
+
+
+def _selftest_as_of() -> None:
+    """as_of is, for every cut, the brute-force newest snapshot of each source at or before it, over random snapshot
+    sequences (rows in any storage order, equal stamps, sources of unequal cadence, a table of one snapshot, a cut before
+    all data or after all of it, a cut between snapshots or on one); advance over the rows up to a cut gives as_of at it;
+    a table not read has no snapshots; a table with a grain is refused."""
+    import random
+
+    def brute(rows: list[Market], cut: str) -> dict[str, tuple[str, list[Market]]]:
+        out: dict[str, tuple[str, list[Market]]] = {}
+        for src in {r.source for r in rows}:
+            stamps = [r.observed_at for r in rows if r.source == src and r.observed_at <= cut]
+            if stamps:
+                out[src] = (max(stamps), [r for r in rows if r.source == src and r.observed_at == max(stamps)])
+        return out
+
+    def view(seen: Mapping[str, Newest]) -> dict[str, tuple[str, list[Market]]]:
+        return {src: (n.stamp, sorted(n.rows)) for src, n in seen.items()}
+
+    rng = random.Random(7)
+    for trial in range(200):
+        stamps = ["%02d" % t for t in range(rng.choice([1, 1, 3, 8]))]
+        rows = [Market(at, src, float(rng.randint(0, 3)), "p%d" % k, "DEL", "RMA")
+                for src in ("a", "b", "c")[:rng.randint(1, 3)] for at in stamps if rng.random() < 0.7
+                for k in range(rng.randint(0, 4))]
+        rng.shuffle(rows)
+        obs = of({"market": rows})
+        for cut in ["", *stamps, "99", *("%02d" % t + "x" for t in range(len(stamps)))]:
+            want = {src: (at, sorted(held)) for src, (at, held) in brute(rows, cut).items()}
+            assert view(as_of(obs, "market", cut)) == want, (trial, cut)
+            assert sorted(newest_rows(as_of(obs, "market", cut))) == sorted(r for _, held in want.values() for r in held)
+            seen: Seen = {}
+            for r in rows_of(obs, "market")[:bisect.bisect_right(stamps_of(obs, "market"), cut)]:
+                advance(seen, r)
+            assert view(seen) == want, "advance over the rows up to a cut is as_of at it"
+    assert as_of(Observations({}), "market", "99") == {} and as_of(of({"market": []}), "market", "99") == {}
+    try:
+        as_of(of({}), "matches", "99")
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("a table with a grain has no snapshots")
 
 
 def _selftest() -> None:
@@ -443,13 +516,7 @@ def _selftest() -> None:
     assert refolds_of(obs) == 1
     assert refolds_of(of({"market": sorted(stored, key=lambda r: r.observed_at)})) == 0
     assert refolds_of(of({"market": stored[::-1]})) >= 1
-    snaps = [Market(at, source, 1.0, ff, "DEL", "RMA") for at, source, ff in
-             [("01", "ff", "a"), ("02", "ff", "b"), ("02", "ff", "c"), ("03", "ff", "d"), ("01", "other", "e"),
-              ("02", "other", "f")]]
-
-    def newest_by(until: str | None) -> list[str]:
-        return sorted(r.ff_id for r in newest(r for r in snaps if until is None or r.observed_at <= until))
-    assert newest_by(None) == ["d", "f"] and newest_by("02") == ["b", "c", "f"] and newest_by("00") == []
+    _selftest_as_of()
     assert key_of("matches", Matches("t", "s", 1, "m1", "", "", "", "", "")) == ("m1",)
     assert key_of("market", stored[0]) == ()
     first, second = pooled(("a" + "b", 1.0)), pooled(("".join("ab"), 2.0))

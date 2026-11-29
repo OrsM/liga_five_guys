@@ -91,7 +91,7 @@ def folded(obs: ob.Observations, cut: str | None) -> ob.Observations:
     """obs with the tables of SNAPSHOT_FOLDED cut down by rule newest_snapshot_at_the_cut (obs itself without a cut)."""
     if cut is None:
         return obs
-    newest = {name: ob.newest([r for r in ob.rows_of(obs, name) if r.observed_at <= cut]) for name in SNAPSHOT_FOLDED}
+    newest = {name: ob.newest_rows(ob.as_of(obs, name, cut)) for name in SNAPSHOT_FOLDED}
     return ob.Observations({**obs.tables, **ob.of(newest).tables})
 
 
