@@ -4,7 +4,7 @@ market's club of a player; every selector is a pure function of the World (and, 
 
 Folds (registered): kickoffs, first_results, points_changes, season_last. Selectors: kickoffs, blind_results,
 jornada_calendar, unclear_blocks, round_locks, effective_deadline, next_deadline, clubs_played, club_fixture, jornadas_done, club_games, counts, scored, counted,
-squad_minutes, appearances, player_jornadas, played_points, season_record, pick, last_season, listing_close. An Identity (current.py) maps a starter's
+squad_minutes, appearances, player_jornadas, known_points, played_points, season_record, pick, last_season, listing_close. An Identity (current.py) maps a starter's
 (player_slug, player_name, team_slug), through its ff map, to his player id.
 
 Two readings of the points, chosen by the reader and never mixed: `scored` is what each player did in every match played, whenever it
@@ -36,6 +36,9 @@ Named rules, each tested:
   counts_is_before_the_credit     a match counts for its jornada unless it kicks off after the jornada's end (the credit is paid then);
                                   such a match is no fixture or club played of that jornada, does not keep it open (state, next) and has no points or squad in player_jornadas
                                   (`counted`); scored, season_record and played_points still read it: what a player did teaches his rate.
+  known_is_a_played_match         known_points has a row for a (player, jornada) only when the jornada locks after the cut and the player's club has played its
+                                  counting match in it (clubs_played); its pts is his player_jornadas points there, which is what that match pays: a fact, no
+                                  forecast; a club plays once in a jornada, so no player has both a known row and a fixture left (club_fixture) in it.
   played_is_scored_and_appeared   played_points has a row only for a (player, jornada) with BOTH a scored row and an
                                   appearance; its pts is the sum of his scored rows only (None if all are None)."""
 from __future__ import annotations
@@ -563,6 +566,16 @@ def player_jornadas(world: st.World, identity: Identity) -> tuple[PlayerJornada,
     return tuple(PlayerJornada(p, j, _total(v)) for (p, j), v in sorted(points.items()))
 
 
+def known_points(world: st.World, identity: Identity) -> tuple[PlayerJornada, ...]:
+    """The points already paid, by player and jornada, in the jornadas that lock after the cut, to the players whose club has played its counting
+    match in one (clubs_played): what a match advanced before its jornada's lock (j6's Celta at 09-03) gives the eleven fielded at it, a fact
+    where the forecast has no cell (club_fixture is the matches still to play). Rule known_is_a_played_match."""
+    open_ = {c.jornada for c in jornada_calendar(world) if c.lock is not None and c.lock > world.cut}
+    played = {(c.jornada, c.club) for c in clubs_played(world) if c.jornada in open_}
+    club = {r.player: r.club for r in player_club(world)}
+    return tuple(r for r in player_jornadas(world, identity) if (r.jornada, club.get(r.player, "")) in played)
+
+
 def played_points(world: st.World, identity: Identity) -> tuple[PlayedPoints, ...]:
     """Each (player, jornada) with a scored row and an appearance: his scored rows' points summed, by player and
     jornada (rule played_is_scored_and_appeared)."""
@@ -760,6 +773,45 @@ def _selftest_counts() -> None:
         "a club's game is its match's time: the kickoff, else when the blind result was first seen"
 
 
+def _advanced(cut: str) -> st.World:
+    """One jornada seen at `cut`: A-B advanced to hour 0 (played: result and the points of ida 7 and idb 2 seen at hour 6), C-D and E-F
+    its main block on day 20 (results and idc's 5 points seen at hour 490)."""
+    def hours(h: float) -> datetime:
+        return datetime(2026, 9, 1, tzinfo=timezone.utc) + timedelta(hours=h)
+
+    def seen(h: float) -> str:
+        return hours(h).strftime(STAMP)
+
+    ids = {"A": "ida", "B": "idb", "C": "idc"}
+    kicks = [("m0", "A", "B", 0.0), ("m1", "C", "D", 24.0 * 20), ("m2", "E", "F", 24.0 * 20 + 2)]
+    rows: dict[str, list[Any]] = {
+        "matches": [_m(seen(-48), m, 1, h, a, "", hours(k).isoformat()) for m, h, a, k in kicks]
+                   + [_m(seen(6), "m0", 1, "A", "B", "1-0", "")] + [_m(seen(490), m, 1, h, a, "1-0", "") for m, h, a, _ in kicks[1:]],
+        "points": [_p(seen(-40), i, 0.0, 0.0) for i in ids.values()] + [_p(seen(6), "ida", 7.0, 1.0), _p(seen(6), "idb", 2.0, 1.0),
+                                                                         _p(seen(490), "idc", 5.0, 1.0)],
+        "market": [_mk(seen(-40), i, c) for c, i in ids.items()], "starters": []}
+    return st.world_at(ob.of(rows), cut)
+
+
+def _selftest_known() -> None:
+    """known_is_a_played_match: before the advanced match's result is seen nothing is known; once it is, its players' points are, by
+    player and jornada, and those players have no fixture left (the forecast has no cell for them); once the block is played the
+    jornada is done and nothing is known."""
+    ids = Identity(ff={("sa", "SA", "A"): "ida", ("sb", "SB", "B"): "idb", ("sc", "SC", "C"): "idc"}, app={})
+    before, unseen, played, done = ("2026-08-31T0000Z", "2026-09-01T0300Z", "2026-09-02T0000Z", "2026-09-23T0000Z")
+    assert known_points(_advanced(before), ids) == () and known_points(_advanced(unseen), ids) == (), "no result seen: nothing is known"
+    assert known_points(_advanced(done), ids) == (), "the jornada done: its points are the credit's, nothing is still to know"
+    assert known_points(_advanced("2026-09-21T0100Z"), ids) == (), "the lock passed: the eleven is frozen, nobody values the jornada"
+    world = _advanced(played)
+    got = known_points(world, ids)
+    assert {(k.player, k.jornada): k.pts for k in got} == {("ida", 1): 7.0, ("idb", 1): 2.0}, "the advanced match's points, none of the block's"
+    club = {r.player: r.club for r in player_club(world)}
+    left = {(f.jornada, f.club) for f in club_fixture(world)}
+    assert all((k.jornada, club[k.player]) not in left for k in got), "a known player has no fixture left in his jornada"
+    assert {c.club for c in clubs_played(world)} == {"A", "B"} and {f.club for f in club_fixture(world)} == {"C", "D", "E", "F"}
+    assert {(p.player, p.pts) for p in player_jornadas(_advanced(done), ids)} == {("ida", 7.0), ("idb", 2.0), ("idc", 5.0)}
+
+
 def _selftest() -> None:
     """The named rules on a small league; later rows leave a cut unchanged, any subset or order of cuts gives each
     the same view, and a cut alone equals the cut inside a sweep."""
@@ -911,6 +963,7 @@ def _selftest() -> None:
     none_played = played_points(st.world_at(none_obs, d3), ids_end)
     assert [(r.player, r.jornada, r.pts) for r in none_played] == [("ida", 1, None)], "an all-None scored row gives pts None"
     _selftest_counts()
+    _selftest_known()
     print("ffcore.season_facts self-test OK")
 
 

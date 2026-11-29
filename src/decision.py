@@ -125,7 +125,7 @@ class Price(NamedTuple):
 
 class Inputs(NamedTuple):
     """The league at t as the decision reads it: your money, a sequence of named rows a dec_* table, the cells
-    (player, jornada, e), every player who is not yours with his status (market, rival, unlisted), and each player's
+    (player, jornada, e: cells_at), every player who is not yours with his status (market, rival, unlisted), and each player's
     price forecast (rows up to the longer of the next lock and hurdle.HOLD_NIGHTS; `nights` the nights to that lock, None: every
     row is a sale's), and the bonus credits that land before the next lock (inflow.Credit)."""
     money: Money
@@ -249,10 +249,19 @@ def credits_of(world: state.World, league: League, fc: forecast_facts.Inputs, sq
                         {j: frozenset(ks) for j, ks in coming.items()}, points[0] if points else 0.0)
 
 
+def cells_at(world: state.World, identity: Identity, fc: forecast_facts.Inputs) -> list[Cell]:
+    """The points each player is worth in each jornada left, the one reading of them by every valuation, lineup and sale: the forecast's e of a fixture
+    still to play, and, of a player whose club has played its match in a jornada that locks after the cut (the match advanced before the lock), the
+    points that match gave him (season_facts.known_points). A (player, jornada) has one or none (a club plays once a jornada); with nothing known
+    the forecast's cells alone."""
+    return [*(Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)),
+            *(Cell(k.player, k.jornada, k.pts or 0.0) for k in season_facts.known_points(world, identity))]
+
+
 def inputs_at(world: state.World, identity: Identity, league: League, seen: Seen, fc: forecast_facts.Inputs) -> Inputs:
     """The decision's inputs at the world's cut: a pure function of the world, the seen facts and the forecast inputs,
     each fact computed once."""
-    cells = [Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)]
+    cells = cells_at(world, identity, fc)
     locks = locks_of(season_facts.round_locks(world), world.cut)
     prices_at, next_lock = price_fold.price_state(world), season_facts.next_deadline(world).t
     return Inputs(
@@ -890,6 +899,26 @@ def _selftest_inputs_at() -> None:
     assert any(alone[c].players for c in _CUTS)
 
 
+def _selftest_known_cells() -> None:
+    """cells_at: the forecast's cells alone while nothing is known; once an advanced match is played, its players' known points beside them,
+    in cells no forecast cell shares."""
+    from ffcore.season_facts import _advanced
+    ids = Identity(ff={("sa", "SA", "A"): "ida", ("sb", "SB", "B"): "idb", ("sc", "SC", "C"): "idc"}, app={})
+    knobs = forecast_facts.knobs()
+
+    def cells(cut: str) -> tuple[list[Cell], list[Cell]]:
+        world = _advanced(cut)
+        fc = forecast_facts.inputs(world, ids, knobs)
+        return cells_at(world, ids, fc), [Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)]
+    got, forecast = cells("2026-09-01T0300Z")
+    assert got == forecast, "nothing known: the forecast's cells, unchanged"
+    got, forecast = cells("2026-09-02T0000Z")
+    assert len({(c.player, c.jornada) for c in got}) == len(got), "no (player, jornada) has two cells"
+    known = {c.player: c.e for c in got if c not in forecast}
+    assert known == {"ida": 7.0, "idb": 2.0} and not {c.player for c in forecast} & set(known), "the advanced match's points, where the forecast has none"
+    assert all(c.jornada == 1 for c in got) and len(got) == len(forecast) + 2
+
+
 def _selftest_decision_at() -> None:
     """The three invariants of decision_at on the scratch league, and one assertion per named rule."""
     from ffcore import observations as ob
@@ -1039,6 +1068,7 @@ def _selftest() -> None:
     _selftest_builders()
     _selftest_credits()
     _selftest_inputs_at()
+    _selftest_known_cells()
     _selftest_opportunities()
     _selftest_holds()
     _selftest_exit_reads()
