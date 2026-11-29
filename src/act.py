@@ -276,26 +276,37 @@ def raise_bids(board: dict[str, Any], now: datetime, state: Path, mode: str, loo
 
 
 def append_place_dry(path: Path, rows: list[rec.PlaceDry]) -> None:
-    """The rows appended to the file (a header first when it is new), in the run records' line format. A file of an older version is read through its
-    reader and rewritten whole in the current one (the rows it had, then these), so a file is always one version."""
+    """The rows appended to the file (a header first when it is new or empty), in the run records' line format. A file of an older version is read
+    through its reader and replaced whole in the current one (the rows it had, in order, then these): written to a temporary file beside it, synced and
+    renamed over it, so a failure leaves the old file as it was. A file that is not a place_dry file is a StoreError, never overwritten."""
     if not rows:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    older = read_place_dry(path) if path.exists() and rec.parse_header(path.read_bytes().splitlines(keepends=True)[0], "place_dry") != rec.LATEST["place_dry"] else None
-    if older is not None:
-        rows = [*older, *rows]
-    fresh = older is not None or not path.exists()
-    with open(path, "w" if older is not None else "a", encoding="utf-8") as f:
-        if fresh:
+    head = path.read_bytes().splitlines(keepends=True)[:1] if path.exists() else []
+    if head and rec.parse_header(head[0], "place_dry") == rec.LATEST["place_dry"]:
+        with open(path, "a", encoding="utf-8") as f:
+            f.writelines(rec.encode(r) for r in rows)
+            f.flush()
+            os.fsync(f.fileno())
+        return
+    kept = read_place_dry(path) if head else []
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
             f.write(rec.header("place_dry"))
-        f.writelines(rec.encode(r) for r in rows)
+            f.writelines(rec.encode(r) for r in [*kept, *rows])
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def read_place_dry(path: Path) -> list[rec.PlaceDry]:
-    """Every row of the file (empty if absent), through the versioned reader."""
-    if not path.exists():
+    """Every row of the file (none if it is absent or empty), through the versioned reader."""
+    lines = path.read_bytes().splitlines(keepends=True) if path.exists() else []
+    if not lines:
         return []
-    lines = path.read_bytes().splitlines(keepends=True)
     version = rec.parse_header(lines[0], "place_dry")
     return [rec.decode("place_dry", version, line) for line in lines[1:]]
 
@@ -578,8 +589,40 @@ def _selftest_raise() -> None:
         (d / "v2.jsonl").write_text('{"format": "place_dry", "v": 2}\n' + json.dumps(v2) + "\n")
         assert read_place_dry(d / "v2.jsonl") == [rows[0]._replace(would_have=None)], "a version 2 file reads, no would_have"
         append_place_dry(d / "v2.jsonl", rows[1:])
-        assert (d / "v2.jsonl").read_text().splitlines()[0] == '{"format": "place_dry", "v": 3}' and \
+        before = (d / "v2.jsonl").read_bytes()
+        assert before.splitlines()[0] == b'{"format": "place_dry", "v": 3}' and \
             read_place_dry(d / "v2.jsonl") == [rows[0]._replace(would_have=None), *rows[1:]], "an older file is rewritten whole in the current version, its rows kept"
+        (d / "v2.jsonl").write_text('{"format": "place_dry", "v": 2}\n' + "".join(json.dumps({k: v for k, v in r._asdict().items() if k != "would_have"}) + "\n" for r in rows * 3))
+        was = (d / "v2.jsonl").read_bytes()
+        real = rec.encode
+        count = [0]
+
+        def breaking(row: Any) -> str:
+            count[0] += 1
+            if count[0] == 4:
+                raise OSError("disk full")
+            return real(row)
+        with mock.patch.object(rec, "encode", breaking):
+            try:
+                append_place_dry(d / "v2.jsonl", rows)
+            except OSError:
+                pass
+            else:
+                raise AssertionError("the injected failure was raised")
+        assert (d / "v2.jsonl").read_bytes() == was and sorted(p.name for p in d.glob("v2.jsonl*")) == ["v2.jsonl"], "a failure mid-write leaves the old file whole, no temp file"
+        append_place_dry(d / "v2.jsonl", rows)
+        assert read_place_dry(d / "v2.jsonl") == [*[r._replace(would_have=None) if r is rows[0] else r for r in rows * 3], *rows], "migrated, every row kept, in order"
+        (d / "empty.jsonl").write_bytes(b"")
+        assert read_place_dry(d / "empty.jsonl") == []
+        append_place_dry(d / "empty.jsonl", rows)
+        assert read_place_dry(d / "empty.jsonl") == rows and (d / "empty.jsonl").read_text().splitlines()[0] == '{"format": "place_dry", "v": 3}', "an empty file is new"
+        (d / "junk.jsonl").write_text("not a header\n")
+        try:
+            append_place_dry(d / "junk.jsonl", rows)
+        except rec.StoreError:
+            assert (d / "junk.jsonl").read_text() == "not a header\n", "a file that is not a place_dry file is never overwritten"
+        else:
+            raise AssertionError("not a place_dry file is an error")
         (d / "q.jsonl").write_text('{"format": "place_dry", "v": 9}\n')
         try:
             read_place_dry(d / "q.jsonl")

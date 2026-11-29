@@ -165,8 +165,8 @@ def bid_limit(board_buy: BoardBuy, placed_bid: Bid | None, market_item: Item, no
     amount), its walk-away, the placed money plus cash_room.left(approach.funded_room of the line's funding)), floored to the euro; so a bid is
     never lowered, withdrawn or opened through it. Refused (a reason of REFUSALS, no amount) when the line advises no raise or names no bid
     (target_of), the auction or the bid is not the one it names (the app's ids, never the line's key), the bid is not pending, any number
-    involved (the line's amount, to, walk-away, margins, the bid's money, the room's total and floor) is nan or infinite (the room's floor may be
-    +inf: no limit seeded), the board is over BOARD_MAX_AGE old, the auction closes within CLOSE_MARGIN of `now`, the app's money is not the
+    involved (the line's amount, to, walk-away, margins, the bid's money, the room's total and floor) is nan or infinite (the room's floor, the bid limit, must be finite: an
+    unseeded Spend() has none and is refused, so a room is only ever built by cash_room_of), the board is over BOARD_MAX_AGE old, the auction closes within CLOSE_MARGIN of `now`, the app's money is not the
     board's `amount` (the owner moved it), or nothing above the placed bid is left. Pure: the same inputs give the same Limit; the amount scales
     with the money."""
     line = board_buy.line
@@ -187,7 +187,7 @@ def bid_limit(board_buy: BoardBuy, placed_bid: Bid | None, market_item: Item, no
     walk = line.get("walk_away")
     if not (all(_number(x) for x in (line["to"], line.get("amount"), placed_bid.money, cash_room.total))
             and all(x is None or _number(x) for x in (walk, funding.get("margin"), funding.get("lock_margin")))
-            and not math.isnan(cash_room.floor) and cash_room.floor > -math.inf):
+            and math.isfinite(cash_room.floor)):
         return Limit(None, NOT_FINITE)
     if board_buy.made is None:
         return Limit(None, NO_TIME)
@@ -270,7 +270,7 @@ def _selftest() -> None:
             ("no lock room", (buy(line(lock=0.0)), pend, item, now, free), NO_CASH),
             ("unfunded", (buy({**line(), "funding": {"feasible": False}}), pend, item, now, free), NO_CASH),
             ("no bid limit", (buy(line()), pend, item, now, Spend(floor=0.0)), NO_CASH),
-            ("spent already", (buy(line(lock=5.0)), pend, item, now, Spend(total=5.0)), NO_CASH),
+            ("spent already", (buy(line(lock=5.0)), pend, item, now, Spend(5.0, 1e9)), NO_CASH),
             ("nan walk-away", (buy(line(walk=math.nan)), pend, item, now, free), NOT_FINITE),
             ("nan lock margin", (buy(line(lock=math.nan)), pend, item, now, free), NOT_FINITE),
             ("inf margin", (buy(line(margin=math.inf)), pend, item, now, free), NOT_FINITE),
@@ -283,6 +283,8 @@ def _selftest() -> None:
             ("a text", (buy(line(to="12")), pend, item, now, free), NOT_FINITE),  # type: ignore[arg-type]
             ("nan can_bid", (buy(line()), pend, item, now, Spend(floor=math.nan)), NOT_FINITE),
             ("-inf floor", (buy(line()), pend, item, now, Spend(floor=-math.inf)), NOT_FINITE),
+            ("no floor seeded", (buy(line()), pend, item, now, Spend()), NOT_FINITE),
+            ("no floor seeded, any total", (buy(line()), pend, item, now, Spend(3.0)), NOT_FINITE),
             ("nan spent", (buy(line()), pend, item, now, Spend(total=math.nan)), NOT_FINITE),
             ("no can_bid on the board", (buy(line()), pend, item, now, cash_room_of({})), NOT_FINITE),
             ("inf can_bid on the board", (buy(line()), pend, item, now, cash_room_of({"can_bid": math.inf})), NOT_FINITE)):
@@ -294,7 +296,6 @@ def _selftest() -> None:
     assert bid_limit(buy(line(to=12.9, walk=None)), pend, item, now, free) == Limit(12, None), "whole euros down: never above what was cleared"
     assert bid_limit(buy(line(walk=11.5)), pend, item, now, free) == Limit(11, None)
     assert bid_limit(buy(line(lock=1.5)), pend, item, now, free) == Limit(11, None), "cut back to the cash room, not refused"
-    assert bid_limit(buy(line()), pend, item, now, Spend()) == Limit(12, None), "no limit seeded: the margins and the line decide"
     assert cash_room_of({"can_bid": 5}) == Spend(floor=5.0) and cash_room_of({"can_bid": 1.5e6}).left(math.inf) == 1.5e6
 
     # over random boards and markets: never above any limit, never lowers, named refusals, scale, cumulative room
@@ -305,7 +306,7 @@ def _selftest() -> None:
                   walk=rng.choice([None, float(placed + rng.randint(-3, 30))]), lock=float(rng.randint(-2, 40)), margin=float(rng.randint(0, 40)))
         made = now - timedelta(minutes=rng.randint(0, 30))
         closes = now + timedelta(seconds=rng.randint(-10, 300))
-        room = Spend(total=float(rng.randint(0, 20)), floor=rng.choice([math.inf, float(rng.randint(0, 60))]))
+        room = Spend(total=float(rng.randint(0, 20)), floor=float(rng.randint(0, 60)))
         bid = pend._replace(money=float(placed))
         got = bid_limit(BoardBuy(ln, made), bid, item._replace(closes=closes), now, room)
         if got.amount is None:
