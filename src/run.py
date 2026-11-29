@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ffcore import observations as ob
-from ffcore import parsed, store
+from ffcore import parsed, state, store
 from ffcore.clock import run_now
 from ffcore.parse import stamp
 from ffcore.clock import set_now
@@ -110,7 +110,8 @@ def main(argv: list[str], every: Sequence[Stage] = STAGES, collecting: Collectio
     records, begun = _start()
     failed: list[tuple[str, bool]] = [("", True)]
     try:
-        failed = _stages(argv, every, records, collecting, reading)
+        with state.run_scope():
+            failed = _stages(argv, every, records, collecting, reading)
     finally:
         records.publish(_finished(begun, not failed))
     return 1 if any(made for _n, made in failed) else 0
@@ -148,6 +149,7 @@ def _stages(argv: list[str], every: Sequence[Stage], records: RunRecords, collec
             failed.append((name, makes))
         if name == "parse":
             cache = None
+            state.forget()
         gc.collect()
         stop.set()
         if failed and failed[-1][0] == name:

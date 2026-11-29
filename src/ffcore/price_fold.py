@@ -981,6 +981,14 @@ def _selftest() -> None:
                                       ob.Market("2026-10-13T0800Z", "", 1e6, "p2", "DEL", "RMA")]})
     assert [read(st.world_at(later, c, only)) for c in cuts] == [inside[c] for c in cuts]
 
+    with st.run_scope():
+        for order in (cuts, cuts[::-1], [cuts[3], cuts[0], cuts[3]]):
+            for c in order:
+                assert [read(w) for w in [st.world_at(obs, c, only)]] == [inside[c]], \
+                    "a price state shared by readers (each memo and widening a function of the state) reads as a fresh fold, in any order"
+        assert st.world_at(obs, cuts[3], only).facts["price"] is st.world_at(obs, cuts[3], only).facts["price"]
+        assert st.world_at(later, cuts[3], only).facts["price"] is not st.world_at(obs, cuts[3], only).facts["price"], "a table with more rows is another input"
+
     s = price_state(alone["2026-10-09T2000Z"])
     assert price_day_now(s) == "2026-10-09" and price_hmax(s) >= 1
     by_h: dict[int, list[float]] = defaultdict(lambda: [0.0, 0.0])
