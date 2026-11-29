@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-11-29T21:26Z",
- "market_at": "2026-11-29T21:26Z",
+ "generated_at": "2026-11-29T21:39Z",
+ "market_at": "2026-11-29T21:39Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-11-29T21:26Z",
+   "at": "2026-11-29T21:39Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -55,7 +55,7 @@
  "cash": -5042023.0,
  "cash_locked": 0,
  "can_bid": 89390609.4,
- "ping": "on the market: Gerard Martin (+40 points), Yeremay Hernandez (+38 points), Valentin Rosier (+14 points), Morten Hjulmand (+8 points), Alejandro Santiago (+1 points), Jonathan Dubasin (+1 points), Carlos Puga (+1 points), Alex Remiro (+0 points)",
+ "ping": "",
  "do": [
   {
    "what": "wait",
@@ -760,72 +760,7 @@
   }
  ],
  "lambda": 0.03288836813367612,
- "alerts": [
-  {
-   "name": "Gerard Martin",
-   "gain": 39.961142416060525,
-   "asking": 39145939.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Yeremay Hernandez",
-   "gain": 38.33980760719599,
-   "asking": 31176687.0,
-   "bid": 31200011.0,
-   "win": 0.9505405760750342,
-   "placed": null
-  },
-  {
-   "name": "Valentin Rosier",
-   "gain": 13.842745401555653,
-   "asking": 1537538.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Morten Hjulmand",
-   "gain": 7.729625773478318,
-   "asking": 13693710.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Alejandro Santiago",
-   "gain": 1.3567175002275818,
-   "asking": 1606222.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Jonathan Dubasin",
-   "gain": 0.9755518907846152,
-   "asking": 1745049.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Carlos Puga",
-   "gain": 0.7041895260787001,
-   "asking": 979681.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Alex Remiro",
-   "gain": 0.39801754921385424,
-   "asking": 16633824.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  }
- ],
+ "alerts": [],
  "sells": [
   {
    "name": "Pepelu",
