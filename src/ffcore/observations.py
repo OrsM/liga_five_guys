@@ -339,13 +339,13 @@ class Newest(NamedTuple):
 
 
 class Seen:
-    """What advance has taken in: by source its Newest, and how many rows in all. Built empty (Seen()) for a fold's start."""
-    __slots__ = ("sources", "taken", "_rows")
+    """What advance has taken in: by source its Newest, how many rows in all, and (flat) newest_rows kept until the next advance. Built empty (Seen()) for a fold's start."""
+    __slots__ = ("sources", "taken", "flat")
 
     def __init__(self) -> None:
         self.sources: dict[str, Newest] = {}
         self.taken = 0
-        self._rows: tuple[Any, ...] | None = None
+        self.flat: tuple[Any, ...] | None = None
 
 
 def advance(seen: Seen, row: Any) -> Seen:
@@ -359,7 +359,7 @@ def advance(seen: Seen, row: Any) -> Seen:
         held.rows.append(row)
         held.places.append(seen.taken)
     seen.taken += 1
-    seen._rows = None
+    seen.flat = None
     return seen
 
 
@@ -390,11 +390,11 @@ def newest_rows(seen: Seen) -> tuple[Any, ...]:
     """The rows of every source's newest snapshot in seen (an as_of or a fold's state), in rows_of order restricted to
     them: by stamp, rows of one stamp in the order the table holds them. That order is load-bearing (a reader that keeps
     the first row of a key, a tie going to the first in observation order, reads it) until it is made a non-input."""
-    if seen._rows is None:
+    if seen.flat is None:
         held = [(n.stamp, i, r) for n in seen.sources.values() for i, r in zip(n.places, n.rows)]
         held.sort(key=lambda p: p[:2])
-        seen._rows = tuple(r for _stamp, _i, r in held)
-    return seen._rows
+        seen.flat = tuple(r for _stamp, _i, r in held)
+    return seen.flat
 
 
 def arranged(rows: Iterable[Any]) -> Table:
@@ -467,7 +467,7 @@ def _selftest_parsed() -> None:
             json.dumps({"k": "%s:%s" % (ck, fingerprint(source(page).parse)), "r": rows}) + "\n"
             for (page, ck), rows in docs.items()), encoding="utf-8")
         paths.snaps.write_text(json.dumps({"snaps": {at: {"size": 0, "pages": {
-            page: [ck, at] for page, ck, _rows in entries}} for at, entries in stamps.items()}}), encoding="utf-8")
+            page: [ck, at] for page, ck, flat in entries}} for at, entries in stamps.items()}}), encoding="utf-8")
 
         def seen(table: str, **kw: Any) -> list[tuple[str, str, float | None, float | None]]:
             return [(r.observed_at, r.ff_id, r.points, r.games)
