@@ -894,10 +894,10 @@ def _selftest_grade() -> None:
         return (date(2026, 9, 1) + timedelta(days=n)).isoformat()
     track = [Predicted(7, "a", day(n), 40e6, 12.0, 6.0, 0.0) for n in range(30)] + [Predicted(7, "b", day(n), 40e6, -12.0, -3.0, 0.0) for n in (0, 3, 7, 8)] \
         + [Predicted(7, "c", day(n), 40e6, 9.9, 9.9, 0.0) for n in range(30)]
-    kept = episodes(track)
-    assert [(r.ff_id, r.day) for r in kept] == [("a", day(0)), ("b", day(0)), ("a", day(7)), ("b", day(7)), ("a", day(14)), ("a", day(21)), ("a", day(28))], \
+    chosen = episodes(track)
+    assert [(r.ff_id, r.day) for r in chosen] == [("a", day(0)), ("b", day(0)), ("a", day(7)), ("b", day(7)), ("a", day(14)), ("a", day(21)), ("a", day(28))], \
         "one pair per player per h nights, from the first, only those fitted EPISODE_FIT or more either way"
-    assert episodes(track[::-1]) == kept and episodes([]) == [], "episodes: rows in any order, none"
+    assert episodes(track[::-1]) == chosen and episodes([]) == [], "episodes: rows in any order, none"
     eps = _cell(">30M", "rise", 7, [r for r in track if r.fit > 0]).episodes
     assert eps is not None and eps.n == 5 and eps.players == 1 and math.isclose(eps.ratio, 0.5), "the episode cell has its own n, players and ratio"
     assert episodes([r._replace(h=3) for r in track if r.ff_id == "a"])[1].day == day(3), "the spacing is the cell's h"

@@ -1892,7 +1892,7 @@ def _selftest_prices() -> None:
                 record_prices(loaded, records)
             made = records.rows("price_grade")
             assert bool(made) == wanted and all(r.run_id == 5 for r in made)
-            assert [r._replace(run_id=0) for r in made] == [rec.PriceGrade(0, **r) for r in pricegrade.record_rows(price_grades(loaded))], \
+            assert [r._asdict() for r in made] == [{"run_id": 5, **r} for r in pricegrade.record_rows(price_grades(loaded))], \
                 "the records are the grades' fall and rise cells"
             assert out.getvalue().strip() == pricegrade.table(price_grades(loaded)).strip() and (not wanted or "overlapping" in out.getvalue())
             assert not wanted or "pairs" in {r.basis for r in made}
