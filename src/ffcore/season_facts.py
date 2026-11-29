@@ -38,7 +38,7 @@ Named rules, each tested:
                                   (`counted`); scored, season_record and played_points still read it: what a player did teaches his rate.
   known_is_a_played_match         known_points has a row for a (player, jornada) only when the jornada locks after the cut and the player's club has played its
                                   counting match in it (clubs_played); its pts is his player_jornadas points there, which is what that match pays: a fact, no
-                                  forecast; a club plays once in a jornada, so no player has both a known row and a fixture left (club_fixture) in it.
+                                  forecast; a player may also have a fixture left in it (two counting matches of his club), the reader adds the two.
   played_is_scored_and_appeared   played_points has a row only for a (player, jornada) with BOTH a scored row and an
                                   appearance; its pts is the sum of his scored rows only (None if all are None)."""
 from __future__ import annotations
@@ -569,7 +569,8 @@ def player_jornadas(world: st.World, identity: Identity) -> tuple[PlayerJornada,
 def known_points(world: st.World, identity: Identity) -> tuple[PlayerJornada, ...]:
     """The points already paid, by player and jornada, in the jornadas that lock after the cut, to the players whose club has played its counting
     match in one (clubs_played): what a match advanced before its jornada's lock (j6's Celta at 09-03) gives the eleven fielded at it, a fact
-    where the forecast has no cell (club_fixture is the matches still to play). Rule known_is_a_played_match."""
+    where the forecast has no cell (club_fixture is the matches still to play). A player is read through his club at the cut, whatever club
+    he played for. Rule known_is_a_played_match."""
     open_ = {c.jornada for c in jornada_calendar(world) if c.lock is not None and c.lock > world.cut}
     played = {(c.jornada, c.club) for c in clubs_played(world) if c.jornada in open_}
     club = {r.player: r.club for r in player_club(world)}
@@ -681,7 +682,7 @@ def _view(world: st.World) -> Any:
     return (world.cut, kickoffs(world), blind_results(world), jornada_calendar(world), round_locks(world),
             next_deadline(world), clubs_played(world), club_fixture(world), jornadas_done(world), sorted(club_games(world)),
             scored(world), sorted(squad_minutes(world, ids), key=repr), appearances(world, ids), player_jornadas(world, ids),
-            season_record(world, ids), sorted(last_season(world)))
+            season_record(world, ids), sorted(last_season(world)), known_points(world, ids))
 
 
 def _selftest_counts() -> None:

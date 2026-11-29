@@ -120,7 +120,8 @@ class OpportunityGrade(NamedTuple):
 
 def graded_opportunities(cut: str, inp: decision.Inputs, now: Season, top: int, span: int) -> list[OpportunityGrade]:
     """The first top market opportunities with a gain of the decision's inputs, each over the span jornadas from its
-    from_j that are done (none if no one is, or it replaces no one), against the points scored (Season.scored)."""
+    from_j that are done (none if no one is, or it replaces no one), against the points scored (Season.scored). The forecast side is the decision's
+    cells (decision.cells_of), so it includes the known points of a match already played in a jornada that locks later (decision.cells_at)."""
     pos, cells = decision.cells_of(inp)
     got = decision.prospects(inp)
     band = [(c.player, c.pos, c.asking if c.asking is not None else c.value) for c in inp.universe if c.player in pos]

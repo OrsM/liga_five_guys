@@ -15,7 +15,7 @@ Named rules, each tested:
 from __future__ import annotations
 
 import random
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable, Mapping, NamedTuple, Sequence
 
 import eleven
@@ -249,13 +249,21 @@ def credits_of(world: state.World, league: League, fc: forecast_facts.Inputs, sq
                         {j: frozenset(ks) for j, ks in coming.items()}, points[0] if points else 0.0)
 
 
+def summed(rows: Iterable[Cell]) -> list[Cell]:
+    """The rows with one Cell per (player, jornada), the e of rows that share one added, in the order each pair first appears."""
+    total: dict[tuple[str, int], float] = {}
+    for c in rows:
+        total[(c.player, c.jornada)] = total.get((c.player, c.jornada), 0.0) + c.e
+    return [Cell(p, j, e) for (p, j), e in total.items()]
+
+
 def cells_at(world: state.World, identity: Identity, fc: forecast_facts.Inputs) -> list[Cell]:
-    """The points each player is worth in each jornada left, the one reading of them by every valuation, lineup and sale: the forecast's e of a fixture
-    still to play, and, of a player whose club has played its match in a jornada that locks after the cut (the match advanced before the lock), the
-    points that match gave him (season_facts.known_points). A (player, jornada) has one or none (a club plays once a jornada); with nothing known
-    the forecast's cells alone."""
-    return [*(Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)),
-            *(Cell(k.player, k.jornada, k.pts or 0.0) for k in season_facts.known_points(world, identity))]
+    """The points each player is worth in each jornada left, the one reading of them by every valuation, lineup and sale: the forecast's e of the fixtures
+    still to play plus, for a player whose club has played a match in a jornada that locks after the cut (the match advanced before the lock), the
+    points that match gave him (season_facts.known_points, read through his current club), summed where a player has both. One Cell per
+    (player, jornada); with nothing known the forecast's cells alone."""
+    return summed([*(Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)),
+                   *(Cell(k.player, k.jornada, k.pts or 0.0) for k in season_facts.known_points(world, identity))])
 
 
 def inputs_at(world: state.World, identity: Identity, league: League, seen: Seen, fc: forecast_facts.Inputs) -> Inputs:
@@ -900,23 +908,36 @@ def _selftest_inputs_at() -> None:
 
 
 def _selftest_known_cells() -> None:
-    """cells_at: the forecast's cells alone while nothing is known; once an advanced match is played, its players' known points beside them,
-    in cells no forecast cell shares."""
-    from ffcore.season_facts import _advanced
+    """cells_at: the forecast's cells alone while nothing is known; once a match advanced before its jornada's lock is played, its players' known
+    points beside them, one cell per (player, jornada); a player with a known row and a forecast cell in one jornada has their sum."""
+    from ffcore import observations as ob
     ids = Identity(ff={("sa", "SA", "A"): "ida", ("sb", "SB", "B"): "idb", ("sc", "SC", "C"): "idc"}, app={})
     knobs = forecast_facts.knobs()
+    day = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    stamp = lambda h: (day + timedelta(hours=h)).strftime("%Y-%m-%dT%H%MZ")  # noqa: E731
+    kick = lambda h: (day + timedelta(hours=h)).isoformat()  # noqa: E731
+    games = [("m0", "A", "B", 0.0), ("m1", "C", "D", 480.0), ("m2", "E", "F", 482.0)]
+    rows = {"matches": [ob.Matches(stamp(-48), "s", 1, m, "", h, a, "", kick(k)) for m, h, a, k in games]
+            + [ob.Matches(stamp(6), "s", 1, "m0", "", "A", "B", "1-0", "")],
+            "points": [ob.Points(stamp(-40), "s", 0.0, 0.0, 0.0, i, "", "", "", "26") for i in ("ida", "idb", "idc")]
+            + [ob.Points(stamp(6), "s", 7.0, 1.0, 0.0, "ida", "", "", "", "26"), ob.Points(stamp(6), "s", 2.0, 1.0, 0.0, "idb", "", "", "", "26")],
+            "market": [ob.Market(stamp(-40), "s", 1.0, i, "DEL", c) for c, i in (("A", "ida"), ("B", "idb"), ("C", "idc"))]}
+    obs = ob.of(rows)
 
-    def cells(cut: str) -> tuple[list[Cell], list[Cell]]:
-        world = _advanced(cut)
+    def cells(h: float) -> tuple[list[Cell], list[Cell]]:
+        world = state.world_at(obs, stamp(h))
         fc = forecast_facts.inputs(world, ids, knobs)
         return cells_at(world, ids, fc), [Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)]
-    got, forecast = cells("2026-09-01T0300Z")
+    got, forecast = cells(3)
     assert got == forecast, "nothing known: the forecast's cells, unchanged"
-    got, forecast = cells("2026-09-02T0000Z")
-    assert len({(c.player, c.jornada) for c in got}) == len(got), "no (player, jornada) has two cells"
-    known = {c.player: c.e for c in got if c not in forecast}
-    assert known == {"ida": 7.0, "idb": 2.0} and not {c.player for c in forecast} & set(known), "the advanced match's points, where the forecast has none"
-    assert all(c.jornada == 1 for c in got) and len(got) == len(forecast) + 2
+    got, forecast = cells(24)
+    assert len({(c.player, c.jornada) for c in got}) == len(got), "one cell per (player, jornada)"
+    fresh = [c for c in got if c not in forecast]
+    assert sorted(c.player for c in fresh) == ["ida", "idb"] and all(c.e >= 0.0 for c in fresh), "the advanced match's players have a known cell"
+    assert not {c.player for c in forecast} & {c.player for c in fresh} and len(got) == len(forecast) + 2, "the forecast has none where a match is played"
+    assert summed([Cell("p", 1, 2.0), Cell("q", 1, 1.0), Cell("p", 1, 3.5), Cell("p", 2, 1.0)]) == [Cell("p", 1, 5.5), Cell("q", 1, 1.0), Cell("p", 2, 1.0)], \
+        "a known row and a forecast remainder of one (player, jornada) are added, never one over the other"
+    assert all(c.player != "idc" or c in forecast for c in got), "a club that has not played is the forecast's"
 
 
 def _selftest_decision_at() -> None:
