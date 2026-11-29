@@ -1867,6 +1867,39 @@ def _selftest_stand() -> None:
         globals().update(kept)
 
 
+def _selftest_prices() -> None:
+    """record_prices adds to the run's records exactly the price_grade rows of the grades of the market at the run's moment
+    (pricegrade.record_rows of price_grades), prints their table, and a run with no market adds none."""
+    import io
+    import types
+    rows = []
+    for p in range(30):
+        drift = random.Random(p)
+        value, rate = 40e6 if p % 3 == 0 else 4e6, 0.0
+        for d in range(60):
+            if d % 10 == 0:
+                rate = drift.choice((-0.03, -0.02, 0.02, 0.03))
+            value *= 1 + (0.0 if p % 3 == 0 and d % 10 >= 3 else rate)
+            rows.append(ob.Market((dt.date(2026, 8, 1) + dt.timedelta(days=d)).isoformat() + "T0800Z", "", value, "m%d" % p, "DEL", "RMA"))
+    kept = globals()["run_now"]
+    try:
+        globals()["run_now"] = lambda: dt.datetime(2026, 9, 29, 12, tzinfo=dt.timezone.utc)
+        for market, wanted in ((rows, True), ([], False)):
+            loaded: Any = types.SimpleNamespace(obs=ob.of({"market": market}))
+            records = RunRecords(5, "c")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                record_prices(loaded, records)
+            made = records.rows("price_grade")
+            assert bool(made) == wanted and all(r.run_id == 5 for r in made)
+            assert [r._replace(run_id=0) for r in made] == [rec.PriceGrade(0, **r) for r in pricegrade.record_rows(price_grades(loaded))], \
+                "the records are the grades' fall and rise cells"
+            assert out.getvalue().strip() == pricegrade.table(price_grades(loaded)).strip() and (not wanted or "overlapping" in out.getvalue())
+            assert not wanted or "pairs" in {r.basis for r in made}
+    finally:
+        globals()["run_now"] = kept
+
+
 def _selftest_window() -> None:
     """A buy funds a sale when it falls from the sale up to the next lock: inside it does; before the sale, at the
     lock or after it does not; with no lock after the sale, any later buy does."""
@@ -2589,6 +2622,7 @@ def _selftest() -> None:
     _selftest_standing()
     _selftest_stand()
     _selftest_window()
+    _selftest_prices()
     print("grading self-test OK")
 
 

@@ -178,12 +178,14 @@ class SaleScore(NamedTuple):
 
 
 class PriceGrade(NamedTuple):
-    """One cell of the price forecast's overshoot table at a run: the pairs of a value band and a sign (fall or rise) at h nights, the
-    ratio of what they realised to what was fitted, its player-cluster interval and the ratio of the early and the late half."""
+    """One cell of the price forecast's overshoot table at a run: the pairs of a value band and a sign (fall or rise) at h nights taken
+    as basis "pairs" (all) or "episodes" (one per player per h nights, fitted 10% or more), the ratio of what they realised to what was
+    fitted, its player-cluster interval and the ratio of the early and the late half."""
     run_id: int
     band: str
     sign: str
     h: int
+    basis: str
     n: int
     players: int
     ratio: float
@@ -343,7 +345,7 @@ def _selftest() -> None:
                               752, 0.0, -0.0, True, "14;15", "Gavi;Raphinha", None, "wait", 1.5e6),
         "place_dry": PlaceDry("2026-11-01T20:00Z", "2026-11-01T21:06:00Z", "2026-11-01", 1, "Pedri ñ", "m1", 1 / 3, 0.1 + 0.2, None, None, False, "x"),
         "sale_score": SaleScore(7, "m1", "eleven-proxy bound", "season", 12, -3.5, -0.25, -9.0, 2.0, -11.5, 4.5),
-        "price_grade": PriceGrade(7, ">30M", "rise", 14, 120, 40, 0.69, 0.55, 0.82, None, 1 / 3)}
+        "price_grade": PriceGrade(7, ">30M", "rise", 14, "episodes", 120, 40, 0.69, 0.55, 0.82, None, 1 / 3)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():
         assert type(row) is KINDS[kind].row, kind

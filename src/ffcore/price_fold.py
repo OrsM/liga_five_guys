@@ -34,6 +34,8 @@ Named rules, each tested:
     ones (a flat cell has none); its interval is the percentiles of that ratio over resamples of its players (GRADE_DRAWS under
     GRADE_SEED), so the rows in any order give the same cell; its halves are the ratio of the pairs starting before and from the
     calendar middle of its start days.
+  episodes_are_one_pair_per_player_per_h_nights: a cell's episodes are, of its pairs fitted EPISODE_FIT % or more either way, each
+    player's first by start day and then each the next that starts at least h nights after the one kept; they have their own Overshoot.
   momentum_reads_no_later_row: price_change_at (player, stamp) is the newest value above 0 observed at or before the stamp
     over the same MOMENTUM_DAYS earlier, less 1; None when either has none; a row after the stamp changes nothing, and
     several snapshots on one day each count.
@@ -60,7 +62,8 @@ T = TypeVar("T")
 MOMENTUM_DAYS = 3
 GRADE_HORIZONS = (1, 3, 7, 14, 21)
 MOVE = 5.0  # a fitted change of this many % or more, either way, is a move (a fall or a rise); under it the pair is flat
-GRADE_DRAWS = 400
+GRADE_DRAWS = 4000
+EPISODE_FIT = 10.0  # an episode is a pair fitted at least this many % either way
 GRADE_SEED = 57
 GRADE_TAIL = 5.0  # the interval is the GRADE_TAIL and 100 - GRADE_TAIL percentiles
 SIGNS = ("fall", "flat", "rise")
@@ -234,11 +237,23 @@ class Expected(NamedTuple):
     spread: float | None
 
 
+class Overshoot(NamedTuple):
+    """What a set of pairs of one sign realised against what was fitted: its pairs and players, the ratio of the sum realised to the sum
+    fitted, its player-cluster interval (lo, hi) and the ratio of the early and the late half (None for a half with no pairs)."""
+    n: int
+    players: int
+    ratio: float
+    lo: float
+    hi: float
+    early: float | None
+    late: float | None
+
+
 class Grade(NamedTuple):
     """One cell of the grade table: the pairs of a value band (a BANDS name or a ROLLUPS one) and a sign (SIGNS) at h updates,
     the forecast's errors in % (rmse, rmse_none for no change, rmse_again for the last change again, mae, mae_none), its mean and
-    the mean realised change, and for a fall or a rise the ratio of realised to fitted with its player-cluster interval (lo, hi)
-    and the ratio of the early and the late half (None for a flat cell, or a half with no pairs)."""
+    the mean realised change, and for a fall or a rise the Overshoot of all its pairs (overlapping: the evidence is the players and
+    the date blocks) and of its episodes (None for a flat cell, or a set with no pairs)."""
     band: str
     sign: str
     h: int
@@ -251,11 +266,8 @@ class Grade(NamedTuple):
     mae_none: float | None
     predicted: float | None
     actual: float | None
-    ratio: float | None
-    lo: float | None
-    hi: float | None
-    early: float | None
-    late: float | None
+    pairs: Overshoot | None
+    episodes: Overshoot | None
 
 
 class ValueSeries(NamedTuple):
@@ -737,16 +749,37 @@ def _halves(rows: list[Predicted]) -> tuple[list[Predicted], list[Predicted]]:
     return ([r for r, d in zip(rows, days) if d < middle], [r for r, d in zip(rows, days) if d >= middle])
 
 
+def _overshoot(rows: list[Predicted]) -> Overshoot | None:
+    """The Overshoot of rows of one sign (None for none)."""
+    ratio = _ratio(rows)
+    if ratio is None:
+        return None
+    early, late = _halves(rows)
+    lo, hi = _interval(rows)
+    return Overshoot(len(rows), len({r.ff_id for r in rows}), ratio, lo, hi, _ratio(early), _ratio(late))
+
+
+def episodes(rows: list[Predicted]) -> list[Predicted]:
+    """The rows fitted EPISODE_FIT % or more either way, one per player per h nights (rule episodes_are_one_pair_per_player_per_h_nights):
+    in order of start day, a row is kept when its player has none kept or the last kept started h or more days before."""
+    kept: dict[str, Predicted] = {}
+    out = []
+    for r in sorted((r for r in rows if abs(r.fit) >= EPISODE_FIT), key=lambda r: (r.day, r.ff_id, r.fit)):
+        last = kept.get(r.ff_id)
+        if last is None or date.fromisoformat(r.day).toordinal() - date.fromisoformat(last.day).toordinal() >= r.h:
+            kept[r.ff_id] = r
+            out.append(r)
+    return out
+
+
 def _cell(band: str, sign: str, h: int, rows: list[Predicted]) -> Grade:
     both = [(r.fit, r.actual, r.again) for r in rows if r.actual is not None]
     actual = [a for _, a, _ in both]
     moved = sign != "flat"
-    early, late = _halves(rows) if moved else ([], [])
-    lo, hi = _interval(rows) if moved else (None, None)
     return Grade(band, sign, h, len(rows), len({r.ff_id for r in rows}),
                  _root([(p - a) ** 2 for p, a, _ in both]), _root([a * a for a in actual]), _root([(g - a) ** 2 for _, a, g in both]),
                  _mean([abs(p - a) for p, a, _ in both]), _mean([abs(a) for a in actual]), _mean([p for p, _, _ in both]), _mean(actual),
-                 _ratio(rows) if moved else None, lo, hi, _ratio(early), _ratio(late))
+                 _overshoot(rows) if moved else None, _overshoot(episodes(rows)) if moved else None)
 
 
 def price_grade(s: PriceState) -> list[Grade]:
@@ -838,26 +871,36 @@ def _selftest_grade() -> None:
     known = pairs(0.6)
     for sign, rows in (("rise", [r for r in known if r.fit > 0]), ("fall", [r for r in known if r.fit < 0])):
         cell = _cell(">30M", sign, 7, rows)
-        assert cell.ratio is not None and math.isclose(cell.ratio, 0.6) and cell.lo is not None and cell.hi is not None, "a cell recovers its ratio"
-        assert math.isclose(cell.lo, 0.6) and math.isclose(cell.hi, 0.6) and cell.early is not None and cell.late is not None \
-            and math.isclose(cell.early, 0.6) and math.isclose(cell.late, 0.6), "a ratio the same on every pair has no spread and the same in both halves"
-        assert cell.n == len(rows) and cell.players == len({r.ff_id for r in rows})
+        got = cell.pairs
+        assert got is not None and math.isclose(got.ratio, 0.6), "a cell recovers its ratio"
+        assert math.isclose(got.lo, 0.6) and math.isclose(got.hi, 0.6) and got.early is not None and got.late is not None \
+            and math.isclose(got.early, 0.6) and math.isclose(got.late, 0.6), "a ratio the same on every pair has no spread and the same in both halves"
+        assert got.n == cell.n == len(rows) and got.players == cell.players == len({r.ff_id for r in rows})
         assert _cell(">30M", sign, 7, rows[::-1]) == _cell(">30M", sign, 7, sorted(rows, key=repr)) == cell, "rows in any order give one cell"
     by_player = [r._replace(actual=r.fit * (0.2 if r.ff_id < "p5" else 1.0)) for r in known if r.fit > 0]
-    spread = _cell(">30M", "rise", 7, by_player)
-    assert spread.ratio is not None and spread.lo is not None and spread.hi is not None and spread.lo < spread.ratio < spread.hi \
-        and spread.lo > 0.2 and spread.hi < 1.0, "players with different ratios give an interval around the pooled one"
-    assert _cell(">30M", "rise", 7, by_player) == spread, "the bootstrap seed is fixed"
+    spread = _cell(">30M", "rise", 7, by_player).pairs
+    assert spread is not None and spread.lo < spread.ratio < spread.hi and spread.lo > 0.2 and spread.hi < 1.0, \
+        "players with different ratios give an interval around the pooled one"
+    assert _cell(">30M", "rise", 7, by_player).pairs == spread, "the bootstrap seed is fixed"
     early = [r for r in by_player if r.day < "2026-10-15"]
     late = [r._replace(actual=r.fit * 0.5) for r in by_player if r.day >= "2026-10-15"]
-    halves = _cell(">30M", "rise", 7, early + late)
-    assert halves.late is not None and math.isclose(halves.late, 0.5) and halves.early is not None and halves.early != halves.late, "halves split the days"
+    halves = _cell(">30M", "rise", 7, early + late).pairs
+    assert halves is not None and halves.late is not None and math.isclose(halves.late, 0.5) and halves.early is not None and halves.early != halves.late, \
+        "halves split the days"
     flat = _cell("<=10M", "flat", 7, [r._replace(fit=1.0, actual=3.0) for r in known])
-    assert (flat.ratio, flat.lo, flat.hi, flat.early, flat.late) == (None,) * 5 and flat.n == len(known), "a flat cell has no ratio"
-    assert band_of(10e6) == "<=10M" and band_of(10e6 + 1) == "10-30M" and band_of(30e6) == "10-30M" and band_of(60e6) == "30-60M" \
-        and band_of(1e12) == ">60M" and sign_of(MOVE) == "rise" and sign_of(-MOVE) == "fall" and sign_of(MOVE - 0.01) == "flat" == sign_of(0.0), \
-        "band tops and the move are inclusive of the larger move"
+    assert flat.pairs is None and flat.episodes is None and flat.n == len(known), "a flat cell has no ratio"
 
+    def day(n: int) -> str:
+        return (date(2026, 9, 1) + timedelta(days=n)).isoformat()
+    track = [Predicted(7, "a", day(n), 40e6, 12.0, 6.0, 0.0) for n in range(30)] + [Predicted(7, "b", day(n), 40e6, -12.0, -3.0, 0.0) for n in (0, 3, 7, 8)] \
+        + [Predicted(7, "c", day(n), 40e6, 9.9, 9.9, 0.0) for n in range(30)]
+    kept = episodes(track)
+    assert [(r.ff_id, r.day) for r in kept] == [("a", day(0)), ("b", day(0)), ("a", day(7)), ("b", day(7)), ("a", day(14)), ("a", day(21)), ("a", day(28))], \
+        "one pair per player per h nights, from the first, only those fitted EPISODE_FIT or more either way"
+    assert episodes(track[::-1]) == kept and episodes([]) == [], "episodes: rows in any order, none"
+    eps = _cell(">30M", "rise", 7, [r for r in track if r.fit > 0]).episodes
+    assert eps is not None and eps.n == 5 and eps.players == 1 and math.isclose(eps.ratio, 0.5), "the episode cell has its own n, players and ratio"
+    assert episodes([r._replace(h=3) for r in track if r.ff_id == "a"])[1].day == day(3), "the spacing is the cell's h"
     for value in (1.0, 5e6, 10e6, 10e6 + 0.01, 29.99e6, 30e6, 30e6 + 1, 60e6, 60e6 + 1, 1e15):
         assert [b.name for b in BANDS if band_of(value) == b.name] == [band_of(value)] and band_of(value) in {b.name for b in BANDS}
         for fit in (-1e3, -MOVE, -MOVE + 1e-9, 0.0, MOVE - 1e-9, MOVE, 1e3):
@@ -891,13 +934,16 @@ def _selftest_grade() -> None:
                 parts = [x for x in atoms if x.band in ROLLUPS[c.band] and x.sign == c.sign]
                 assert c.n == sum(x.n for x in parts), "a roll-up holds its parts' pairs"
     def at(grades: list[Grade], band: str, h: int) -> float:
-        moved = [c for c in grades if c.band == band and c.h == h and c.sign != "flat" and c.ratio is not None]
-        return math.fsum((c.ratio or 0.0) * c.n for c in moved) / sum(c.n for c in moved)
+        moved = [c.pairs for c in grades if c.band == band and c.h == h and c.pairs is not None]
+        return math.fsum(c.ratio * c.n for c in moved) / sum(c.n for c in moved)
     assert at(cells, ">30M", 7) < at(kept, ">30M", 7) - 0.15 and at(cells, ">30M", 7) < at(cells, "<=10M", 7) - 0.15, \
         "rich players that give a move back are fitted above what they realise"
     shuffled = price_grade(price_state(st.world_at(ob.of({"market": market(True)[::-1]}), cut, {"price": FOLD})))
-    assert len(shuffled) == len(cells) and all(a[:5] == b[:5] and all(x is None if y is None else math.isclose(x, y, rel_tol=1e-9)  # type: ignore[arg-type]
-                                                                  for x, y in zip(a[5:], b[5:])) for a, b in zip(shuffled, cells)), \
+    def close(x: Any, y: Any) -> bool:
+        if isinstance(x, tuple):
+            return len(x) == len(y) and all(close(u, v) for u, v in zip(x, y))
+        return x == y if x is None or y is None or isinstance(x, (str, int)) else math.isclose(x, y, rel_tol=1e-9)
+    assert len(shuffled) == len(cells) and all(close(a, b) for a, b in zip(shuffled, cells)), \
         "rows in any order give one grade (to the last digits of the fold's own sums)"
     earlier = ob.of({"market": [r for r in market(True) if r.observed_at <= "2026-10-01T0800Z"]})
     assert price_grade(price_state(st.world_at(earlier, cut, {"price": FOLD}))) == price_grade(
