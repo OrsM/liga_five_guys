@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-01T09:38Z",
- "market_at": "2026-12-01T09:38Z",
+ "generated_at": "2026-12-01T20:45Z",
+ "market_at": "2026-12-01T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-01T09:38Z",
+   "at": "2026-12-01T20:45Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -91,26 +91,26 @@
  },
  "buys": [
   {
-   "name": "Ivan Romero",
-   "pos": "DEL",
+   "name": "Miguel Roman",
+   "pos": "MED",
    "what": "buy",
-   "label": "buy Ivan Romero",
+   "label": "buy Miguel Roman",
    "step": "bid",
-   "price": 6049516.0,
-   "asking": 6049516.0,
-   "amount": 6050011.0,
-   "win": 0.9929542065474052,
-   "advised": 6050011.0,
-   "advised_win": 0.9929542065474052,
+   "price": 5570518.0,
+   "asking": 5570518.0,
+   "amount": 5740011.0,
+   "win": 0.9259283325007593,
+   "advised": 5740011.0,
+   "advised_win": 0.9259283325007593,
    "move": "bid",
    "to": null,
    "why": null,
    "plan": false,
    "done": false,
-   "key": "7629",
-   "gain": 15.560175339906309,
-   "net": 3.8841337657948007,
-   "net_alone": 3.8841337657948007,
+   "key": "13808",
+   "gain": 15.53760602383246,
+   "net": 2.6993863478582902,
+   "net_alone": 2.6993863478582902,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -119,61 +119,61 @@
    "trace": null,
    "flip": null,
    "replaces": "Victor Chust",
-   "per_million": 2.5721355790953044,
+   "per_million": 2.7892569459128325,
    "n": 24,
-   "yield": 0.10717231579563768,
-   "walk_away": 11063591.527106158,
+   "yield": 0.11621903941303469,
+   "walk_away": 9476560.246822221,
    "reason": null,
-   "if_won_points": 3.911694759,
+   "if_won_points": 2.915329678,
    "if_lost_points": 0.0,
    "displaces": [
     "Guido Rodriguez",
     "Victor Chust"
    ],
-   "price_next": -0.003114014612310534,
-   "price_lock": -0.006140211823811748,
+   "price_next": -0.018667711737898385,
+   "price_lock": -0.03680898088384332,
    "facts": [
     [
      "asking",
-     6049516.0,
+     5570518.0,
      "money"
     ],
     [
      "walk-away price",
-     11063591.527106158,
+     9476560.246822221,
      "money"
     ],
     [
      "bid",
-     6050011.0,
+     5740011.0,
      "money"
     ],
     [
      "chance to win",
-     0.9929542065474052,
+     0.9259283325007593,
      "chance"
     ],
     [
      "points added",
-     15.560175339906309,
+     15.53760602383246,
      "points"
     ]
    ],
-   "bids": 0,
+   "bids": 1,
    "auction": {
     "yours": false,
-    "listings": 251,
+    "listings": 21,
     "thin": false,
-    "cell": "0/0/1"
+    "cell": "1/0/*"
    },
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 90454287.4,
-    "lock_margin": 6332378.875,
-    "lock_margin_low": 5765886.092124999,
+    "margin": 90764287.4,
+    "lock_margin": 6642378.875,
+    "lock_margin_low": 6075886.092124999,
     "if_won": [
      "Guido Rodriguez"
     ],
@@ -195,48 +195,48 @@
     ],
     "cash_if_lost": 2443920.0,
     "not_listed": [],
-    "gain": 15.560175339906436,
-    "points_lost_if_won": 11.437074672792505,
+    "gain": 15.537606023832495,
+    "points_lost_if_won": 11.498114811823825,
     "points_lost_if_lost": 0.0,
-    "net": 3.8841337657948007,
+    "net": 2.6993863478582902,
     "base": -0.0
    },
    "accepts": [],
    "act": [],
-   "line": "buy Ivan Romero at 6.1 million (99% to win), funded by selling Guido Rodriguez if won: +3.9 points expected (+3.9 if won, +0.0 if lost); displaces Guido Rodriguez, Victor Chust. Cash at the lock 6.3 million if won, 2.4 million if lost; worst case +0.0 points.",
-   "gain_with_better": 15.560175339906309,
+   "line": "buy Miguel Roman at 5.7 million (93% to win), funded by selling Guido Rodriguez if won: +2.7 points expected (+2.9 if won, +0.0 if lost); displaces Guido Rodriguez, Victor Chust. Cash at the lock 6.6 million if won, 2.4 million if lost; worst case +0.0 points.",
+   "gain_with_better": 15.53760602383246,
    "why_not_placed": "person"
   }
  ],
  "plans": [
   {
-   "name": "Ivan Romero",
-   "key": "7629",
-   "pos": "DEL",
-   "asking": 6049516.0,
-   "bid": 6050011.0,
-   "win": 0.9929542065474052,
-   "walk_away": 11063591.527106158,
-   "net": 3.8841337657948007,
-   "net_alone": 3.8841337657948007,
-   "gain": 15.560175339906309,
-   "if_won_points": 3.911694759,
+   "name": "Miguel Roman",
+   "key": "13808",
+   "pos": "MED",
+   "asking": 5570518.0,
+   "bid": 5740011.0,
+   "win": 0.9259283325007593,
+   "walk_away": 9476560.246822221,
+   "net": 2.6993863478582902,
+   "net_alone": 2.6993863478582902,
+   "gain": 15.53760602383246,
+   "if_won_points": 2.915329678,
    "if_lost_points": 0.0,
    "worst": 0.0,
    "displaces": [
     "Guido Rodriguez",
     "Victor Chust"
    ],
-   "cash_if_won": 6332378.875,
+   "cash_if_won": 6642378.875,
    "cash_if_lost": 2443920.0,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 90454287.4,
-    "lock_margin": 6332378.875,
-    "lock_margin_low": 5765886.092124999,
+    "margin": 90764287.4,
+    "lock_margin": 6642378.875,
+    "lock_margin_low": 6075886.092124999,
     "if_won": [
      "Guido Rodriguez"
     ],
@@ -258,13 +258,13 @@
     ],
     "cash_if_lost": 2443920.0,
     "not_listed": [],
-    "gain": 15.560175339906436,
-    "points_lost_if_won": 11.437074672792505,
+    "gain": 15.537606023832495,
+    "points_lost_if_won": 11.498114811823825,
     "points_lost_if_lost": 0.0,
-    "net": 3.8841337657948007,
+    "net": 2.6993863478582902,
     "base": -0.0
    },
-   "line": "buy Ivan Romero at 6.1 million (99% to win), funded by selling Guido Rodriguez if won: +3.9 points expected (+3.9 if won, +0.0 if lost); displaces Guido Rodriguez, Victor Chust. Cash at the lock 6.3 million if won, 2.4 million if lost; worst case +0.0 points."
+   "line": "buy Miguel Roman at 5.7 million (93% to win), funded by selling Guido Rodriguez if won: +2.7 points expected (+2.9 if won, +0.0 if lost); displaces Guido Rodriguez, Victor Chust. Cash at the lock 6.6 million if won, 2.4 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
@@ -273,24 +273,12 @@
    "key": "8395",
    "pos": "DEL",
    "asking": 33805887.0,
-   "gain": 28.52481200439871,
-   "net": -5.418973654842218,
-   "net_alone": -5.418973654842218,
+   "gain": 25.43349775970949,
+   "net": -8.387560831117218,
+   "net_alone": -8.387560831117218,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -5.4)"
-  },
-  {
-   "name": "Miguel Roman",
-   "key": "13808",
-   "pos": "MED",
-   "asking": 5570518.0,
-   "gain": 15.53760602383246,
-   "net": -0.9825884781352863,
-   "net_alone": 3.0197743179755654,
-   "covered_by": "Ivan Romero",
-   "reason": "covered",
-   "why": "it takes a place another buy already takes (covered by Ivan Romero) (net -1.0, +3.0 alone)"
+   "why": "its funded net is not above the floor of 0.5 points (net -8.4)"
   },
   {
    "name": "Ferran Jutgla",
@@ -303,6 +291,18 @@
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -0.7)"
+  },
+  {
+   "name": "Ivan Romero",
+   "key": "7629",
+   "pos": "DEL",
+   "asking": 6049516.0,
+   "gain": 12.580015991862695,
+   "net": -2.906170683975512,
+   "net_alone": 0.7460551064992729,
+   "covered_by": "Miguel Roman",
+   "reason": "covered",
+   "why": "it takes a place another buy already takes (covered by Miguel Roman) (net -2.9, +0.7 alone)"
   },
   {
    "name": "Aitor Mañas",
@@ -350,23 +350,23 @@
   ],
   "binding": false,
   "capacity": 2.44392,
-  "used": -3.139489997988945,
+  "used": -3.1659004262728683,
   "to_zero": 0.0,
   "slots": 11,
-  "cash_all_won": 5.609367875,
+  "cash_all_won": 5.919367875,
   "all_won_short": false,
   "exact": true,
   "break": [],
   "funded": [
    {
-    "key": "7629",
-    "name": "Ivan Romero",
+    "key": "13808",
+    "name": "Miguel Roman",
     "kind": "buy",
-    "net": 3.8841337657948007,
-    "need": -3.861061596917841,
-    "per_million": -1.0059756023823545,
-    "net_at_s": 3.8841337657948007,
-    "bid": 6050011.0,
+    "net": 2.6993863478582902,
+    "need": -3.887472025201764,
+    "per_million": -0.6943809062441264,
+    "net_at_s": 2.6993863478582902,
+    "bid": 5740011.0,
     "funded": true,
     "reason": null
    },
@@ -388,46 +388,31 @@
     "key": "8395",
     "name": "Karim Adeyemi",
     "kind": "buy",
-    "net": -5.418973654842218,
+    "net": -8.387560831117218,
     "need": -3.855175274767927,
-    "per_million": 1.405636130297196,
-    "net_at_s": -5.418973654842218,
+    "per_million": 2.175662643930536,
+    "net_at_s": -8.387560831117218,
     "bid": 33900011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 26616502.84908563,
-    "walk_away_at_s": 26616502.84908563
-   },
-   {
-    "key": "7629",
-    "name": "Ivan Romero",
-    "kind": "buy",
-    "net": 3.8841337657948007,
-    "need": -3.861061596917841,
-    "per_million": -1.0059756023823545,
-    "net_at_s": 3.8841337657948007,
-    "bid": 6050011.0,
-    "funded": true,
-    "reason": null,
-    "rungs": 1,
-    "walk_away": 11063591.527106158,
-    "walk_away_at_s": 11063591.527106158
+    "walk_away": 22626498.41793687,
+    "walk_away_at_s": 22626498.41793687
    },
    {
     "key": "13808",
     "name": "Miguel Roman",
     "kind": "buy",
-    "net": 3.0197743179755654,
-    "need": -4.329226488213854,
-    "per_million": -0.6975320709592765,
-    "net_at_s": 3.0197743179755654,
-    "bid": 5580011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 9476560.246822223,
-    "walk_away_at_s": 9476560.246822223
+    "net": 2.6993863478582902,
+    "need": -3.887472025201764,
+    "per_million": -0.6943809062441264,
+    "net_at_s": 2.6993863478582902,
+    "bid": 5740011.0,
+    "funded": true,
+    "reason": null,
+    "rungs": 6,
+    "walk_away": 9476560.246822221,
+    "walk_away_at_s": 9476560.246822221
    },
    {
     "key": "7842",
@@ -443,6 +428,21 @@
     "rungs": 1,
     "walk_away": 8132152.674576449,
     "walk_away_at_s": 8132152.674576449
+   },
+   {
+    "key": "7629",
+    "name": "Ivan Romero",
+    "kind": "buy",
+    "net": 0.7460551064992729,
+    "need": -3.861061596917841,
+    "per_million": -0.19322538316788945,
+    "net_at_s": 0.7460551064992729,
+    "bid": 6050011.0,
+    "funded": false,
+    "reason": "displaced",
+    "rungs": 1,
+    "walk_away": 7013007.534010326,
+    "walk_away_at_s": 7013007.534010326
    },
    {
     "key": "12925",
