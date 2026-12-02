@@ -114,6 +114,7 @@ class Round:
     def left_of(self, mask: int) -> float | None:
         (_, por, _), (_, defs, _), (_, med, _), (_, dels, _) = self.lanes
         i_por, i_defs, i_med, i_dels = self.lane_id
+        key: tuple[int, ...]
         try:
             key = (i_por[mask & por], i_defs[mask & defs], i_med[mask & med], i_dels[mask & dels])
         except KeyError:
@@ -1692,9 +1693,9 @@ def _selftest_rest() -> None:
             paid = side.cost(gone)
             assert (paid is None) if left is None else paid is not None and abs(paid - (base - left)) < 1e-9
             mask = side.mask(gone)
-            for j, r in zip(window, side.rounds):
+            for j, rnd in zip(window, side.rounds):
                 want = eleven.points(squad - gone, own, cells[j])
-                assert r.left_of(mask) == want == Round(squad, own, cells[j], side.bit).left_of(mask), "a Round's memo gives what a fresh one and V give, bit for bit"
+                assert rnd.left_of(mask) == want == Round(squad, own, cells[j], side.bit).left_of(mask), "a Round's memo gives what a fresh one and V give, bit for bit"
             kept = eleven.points(squad - gone, own, {})
             assert (paid is None) == (kept is None), "the cost is None exactly when no legal eleven is left"
         price = {k: rng.choice([1.0, 2.0, 3.0]) for k in squad}
