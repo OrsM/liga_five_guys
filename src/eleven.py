@@ -93,25 +93,23 @@ def rank(squad: frozenset[str], pos: Pos, value: Value) -> dict[str, list[str]]:
     return {p: sorted((k for k in squad if pos.get(k) == p), key=lambda k: (-value.get(k, 0.0), k)) for p in POSITIONS}
 
 
-def _top_points(kept: Mapping[str, Sequence[float]]) -> float | None:
+SHAPE_COUNTS = tuple(tuple(shape[p] for p in POSITIONS) for shape in SHAPES)
+assert len(POSITIONS) == 4, "points_of_lanes unpacks the four positions"
+
+
+def points_of_lanes(lanes: Sequence[Sequence[float]]) -> float | None:
+    """V of a squad given as the values of its players of each position (POSITIONS order, each best first): the best
+    shape's top players of each position summed in POSITIONS order (a tuple summed whole, so the float is the same as
+    ever), None when no shape fits. The one definition of V; `points` is this over the squad's ranked lanes."""
+    por, defs, med, dels = lanes
+    n_por, n_defs, n_med, n_dels = len(por), len(defs), len(med), len(dels)
     top: float | None = None
-    for shape in SHAPES:
-        picked: list[float] = []
-        for p in POSITIONS:
-            if len(kept[p]) < shape[p]:
-                break
-            picked += kept[p][:shape[p]]
-        else:
-            got = sum(picked)
+    for a, b, c, d in SHAPE_COUNTS:
+        if n_por >= a and n_defs >= b and n_med >= c and n_dels >= d:
+            got = sum((*por[:a], *defs[:b], *med[:c], *dels[:d]))
             if top is None or got > top:
                 top = got
     return top
-
-
-def points_of_lanes(lanes: tuple[tuple[float, ...], ...]) -> float | None:
-    """V of a squad given as the values of its players of each position (POSITIONS order, each best first): what `points` makes of the squad whose
-    ranked lanes these are."""
-    return _top_points(dict(zip(POSITIONS, lanes)))
 
 
 def points(squad: frozenset[str], pos: Pos, value: Value) -> float | None:
@@ -119,7 +117,7 @@ def points(squad: frozenset[str], pos: Pos, value: Value) -> float | None:
     None when no legal eleven exists (fewer than 11 players or no shape fits). Depends on the positions of the squad
     alone for None, never on value; equals the brute-force `best_total`."""
     ranked = rank(squad, pos, value)
-    return _top_points({p: [value.get(k, 0.0) for k in ranked[p]] for p in POSITIONS})
+    return points_of_lanes([[value.get(k, 0.0) for k in ranked[p]] for p in POSITIONS])
 
 
 def best_eleven(squad: frozenset[str], pos: Pos, value: Value, fielded: frozenset[str] | None = None) -> Settled | None:
@@ -169,6 +167,24 @@ def _points_selftest() -> None:
         assert (points(squad, pos, {k: 0.0 for k in pos}) is None) == (got is None), "legality does not depend on the values"
 
 
+def _lanes_selftest() -> None:
+    """points_of_lanes is the best shape's top players summed in POSITIONS order, to the last bit, for lanes of any lengths."""
+    rng = random.Random(23)
+    for case in range(2000):
+        lanes = tuple(tuple(sorted((float(rng.randint(-2, 4)) if case % 3 == 0 else rng.uniform(-3, 10) for _ in range(rng.randint(0, DEPTH[p] + 1))), reverse=True))
+                      for p in POSITIONS)
+        want: float | None = None
+        for shape in SHAPES:
+            if all(len(lane) >= shape[p] for p, lane in zip(POSITIONS, lanes)):
+                picked: list[float] = []
+                for p, lane in zip(POSITIONS, lanes):
+                    picked += lane[:shape[p]]
+                if want is None or sum(picked) > want:
+                    want = sum(picked)
+        assert points_of_lanes(lanes) == want, "V of lanes is the best shape's sum in POSITIONS order, bit for bit"
+        assert points_of_lanes([list(lane) for lane in lanes]) == want, "whatever the lanes' sequence type"
+
+
 def _selftest() -> None:
     rng = random.Random(3)
     wrong = 0
@@ -207,6 +223,7 @@ def _selftest() -> None:
         foreign = best_eleven(every, pos, value, frozenset(list(eleven)[:-1] + ["nobody"]))
         assert foreign is not None and abs(total(foreign.eleven, value) - top) < 1e-9, "a fielded eleven not in the squad is built over"
     _points_selftest()
+    _lanes_selftest()
     assert build(frozenset(), {}, {}) is None and best_eleven(frozenset({"a"}), {"a": "POR"}, {"a": 1.0}) is None, "no eleven"
     squad = {"k": "POR", "d1": "DEF", "d2": "DEF", "d3": "DEF", "d4": "DEF", "m1": "MED", "m2": "MED", "m3": "MED",
              "m4": "MED", "f1": "DEL", "f2": "DEL", "star": "DEL", "bench": "DEF", "kb": "POR"}

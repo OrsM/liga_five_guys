@@ -93,35 +93,34 @@ class Round:
     def __init__(self, squad: frozenset[str], pos: Mapping[str, str], value: Mapping[str, float], bit: Mapping[str, int]):
         self.pos, self.value, self.bit = pos, value, bit
         self.points = eleven.points(squad, pos, value) or 0.0
-        self.lanes = {p: (reduce(or_, (bit[k] for k in ks), 0), ks) for p, ks in eleven.rank(squad, pos, value).items()}
-        self.lane_id: dict[tuple[str, int], int] = {}
+        ranked = eleven.rank(squad, pos, value)
+        self.lanes = tuple((p, reduce(or_, (bit[k] for k in ranked[p]), 0), ranked[p]) for p in eleven.POSITIONS)
+        self.lane_id: tuple[dict[int, int], ...] = tuple({} for _ in self.lanes)
         self.depths: dict[tuple[str, tuple[float, ...]], int] = {}
-        self.fielding: list[tuple[str, ...]] = []
         self.lane_values: list[tuple[float, ...]] = []
         self.shared: dict[tuple[int, ...], float | None] = {}
 
-    def survivors(self, position: str, mask: int) -> int:
-        lane, ranked = self.lanes[position]
-        key = (position, mask & lane)
-        got = self.lane_id.get(key)
-        if got is None:
-            fielding = tuple(k for k in ranked if not mask & self.bit[k])[:eleven.DEPTH[position]]
-            values = tuple(self.value.get(k, 0.0) for k in fielding)
-            got = self.lane_id[key] = self.depths.setdefault((position, values), len(self.fielding))
-            if got == len(self.fielding):
-                self.fielding.append(fielding)
-                self.lane_values.append(values)
+    def survivors(self, i: int, mask: int) -> int:
+        """The id of the values of the first `eleven.DEPTH` players of position `i` (POSITIONS order) that `mask` leaves, memoised on
+        the part of `mask` inside the position's lane."""
+        position, lane, ranked = self.lanes[i]
+        fielding = tuple(k for k in ranked if not mask & self.bit[k])[:eleven.DEPTH[position]]
+        values = tuple(self.value.get(k, 0.0) for k in fielding)
+        got = self.lane_id[i][mask & lane] = self.depths.setdefault((position, values), len(self.lane_values))
+        if got == len(self.lane_values):
+            self.lane_values.append(values)
         return got
 
     def left_of(self, mask: int) -> float | None:
-        ids = self.lane_id
-        found = []
-        for p, (lane, _) in self.lanes.items():
-            got = ids.get((p, mask & lane))
-            found.append(self.survivors(p, mask) if got is None else got)
-        key = tuple(found)
+        (_, por, _), (_, defs, _), (_, med, _), (_, dels, _) = self.lanes
+        i_por, i_defs, i_med, i_dels = self.lane_id
+        try:
+            key = (i_por[mask & por], i_defs[mask & defs], i_med[mask & med], i_dels[mask & dels])
+        except KeyError:
+            key = tuple([ids[mask & lane] if mask & lane in ids else self.survivors(i, mask)
+                         for i, ((_, lane, _), ids) in enumerate(zip(self.lanes, self.lane_id))])
         if key not in self.shared:
-            self.shared[key] = eleven.points_of_lanes(tuple([self.lane_values[i] for i in key]))
+            self.shared[key] = eleven.points_of_lanes([self.lane_values[i] for i in key])
         return self.shared[key]
 
 
@@ -1692,6 +1691,10 @@ def _selftest_rest() -> None:
             left = total(squad - gone, own, cells, window)
             paid = side.cost(gone)
             assert (paid is None) if left is None else paid is not None and abs(paid - (base - left)) < 1e-9
+            mask = side.mask(gone)
+            for j, r in zip(window, side.rounds):
+                want = eleven.points(squad - gone, own, cells[j])
+                assert r.left_of(mask) == want == Round(squad, own, cells[j], side.bit).left_of(mask), "a Round's memo gives what a fresh one and V give, bit for bit"
             kept = eleven.points(squad - gone, own, {})
             assert (paid is None) == (kept is None), "the cost is None exactly when no legal eleven is left"
         price = {k: rng.choice([1.0, 2.0, 3.0]) for k in squad}
