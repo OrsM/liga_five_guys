@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-02T18:57Z",
- "market_at": "2026-12-02T18:56Z",
+ "generated_at": "2026-12-02T19:01Z",
+ "market_at": "2026-12-02T19:01Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-02T18:56Z",
+   "at": "2026-12-02T19:01Z",
    "hours": 0.0,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-04T20:00:00+00:00",
- "cash": 2643920.0,
- "cash_locked": 0,
- "can_bid": 96614546.60000001,
+ "cash": 2843920.0,
+ "cash_locked": 8125747.0,
+ "can_bid": 88688799.60000001,
  "ping": "",
  "do": [],
  "lineup": {
@@ -95,22 +95,22 @@
    "pos": "DEL",
    "what": "buy",
    "label": "buy Roger Brugue",
-   "step": "bid",
+   "step": "placed",
    "price": 8232482.0,
    "asking": 8232482.0,
-   "amount": 8240011.0,
-   "win": 0.9931280818722082,
+   "amount": 8125747.0,
+   "win": 0.9854822470865132,
    "advised": 8240011.0,
    "advised_win": 0.9931280818722082,
-   "move": "bid",
-   "to": null,
-   "why": null,
+   "move": "raise",
+   "to": 8130011.0,
+   "why": "Your bid of 8.1 million has a 99% chance, against a zero-net price of 13.2 million and a yield of 0.077 points per million per jornada. Counting its chance of winning it nets +3.7 points against the plan with no buy. A bid of 8.1 million has a 99% chance and nets +3.8 points: raise it to 8.1 million.",
    "plan": false,
-   "done": false,
+   "done": true,
    "key": "9157",
    "gain": 15.224098775795916,
-   "net": 3.811182152083685,
-   "net_alone": 3.811182152083685,
+   "net": 3.736838719609584,
+   "net_alone": 3.736838719609584,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -122,10 +122,10 @@
    "per_million": 1.8492720391974034,
    "n": 24,
    "yield": 0.07705300163322513,
-   "walk_away": 13173067.865002047,
+   "walk_away": 13153038.875678929,
    "reason": null,
-   "if_won_points": 3.956707886,
-   "if_lost_points": -17.220164569,
+   "if_won_points": 4.045519082,
+   "if_lost_points": -17.216749557,
    "displaces": [
     "Victor Chust"
    ],
@@ -139,16 +139,26 @@
     ],
     [
      "walk-away price",
-     13173067.865002047,
+     13153038.875678929,
      "money"
     ],
     [
      "bid",
-     8240011.0,
+     8125747.0,
      "money"
     ],
     [
      "chance to win",
+     0.9854822470865132,
+     "chance"
+    ],
+    [
+     "advised bid",
+     8240011.0,
+     "money"
+    ],
+    [
+     "chance at the advised bid",
      0.9931280818722082,
      "chance"
     ],
@@ -158,9 +168,9 @@
      "points"
     ]
    ],
-   "bids": 0,
+   "bids": 1,
    "auction": {
-    "yours": false,
+    "yours": true,
     "listings": 251,
     "thin": false,
     "cell": "0/0/1"
@@ -176,9 +186,9 @@
      }
     ],
     "raises": 10810443.0,
-    "margin": 97238191.0,
-    "lock_margin": 5214352.0,
-    "lock_margin_low": 5214352.0,
+    "margin": 97552455.0,
+    "lock_margin": 5528616.0,
+    "lock_margin_low": 5528616.0,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -195,19 +205,27 @@
      "Victor Chust",
      "Martin Satriano"
     ],
-    "cash_if_lost": 13454363.0,
+    "cash_if_lost": 13654363.0,
     "not_listed": [],
     "gain": 15.224098775795937,
     "points_lost_if_won": 11.158919281553608,
     "points_lost_if_lost": 18.08032271740808,
-    "net": 3.811182152083685,
+    "net": 3.736838719609584,
     "base": -0.0
    },
    "accepts": [],
-   "act": [],
-   "line": "buy Roger Brugue at 8.2 million (99% to win), funded by selling tonight Guido Rodriguez: +3.8 points expected (+4.0 if won, -17.2 if lost); displaces Victor Chust. Cash at the lock 5.2 million if won, 13.5 million if lost; worst case -17.2 points.",
+   "act": [
+    {
+     "player_team": null,
+     "player": "2302",
+     "market": "783564949",
+     "bid": "64821925",
+     "pos": "DEL",
+     "value": null
+    }
+   ],
    "gain_with_better": 15.224098775795916,
-   "why_not_placed": "person"
+   "why_not_placed": null
   },
   {
    "name": "Nicolas Valentini",
@@ -228,8 +246,8 @@
    "done": false,
    "key": "14979",
    "gain": 0.9917592819364387,
-   "net": 0.7608695561615437,
-   "net_alone": 0.9568645514464251,
+   "net": 0.7622514821760689,
+   "net_alone": 0.9567375629713447,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -241,9 +259,9 @@
    "per_million": 1.1987903806798486,
    "n": 24,
    "yield": 0.04994959919499369,
-   "walk_away": 1808963.1126604844,
+   "walk_away": 1806858.5287662188,
    "reason": null,
-   "if_won_points": 0.959679874,
+   "if_won_points": 0.959552512,
    "if_lost_points": 0.0,
    "displaces": [
     "Victor Chust"
@@ -258,7 +276,7 @@
     ],
     [
      "walk-away price",
-     1808963.1126604844,
+     1806858.5287662188,
      "money"
     ],
     [
@@ -278,7 +296,7 @@
     ],
     [
      "net if bought alone",
-     0.9568645514464251,
+     0.9567375629713447,
      "points"
     ],
     [
@@ -299,9 +317,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 95786535.60000001,
-    "lock_margin": 1815909.0,
-    "lock_margin_low": 1815909.0,
+    "margin": 87860788.60000001,
+    "lock_margin": 2015909.0,
+    "lock_margin_low": 2015909.0,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -319,81 +337,22 @@
      "Victor Chust",
      "Martin Satriano"
     ],
-    "cash_if_lost": 2643920.0,
+    "cash_if_lost": 2843920.0,
     "not_listed": [],
     "gain": 0.9917592819365382,
     "points_lost_if_won": 0.0,
     "points_lost_if_lost": 0.0,
-    "net": 0.7608695561615437,
+    "net": 0.7622514821760689,
     "base": -0.0
    },
    "accepts": [],
    "act": [],
-   "line": "buy Nicolas Valentini at 0.8 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+1.0 if won, +0.0 if lost); displaces Victor Chust. Cash at the lock 1.8 million if won, 2.6 million if lost; worst case +0.0 points.",
+   "line": "buy Nicolas Valentini at 0.8 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+1.0 if won, +0.0 if lost); displaces Victor Chust. Cash at the lock 2.0 million if won, 2.8 million if lost; worst case +0.0 points.",
    "gain_with_better": 0.7938274515191353,
    "why_not_placed": "person"
   }
  ],
  "plans": [
-  {
-   "name": "Roger Brugue",
-   "key": "9157",
-   "pos": "DEL",
-   "asking": 8232482.0,
-   "bid": 8240011.0,
-   "win": 0.9931280818722082,
-   "walk_away": 13173067.865002047,
-   "net": 3.811182152083685,
-   "net_alone": 3.811182152083685,
-   "gain": 15.224098775795916,
-   "if_won_points": 3.956707886,
-   "if_lost_points": -17.220164569,
-   "worst": -17.220164569,
-   "displaces": [
-    "Victor Chust"
-   ],
-   "cash_if_won": 5214352.0,
-   "cash_if_lost": 13454363.0,
-   "funding": {
-    "feasible": true,
-    "short": 0.0,
-    "tonight": [
-     {
-      "name": "Guido Rodriguez",
-      "offer": 10810443.0,
-      "ratio": 1.1105929583689562
-     }
-    ],
-    "raises": 10810443.0,
-    "margin": 97238191.0,
-    "lock_margin": 5214352.0,
-    "lock_margin_low": 5214352.0,
-    "if_won": [],
-    "if_lost": [],
-    "held": [
-     "Natan",
-     "Dean Huijsen",
-     "Javier Hernandez",
-     "Mathew Ryan",
-     "Pablo Fornals",
-     "Mikel Oyarzabal",
-     "Pepelu",
-     "Alvaro Valles",
-     "Aymeric Laporte",
-     "Aitor Paredes",
-     "Victor Chust",
-     "Martin Satriano"
-    ],
-    "cash_if_lost": 13454363.0,
-    "not_listed": [],
-    "gain": 15.224098775795937,
-    "points_lost_if_won": 11.158919281553608,
-    "points_lost_if_lost": 18.08032271740808,
-    "net": 3.811182152083685,
-    "base": -0.0
-   },
-   "line": "buy Roger Brugue at 8.2 million (99% to win), funded by selling tonight Guido Rodriguez: +3.8 points expected (+4.0 if won, -17.2 if lost); displaces Victor Chust. Cash at the lock 5.2 million if won, 13.5 million if lost; worst case -17.2 points."
-  },
   {
    "name": "Nicolas Valentini",
    "key": "14979",
@@ -401,26 +360,26 @@
    "asking": 827300.0,
    "bid": 828011.0,
    "win": 0.9970663939980055,
-   "walk_away": 1808963.1126604844,
-   "net": 0.7608695561615437,
-   "net_alone": 0.9568645514464251,
+   "walk_away": 1806858.5287662188,
+   "net": 0.7622514821760689,
+   "net_alone": 0.9567375629713447,
    "gain": 0.9917592819364387,
-   "if_won_points": 0.959679874,
+   "if_won_points": 0.959552512,
    "if_lost_points": 0.0,
    "worst": 0.0,
    "displaces": [
     "Victor Chust"
    ],
-   "cash_if_won": 1815909.0,
-   "cash_if_lost": 2643920.0,
+   "cash_if_won": 2015909.0,
+   "cash_if_lost": 2843920.0,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 95786535.60000001,
-    "lock_margin": 1815909.0,
-    "lock_margin_low": 1815909.0,
+    "margin": 87860788.60000001,
+    "lock_margin": 2015909.0,
+    "lock_margin_low": 2015909.0,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -438,15 +397,15 @@
      "Victor Chust",
      "Martin Satriano"
     ],
-    "cash_if_lost": 2643920.0,
+    "cash_if_lost": 2843920.0,
     "not_listed": [],
     "gain": 0.9917592819365382,
     "points_lost_if_won": 0.0,
     "points_lost_if_lost": 0.0,
-    "net": 0.7608695561615437,
+    "net": 0.7622514821760689,
     "base": -0.0
    },
-   "line": "buy Nicolas Valentini at 0.8 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+1.0 if won, +0.0 if lost); displaces Victor Chust. Cash at the lock 1.8 million if won, 2.6 million if lost; worst case +0.0 points."
+   "line": "buy Nicolas Valentini at 0.8 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+1.0 if won, +0.0 if lost); displaces Victor Chust. Cash at the lock 2.0 million if won, 2.8 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
@@ -456,8 +415,8 @@
    "pos": "DEL",
    "asking": 11730763.0,
    "gain": 13.676729514665972,
-   "net": -3.548855385009215,
-   "net_alone": 2.771339714841804,
+   "net": -3.506040098736255,
+   "net_alone": 2.7713956428436157,
    "covered_by": "Roger Brugue",
    "reason": "covered",
    "why": "it takes a place another buy already takes (covered by Roger Brugue) (net -3.5, +2.8 alone)"
@@ -468,8 +427,8 @@
    "pos": "DEF",
    "asking": 11561751.0,
    "gain": 8.965903097609704,
-   "net": -3.074166140103315,
-   "net_alone": -3.074166140103315,
+   "net": -3.073652092450459,
+   "net_alone": -3.073652092450459,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -3.1)"
@@ -480,8 +439,8 @@
    "pos": "POR",
    "asking": 16395867.0,
    "gain": 2.3415483774054735,
-   "net": -3.114528454917687,
-   "net_alone": -3.114528454917687,
+   "net": -3.1148796968843446,
+   "net_alone": -3.1148796968843446,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -3.1)"
@@ -492,8 +451,8 @@
    "pos": "DEF",
    "asking": 1129850.0,
    "gain": 1.7914554977829198,
-   "net": 0.1948670693859924,
-   "net_alone": 1.6523260835264364,
+   "net": 0.20404181140259436,
+   "net_alone": 1.6517950289373822,
    "covered_by": "Roger Brugue",
    "reason": "covered",
    "why": "it takes a place another buy already takes (covered by Roger Brugue) (net +0.2, +1.7 alone)"
@@ -504,47 +463,11 @@
    "pos": "MED",
    "asking": 733576.0,
    "gain": 0.19421549140255934,
-   "net": 0.1913363664092171,
-   "net_alone": 0.1913363664092171,
+   "net": 0.19132646885914736,
+   "net_alone": 0.19132646885914736,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net +0.2)"
-  },
-  {
-   "name": "Iñigo Sainz-Maza",
-   "key": "10338",
-   "pos": "MED",
-   "asking": 698823.0,
-   "gain": 0.0,
-   "net": 0.005372023017001767,
-   "net_alone": 0.005372023017001767,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
-  },
-  {
-   "name": "Ramon Enriquez",
-   "key": "7703",
-   "pos": "MED",
-   "asking": 700005.0,
-   "gain": 0.0,
-   "net": 0.005315281324669621,
-   "net_alone": 0.005315281324669621,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
-  },
-  {
-   "name": "Alejandro Iturbe",
-   "key": "9759",
-   "pos": "POR",
-   "asking": 699857.0,
-   "gain": 0.0,
-   "net": 0.005225283459428294,
-   "net_alone": 0.005225283459428294,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
   }
  ],
  "shadow": {
@@ -555,11 +478,11 @@
    null
   ],
   "binding": false,
-  "capacity": 2.64392,
-  "used": -1.928453336532363,
+  "capacity": 2.84392,
+  "used": -2.627056680964103,
   "to_zero": 0.0,
   "slots": 11,
-  "cash_all_won": 4.514341,
+  "cash_all_won": 5.414352,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -568,23 +491,11 @@
     "key": "9157",
     "name": "Roger Brugue",
     "kind": "buy",
-    "net": 3.811182152083685,
-    "need": -2.627056680964104,
-    "per_million": -1.4507422621292734,
-    "net_at_s": 3.811182152083685,
+    "net": 3.8107779237249746,
+    "need": -2.627056680964103,
+    "per_million": -1.4505883909312751,
+    "net_at_s": 3.8107779237249746,
     "bid": 8240011.0,
-    "funded": true,
-    "reason": null
-   },
-   {
-    "key": "9759",
-    "name": "Alejandro Iturbe",
-    "kind": "buy",
-    "net": 0.005225283459428294,
-    "need": 0.6986033444317409,
-    "per_million": 0.0074796141488252576,
-    "net_at_s": 0.005225283459428294,
-    "bid": 700011.0,
     "funded": true,
     "reason": null
    }
@@ -594,166 +505,121 @@
     "key": "9157",
     "name": "Roger Brugue",
     "kind": "buy",
-    "net": 3.811182152083685,
-    "need": -2.627056680964104,
-    "per_million": -1.4507422621292734,
-    "net_at_s": 3.811182152083685,
+    "net": 3.8107779237249746,
+    "need": -2.627056680964103,
+    "per_million": -1.4505883909312751,
+    "net_at_s": 3.8107779237249746,
     "bid": 8240011.0,
     "funded": true,
     "reason": null,
     "rungs": 1,
-    "walk_away": 13173067.865002047,
-    "walk_away_at_s": 13173067.865002047
+    "walk_away": 13153038.875678929,
+    "walk_away_at_s": 13153038.875678929
    },
    {
     "key": "3226",
     "name": "Mariano Diaz",
     "kind": "buy",
-    "net": 2.771339714841804,
+    "net": 2.7713956428436157,
     "need": 1.794379002742525,
-    "per_million": 1.5444561659527305,
-    "net_at_s": 2.771339714841804,
+    "per_million": 1.5444873343969254,
+    "net_at_s": 2.7713956428436157,
     "bid": 12800011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 5,
-    "walk_away": 16417648.685604824,
-    "walk_away_at_s": 16417648.685604824
+    "walk_away": 16403415.406991756,
+    "walk_away_at_s": 16403415.406991756
    },
    {
     "key": "2153",
     "name": "Hector Bellerin",
     "kind": "buy",
-    "net": -3.074166140103315,
+    "net": -3.073652092450459,
     "need": 1.091135307331723,
-    "per_million": -2.8174013978348134,
-    "net_at_s": -3.074166140103315,
+    "per_million": -2.8169302851786635,
+    "net_at_s": -3.073652092450459,
     "bid": 12000011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 7378610.261975619,
-    "walk_away_at_s": 7378610.261975619
+    "walk_away": 7397675.097535097,
+    "walk_away_at_s": 7397675.097535097
    },
    {
     "key": "989",
     "name": "Stole Dimitrievski",
     "kind": "buy",
-    "net": -3.114528454917687,
+    "net": -3.1148796968843446,
     "need": 0.375677918413681,
-    "per_million": -8.290421933950606,
-    "net_at_s": -3.114528454917687,
+    "per_million": -8.29135688899971,
+    "net_at_s": -3.1148796968843446,
     "bid": 16400011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 10776265.68437351,
-    "walk_away_at_s": 10776265.68437351
+    "walk_away": 10797873.149233589,
+    "walk_away_at_s": 10797873.149233589
    },
    {
     "key": "18406",
     "name": "Ifeanyi Ndukwe",
     "kind": "buy",
-    "net": 1.6523260835264364,
+    "net": 1.6517950289373822,
     "need": 1.1266239003166385,
-    "per_million": 1.4666172828945392,
-    "net_at_s": 1.6523260835264364,
+    "per_million": 1.466145914775236,
+    "net_at_s": 1.6517950289373822,
     "bid": 1130011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
-    "walk_away": 3260410.9714997755,
-    "walk_away_at_s": 3260410.9714997755
+    "walk_away": 3251304.2771531823,
+    "walk_away_at_s": 3251304.2771531823
    },
    {
     "key": "14979",
     "name": "Nicolas Valentini",
     "kind": "buy",
-    "net": 0.9568645514464251,
+    "net": 0.9567375629713447,
     "need": 0.8255819419606824,
-    "per_million": 1.1590182667682367,
-    "net_at_s": 0.9568645514464251,
+    "per_million": 1.158864449843924,
+    "net_at_s": 0.9567375629713447,
     "bid": 828011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
-    "walk_away": 2061649.9275535832,
-    "walk_away_at_s": 2061649.9275535832
+    "walk_away": 2056608.4131776076,
+    "walk_away_at_s": 2056608.4131776076
    },
    {
     "key": "10533",
     "name": "Andre Almeida",
     "kind": "buy",
-    "net": 0.1913363664092171,
+    "net": 0.19132646885914736,
     "need": 0.7325515096931676,
-    "per_million": 0.2611916894272175,
-    "net_at_s": 0.1913363664092171,
+    "per_million": 0.26117817836357377,
+    "net_at_s": 0.19132646885914736,
     "bid": 734011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
-    "walk_away": 980458.0368904672,
-    "walk_away_at_s": 980458.0368904672
-   },
-   {
-    "key": "10338",
-    "name": "Iñigo Sainz-Maza",
-    "kind": "buy",
-    "net": 0.005372023017001767,
-    "need": 0.6976074234830544,
-    "per_million": 0.007700639121900428,
-    "net_at_s": 0.005372023017001767,
-    "bid": 699011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 705930.464084319,
-    "walk_away_at_s": 705930.464084319
-   },
-   {
-    "key": "7703",
-    "name": "Ramon Enriquez",
-    "kind": "buy",
-    "net": 0.005315281324669621,
-    "need": 0.6985944021173937,
-    "per_million": 0.007608536954432146,
-    "net_at_s": 0.005315281324669621,
-    "bid": 700011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 706857.4855662703,
-    "walk_away_at_s": 706857.4855662703
-   },
-   {
-    "key": "9759",
-    "name": "Alejandro Iturbe",
-    "kind": "buy",
-    "net": 0.005225283459428294,
-    "need": 0.6986033444317409,
-    "per_million": 0.0074796141488252576,
-    "net_at_s": 0.005225283459428294,
-    "bid": 700011.0,
-    "funded": true,
-    "reason": null,
-    "rungs": 1,
-    "walk_away": 706741.4753355207,
-    "walk_away_at_s": 706741.4753355207
+    "walk_away": 979470.7608348986,
+    "walk_away_at_s": 979470.7608348986
    }
   ],
   "sales": [],
   "base_sells": [],
-  "lambda": 0.032413585958662075,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 2.6M it leaves"
+  "lambda": 0.03254227482248638,
+  "line": "cash at the lock does not bind: every move that adds points fits in the 2.8M it leaves"
  },
  "base": {
   "feasible": true,
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 96614546.60000001,
-  "lock_margin": 2643920.0,
-  "lock_margin_low": 2643920.0,
+  "margin": 88688799.60000001,
+  "lock_margin": 2843920.0,
+  "lock_margin_low": 2843920.0,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -771,7 +637,7 @@
    "Victor Chust",
    "Martin Satriano"
   ],
-  "cash_if_lost": 2643920.0,
+  "cash_if_lost": 2843920.0,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 0.0,
@@ -779,7 +645,7 @@
   "net": 0.0,
   "base": 0.0,
   "cost": 0.0,
-  "cash": 2643920.0
+  "cash": 2843920.0
  },
  "targets": [
   {
@@ -953,7 +819,7 @@
    "available": false
   }
  ],
- "lambda": 0.032413585958662075,
+ "lambda": 0.03254227482248638,
  "alerts": [],
  "sells": [
   {
@@ -996,8 +862,8 @@
    "your_call": true,
    "call": "your call: selling him loses 54.0 points over the season and raises 76.8M (107% of his value)",
    "points_lost": 54.02254863466305,
-   "rent": 59.751146530360316,
-   "reserve": 71594140.14078416,
+   "rent": 59.98837135235311,
+   "reserve": 71319521.6315057,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1098,8 +964,8 @@
    "your_call": true,
    "call": "your call: selling him loses 38.4 points over the season and raises 46.1M (99% of his value)",
    "points_lost": 38.37332477331847,
-   "rent": 35.85848787167954,
-   "reserve": 48667417.68752657,
+   "rent": 36.00085373235751,
+   "reserve": 48472350.52554256,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1200,8 +1066,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 13.727431669554562,
-   "rent": 11.664351746540696,
-   "reserve": 17325991.4849105,
+   "rent": 11.710661715928957,
+   "reserve": 17256209.386201885,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1302,8 +1168,8 @@
    "your_call": true,
    "call": "your call: selling him loses 63.0 points over the season and raises 64.3M (110% of his value)",
    "points_lost": 62.96441204727989,
-   "rent": 50.001795924974566,
-   "reserve": 79776650.58102131,
+   "rent": 50.20031374139161,
+   "reserve": 79456576.9560068,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1404,8 +1270,8 @@
    "your_call": true,
    "call": "your call: selling him loses 39.5 points over the season and raises 33.2M (110% of his value)",
    "points_lost": 39.4623047231521,
-   "rent": 25.84424566257898,
-   "reserve": 49818499.59338868,
+   "rent": 25.9468528414007,
+   "reserve": 49617896.70497162,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1506,8 +1372,8 @@
    "your_call": true,
    "call": "your call: selling him loses 74.6 points over the season and raises 62.5M (92% of his value)",
    "points_lost": 74.56092823977974,
-   "rent": 48.60454580883271,
-   "reserve": 97051055.18299387,
+   "rent": 48.797516243662486,
+   "reserve": 96672031.76627028,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1608,8 +1474,8 @@
    "your_call": true,
    "call": "your call: selling him loses 27.3 points over the season and raises 22.6M (108% of his value)",
    "points_lost": 27.326318886123545,
-   "rent": 17.58085986156051,
-   "reserve": 34501053.61268245,
+   "rent": 17.650659632666486,
+   "reserve": 34362142.858816974,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1710,8 +1576,8 @@
    "your_call": true,
    "call": "your call: selling him loses 69.5 points over the season and raises 56.8M (103% of his value)",
    "points_lost": 69.51954320813297,
-   "rent": 44.22063138639687,
-   "reserve": 87725484.61601344,
+   "rent": 44.39619674402087,
+   "reserve": 87372088.60260715,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1812,8 +1678,8 @@
    "your_call": true,
    "call": "your call: selling him loses 32.0 points over the season and raises 21.3M (111% of his value)",
    "points_lost": 32.00290602773384,
-   "rent": 16.5664279389509,
-   "reserve": 40562927.23116623,
+   "rent": 16.63220019851544,
+   "reserve": 40400243.48950589,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -1914,8 +1780,8 @@
    "your_call": true,
    "call": "your call: selling him loses 77.2 points over the season and raises 47.1M (98% of his value)",
    "points_lost": 77.15352556644416,
-   "rent": 36.62999915637187,
-   "reserve": 100619033.90465365,
+   "rent": 36.77542808174071,
+   "reserve": 100226831.2649759,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -2016,8 +1882,8 @@
    "your_call": true,
    "call": "your call: selling him loses 18.1 points over the season and raises 10.8M (111% of his value)",
    "points_lost": 18.08032271740808,
-   "rent": 8.409725362361202,
-   "reserve": 22949679.981669318,
+   "rent": 8.44311376941178,
+   "reserve": 22857770.373599805,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -2120,8 +1986,8 @@
    "your_call": true,
    "call": "your call: selling him loses 58.7 points over the season and raises 19.7M (109% of his value)",
    "points_lost": 58.66114865725626,
-   "rent": 15.32850097014337,
-   "reserve": 74909183.10122834,
+   "rent": 15.389358395066774,
+   "reserve": 74610984.70807661,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
@@ -2222,8 +2088,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 24.021503937610078,
-   "rent": 6.112355668938427,
-   "reserve": 30823037.807077702,
+   "rent": 6.1366230273025675,
+   "reserve": 30700926.766989887,
    "reserves": [
     {
      "until": "2026-12-02T21:24Z",
