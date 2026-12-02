@@ -112,12 +112,13 @@ class Round:
         return got
 
     def left_of(self, mask: int) -> float | None:
+        # four positions: eleven.points_of_lanes asserts it at import
         (_, por, _), (_, defs, _), (_, med, _), (_, dels, _) = self.lanes
         i_por, i_defs, i_med, i_dels = self.lane_id
         key: tuple[int, ...]
         try:
             key = (i_por[mask & por], i_defs[mask & defs], i_med[mask & med], i_dels[mask & dels])
-        except KeyError:
+        except KeyError:     # slow path: some lane has not seen this part of the mask yet
             key = tuple([ids[mask & lane] if mask & lane in ids else self.survivors(i, mask)
                          for i, ((_, lane, _), ids) in enumerate(zip(self.lanes, self.lane_id))])
         if key not in self.shared:
