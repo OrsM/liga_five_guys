@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-03T09:01Z",
- "market_at": "2026-12-03T09:01Z",
+ "generated_at": "2026-12-03T09:10Z",
+ "market_at": "2026-12-03T09:10Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-03T09:01Z",
+   "at": "2026-12-03T09:10Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -254,18 +254,18 @@
    "price": 11891020.0,
    "asking": 11891020.0,
    "amount": 11891020.0,
-   "win": 0.4448163118609654,
-   "advised": 14200011.0,
-   "advised_win": 0.9851998071327337,
+   "win": 0.7097258929389652,
+   "advised": 13000011.0,
+   "advised_win": 0.9847508726939785,
    "move": "raise",
-   "to": 14200011.0,
-   "why": "Your bid of 11.9 million has a 44% chance, against a zero-net price of 42.0 million and a yield of 0.071 points per million per jornada. Counting its chance of winning it nets +9.5 points against the plan with no buy. A bid of 14.2 million has a 99% chance and nets +20.0 points: raise it to 14.2 million.",
+   "to": 13000011.0,
+   "why": "Your bid of 11.9 million has a 71% chance, against a zero-net price of 42.0 million and a yield of 0.071 points per million per jornada. Counting its chance of winning it nets +15.1 points against the plan with no buy. A bid of 13.0 million has a 98% chance and nets +20.8 points: raise it to 13.0 million.",
    "plan": false,
    "done": true,
    "key": "8737",
    "gain": 20.37575230456082,
-   "net": 9.49018984450176,
-   "net_alone": 9.49018984450176,
+   "net": 15.142055904763179,
+   "net_alone": 15.142055904763179,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -277,7 +277,7 @@
    "per_million": 1.7135411684246449,
    "n": 24,
    "yield": 0.0713975486843602,
-   "walk_away": 41969996.37212747,
+   "walk_away": 41964655.46537183,
    "reason": null,
    "if_won_points": 21.335076056,
    "if_lost_points": 0.0,
@@ -295,7 +295,7 @@
     ],
     [
      "walk-away price",
-     41969996.37212747,
+     41964655.46537183,
      "money"
     ],
     [
@@ -305,17 +305,17 @@
     ],
     [
      "chance to win",
-     0.4448163118609654,
+     0.7097258929389652,
      "chance"
     ],
     [
      "advised bid",
-     14200011.0,
+     13000011.0,
      "money"
     ],
     [
      "chance at the advised bid",
-     0.9851998071327337,
+     0.9847508726939785,
      "chance"
     ],
     [
@@ -327,9 +327,9 @@
    "bids": 1,
    "auction": {
     "yours": true,
-    "listings": 46,
+    "listings": 25,
     "thin": false,
-    "cell": "0/2/*"
+    "cell": "0/1/2"
    },
    "funding": {
     "feasible": true,
@@ -365,7 +365,7 @@
     "gain": 20.37575230456082,
     "points_lost_if_won": 10.458167563446523,
     "points_lost_if_lost": 11.389693057263685,
-    "net": 9.49018984450176,
+    "net": 15.142055904763179,
     "base": 11.443508343650436
    },
    "accepts": [],
@@ -381,135 +381,6 @@
    ],
    "gain_with_better": 20.37575230456082,
    "why_not_placed": null
-  },
-  {
-   "name": "Ruben Garcia",
-   "pos": "MED",
-   "what": "buy",
-   "label": "buy Ruben Garcia",
-   "step": "bid",
-   "price": 20240582.0,
-   "asking": 20240582.0,
-   "amount": 25400011.0,
-   "win": 0.97896053519643,
-   "advised": 25400011.0,
-   "advised_win": 0.97896053519643,
-   "move": "bid",
-   "to": null,
-   "why": null,
-   "plan": false,
-   "done": false,
-   "key": "660",
-   "gain": 22.215829443028525,
-   "net": 9.568458697286852,
-   "net_alone": 11.86298197235168,
-   "covered_by": null,
-   "net_label": null,
-   "per": "season",
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "replaces": "Javier Hernandez",
-   "per_million": 1.0975884706787842,
-   "n": 24,
-   "yield": 0.04573285294494934,
-   "walk_away": 33318976.47253111,
-   "reason": null,
-   "if_won_points": 12.350121695,
-   "if_lost_points": -10.803495926,
-   "displaces": [
-    "Javier Hernandez"
-   ],
-   "price_next": 0.02341745143964502,
-   "price_lock": 0.046169653086368445,
-   "facts": [
-    [
-     "asking",
-     20240582.0,
-     "money"
-    ],
-    [
-     "walk-away price",
-     33318976.47253111,
-     "money"
-    ],
-    [
-     "bid",
-     25400011.0,
-     "money"
-    ],
-    [
-     "chance to win",
-     0.97896053519643,
-     "chance"
-    ],
-    [
-     "points added",
-     22.215829443028525,
-     "points"
-    ],
-    [
-     "net if bought alone",
-     11.86298197235168,
-     "points"
-    ],
-    [
-     "points added if the buys above are won too",
-     16.946606452125728,
-     "points"
-    ]
-   ],
-   "bids": 0,
-   "auction": {
-    "yours": false,
-    "listings": 43,
-    "thin": false,
-    "cell": "0/3/*"
-   },
-   "funding": {
-    "feasible": true,
-    "short": 0.0,
-    "tonight": [
-     {
-      "name": "Aymeric Laporte",
-      "offer": 33008356.0,
-      "ratio": 1.1023400562171335
-     }
-    ],
-    "raises": 33008356.0,
-    "margin": 80107690.60000001,
-    "lock_margin": 2526518.0,
-    "lock_margin_low": 2526518.0,
-    "if_won": [],
-    "if_lost": [],
-    "held": [
-     "Natan",
-     "Dean Huijsen",
-     "Javier Hernandez",
-     "Mathew Ryan",
-     "Pablo Fornals",
-     "Mikel Oyarzabal",
-     "Pepelu",
-     "Alvaro Valles",
-     "Guido Rodriguez",
-     "Aitor Paredes",
-     "Victor Chust",
-     "Martin Satriano"
-    ],
-    "cash_if_lost": 27926529.0,
-    "not_listed": [],
-    "gain": 22.215829443028497,
-    "points_lost_if_won": 19.80254650529423,
-    "points_lost_if_lost": 24.54748809645298,
-    "net": 9.568458697286852,
-    "base": 11.443508343650436
-   },
-   "accepts": [],
-   "act": [],
-   "line": "buy Ruben Garcia at 25.4 million (98% to win), funded by selling tonight Aymeric Laporte: +9.6 points expected (+12.4 if won, -10.8 if lost); displaces Javier Hernandez. Cash at the lock 2.5 million if won, 27.9 million if lost; worst case -10.8 points.",
-   "gain_with_better": 16.946606452125728,
-   "why_not_placed": "cash"
   },
   {
    "name": "Pablo Ramon",
@@ -530,7 +401,7 @@
    "done": false,
    "key": "8972",
    "gain": 6.756574571349006,
-   "net": 5.9604857284278365,
+   "net": 5.565436855091281,
    "net_alone": 8.332086449299899,
    "covered_by": null,
    "net_label": null,
@@ -543,7 +414,7 @@
    "per_million": 2.6832204848404606,
    "n": 24,
    "yield": 0.11180085353501919,
-   "walk_away": 11520453.940823872,
+   "walk_away": 10965678.00413648,
    "reason": null,
    "if_won_points": 8.533710153,
    "if_lost_points": 0.0,
@@ -561,7 +432,7 @@
     ],
     [
      "walk-away price",
-     11520453.940823872,
+     10965678.00413648,
      "money"
     ],
     [
@@ -586,7 +457,7 @@
     ],
     [
      "points added if the buys above are won too",
-     3.2260296980649983,
+     5.338265251632791,
      "points"
     ]
    ],
@@ -631,76 +502,17 @@
     "gain": 6.756574571348892,
     "points_lost_if_won": 9.199987143826093,
     "points_lost_if_lost": 11.389693057263685,
-    "net": 5.9604857284278365,
+    "net": 5.565436855091281,
     "base": 11.443508343650436
    },
    "accepts": [],
    "act": [],
-   "line": "buy Pablo Ramon at 3.2 million (98% to win), funded by selling Guido Rodriguez if won; Guido Rodriguez if lost: +6.0 points expected (+8.5 if won, +0.0 if lost); displaces Guido Rodriguez, Roger Brugue. Cash at the lock 1.2 million if won, 4.4 million if lost; worst case +0.0 points.",
-   "gain_with_better": 3.2260296980649983,
+   "line": "buy Pablo Ramon at 3.2 million (98% to win), funded by selling Guido Rodriguez if won; Guido Rodriguez if lost: +5.6 points expected (+8.5 if won, +0.0 if lost); displaces Guido Rodriguez, Roger Brugue. Cash at the lock 1.2 million if won, 4.4 million if lost; worst case +0.0 points.",
+   "gain_with_better": 5.338265251632791,
    "why_not_placed": "cash"
   }
  ],
  "plans": [
-  {
-   "name": "Ruben Garcia",
-   "key": "660",
-   "pos": "MED",
-   "asking": 20240582.0,
-   "bid": 25400011.0,
-   "win": 0.97896053519643,
-   "walk_away": 33318976.47253111,
-   "net": 9.568458697286852,
-   "net_alone": 11.86298197235168,
-   "gain": 22.215829443028525,
-   "if_won_points": 12.350121695,
-   "if_lost_points": -10.803495926,
-   "worst": -10.803495926,
-   "displaces": [
-    "Javier Hernandez"
-   ],
-   "cash_if_won": 2526518.0,
-   "cash_if_lost": 27926529.0,
-   "funding": {
-    "feasible": true,
-    "short": 0.0,
-    "tonight": [
-     {
-      "name": "Aymeric Laporte",
-      "offer": 33008356.0,
-      "ratio": 1.1023400562171335
-     }
-    ],
-    "raises": 33008356.0,
-    "margin": 80107690.60000001,
-    "lock_margin": 2526518.0,
-    "lock_margin_low": 2526518.0,
-    "if_won": [],
-    "if_lost": [],
-    "held": [
-     "Natan",
-     "Dean Huijsen",
-     "Javier Hernandez",
-     "Mathew Ryan",
-     "Pablo Fornals",
-     "Mikel Oyarzabal",
-     "Pepelu",
-     "Alvaro Valles",
-     "Guido Rodriguez",
-     "Aitor Paredes",
-     "Victor Chust",
-     "Martin Satriano"
-    ],
-    "cash_if_lost": 27926529.0,
-    "not_listed": [],
-    "gain": 22.215829443028497,
-    "points_lost_if_won": 19.80254650529423,
-    "points_lost_if_lost": 24.54748809645298,
-    "net": 9.568458697286852,
-    "base": 11.443508343650436
-   },
-   "line": "buy Ruben Garcia at 25.4 million (98% to win), funded by selling tonight Aymeric Laporte: +9.6 points expected (+12.4 if won, -10.8 if lost); displaces Javier Hernandez. Cash at the lock 2.5 million if won, 27.9 million if lost; worst case -10.8 points."
-  },
   {
    "name": "Pablo Ramon",
    "key": "8972",
@@ -708,8 +520,8 @@
    "asking": 2518084.0,
    "bid": 3150011.0,
    "win": 0.9763732655114199,
-   "walk_away": 11520453.940823872,
-   "net": 5.9604857284278365,
+   "walk_away": 10965678.00413648,
+   "net": 5.565436855091281,
    "net_alone": 8.332086449299899,
    "gain": 6.756574571349006,
    "if_won_points": 8.533710153,
@@ -755,13 +567,25 @@
     "gain": 6.756574571348892,
     "points_lost_if_won": 9.199987143826093,
     "points_lost_if_lost": 11.389693057263685,
-    "net": 5.9604857284278365,
+    "net": 5.565436855091281,
     "base": 11.443508343650436
    },
-   "line": "buy Pablo Ramon at 3.2 million (98% to win), funded by selling Guido Rodriguez if won; Guido Rodriguez if lost: +6.0 points expected (+8.5 if won, +0.0 if lost); displaces Guido Rodriguez, Roger Brugue. Cash at the lock 1.2 million if won, 4.4 million if lost; worst case +0.0 points."
+   "line": "buy Pablo Ramon at 3.2 million (98% to win), funded by selling Guido Rodriguez if won; Guido Rodriguez if lost: +5.6 points expected (+8.5 if won, +0.0 if lost); displaces Guido Rodriguez, Roger Brugue. Cash at the lock 1.2 million if won, 4.4 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
+  {
+   "name": "Ruben Garcia",
+   "key": "660",
+   "pos": "MED",
+   "asking": 20240582.0,
+   "gain": 22.215829443028525,
+   "net": 8.233032760585964,
+   "net_alone": 11.86298197235168,
+   "covered_by": null,
+   "reason": "cash_set",
+   "why": "the cash at the lock does not carry it with the other bids (the bids together cost the eleven more in sales to cover the cash than it adds: the joint net of the whole audited set is +17.6 with it, +22.0 without) (net +8.2, +11.9 alone)"
+  },
   {
    "name": "Marc Pubill",
    "key": "9823",
@@ -780,11 +604,11 @@
    "pos": "DEF",
    "asking": 734788.0,
    "gain": 0.4982856152530104,
-   "net": 0.2438008190406582,
-   "net_alone": 0.7409604390186662,
-   "covered_by": "Ruben Garcia",
+   "net": 0.24366104068863736,
+   "net_alone": 0.7402349072272347,
+   "covered_by": "Pablo Ramon",
    "reason": "covered",
-   "why": "it takes a place another buy already takes (covered by Ruben Garcia) (net +0.2, +0.7 alone)"
+   "why": "it takes a place another buy already takes (covered by Pablo Ramon) (net +0.2, +0.7 alone)"
   },
   {
    "name": "Mujaid Sadick",
@@ -792,11 +616,11 @@
    "pos": "DEF",
    "asking": 1821561.0,
    "gain": 0.35422378236000895,
-   "net": 0.7011956603488132,
+   "net": 0.7013233003099668,
    "net_alone": 1.0540366371494887,
    "covered_by": null,
    "reason": "cash_set",
-   "why": "the cash at the lock does not carry it with the other bids (the bids together cost the eleven more in sales to cover the cash than it adds: the joint net of the whole audited set is +11.6 with it, +11.7 without, it competes with Ruben Garcia) (net +0.7, +1.1 alone)"
+   "why": "the cash at the lock does not carry it with the other bids (the bids together cost the eleven more in sales to cover the cash than it adds: the joint net of the whole audited set is +17.6 with it, +22.0 without) (net +0.7, +1.1 alone)"
   }
  ],
  "shadow": {
@@ -808,10 +632,10 @@
   ],
   "binding": true,
   "capacity": 4.32305,
-  "used": 3.614723515885972,
-  "to_zero": 9.887863711736335,
+  "used": 3.775823264748215,
+  "to_zero": 9.034514883277854,
   "slots": 11,
-  "cash_all_won": 0.07456343899999932,
+  "cash_all_won": 0.2745634389999993,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -820,11 +644,11 @@
     "key": "8737",
     "name": "Antonio Blanco",
     "kind": "buy",
-    "net": 19.85777419946885,
-    "need": 0.6129254284190778,
-    "per_million": 32.398352684906754,
-    "net_at_s": 19.43699195867597,
-    "bid": 13200011.0,
+    "net": 20.80232653497149,
+    "need": 0.7740251772813206,
+    "per_million": 26.875516644093416,
+    "net_at_s": 20.27094696834687,
+    "bid": 13000011.0,
     "funded": true,
     "reason": null
    },
@@ -846,16 +670,16 @@
     "key": "8737",
     "name": "Antonio Blanco",
     "kind": "buy",
-    "net": 19.85777419946885,
-    "need": 0.6129254284190778,
-    "per_million": 32.398352684906754,
-    "net_at_s": 19.43699195867597,
-    "bid": 13200011.0,
+    "net": 20.80232653497149,
+    "need": 0.7740251772813206,
+    "per_million": 26.875516644093416,
+    "net_at_s": 20.27094696834687,
+    "bid": 13000011.0,
     "funded": true,
     "reason": null,
-    "rungs": 10,
-    "walk_away": 41969996.37212747,
-    "walk_away_at_s": 27539097.625077672
+    "rungs": 5,
+    "walk_away": 41964655.46537183,
+    "walk_away_at_s": 27539045.134644948
    },
    {
     "key": "660",
@@ -906,16 +730,16 @@
     "key": "14935",
     "name": "Youssef Enriquez",
     "kind": "buy",
-    "net": 0.7409604390186662,
-    "need": 0.6597482286688774,
-    "per_million": 1.1230957611112413,
-    "net_at_s": 0.2880336633512513,
+    "net": 0.7402349072272347,
+    "need": 0.6590299660673286,
+    "per_million": 1.123218890401123,
+    "net_at_s": 0.28780122930539226,
     "bid": 735011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
-    "walk_away": 1753015.5023148227,
-    "walk_away_at_s": 938857.4496052938
+    "walk_away": 1753015.5023148232,
+    "walk_away_at_s": 938892.5882393608
    },
    {
     "key": "5228",
@@ -963,7 +787,7 @@
    "Guido Rodriguez"
   ],
   "lambda": 0.030388278026155006,
-  "line": "cash at the lock is worth 0.687 points per M (up to 1.217): 4.3M of capacity is used; nothing is refused; 9.9M more would stop it mattering"
+  "line": "cash at the lock is worth 0.687 points per M (up to 1.217): 4.3M of capacity is used; nothing is refused; 9.0M more would stop it mattering"
  },
  "base": {
   "feasible": true,
@@ -1482,9 +1306,7 @@
    ],
    "accepts": [],
    "act": [],
-   "for": [
-    "Ruben Garcia"
-   ],
+   "for": [],
    "action": {
     "kind": "keep",
     "until": null,
