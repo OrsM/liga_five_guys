@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-04T21:36Z",
- "market_at": "2026-12-04T21:36Z",
+ "generated_at": "2026-12-04T23:01Z",
+ "market_at": "2026-12-04T23:01Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-04T21:36Z",
+   "at": "2026-12-04T23:01Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -55,7 +55,7 @@
  "cash": -15937956.0,
  "cash_locked": 0,
  "can_bid": 81456179.0,
- "ping": "on the market: Andres Castrin (+9 points), Dani Requena (+1 points), Beñat Gerenabarrena (+1 points)",
+ "ping": "",
  "do": [
   {
    "what": "cover",
@@ -95,7 +95,7 @@
       },
       {
        "until": "2026-12-11T20:00Z",
-       "least": 11391194.121035818
+       "least": 10491194.375516228
       }
      ],
      "until": "2026-12-11T20:00Z"
@@ -137,7 +137,7 @@
         },
         {
          "until": "2026-12-11T20:00Z",
-         "least": 11391194.121035818
+         "least": 10491194.375516228
         }
        ],
        "until": "2026-12-11T20:00Z"
@@ -147,7 +147,7 @@
       "Pablo Ibañez"
      ],
      "points_lost": 11.21819005963331,
-     "cash_at_lock": 5054400.905452111,
+     "cash_at_lock": 5954400.905452107,
      "worst": {
       "points": 17.383734042084143,
       "p": 0.0003189118733670935
@@ -166,7 +166,7 @@
      "wait": [],
      "fallback": [],
      "points_lost": 11.196413785222376,
-     "cash_at_lock": 4985556.022648836,
+     "cash_at_lock": 5885556.022648836,
      "worst": {
       "points": 11.196413785222376,
       "p": 1.0
@@ -175,13 +175,13 @@
    ],
    "points_lost": 11.21819005963331,
    "cash": -15937956.0,
-   "cash_after": 5054400.905452111,
+   "cash_after": 5954400.905452107,
    "worst": {
     "points": 17.383734042084143,
     "p": 0.0003189118733670935
    },
    "lock": "2026-12-11T20:00Z",
-   "why": "Cash -15.9M; lock Fri 11 Dec 21:00. 1) Do NOT take Mathew Ryan's offer of 16.38M today. on 6 Dec accept his new offer if it is 16.27M or more; on 7 Dec accept his new offer if it is 16.11M or more; on 8 Dec accept his new offer if it is 15.89M or more; on 9 Dec accept his new offer if it is 15.56M or more; on 10 Dec accept his new offer if it is 14.93M or more; on 11 Dec, before 21:00, accept an offer of 11.39M or more. 2) If cash is still below 0 after that, sell Pablo Ibañez (offer 17.39M), then, if still short, the cheapest other player. Expected: 11.2 points lost (selling Mathew Ryan today instead: 11.2). Worst case 17.4 points, chance 0.0%.",
+   "why": "Cash -15.9M; lock Fri 11 Dec 21:00. 1) Do NOT take Mathew Ryan's offer of 16.38M today. on 6 Dec accept his new offer if it is 16.27M or more; on 7 Dec accept his new offer if it is 16.11M or more; on 8 Dec accept his new offer if it is 15.89M or more; on 9 Dec accept his new offer if it is 15.56M or more; on 10 Dec accept his new offer if it is 14.93M or more; on 11 Dec, before 21:00, accept an offer of 10.49M or more. 2) If cash is still below 0 after that, sell Pablo Ibañez (offer 17.39M), then, if still short, the cheapest other player. Expected: 11.2 points lost (selling Mathew Ryan today instead: 11.2). Worst case 17.4 points, chance 0.0%.",
    "accepts": [],
    "act": []
   },
@@ -195,11 +195,11 @@
     "Mathew Ryan"
    ],
    "until": "2026-12-11T20:00Z",
-   "need": 11391193.977351164,
+   "need": 10491193.977351164,
    "cost_points": 11.21819005963331,
    "risk": {
-    "low_inflow": 3140202.410951816,
-    "p_short": 5.5266712160162434e-05,
+    "low_inflow": 4040202.410951816,
+    "p_short": 1.3911631524532453e-06,
     "shortfall_if_low": 0.0,
     "below_points": 3.0357029000000098
    },
@@ -338,8 +338,8 @@
     ],
     "raises": 30929053.0,
     "margin": 94767157.0,
-    "lock_margin": 7837848.022648836,
-    "lock_margin_low": 6431288.410951816,
+    "lock_margin": 8737848.022648836,
+    "lock_margin_low": 7331288.410951816,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -356,7 +356,7 @@
      "Martin Satriano",
      "Roger Brugue"
     ],
-    "cash_if_lost": 19537859.022648834,
+    "cash_if_lost": 20437859.022648834,
     "not_listed": [],
     "gain": 9.197108933579557,
     "points_lost_if_won": 17.10778148887539,
@@ -366,7 +366,7 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy Andres Castrin at 11.7 million (98% to win), funded by selling tonight Aymeric Laporte: +2.8 points expected (+3.0 if won, -8.6 if lost); displaces Pablo Ibañez. Cash at the lock 7.8 million if won, 19.5 million if lost; worst case -8.6 points.",
+   "line": "buy Andres Castrin at 11.7 million (98% to win), funded by selling tonight Aymeric Laporte: +2.8 points expected (+3.0 if won, -8.6 if lost); displaces Pablo Ibañez. Cash at the lock 8.7 million if won, 20.4 million if lost; worst case -8.6 points.",
    "gain_with_better": 9.197108933579614,
    "why_not_placed": "cash"
   }
@@ -389,8 +389,8 @@
    "displaces": [
     "Pablo Ibañez"
    ],
-   "cash_if_won": 7837848.022648836,
-   "cash_if_lost": 19537859.022648834,
+   "cash_if_won": 8737848.022648836,
+   "cash_if_lost": 20437859.022648834,
    "funding": {
     "feasible": true,
     "short": 0.0,
@@ -403,8 +403,8 @@
     ],
     "raises": 30929053.0,
     "margin": 94767157.0,
-    "lock_margin": 7837848.022648836,
-    "lock_margin_low": 6431288.410951816,
+    "lock_margin": 8737848.022648836,
+    "lock_margin_low": 7331288.410951816,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -421,7 +421,7 @@
      "Martin Satriano",
      "Roger Brugue"
     ],
-    "cash_if_lost": 19537859.022648834,
+    "cash_if_lost": 20437859.022648834,
     "not_listed": [],
     "gain": 9.197108933579557,
     "points_lost_if_won": 17.10778148887539,
@@ -429,7 +429,7 @@
     "net": 2.8344123936761036,
     "base": 10.66581328200056
    },
-   "line": "buy Andres Castrin at 11.7 million (98% to win), funded by selling tonight Aymeric Laporte: +2.8 points expected (+3.0 if won, -8.6 if lost); displaces Pablo Ibañez. Cash at the lock 7.8 million if won, 19.5 million if lost; worst case -8.6 points."
+   "line": "buy Andres Castrin at 11.7 million (98% to win), funded by selling tonight Aymeric Laporte: +2.8 points expected (+3.0 if won, -8.6 if lost); displaces Pablo Ibañez. Cash at the lock 8.7 million if won, 20.4 million if lost; worst case -8.6 points."
   }
  ],
  "rejected": [
@@ -466,11 +466,11 @@
    null
   ],
   "binding": true,
-  "capacity": 5.054400905452111,
-  "used": -2.961862074417576,
-  "to_zero": 14.014881817424,
+  "capacity": 5.954400905452107,
+  "used": -2.961862074417581,
+  "to_zero": 13.114881817424,
   "slots": 10,
-  "cash_all_won": 7.837848022648836,
+  "cash_all_won": 8.737848022648835,
   "all_won_short": false,
   "exact": true,
   "break": [
@@ -483,9 +483,9 @@
     "name": "Andres Castrin",
     "kind": "buy",
     "net": 2.8344123936761036,
-    "need": -2.961862074417576,
-    "per_million": -0.9569697448634455,
-    "net_at_s": 4.0905604078207265,
+    "need": -2.961862074417581,
+    "per_million": -0.9569697448634441,
+    "net_at_s": 4.090560407820728,
     "bid": 11700011.0,
     "funded": true,
     "reason": null
@@ -497,45 +497,45 @@
     "name": "Andres Castrin",
     "kind": "buy",
     "net": 2.8344123936761036,
-    "need": -2.961862074417576,
-    "per_million": -0.9569697448634455,
-    "net_at_s": 4.0905604078207265,
+    "need": -2.961862074417581,
+    "per_million": -0.9569697448634441,
+    "net_at_s": 4.090560407820728,
     "bid": 11700011.0,
     "funded": true,
     "reason": null,
     "rungs": 5,
     "walk_away": 15883245.275945436,
-    "walk_away_at_s": 15434983.072013987
+    "walk_away_at_s": 15434983.07201399
    },
    {
     "key": "12598",
     "name": "Dani Requena",
     "kind": "buy",
     "net": 0.9293759309725864,
-    "need": 1.015970257391357,
-    "per_million": 0.9147668686275193,
-    "net_at_s": 0.49849529264876796,
+    "need": 1.015970257391354,
+    "per_million": 0.9147668686275219,
+    "net_at_s": 0.4984952926487692,
     "bid": 949011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
     "walk_away": 2302425.1682396,
-    "walk_away_at_s": 1398124.1366984672
+    "walk_away_at_s": 1398124.1366984684
    },
    {
     "key": "10213",
     "name": "Beñat Gerenabarrena",
     "kind": "buy",
     "net": 0.42968564482048244,
-    "need": 1.8040468078970429,
-    "per_million": 0.2381787672800808,
-    "net_at_s": -0.3354241942693187,
+    "need": 1.8040468078970393,
+    "per_million": 0.23817876728008128,
+    "net_at_s": -0.33542419426931713,
     "bid": 1740011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
     "walk_away": 2366233.0291401404,
-    "walk_away_at_s": 1437579.320823431
+    "walk_away_at_s": 1437579.3208234324
    }
   ],
   "sales": [
@@ -556,7 +556,7 @@
    "Mathew Ryan"
   ],
   "lambda": 0.02991552581200303,
-  "line": "cash at the lock is worth 0.424 points per M (up to no more): 5.1M of capacity is used; Andres Castrin, Mathew Ryan is refused; 14.0M more would stop it mattering"
+  "line": "cash at the lock is worth 0.424 points per M (up to no more): 6.0M of capacity is used; Andres Castrin, Mathew Ryan is refused; 13.1M more would stop it mattering"
  },
  "base": {
   "feasible": true,
@@ -564,8 +564,8 @@
   "tonight": [],
   "raises": 0,
   "margin": 81456179.0,
-  "lock_margin": 5054400.905452111,
-  "lock_margin_low": 2645521.660951816,
+  "lock_margin": 5954400.905452107,
+  "lock_margin_low": 3545521.660951816,
   "if_won": [
    "Mathew Ryan"
   ],
@@ -587,7 +587,7 @@
    "Martin Satriano",
    "Roger Brugue"
   ],
-  "cash_if_lost": 5054400.905452111,
+  "cash_if_lost": 5954400.905452107,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 11.21819005963331,
@@ -597,8 +597,8 @@
   "cost": 11.21819005963331,
   "cash": -15937956.0,
   "risk": {
-   "low_inflow": 3140202.410951816,
-   "p_short": 5.5266712160162434e-05,
+   "low_inflow": 4040202.410951816,
+   "p_short": 1.3911631524532453e-06,
    "shortfall_if_low": 0.0,
    "below_points": 3.0357029000000098
   }
@@ -776,32 +776,7 @@
   }
  ],
  "lambda": 0.02991552581200303,
- "alerts": [
-  {
-   "name": "Andres Castrin",
-   "gain": 9.197108933579614,
-   "asking": 10678205.0,
-   "bid": 11700011.0,
-   "win": 0.9847508726939785,
-   "placed": null
-  },
-  {
-   "name": "Dani Requena",
-   "gain": 0.9534456081150893,
-   "asking": 948426.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Beñat Gerenabarrena",
-   "gain": 0.5578315796215847,
-   "asking": 1735209.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  }
- ],
+ "alerts": [],
  "sells": [
   {
    "name": "Pepelu",
@@ -1120,7 +1095,7 @@
     },
     {
      "until": "2026-12-11T20:00Z",
-     "least": 11391194.121035818
+     "least": 10491194.375516228
     }
    ],
    "facts": [
@@ -1171,7 +1146,7 @@
    "action": {
     "kind": "wait",
     "until": "2026-12-11T20:00Z",
-    "why": "accept an offer of 16.27M or more on 6 Dec or 7 Dec or 8 Dec or 9 Dec or 10 Dec, an offer of 11.39M or more on 11 Dec before the lock"
+    "why": "accept an offer of 16.27M or more on 6 Dec or 7 Dec or 8 Dec or 9 Dec or 10 Dec, an offer of 10.49M or more on 11 Dec before the lock"
    }
   },
   {
