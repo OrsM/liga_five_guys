@@ -230,21 +230,23 @@ class Capture(NamedTuple):
 
 
 def capture_of(rows: Iterable[rec.DecOpportunity], results: Iterable[auction_facts.AuctionResult]) -> Capture:
-    """The Capture over the listings of `results` (closed, outcome seen): each with an advised bid counts once, at its last cut before the close that
-    states a bid and a net, by that net when it is above 0 (a row with no net, as version 1 rows have, or no bid, or cut at or after the close, is not
-    read); `won` is the net of those the result says are mine. A fact of the set of rows and results, not of their order."""
+    """The Capture over the listings of `results` (closed, outcome seen): each counts once, by the board's last word on it, its row at the last cut before
+    the close (a cut at or after the close is not read); it is advised when that row states a bid and a net above 0 (a row with no net, as version 1 rows
+    have, or whose advice was withdrawn, is not), and `won` is the net of those the result says are mine. A fact of the set of rows and results, not of
+    their order."""
     closed = {(r.player, snapshot_stamp(r.closed)): r for r in results}
     last: dict[tuple[str, dt.datetime], tuple[dt.datetime, float]] = {}
     for o in rows:
         close, at = snapshot_stamp(o.close_at or ""), snapshot_stamp(o.cut)
-        if close is None or at is None or at >= close or o.bid is None or o.net is None or (o.player, close) not in closed:
+        if close is None or at is None or at >= close or (o.player, close) not in closed:
             continue
-        last[(o.player, close)] = max(last.get((o.player, close), (at, o.net)), (at, o.net))
+        net = o.net if o.bid is not None and o.net is not None else 0.0
+        last[(o.player, close)] = max(last.get((o.player, close), (at, net)), (at, net))
     advised = {k: net for k, (_, net) in last.items() if net > 0}
     return Capture(len(advised), sum(advised.values()), sum(net for k, net in advised.items() if closed[k].by_me))
 
 
-CAPTURE_DAYS = 60
+CAPTURE_DAYS = 14
 CAPTURE_STAGE = "grade"
 
 
@@ -260,9 +262,10 @@ def capture_read(measures: Iterable[rec.RunMeasure]) -> Capture:
 
 
 def record_capture(results: Iterable[auction_facts.AuctionResult], moment: dt.datetime) -> Capture:
-    """The Capture of the opportunities the store holds from the last CAPTURE_DAYS days (the runs read: those made then) against `results`."""
+    """The Capture of the opportunities the store holds from the last CAPTURE_DAYS days (the runs made then are read) against `results`."""
     first = moment - dt.timedelta(days=CAPTURE_DAYS)
-    since = next((r.run_id for r in store.runs() if (at := snapshot_stamp(r.as_of)) is not None and at >= first), 0)
+    runs = store.runs()
+    since = next((r.run_id for r in runs if (at := snapshot_stamp(r.as_of)) is not None and at >= first), runs[-1].run_id + 1 if runs else 0)
     return capture_of(store.records("dec_opportunity", since=since), results)
 
 
@@ -2664,13 +2667,14 @@ def _selftest_capture() -> None:
     rows = [row("2026-12-01T1000Z", "a", "2026-12-01T21:24Z", 9.0), row("2026-12-01T2000Z", "a", "2026-12-01T21:24Z", 4.0),
             row("2026-12-01T2000Z", "b", "2026-12-01T21:24Z", 6.0), row("2026-12-01T2000Z", "c", "2026-12-01T21:24Z", -1.0),
             row("2026-12-01T2000Z", "d", "2026-12-01T21:24Z", None), row("2026-12-01T2000Z", "e", "2026-12-01T21:24Z", 2.0, None),
-            row("2026-12-01T2000Z", "f", "2026-12-02T21:24Z", 7.0), row("2026-12-01T2200Z", "g", "2026-12-01T21:24Z", 8.0)]
-    results = [result(k, "2026-12-01T2124Z", k == "a") for k in "abcdeg"]
+            row("2026-12-01T2000Z", "f", "2026-12-02T21:24Z", 7.0), row("2026-12-01T2200Z", "g", "2026-12-01T21:24Z", 8.0),
+            row("2026-12-01T1000Z", "h", "2026-12-01T21:24Z", 5.0), row("2026-12-01T2000Z", "h", "2026-12-01T21:24Z", None, None)]
+    results = [result(k, "2026-12-01T2124Z", k == "a") for k in "abcdegh"]
     got = capture_of(rows, results)
-    assert got == Capture(2, 10.0, 4.0) and got.ratio == 0.4, "each closed listing counts once at its last cut before the close: its net advised; won where the result is mine"
+    assert got == Capture(2, 10.0, 4.0) and got.ratio == 0.4, "each closed listing counts once at its last cut before the close: its net advised, none if the advice was withdrawn by then; won where the result is mine"
     assert capture_of(rows[::-1], results[::-1]) == got, "the order of the rows and the results does not matter"
-    assert capture_of(rows, [result(k, "2026-12-01T2124Z", True) for k in "abcdeg"]).ratio == 1.0
-    assert capture_of(rows, [result(k, "2026-12-01T2124Z", False) for k in "abcdeg"]) == Capture(2, 10.0, 0.0)
+    assert capture_of(rows, [result(k, "2026-12-01T2124Z", True) for k in "abcdegh"]).ratio == 1.0
+    assert capture_of(rows, [result(k, "2026-12-01T2124Z", False) for k in "abcdegh"]) == Capture(2, 10.0, 0.0)
     assert capture_of([], results) == Capture(0, 0.0, 0.0) and Capture(0, 0.0, 0.0).ratio is None, "nothing advised has no capture"
     assert 0.0 <= (capture_of(rows, results).ratio or 0.0) <= 1.0
 

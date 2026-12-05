@@ -425,23 +425,26 @@ def bid_items(buys: Sequence[Doc], lock_at: str | None) -> list[Doc]:
     placed that the board advises to raise, "raise to X by T" with X its `to` (raise-only, already cut to the cash at the lock and the walk-away:
     the amount bidlimit.bid_limit allows on the same board); a listing with no bid and nothing that binds (why_not_placed `person`: the chance, the
     limit, the squad and the lock cash allow it), "bid X by T" with X the bid advised, `why` the funded plan in words and, when sales fund it,
-    that they are to be made before the lock (`lock_at`), whatever the cash at the cut. T is the listing's close. The items read the buy lines and compute
-    nothing; a line held, lowered, withdrawn or refused has none, and sending stays with the owner (the `act` block names the app's ids)."""
+    that they are to be made before the lock (`lock_at`, a stamp) for the cash at the lock to stay 0 or more, whatever the cash at the cut. T is the listing's close.
+    `net` is the funded net of the advised bid (X is that bid or its cut-back, `win` the chance at X). The items read the buy lines and compute
+    nothing; a line held, lowered, withdrawn or refused has none, and sending stays with the owner (the `act` block names the app's ids). Each item is
+    judged by its own line: the advised buys share the joint chain and the cash audit, but the bid limit and the squad places are per line (not joint,
+    as buy_lines says), so the owner may find a place or the limit missing for the last of several."""
     out = []
-    for b in sorted(buys, key=lambda b: (b["closes"] or "", -(b["net"] or 0.0), b["key"])):
+    for b in sorted(buys, key=lambda b: (b["closes"] or "", -(b["advised_net"] or 0.0), b["key"])):
         raising = b["done"] and b["move"] == "raise" and b["to"] is not None
-        if not (raising or not b["done"] and b["move"] == "bid" and b["why_not_placed"] == "person"):
+        if not (raising or not b["done"] and b["move"] == "bid" and b["why_not_placed"] == PERSON):
             continue
         amount, win = (b["to"], b["to_win"]) if raising else (b["amount"], b["win"])
         close = snapshot_stamp(b["closes"] or "")
         by = "" if close is None else " by " + shown(close, "%d %b %H:%M")
         sales = "" if raising else sells_words(b["funding"])
         lock = snapshot_stamp(lock_at or "")
+        what = "raise" if raising else "bid"
         label = "raise %s to %s%s" % (b["name"], millions(amount), by) if raising else "bid %s on %s%s" % (millions(amount), b["name"], by)
-        out.append({"what": "raise" if raising else "bid", "label": label,
-                    "step": "raise" if raising else "bid", "name": b["name"], "key": b["key"], "pos": b["pos"], "amount": amount, "win": win, "gain": b["gain"],
-                    "net": b["net"], "until": b["closes"], "done": False, "accepts": [], "needed": False,
-                    "why": b["why"] if raising else b["line"] + (" Place it now: the sales fund it before the lock%s." % ("" if lock is None else " at " + shown(lock)) if sales else ""),
+        out.append({"what": what, "label": label, "step": what, "name": b["name"], "key": b["key"], "pos": b["pos"], "amount": amount, "win": win, "gain": b["gain"],
+                    "net": b["advised_net"], "until": b["closes"], "done": False, "accepts": [], "needed": False,
+                    "why": b["why"] if raising else b["line"] + (" Place it now and make the sales before the lock%s: the cash at the lock is 0 or more only if they are made." % ("" if lock is None else " (" + shown(lock) + ")") if sales else ""),
                     "act": b["act"]})
     return out
 
@@ -843,7 +846,8 @@ def buy_lines(inp: decision.Inputs, names: dict[str, str], club: Club, got: list
     return Buys(lines, plans, left, ladders)
 
 
-WHY_NOT = ("bid_limit", "slots", "cash", "win_chance", "person")
+PERSON = "person"
+WHY_NOT = ("bid_limit", "slots", "cash", "win_chance", PERSON)
 
 
 class Room(NamedTuple):
@@ -872,7 +876,7 @@ def why_not_placed(line: Doc, room: Room) -> str | None:
         return "cash"
     if line["win"] is None or line["win"] < hurdle.WIN_FLOOR:
         return "win_chance"
-    return "person"
+    return PERSON
 
 
 def overlapped(inp: decision.Inputs, lines: list[Doc], got: dict[str, decision.Prospect]) -> None:
@@ -1290,6 +1294,7 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
     rate the exchange rate LAMBDA the buys and sales are read at (hurdle.lam), stated as `lambda`."""
     cash = inp.money.cash
     locks = list(decision.deadline_times(inp).values())
+    lock_at = min(locks) if locks else None
     bids = sum(b.amount for b in inp.bids)
     known = extras.known
     names = {k: fact.name for k, fact in known.items()}
@@ -1321,10 +1326,10 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
     squad = squad_rows(inp, names, sold)
     return {
         "generated_at": stamped(cut()), "market_at": market_at(extras.market_read), "sources": sources(health),
-        "lock_at": min(locks).replace("Z", ":00+00:00") if locks else None,
+        "lock_at": lock_at.replace("Z", ":00+00:00") if lock_at else None,
         "cash": cash, "cash_locked": bids, "can_bid": can_bid,
         "ping": "on the market: " + ", ".join("%s (+%.0f points)" % (a["name"], a["gain"]) for a in alerts) if alerts else "",
-        "do": owed + list_line(inp, names, extras) + bid_items(buys, min(locks) if locks else None), "lineup": lineup_doc(inp, names, sold), "buys": buys, "plans": plans, "rejected": rejected, "shadow": price_of_cash,
+        "do": owed + list_line(inp, names, extras) + bid_items(buys, lock_at), "lineup": lineup_doc(inp, names, sold), "buys": buys, "plans": plans, "rejected": rejected, "shadow": price_of_cash,
         "base": base_doc(club, names, base, found), "targets": target_lines(names, got), "lambda": rate,
         "alerts": alerts,
         "sells": sells,
@@ -1736,6 +1741,7 @@ def _selftest_placed() -> None:
             if b["move"] != "withdraw" and b["advised"] is not None:
                 assert b["move"] != "lower" or b["to"] == b["advised"] < placed, "a bid placed is lowered to the bid of the greatest funded net"
                 assert b["move"] != "raise" or b["to"] in (b["advised"], hurdle.cleared(placed)) and b["to"] > placed, "or raised to it, or to its own cleared amount (just under a round number)"
+                assert b["move"] != "raise" or b["walk_away"] is None or b["to"] <= b["walk_away"] + 1e-6, "a raise never goes above the walk-away: the item names what the sender allows"
             if b["advised"] is not None:
                 assert b["move"] != "withdraw", "a bid of a net above the floor somewhere on the grid is never withdrawn"
                 if b["net"] is not None and b["net"] <= 0 and b["advised"] != placed:
@@ -2241,7 +2247,7 @@ def _selftest_why_not() -> None:
 def _selftest_items() -> None:
     funded = {"feasible": True, "margin": 9e6, "lock_margin": 3e6, "tonight": [], "if_won": [], "if_lost": []}
     base = {"what": "buy", "name": "N", "pos": "MED", "key": "k", "done": False, "move": "bid", "amount": 5e6, "to": None, "win": 0.9, "advised": 5e6, "advised_win": 0.9,
-            "to_win": None, "net": 2.0, "gain": 3.0, "walk_away": 8e6, "why_not_placed": "person", "closes": "2026-12-05T21:24Z", "funding": funded,
+            "to_win": None, "net": 2.0, "advised_net": 2.5, "gain": 3.0, "walk_away": 8e6, "why_not_placed": "person", "closes": "2026-12-05T21:24Z", "funding": funded,
             "line": "buy N at 5.0 million", "why": None, "act": []}
     placed = {**base, "key": "p", "done": True, "move": "raise", "amount": 4e6, "to": 5e6, "win": 0.4, "to_win": 0.9, "why_not_placed": None,
               "why": "raise it", "line": None, "act": [{"player": "1", "market": "2", "bid": "3", "pos": "MED", "value": None, "player_team": None}]}
@@ -2256,7 +2262,7 @@ def _selftest_items() -> None:
         assert i["what"] == ("raise" if b["done"] else "bid") and i["until"] == b["closes"] and i["accepts"] == [] and i["done"] is False
         assert i["amount"] == (b["to"] if b["done"] else b["amount"]) and (not b["done"] or i["amount"] > b["amount"]), "X is the line's own bid or its `to`, raise-only on a pending bid"
         assert i["amount"] <= b["walk_away"] and i["act"] == b["act"] and i["win"] == (b["to_win"] if b["done"] else b["win"])
-    assert "before the lock at" in items[0]["why"], "a bid the sales fund says they are to be made before the lock"
+    assert "before the lock (" in items[0]["why"], "a bid the sales fund says they are to be made before the lock"
     assert "before the lock" not in items[1]["why"], "a bid cash carries has no sale to wait for"
     assert bid_items(lines[::-1], "2026-12-11T20:00Z") == items, "the order of the lines does not matter"
 

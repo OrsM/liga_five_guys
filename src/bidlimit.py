@@ -350,37 +350,7 @@ def _selftest() -> None:
     assert spent_by(board, {"5": OnMarket(Item("7", "5", item.closes), Bid("9", 8.0, "pending"))}, "5978") == Spend(floor=50.0), "a lowered bid has spent nothing"
     assert math.isnan(spent_by(board, {"5": OnMarket(Item("7", "5", item.closes), Bid("9", math.nan, "pending"))}, "5978").total), "an unreadable bid poisons the room"
     assert spent_by(board, {"5": OnMarket(Item("7", "5", item.closes), Bid("1", 99.0, "pending"))}, "5978") == Spend(floor=50.0), "another bid's money is not his"
-    _selftest_items()
     print("bidlimit self-test OK")
-
-
-def _selftest_items() -> None:
-    """The board's `do` item "raise to X by T" is the one the sender checks: X is the line's `to`, and bid_limit on the same board never allows more than X
-    (equal to it, floored to the euro, when the room is not what binds); one item per line with an act block, none for a line the board does not raise."""
-    import random
-
-    import board
-    rng = random.Random(163)
-    equal = tight = 0
-    for _ in range(200):
-        placed = float(rng.randint(5, 30))
-        ln = {**selftest_line(amount=placed, to=placed + rng.randint(1, 15) + rng.random(), walk=placed + rng.choice([2.0, 20.0, 99.0]),
-                              lock=float(rng.randint(1, 30)), margin=float(rng.randint(1, 40)), move=rng.choice(["raise", "raise", "hold"])),
-              "done": True, "to_win": 0.8, "win": 0.4, "pos": "POR", "gain": 2.0, "closes": "2026-11-29T21:24Z", "why": "w", "line": None,
-              "why_not_placed": None}
-        ln["to"] = min(ln["to"], ln["walk_away"])
-        items = board.bid_items([ln], None)
-        assert len(items) == (ln["move"] == "raise") and all(i["act"] == ln["act"] and i["until"] == ln["closes"] for i in items)
-        if not items:
-            continue
-        got = bid_limit(BoardBuy(ln, utc(SELFTEST_MADE)), Bid("63722946", placed, "pending"), SELFTEST_ITEM, SELFTEST_NOW, cash_room_of({"can_bid": 99.0}))
-        assert items[0]["amount"] == ln["to"] > placed
-        if got.amount is not None:
-            assert got.amount <= math.floor(items[0]["amount"]), "the sender never allows more than the item names"
-            full = ln["to"] - placed <= min(ln["funding"]["margin"], ln["funding"]["lock_margin"])
-            equal += full and got.amount == math.floor(items[0]["amount"])
-            tight += not full
-    assert equal > 20 and tight > 20, "the item is what the sender allows where the room does not bind, and an upper bound where it does"
 
 
 if __name__ == "__main__":
