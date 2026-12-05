@@ -106,6 +106,15 @@ def price_gate(pending: Iterable[PriceGrade] = ()) -> str:
     return pricegrade.gate_line(*(runs + [[], []])[:2])
 
 
+def capture_line(measures: Iterable[RunMeasure]) -> str:
+    """The standing line of how much of what the board advised on closed listings was won (grading.Capture, as the grade stage measured it:
+    the net of the listings won over the net advised, `capture_read`)."""
+    from grading import capture_read
+    c = capture_read(measures)
+    return "no closed advised listing has a net recorded yet" if c.ratio is None else "capture %.0f%% (net won %.1f of %.1f advised, %d closed listings)" % (
+        100 * c.ratio, c.won, c.advised, c.listings)
+
+
 def sale_gate_line(scores: Iterable[SaleScore]) -> str | None:
     """The line that the sell-rule gate is due when Miguel's bench sales at the season horizon number SALE_GATE_N or more, else None."""
     n = max((s.n for s in scores if (s.group, s.case, s.horizon) == ("miguel", "bench", "season")), default=0)
@@ -214,6 +223,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
     stated = verdicts(sale_scores(records.rows("sale_score") if records is not None else ()))
     print("health: %s" % (stated.line if stated else "no sell verdict has been graded yet"))
     print("health: %s" % price_gate(records.rows("price_grade") if records is not None else ()))
+    print("health: %s" % capture_line(records.rows("run_measures") if records is not None else ()))
     print("health: %d dec_offer rows excluded from grading as made up (grading.FABRICATED_FROM)" % excluded)
     if not told:
         sent.unlink(missing_ok=True)
@@ -355,6 +365,10 @@ def _selftest() -> None:
                 os.environ.pop("FF_ROOT")
             else:
                 os.environ["FF_ROOT"] = kept
+    from grading import Capture, capture_measures
+    measured = [RunMeasure(1, "grade", k, float(v)) for k, v in capture_measures(Capture(4, 10.0, 4.0)).items()] + [RunMeasure(1, "board", "capture_won", 99.0)]
+    assert "capture 40%" in capture_line(measured) and "4 closed" in capture_line(measured), "the capture is told from the grade stage's measures only"
+    assert "no closed advised" in capture_line([]), "with none measured it says so"
     print("health self-test OK")
 
 

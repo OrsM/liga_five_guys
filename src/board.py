@@ -22,7 +22,7 @@ import hurdle
 import shadow
 import worth
 from shadow import Ladder
-from approach import Approach, Bidding, Club, Money, Offer, Option, Plan, Reserve, Rounds, Side, Spend, Stand, approach, bidding, cover, cover_cost, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
+from approach import Approach, Bidding, Club, Money, Offer, Option, Plan, Reserve, Rounds, Side, Spend, Stand, approach, bidding, cover, cover_cost, funded_room, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
 from ffcore import current, league, loader, price_fold, state
 from ffcore import forecast as model, pricing, rules, tidy
 from ffcore import observations as ob
@@ -340,7 +340,8 @@ def base_doc(club: Club, names: dict[str, str], base: Approach | None, found: Pl
 
 class Stance(NamedTuple):
     """Where a buy's bid stands: the bid the line is on (yours once one is placed, else the advised) and its chance,
-    the bid advised and its chance, the move and `to`, the amount a lower or a raise moves a placed bid to (else None).
+    the bid advised and its chance (a fact of the listing: the same with a bid placed on it or not), the move and `to`, the amount a lower or a raise
+    moves a placed bid to (else None), `to_win` the chance at `to` (None with no `to`).
     The move of a listing with no bid placed is bid, or pass (none advised: not a buy). The move of a bid placed is
     approach.stand's: hold, lower, withdraw or raise, read from the funded net. With no
     curve for his auction no chance is known (None) and nothing is advised: a bid placed is held,
@@ -354,6 +355,7 @@ class Stance(NamedTuple):
     cut: float | None = None
     spent: Spend = Spend()
     found: Approach | None = None
+    to_win: float | None = None
 
 
 def millions(x: float) -> str:
@@ -399,18 +401,49 @@ def outcomes(found: Approach) -> tuple[float, float]:
             round(-(found.cost_lost - found.credit_lost - found.base), 9) + 0.0)
 
 
+def sells_words(funding: Doc) -> str:
+    """The sales of a funding in words: tonight's, then those after the result; empty when the funding sells nobody (cash carries the bid)."""
+    tonight = "tonight " + ", ".join(t["name"] for t in funding["tonight"]) if funding["tonight"] else ""
+    after = "; ".join(x for x in (", ".join(funding["if_won"]) + " if won" if funding["if_won"] else "",
+                                  ", ".join(funding["if_lost"]) + " if lost" if funding["if_lost"] else "") if x)
+    return ", then ".join(x for x in (tonight, after) if x)
+
+
 def plan_line(b: Doc) -> str:
     """The funded plan of a buy line as one sentence: the bid and its chance, the sales that fund it tonight and after the result, the expected
     net, what it adds if won and costs if lost, and what it displaces."""
     f = b["funding"]
-    tonight = "tonight " + ", ".join(t["name"] for t in f["tonight"]) if f["tonight"] else ""
-    after = "; ".join(x for x in (", ".join(f["if_won"]) + " if won" if f["if_won"] else "", ", ".join(f["if_lost"]) + " if lost" if f["if_lost"] else "") if x)
-    sells = ", then ".join(x for x in (tonight, after) if x) or "nobody (cash covers it)"
     return "buy %s at %s (%.0f%% to win), funded by selling %s: %+.1f points expected (%+.1f if won, %+.1f if lost); displaces %s." % (
-        b["name"], millions(b["amount"]), 100 * b["win"], sells, b["net"], b["if_won_points"], b["if_lost_points"],
+        b["name"], millions(b["amount"]), 100 * b["win"], sells_words(f) or "nobody (cash covers it)", b["net"], b["if_won_points"], b["if_lost_points"],
         ", ".join(b["displaces"]) or "nobody") + (
         " Cash at the lock %s if won, %s if lost; worst case %+.1f points." % (millions(f["lock_margin"]), millions(f["cash_if_lost"]),
                                                                           min(b["if_won_points"], b["if_lost_points"])))
+
+
+def bid_items(buys: Sequence[Doc], lock_at: str | None) -> list[Doc]:
+    """The lines of do that name a bid to place or raise, one for each open listing of `buys` the owner can act on, by close then net: a bid
+    placed that the board advises to raise, "raise to X by T" with X its `to` (raise-only, already cut to the cash at the lock and the walk-away:
+    the amount bidlimit.bid_limit allows on the same board); a listing with no bid and nothing that binds (why_not_placed `person`: the chance, the
+    limit, the squad and the lock cash allow it), "bid X by T" with X the bid advised, `why` the funded plan in words and, when sales fund it,
+    that they are to be made before the lock (`lock_at`), whatever the cash at the cut. T is the listing's close. The items read the buy lines and compute
+    nothing; a line held, lowered, withdrawn or refused has none, and sending stays with the owner (the `act` block names the app's ids)."""
+    out = []
+    for b in sorted(buys, key=lambda b: (b["closes"] or "", -(b["net"] or 0.0), b["key"])):
+        raising = b["done"] and b["move"] == "raise" and b["to"] is not None
+        if not (raising or not b["done"] and b["move"] == "bid" and b["why_not_placed"] == "person"):
+            continue
+        amount, win = (b["to"], b["to_win"]) if raising else (b["amount"], b["win"])
+        close = snapshot_stamp(b["closes"] or "")
+        by = "" if close is None else " by " + shown(close, "%d %b %H:%M")
+        sales = "" if raising else sells_words(b["funding"])
+        lock = snapshot_stamp(lock_at or "")
+        label = "raise %s to %s%s" % (b["name"], millions(amount), by) if raising else "bid %s on %s%s" % (millions(amount), b["name"], by)
+        out.append({"what": "raise" if raising else "bid", "label": label,
+                    "step": "raise" if raising else "bid", "name": b["name"], "key": b["key"], "pos": b["pos"], "amount": amount, "win": win, "gain": b["gain"],
+                    "net": b["net"], "until": b["closes"], "done": False, "accepts": [], "needed": False,
+                    "why": b["why"] if raising else b["line"] + (" Place it now: the sales fund it before the lock%s." % ("" if lock is None else " at " + shown(lock)) if sales else ""),
+                    "act": b["act"]})
+    return out
 
 
 def rejected_line(b: Doc) -> Doc:
@@ -434,8 +467,8 @@ def stance_of(r: decision.Prospect, curve: Curve | None, trying: bool, bid: Bidd
     """The Stance of a listing, shown with its funded Approach. With a bid placed it is approach.stand (the funded net of the placed bid against
     the best of the Bidding: hold, lower, withdraw or raise; hold when no Bidding was made or no curve is known), funded at the placed amount;
     otherwise the best Offer's bid when it is advised (bid), else pass. The raises of the bids placed are cumulative (`spent`, approach.Spend: the raises
-    advised before this one): a raise the cash at the lock does not cover is cut back or held (approach.stand), and the bid advised is then the one
-    the move leaves, not the best bid."""
+    advised before this one): a raise the cash at the lock does not cover is cut back or held (approach.stand), which `to` and `cut` say; the bid
+    advised and its chance stay the best bid's: how the room is shared among the bids placed is no evidence about the listing."""
     placed = r.placed
     if placed is None:
         return Stance(bid.best.amount if bid.best else None, bid.best.win if bid.best else None, advised, advised_win, "bid" if advised is not None else "pass",
@@ -445,9 +478,7 @@ def stance_of(r: decision.Prospect, curve: Curve | None, trying: bool, bid: Bidd
     win = chance(curve, placed / r.ask)
     here = fund(placed, win)
     got = stand(bid, here, placed, spent) if trying else Stand("hold", None)
-    if got.cut is not None and advised is not None:
-        advised, advised_win = (placed, win) if got.to is None else (got.to, chance(curve, got.to / r.ask))
-    return Stance(placed, win, advised, advised_win, got.move, got.to, got.cut, got.spent, here)
+    return Stance(placed, win, advised, advised_win, got.move, got.to, got.cut, got.spent, here, None if got.to is None else chance(curve, got.to / r.ask))
 
 
 class Buys(NamedTuple):
@@ -629,7 +660,7 @@ def held_of(lines: Sequence[Doc], rows: dict[str, decision.Prospect]) -> list[He
         if b["move"] == "withdraw" or b["amount"] is None:
             continue
         moved = b["move"] in ("raise", "lower") and b["to"] is not None
-        win = b["advised_win"] if moved else b["win"]
+        win = b["to_win"] if moved else b["win"]
         r = rows[b["key"]]
         out.append(Held(b["key"], b["to"] if moved else b["amount"], 1.0 if win is None and b["done"] else win or 0.0, b["net_alone"] or 0.0, r.window, r.value or r.ask, b["done"], r.close_at))
     return out
@@ -765,7 +796,8 @@ def buy_lines(inp: decision.Inputs, names: dict[str, str], club: Club, got: list
         out.append({
             "name": name, "pos": r.pos, "what": "buy", "label": "buy " + name, "step": "placed" if placed is not None else "bid",
             "price": r.asking, "asking": r.asking, "amount": amount, "win": win, "advised": at.advised, "advised_win": at.advised_win,
-            "move": at.move, "to": at.to,
+            "advised_net": best.found.net if best is not None and at.advised is not None else None,
+            "move": at.move, "to": at.to, "to_win": at.to_win, "closes": r.close_at,
             "why": stance_why(at, walk, r.per_jornada, shown_net, label, best),
             "plan": False, "done": placed is not None,
             "key": k, "gain": r.gain, "net": shown_net, "net_alone": net_alone, "covered_by": covering, "net_label": label, "per": "season", "more": False, "detail": None, "trace": None, "flip": None,
@@ -815,10 +847,9 @@ WHY_NOT = ("bid_limit", "slots", "cash", "win_chance", "person")
 
 
 class Room(NamedTuple):
-    """What an advised bid is placed against, each read from where the board already has it: `cash` the cash at the cut, `can_bid` the bid limit
-    left (the can_bid of the document), `slots` the squad places left (decision.funds_of), `owned` the keys whose money the lock cover owns
-    (the shadow's `cash_binding` candidates)."""
-    cash: float
+    """What an advised bid is placed against, each read from where the board already has it: `can_bid` the bid limit left (the can_bid of the
+    document), `slots` the squad places left (decision.funds_of), `owned` the keys whose money the lock cover owns (the shadow's `cash_binding`
+    candidates). The cash is the line's own funding (its cash at the lock), not a fact of the room."""
     can_bid: float
     slots: int
     owned: frozenset[str]
@@ -827,7 +858,9 @@ class Room(NamedTuple):
 def why_not_placed(line: Doc, room: Room) -> str | None:
     """Why an advised buy is not placed, one of WHY_NOT, None for a bid placed. The first that holds, in this order (a bid the rules of the game refuse
     says so even when cash is also short, the judgement of the board next, the person last): `bid_limit` (the bid is above what bids can total:
-    room.can_bid), `slots` (no squad place is left), `cash` (cash at the cut below 0, or the cover owns the money the bid needs), `win_chance` (the chance at the advised bid is under hurdle.WIN_FLOOR),
+    room.can_bid), `slots` (no squad place is left), `cash` (the line's funded plan does not carry the cash at the lock: approach.funded_room below 0,
+    which an unfunded plan is, or the cover owns the money the bid needs; cash below 0 at the cut is not a reason, the plan's sales fund it before the
+    lock, and a bid closing after a lock is not charged to it), `win_chance` (the chance at the advised bid is under hurdle.WIN_FLOOR),
     else `person`: nothing binds, the advice stands and it is for you to place it."""
     if line["done"]:
         return None
@@ -835,7 +868,7 @@ def why_not_placed(line: Doc, room: Room) -> str | None:
         return "bid_limit"
     if room.slots <= 0:
         return "slots"
-    if room.cash < 0 or line["key"] in room.owned:
+    if funded_room(line.get("funding") or {}) < 0 or line["key"] in room.owned:
         return "cash"
     if line["win"] is None or line["win"] < hurdle.WIN_FLOOR:
         return "win_chance"
@@ -1199,11 +1232,11 @@ def sources(health: Iterable[Health]) -> list[Doc]:
 
 
 def with_plans(got: Sequence[decision.Prospect], buys: Sequence[Doc], plans: Sequence[Doc]) -> list[decision.Prospect]:
-    """The rows of got with their `bid` and `win`: the bid of the greatest funded net that is advised (the funded plan of a player with no bid of his
-    own placed, the `advised` of the line of one with), None for a player with none. The one bid a row carries: alerts, targets and the record of
-    the opportunities read it, never a price rule of their own."""
-    said = {p["key"]: (p["bid"], p["win"]) for p in plans} | {b["key"]: (b["advised"], b["advised_win"]) for b in buys if b["done"]}
-    return [r._replace(bid=bid, win=win) for r in got for bid, win in [said.get(r.player, (None, None))]]
+    """The rows of got with their `bid`, `win` and `net`: the bid of the greatest funded net that is advised (the funded plan of a player with no bid of his
+    own placed, the `advised` of the line of one with), its chance and its funded net, None for a player with none. The one bid a row carries: alerts,
+    targets and the record of the opportunities read it, never a price rule of their own."""
+    said = {p["key"]: (p["bid"], p["win"], p["net"]) for p in plans} | {b["key"]: (b["advised"], b["advised_win"], b["advised_net"]) for b in buys if b["done"]}
+    return [r._replace(bid=bid, win=win, net=net) for r in got for bid, win, net in [said.get(r.player, (None, None, None))]]
 
 
 def club_at(inp: decision.Inputs, extras: decision.Extras) -> tuple[Club, Rounds]:
@@ -1246,7 +1279,7 @@ def alerts_of(names: dict[str, str], got: Sequence[decision.Prospect], previous:
 def opportunity_record(cut: str, r: decision.Prospect) -> rec.DecOpportunity:
     """The record a run keeps of Prospect r at its cut."""
     return rec.DecOpportunity(cut, r.player, r.pos, r.status, r.asking, r.close_at, r.from_j, r.replaces, r.gain, r.per_million, r.price_next, r.price_lock,
-                              r.bid, r.win, r.placed)
+                              r.bid, r.win, r.placed, r.net)
 
 
 def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[rec.DecOpportunity],
@@ -1271,7 +1304,7 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
     alerts = alerts_of(names, got, previous)
     sells = offer_lines(inp, names, offered, known, offers, rate, clock.n_closes, untils_of(clock))
     can_bid = max(0.0, bid_limit(cash, club.team_value, club.debt) - bids)
-    room = Room(cash, can_bid, decision.funds_of(inp).slots, frozenset(c["key"] for c in price_of_cash.get("candidates", []) if c.get("reason") == shadow.BINDING))
+    room = Room(can_bid, decision.funds_of(inp).slots, frozenset(c["key"] for c in price_of_cash.get("candidates", []) if c.get("reason") == shadow.BINDING))
     on_market = {x.player: x for x in extras.placed}
     for b in buys:
         b["why_not_placed"] = why_not_placed(b, room)
@@ -1291,7 +1324,7 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
         "lock_at": min(locks).replace("Z", ":00+00:00") if locks else None,
         "cash": cash, "cash_locked": bids, "can_bid": can_bid,
         "ping": "on the market: " + ", ".join("%s (+%.0f points)" % (a["name"], a["gain"]) for a in alerts) if alerts else "",
-        "do": owed + list_line(inp, names, extras), "lineup": lineup_doc(inp, names, sold), "buys": buys, "plans": plans, "rejected": rejected, "shadow": price_of_cash,
+        "do": owed + list_line(inp, names, extras) + bid_items(buys, min(locks) if locks else None), "lineup": lineup_doc(inp, names, sold), "buys": buys, "plans": plans, "rejected": rejected, "shadow": price_of_cash,
         "base": base_doc(club, names, base, found), "targets": target_lines(names, got), "lambda": rate,
         "alerts": alerts,
         "sells": sells,
@@ -2189,19 +2222,47 @@ def _selftest_cash_audit_board() -> None:
 
 def _selftest_why_not() -> None:
     import itertools
-    line = {"key": "k", "done": False, "amount": 5e6, "win": 0.9}
-    assert why_not_placed({**line, "done": True}, Room(-9e6, 0.0, 0, frozenset({"k"}))) is None, "a bid placed has no reason"
+    funded = {"feasible": True, "margin": 9e6, "lock_margin": 3e6}
+    line = {"key": "k", "done": False, "amount": 5e6, "win": 0.9, "funding": funded}
+    assert why_not_placed({**line, "done": True}, Room(0.0, 0, frozenset({"k"}))) is None, "a bid placed has no reason"
     # every shape of the four conditions: one reason of the closed set, the first by the documented order
-    for cash, owned, big, full, low in itertools.product((-1e6, 3e6), (False, True), (False, True), (False, True), (False, True)):
-        room = Room(cash, 1e6 if big else 9e6, 0 if full else 3, frozenset({"k"}) if owned else frozenset())
-        got = why_not_placed({**line, "win": 0.1 if low else 0.9}, room)
-        want = [r for r, on in zip(WHY_NOT, (big, full, cash < 0 or owned, low, True)) if on][0]
+    for short, owned, big, full, low in itertools.product((False, True), (False, True), (False, True), (False, True), (False, True)):
+        room = Room(1e6 if big else 9e6, 0 if full else 3, frozenset({"k"}) if owned else frozenset())
+        got = why_not_placed({**line, "win": 0.1 if low else 0.9, "funding": {**funded, "lock_margin": -1e6 if short else 3e6}}, room)
+        want = [r for r, on in zip(WHY_NOT, (big, full, short or owned, low, True)) if on][0]
         assert got in WHY_NOT and got == want, "exactly one reason from the closed set: the first that binds, %s" % (got,)
-    assert why_not_placed({**line, "win": None}, Room(3e6, 9e6, 3, frozenset())) == "win_chance", "no chance known is not placeable"
-    assert why_not_placed({**line, "amount": 9e6}, Room(3e6, 9e6, 3, frozenset())) == "person", "a bid at the limit is within it"
+    room = Room(9e6, 3, frozenset())
+    assert why_not_placed({**line, "win": None}, room) == "win_chance", "no chance known is not placeable"
+    assert why_not_placed({**line, "amount": 9e6}, room) == "person", "a bid at the limit is within it"
+    assert why_not_placed({**line, "funding": {"feasible": False, "short": 1e6}}, room) == "cash", "a plan no sale funds is cash"
+    assert why_not_placed(line, room) == "person", "cash below 0 at the cut is not a reason: the funded plan carries the lock (rule: cash 0 or more at the lock)"
+
+
+def _selftest_items() -> None:
+    funded = {"feasible": True, "margin": 9e6, "lock_margin": 3e6, "tonight": [], "if_won": [], "if_lost": []}
+    base = {"what": "buy", "name": "N", "pos": "MED", "key": "k", "done": False, "move": "bid", "amount": 5e6, "to": None, "win": 0.9, "advised": 5e6, "advised_win": 0.9,
+            "to_win": None, "net": 2.0, "gain": 3.0, "walk_away": 8e6, "why_not_placed": "person", "closes": "2026-12-05T21:24Z", "funding": funded,
+            "line": "buy N at 5.0 million", "why": None, "act": []}
+    placed = {**base, "key": "p", "done": True, "move": "raise", "amount": 4e6, "to": 5e6, "win": 0.4, "to_win": 0.9, "why_not_placed": None,
+              "why": "raise it", "line": None, "act": [{"player": "1", "market": "2", "bid": "3", "pos": "MED", "value": None, "player_team": None}]}
+    sells = {**funded, "tonight": [{"name": "S", "offer": 4e6, "ratio": 1.0}], "if_won": ["T"]}
+    lines = [base, placed, {**base, "key": "a", "why_not_placed": "cash"}, {**base, "key": "b", "why_not_placed": "bid_limit"},
+             {**placed, "key": "h", "move": "hold", "to": None, "to_win": None}, {**placed, "key": "w", "move": "withdraw", "to": None, "to_win": None},
+             {**placed, "key": "l", "move": "lower", "to": 3e6, "amount": 4e6}, {**base, "key": "f", "funding": sells, "closes": "2026-12-05T20:00Z"}]
+    items = bid_items(lines, "2026-12-11T20:00Z")
+    assert [i["key"] for i in items] == ["f", "k", "p"], "one item per open listing the owner can act on: a bid to place or a raise, by close then net; refused, held, lowered or withdrawn lines have none"
+    for i in items:
+        b = next(x for x in lines if x["key"] == i["key"])
+        assert i["what"] == ("raise" if b["done"] else "bid") and i["until"] == b["closes"] and i["accepts"] == [] and i["done"] is False
+        assert i["amount"] == (b["to"] if b["done"] else b["amount"]) and (not b["done"] or i["amount"] > b["amount"]), "X is the line's own bid or its `to`, raise-only on a pending bid"
+        assert i["amount"] <= b["walk_away"] and i["act"] == b["act"] and i["win"] == (b["to_win"] if b["done"] else b["win"])
+    assert "before the lock at" in items[0]["why"], "a bid the sales fund says they are to be made before the lock"
+    assert "before the lock" not in items[1]["why"], "a bid cash carries has no sale to wait for"
+    assert bid_items(lines[::-1], "2026-12-11T20:00Z") == items, "the order of the lines does not matter"
 
 
 def _selftest() -> None:
+    _selftest_items()
     _selftest_joint()
     _selftest_placed_covered()
     _selftest_cash_audit()
@@ -2305,11 +2366,13 @@ def _selftest() -> None:
             def tight(amount: float, win: float, left: float = left) -> Approach:
                 return fund(amount, win)._replace(margin=left, lock_margin=left)
             at = stance_of(_row("p", asking=asking, placed=placed), curve, True, found, advised, found.best.win, tight)
+            assert (at.advised, at.advised_win) == (advised, found.best.win), "advice is a fact of the listing: a bid placed, cut back by the cash or not, does not move it"
+            assert at.to_win == (None if at.to is None else chance(curve, at.to / asking)), "the chance at `to` is its own fact"
             assert at.move != "raise" or at.to is not None and at.to - placed <= left + 1e-6, "a raise never spends more than the cash at the lock has left"
             if at.cut is not None:
                 cuts += 1
-                assert at.cut == advised and (at.advised, at.advised_win) == ((placed, chance(curve, placed / asking)) if at.to is None else (at.to, chance(curve, at.to / asking))), \
-                    "a cut raise advises what the move leaves"
+                assert at.cut == advised and (at.to_win is None) == (at.to is None) and (at.to is None or at.to_win == chance(curve, at.to / asking)), \
+                    "a cut raise says where the move leaves the bid and its chance"
                 why = stance_why(at, None, None, 1.0, None, found.best) or ""
                 assert "does not cover" in why and (("Keep it" in why) == (at.move == "hold")), "and says so in words"
     assert cuts > 0, "a raise the cash does not cover was exercised"

@@ -61,6 +61,7 @@
    "accepts": [],
    "act": [],
    "advised": 22800011.0,
+   "advised_net": 7.8427318049878,
    "advised_win": 0.9625099835593263,
    "amount": 22800011.0,
    "asking": 22759060.0,
@@ -71,6 +72,7 @@
     "yours": false
    },
    "bids": 0,
+   "closes": "2026-11-08T21:24Z",
    "covered_by": null,
    "detail": null,
    "displaces": [
@@ -185,11 +187,12 @@
    "replaces": "Guido Rodriguez",
    "step": "bid",
    "to": null,
+   "to_win": null,
    "trace": null,
    "walk_away": 29844913.977634013,
    "what": "buy",
    "why": null,
-   "why_not_placed": "cash",
+   "why_not_placed": "person",
    "win": 0.9625099835593263,
    "yield": 0.01388535355185423
   },
@@ -197,6 +200,7 @@
    "accepts": [],
    "act": [],
    "advised": 175000011.0,
+   "advised_net": 0.8715672121915023,
    "advised_win": 0.954509014482673,
    "amount": 175000011.0,
    "asking": 174406657.0,
@@ -207,6 +211,7 @@
     "yours": false
    },
    "bids": 0,
+   "closes": "2026-11-08T21:24Z",
    "covered_by": null,
    "detail": null,
    "displaces": [
@@ -333,6 +338,7 @@
    "replaces": "Martin Satriano",
    "step": "bid",
    "to": null,
+   "to_win": null,
    "trace": null,
    "walk_away": 175390234.4098298,
    "what": "buy",
@@ -816,6 +822,24 @@
    "until": "2026-11-20T20:00Z",
    "what": "wait",
    "why": "cash -49.5M; Ferran Jutgla, Aitor Paredes waits for the offers still to come (12 closes), each at its reserve or more, at the lock too; if the eleven scores under 51 points the lock cash stays below 0; there is time to fix by hand"
+  },
+  {
+   "accepts": [],
+   "act": [],
+   "amount": 22800011.0,
+   "done": false,
+   "gain": 8.216457459804452,
+   "key": "8413",
+   "label": "bid 22.8 million on Pape Gueye by 08 Nov 22:24 CET",
+   "name": "Pape Gueye",
+   "needed": false,
+   "net": 7.8427318049878,
+   "pos": "MED",
+   "step": "bid",
+   "until": "2026-11-08T21:24Z",
+   "what": "bid",
+   "why": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Pepelu if lost: +7.8 points expected (+8.3 if won, -3.1 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 2.9 million if won, 12.6 million if lost; worst case -3.1 points. Place it now: the sales fund it before the lock at 2026-11-20 21:00 CET.",
+   "win": 0.9625099835593263
   }
  ],
  "generated_at": "2026-11-08T12:07Z",

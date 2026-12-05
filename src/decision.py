@@ -442,7 +442,7 @@ class Prospect(NamedTuple):
     """A player of the universe judged for a buy: his status, `asking` price and `value`, the `window` he would play in (first jornada `from_j`), the
     player he `replaces` in the eleven and the `gain` in points that adds, his yield `per_million`, the price steps expected (`price_next`, `price_lock`),
     the bid `placed` on him, his hurdle.Stake, the `profit` of a funded hold (and its bid, `held`) and, once the board has judged him, the `bid` it advises and
-    its `win` chance (board.with_plans). Not a `Candidate` (the universe's row: status, asking, value): a Prospect is one judged for a buy."""
+    its `win` chance and the funded `net` of that bid (board.with_plans). Not a `Candidate` (the universe's row: status, asking, value): a Prospect is one judged for a buy."""
     player: str
     pos: str
     status: str
@@ -462,6 +462,7 @@ class Prospect(NamedTuple):
     held: float | None = None
     bid: float | None = None
     win: float | None = None
+    net: float | None = None
 
     @property
     def ask(self) -> float:

@@ -88,7 +88,8 @@ class GradeCell(NamedTuple):
 
 
 class DecOpportunity(NamedTuple):
-    """One opportunity of a run's cut as the board stated it (a decision.Prospect with its bid and win chance)."""
+    """One opportunity of a run's cut as the board stated it (a decision.Prospect with its bid and win chance); `net` the funded net of the bid
+    advised (None with no bid, and in a version 1 row, which did not record it)."""
     cut: str
     player: str
     pos: str
@@ -104,6 +105,7 @@ class DecOpportunity(NamedTuple):
     bid: float | None
     win: float | None
     placed: float | None
+    net: float | None = None
 
 
 class DecOffer(NamedTuple):
@@ -216,7 +218,7 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("sale_score", SaleScore, "sale_score.jsonl"),
     KindSpec("price_grade", PriceGrade, "price_grade.jsonl"))}
 
-LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3}.get(name, 1) for name in KINDS}
+LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2}.get(name, 1) for name in KINDS}
 
 PLAYER_BYTES = 24
 GRADE_CELL_DTYPE = np.dtype([("from_j", "<i4"), ("jornada", "<i4"), ("player", f"S{PLAYER_BYTES}"),
@@ -246,7 +248,7 @@ def _dec_offer_v1(obj: Mapping[str, Any]) -> DecOffer:
 
 
 READERS: Mapping[tuple[str, int], Callable[[Mapping[str, Any]], Any]] = {
-    (name, v): _read_v1(name) for name, v in LATEST.items()} | {("dec_offer", 1): _dec_offer_v1, ("dec_offer", 2): _read_v1("dec_offer", ("verdict", "reserve")),
+    (name, v): _read_v1(name) for name, v in LATEST.items()} | {("dec_opportunity", 1): _read_v1("dec_opportunity", ("net",)), ("dec_offer", 1): _dec_offer_v1, ("dec_offer", 2): _read_v1("dec_offer", ("verdict", "reserve")),
     ("place_dry", 1): _read_v1("place_dry", ("stale", "age_min", "would_have")), ("place_dry", 2): _read_v1("place_dry", ("would_have",))}
 
 

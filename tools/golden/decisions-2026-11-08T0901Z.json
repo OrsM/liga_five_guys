@@ -63,6 +63,7 @@
    "accepts": [],
    "act": [],
    "advised": 175000011.0,
+   "advised_net": 12.239609822077796,
    "advised_win": 0.954509014482673,
    "amount": 175000011.0,
    "asking": 174406657.0,
@@ -73,6 +74,7 @@
     "yours": false
    },
    "bids": 0,
+   "closes": "2026-11-08T21:24Z",
    "covered_by": null,
    "detail": null,
    "displaces": [
@@ -189,6 +191,7 @@
    "replaces": "Martin Satriano",
    "step": "bid",
    "to": null,
+   "to_win": null,
    "trace": null,
    "walk_away": 181178176.00643307,
    "what": "buy",
@@ -201,6 +204,7 @@
    "accepts": [],
    "act": [],
    "advised": 22800011.0,
+   "advised_net": 7.603939331065547,
    "advised_win": 0.9625099835593263,
    "amount": 22800011.0,
    "asking": 22759060.0,
@@ -211,6 +215,7 @@
     "yours": false
    },
    "bids": 0,
+   "closes": "2026-11-08T21:24Z",
    "covered_by": null,
    "detail": null,
    "displaces": [
@@ -335,11 +340,12 @@
    "replaces": "Guido Rodriguez",
    "step": "bid",
    "to": null,
+   "to_win": null,
    "trace": null,
    "walk_away": 29634192.232085235,
    "what": "buy",
    "why": null,
-   "why_not_placed": "cash",
+   "why_not_placed": "person",
    "win": 0.9625099835593263,
    "yield": 0.014193726796422603
   }
@@ -864,6 +870,24 @@
    "step": "list",
    "trace": null,
    "what": "list"
+  },
+  {
+   "accepts": [],
+   "act": [],
+   "amount": 22800011.0,
+   "done": false,
+   "gain": 8.398932874368136,
+   "key": "8413",
+   "label": "bid 22.8 million on Pape Gueye by 08 Nov 22:24 CET",
+   "name": "Pape Gueye",
+   "needed": false,
+   "net": 7.603939331065547,
+   "pos": "MED",
+   "step": "bid",
+   "until": "2026-11-08T21:24Z",
+   "what": "bid",
+   "why": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Pepelu if lost: +7.6 points expected (+8.5 if won, -3.1 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 2.6 million if won, 12.3 million if lost; worst case -3.1 points. Place it now: the sales fund it before the lock at 2026-11-20 21:00 CET.",
+   "win": 0.9625099835593263
   }
  ],
  "generated_at": "2026-11-08T09:11Z",

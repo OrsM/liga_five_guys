@@ -207,11 +207,63 @@ def summarised(results: Iterable[auction_facts.AuctionResult]) -> Results:
     return Results(len(held), sum(r.won is not None for r in held), max((r.close for r in held), default=None))
 
 
+def results_at(loaded: loader.Loaded, moment: dt.datetime) -> tuple[auction_facts.AuctionResult, ...]:
+    """auction_facts.auction_results in the world of the moment's minute, folding only the facts it reads (RESULT_FOLDS)."""
+    return state.sweep(loaded.obs, [stamp(moment)], lambda world: auction_facts.auction_results(world, loaded.identity, loaded.league), RESULT_FOLDS)[0]
+
+
 def results_seen(loaded: loader.Loaded, moment: dt.datetime) -> Results:
-    """The Results (summarised) of auction_facts.auction_results in the world of the moment's minute, folding only the
-    facts auction_results reads (RESULT_FOLDS)."""
-    return state.sweep(loaded.obs, [stamp(moment)], lambda world: summarised(
-        auction_facts.auction_results(world, loaded.identity, loaded.league)), RESULT_FOLDS)[0]
+    """The Results (summarised) of the auction results of the moment's minute (results_at)."""
+    return summarised(results_at(loaded, moment))
+
+
+class Capture(NamedTuple):
+    """How much of what the board advised on closed listings was won: `listings` how many counted, `advised` the sum of their nets (points) and `won` the sum
+    of those the owner won. `ratio` is won over advised (None when nothing was advised)."""
+    listings: int
+    advised: float
+    won: float
+
+    @property
+    def ratio(self) -> float | None:
+        return self.won / self.advised if self.advised > 0 else None
+
+
+def capture_of(rows: Iterable[rec.DecOpportunity], results: Iterable[auction_facts.AuctionResult]) -> Capture:
+    """The Capture over the listings of `results` (closed, outcome seen): each with an advised bid counts once, at its last cut before the close that
+    states a bid and a net, by that net when it is above 0 (a row with no net, as version 1 rows have, or no bid, or cut at or after the close, is not
+    read); `won` is the net of those the result says are mine. A fact of the set of rows and results, not of their order."""
+    closed = {(r.player, snapshot_stamp(r.closed)): r for r in results}
+    last: dict[tuple[str, dt.datetime], tuple[dt.datetime, float]] = {}
+    for o in rows:
+        close, at = snapshot_stamp(o.close_at or ""), snapshot_stamp(o.cut)
+        if close is None or at is None or at >= close or o.bid is None or o.net is None or (o.player, close) not in closed:
+            continue
+        last[(o.player, close)] = max(last.get((o.player, close), (at, o.net)), (at, o.net))
+    advised = {k: net for k, (_, net) in last.items() if net > 0}
+    return Capture(len(advised), sum(advised.values()), sum(net for k, net in advised.items() if closed[k].by_me))
+
+
+CAPTURE_DAYS = 60
+CAPTURE_STAGE = "grade"
+
+
+def capture_measures(c: Capture) -> dict[str, float]:
+    """A Capture as the grade stage's measures (one number each, run_measures of stage CAPTURE_STAGE); capture_read is its inverse."""
+    return {"capture_listings": c.listings, "capture_advised": c.advised, "capture_won": c.won}
+
+
+def capture_read(measures: Iterable[rec.RunMeasure]) -> Capture:
+    """The Capture the grade stage measured (capture_measures) among `measures`; the empty Capture when it measured none."""
+    got = {m.measure: m.value for m in measures if m.stage == CAPTURE_STAGE}
+    return Capture(int(got.get("capture_listings", 0)), got.get("capture_advised", 0.0), got.get("capture_won", 0.0))
+
+
+def record_capture(results: Iterable[auction_facts.AuctionResult], moment: dt.datetime) -> Capture:
+    """The Capture of the opportunities the store holds from the last CAPTURE_DAYS days (the runs read: those made then) against `results`."""
+    first = moment - dt.timedelta(days=CAPTURE_DAYS)
+    since = next((r.run_id for r in store.runs() if (at := snapshot_stamp(r.as_of)) is not None and at >= first), 0)
+    return capture_of(store.records("dec_opportunity", since=since), results)
 
 
 def scored_at(sha: str) -> str | None:
@@ -277,7 +329,7 @@ def record_auction(records: RunRecords, loaded: loader.Loaded, cuts: Sequence[st
     return {"auction_points": len(back), "auction_live": len(live), "auction_drift": sum(r["drift"] for r in cal)}
 
 
-def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> dict[str, int]:
+def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> dict[str, float]:
     """The grade stage (run.py grade): replay each past lock with this code, and add every player forecast against
     what then happened to the run's records (one set a code stands: standing_grades), unless this code has graded them on
     every jornada done (graded); and score the auction forecast (record_auction), unless this code has on every auction
@@ -288,7 +340,9 @@ def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> di
     resolved = len(now.done)
     sha = records.commit_sha
     standing = bool(now.done) and graded(sha, max(now.done))
-    scored = {} if auctions_scored(sha, loaded, results_seen(loaded, moment)) else record_auction(records, loaded, cuts)
+    results = results_at(loaded, moment)
+    scored: dict[str, float] = {} if auctions_scored(sha, loaded, summarised(results)) else dict(record_auction(records, loaded, cuts))
+    scored |= capture_measures(record_capture(results, moment))
     record_sales(loaded, records)
     record_prices(loaded, records)
     if standing:
@@ -1852,7 +1906,7 @@ def _selftest_stand() -> None:
         return []
     stub: dict[str, Any] = {
         "read_storage": lambda obs=None: (None, []), "season": lambda loaded: _season(done={1, 2}),
-        "results_seen": lambda loaded, moment: Results(1, 1, "c"),
+        "results_at": lambda loaded, moment: (), "record_capture": lambda results, moment: Capture(2, 5.0, 2.0),
         "graded": lambda sha, last: held["graded"], "auctions_scored": lambda sha, loaded, now: held["scored"],
         "record_auction": auction_scored, "backtest": regraded, "record_sales": lambda loaded, records: None,
         "record_prices": lambda loaded, records: entered.append("prices")}
@@ -1862,8 +1916,9 @@ def _selftest_stand() -> None:
         for g, a, want in ((True, True, []), (False, True, ["grades"]), (True, False, ["auction"]), (False, False, ["auction", "grades"])):
             held.update(graded=g, scored=a)
             entered.clear()
-            record_grades(RunRecords(5, "c"))
+            measured = record_grades(RunRecords(5, "c"))
             assert [e for e in entered if e != "prices"] == want and entered.count("prices") == 1, (g, a, entered)
+            assert capture_read(rec.RunMeasure(5, CAPTURE_STAGE, k, float(v)) for k, v in measured.items()) == Capture(2, 5.0, 2.0), "the capture is measured whether or not the grades stand"
     finally:
         globals().update(kept)
 
@@ -2600,7 +2655,28 @@ def _selftest_cover_grades() -> None:
     assert 0.0 <= Existence(5, 4).interval()[0] <= 0.8 <= Existence(5, 4).interval()[1] <= 1.0
 
 
+def _selftest_capture() -> None:
+    def row(cut: str, player: str, close: str, net: float | None, bid: float | None = 5e6) -> rec.DecOpportunity:
+        return rec.DecOpportunity(cut, player, "MED", "market", 4e6, close, 1, None, 3.0, None, None, None, bid, 0.9, None, net)
+
+    def result(player: str, closed: str, by_me: bool | None) -> auction_facts.AuctionResult:
+        return auction_facts.AuctionResult(player, closed, closed, 4e6, auction_facts.LEAGUE_SELLER, 5e6, by_me, None)
+    rows = [row("2026-12-01T1000Z", "a", "2026-12-01T21:24Z", 9.0), row("2026-12-01T2000Z", "a", "2026-12-01T21:24Z", 4.0),
+            row("2026-12-01T2000Z", "b", "2026-12-01T21:24Z", 6.0), row("2026-12-01T2000Z", "c", "2026-12-01T21:24Z", -1.0),
+            row("2026-12-01T2000Z", "d", "2026-12-01T21:24Z", None), row("2026-12-01T2000Z", "e", "2026-12-01T21:24Z", 2.0, None),
+            row("2026-12-01T2000Z", "f", "2026-12-02T21:24Z", 7.0), row("2026-12-01T2200Z", "g", "2026-12-01T21:24Z", 8.0)]
+    results = [result(k, "2026-12-01T2124Z", k == "a") for k in "abcdeg"]
+    got = capture_of(rows, results)
+    assert got == Capture(2, 10.0, 4.0) and got.ratio == 0.4, "each closed listing counts once at its last cut before the close: its net advised; won where the result is mine"
+    assert capture_of(rows[::-1], results[::-1]) == got, "the order of the rows and the results does not matter"
+    assert capture_of(rows, [result(k, "2026-12-01T2124Z", True) for k in "abcdeg"]).ratio == 1.0
+    assert capture_of(rows, [result(k, "2026-12-01T2124Z", False) for k in "abcdeg"]) == Capture(2, 10.0, 0.0)
+    assert capture_of([], results) == Capture(0, 0.0, 0.0) and Capture(0, 0.0, 0.0).ratio is None, "nothing advised has no capture"
+    assert 0.0 <= (capture_of(rows, results).ratio or 0.0) <= 1.0
+
+
 def _selftest() -> None:
+    _selftest_capture()
     _selftest_holds()
     _selftest_cover_grades()
     _selftest_replayed_cuts()
