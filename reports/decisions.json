@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-05T20:24Z",
- "market_at": "2026-12-05T20:23Z",
+ "generated_at": "2026-12-05T20:45Z",
+ "market_at": "2026-12-05T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-05T20:23Z",
+   "at": "2026-12-05T20:45Z",
    "hours": 0.0,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-11T20:00:00+00:00",
- "cash": 438794.0,
- "cash_locked": 0,
- "can_bid": 94610680.0,
+ "cash": 638794.0,
+ "cash_locked": 10740881.0,
+ "can_bid": 84069799.0,
  "ping": "",
  "do": [],
  "lineup": {
@@ -72,22 +72,22 @@
    "pos": "DEF",
    "what": "buy",
    "label": "buy Andres Castrin",
-   "step": "bid",
+   "step": "placed",
    "price": 10740881.0,
    "asking": 10740881.0,
-   "amount": 11000011.0,
-   "win": 0.9301698985007799,
+   "amount": 10740881.0,
+   "win": 0.7097258929389652,
    "advised": 11000011.0,
    "advised_win": 0.9301698985007799,
-   "move": "bid",
-   "to": null,
-   "why": null,
+   "move": "raise",
+   "to": 11000011.0,
+   "why": "Your bid of 10.7 million has a 71% chance, against a zero-net price of 17.2 million and a yield of 0.039 points per million per jornada. Counting its chance of winning it nets +2.9 points against the plan with no buy. A bid of 11.0 million has a 93% chance and nets +3.7 points: raise it to 11.0 million.",
    "plan": false,
-   "done": false,
+   "done": true,
    "key": "13888",
    "gain": 9.61137982969715,
-   "net": 3.700627707024056,
-   "net_alone": 3.700627707024056,
+   "net": 2.9493325791657297,
+   "net_alone": 2.9493325791657297,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -101,7 +101,7 @@
    "yield": 0.03890612693242296,
    "walk_away": 17171421.234119102,
    "reason": null,
-   "if_won_points": 3.978442769,
+   "if_won_points": 4.155593883,
    "if_lost_points": 0.0,
    "displaces": [
     "Roger Brugue",
@@ -122,11 +122,21 @@
     ],
     [
      "bid",
-     11000011.0,
+     10740881.0,
      "money"
     ],
     [
      "chance to win",
+     0.7097258929389652,
+     "chance"
+    ],
+    [
+     "advised bid",
+     11000011.0,
+     "money"
+    ],
+    [
+     "chance at the advised bid",
      0.9301698985007799,
      "chance"
     ],
@@ -136,9 +146,9 @@
      "points"
     ]
    ],
-   "bids": 0,
+   "bids": 1,
    "auction": {
-    "yours": false,
+    "yours": true,
     "listings": 25,
     "thin": false,
     "cell": "0/1/2"
@@ -148,9 +158,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 83610669.0,
-    "lock_margin": 3307173.5762711214,
-    "lock_margin_low": 1439289.1696305089,
+    "margin": 84069799.0,
+    "lock_margin": 3766303.5762711214,
+    "lock_margin_low": 1898419.1696305089,
     "if_won": [
      "Roger Brugue"
     ],
@@ -169,19 +179,27 @@
      "Martin Satriano",
      "Roger Brugue"
     ],
-    "cash_if_lost": 6624946.032949693,
+    "cash_if_lost": 6824946.032949693,
     "not_listed": [],
     "gain": 9.61137982969717,
     "points_lost_if_won": 5.31875286809327,
     "points_lost_if_lost": 0.0,
-    "net": 3.700627707024056,
+    "net": 2.9493325791657297,
     "base": -0.0
    },
    "accepts": [],
-   "act": [],
-   "line": "buy Andres Castrin at 11.0 million (93% to win), funded by selling Roger Brugue if won: +3.7 points expected (+4.0 if won, +0.0 if lost); displaces Roger Brugue, Pablo Ibañez. Cash at the lock 3.3 million if won, 6.6 million if lost; worst case +0.0 points.",
+   "act": [
+    {
+     "player_team": null,
+     "player": "2680",
+     "market": "806610162",
+     "bid": "65692283",
+     "pos": "DEF",
+     "value": null
+    }
+   ],
    "gain_with_better": 9.61137982969715,
-   "why_not_placed": "person"
+   "why_not_placed": null
   },
   {
    "name": "Beñat Gerenabarrena",
@@ -263,9 +281,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 92870669.0,
-    "lock_margin": 4884935.032949693,
-    "lock_margin_low": 3454938.2232784014,
+    "margin": 82329788.0,
+    "lock_margin": 5084935.032949693,
+    "lock_margin_low": 3654938.2232784014,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -282,7 +300,7 @@
      "Martin Satriano",
      "Roger Brugue"
     ],
-    "cash_if_lost": 6624946.032949693,
+    "cash_if_lost": 6824946.032949693,
     "not_listed": [],
     "gain": 0.8828673997513761,
     "points_lost_if_won": 0.0,
@@ -292,68 +310,12 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy Beñat Gerenabarrena at 1.7 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+0.8 if won, +0.0 if lost); displaces Pablo Ibañez. Cash at the lock 4.9 million if won, 6.6 million if lost; worst case +0.0 points.",
+   "line": "buy Beñat Gerenabarrena at 1.7 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+0.8 if won, +0.0 if lost); displaces Pablo Ibañez. Cash at the lock 5.1 million if won, 6.8 million if lost; worst case +0.0 points.",
    "gain_with_better": 0.8828673997514116,
    "why_not_placed": "person"
   }
  ],
  "plans": [
-  {
-   "name": "Andres Castrin",
-   "key": "13888",
-   "pos": "DEF",
-   "asking": 10740881.0,
-   "bid": 11000011.0,
-   "win": 0.9301698985007799,
-   "walk_away": 17171421.234119102,
-   "net": 3.700627707024056,
-   "net_alone": 3.700627707024056,
-   "gain": 9.61137982969715,
-   "if_won_points": 3.978442769,
-   "if_lost_points": 0.0,
-   "worst": 0.0,
-   "displaces": [
-    "Roger Brugue",
-    "Pablo Ibañez"
-   ],
-   "cash_if_won": 3307173.5762711214,
-   "cash_if_lost": 6624946.032949693,
-   "funding": {
-    "feasible": true,
-    "short": 0.0,
-    "tonight": [],
-    "raises": 0,
-    "margin": 83610669.0,
-    "lock_margin": 3307173.5762711214,
-    "lock_margin_low": 1439289.1696305089,
-    "if_won": [
-     "Roger Brugue"
-    ],
-    "if_lost": [],
-    "held": [
-     "Natan",
-     "Dean Huijsen",
-     "Javier Hernandez",
-     "Pablo Fornals",
-     "Mikel Oyarzabal",
-     "Pepelu",
-     "Alvaro Valles",
-     "Aymeric Laporte",
-     "Aitor Paredes",
-     "Victor Chust",
-     "Martin Satriano",
-     "Roger Brugue"
-    ],
-    "cash_if_lost": 6624946.032949693,
-    "not_listed": [],
-    "gain": 9.61137982969717,
-    "points_lost_if_won": 5.31875286809327,
-    "points_lost_if_lost": 0.0,
-    "net": 3.700627707024056,
-    "base": -0.0
-   },
-   "line": "buy Andres Castrin at 11.0 million (93% to win), funded by selling Roger Brugue if won: +3.7 points expected (+4.0 if won, +0.0 if lost); displaces Roger Brugue, Pablo Ibañez. Cash at the lock 3.3 million if won, 6.6 million if lost; worst case +0.0 points."
-  },
   {
    "name": "Beñat Gerenabarrena",
    "key": "10213",
@@ -371,16 +333,16 @@
    "displaces": [
     "Pablo Ibañez"
    ],
-   "cash_if_won": 4884935.032949693,
-   "cash_if_lost": 6624946.032949693,
+   "cash_if_won": 5084935.032949693,
+   "cash_if_lost": 6824946.032949693,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 92870669.0,
-    "lock_margin": 4884935.032949693,
-    "lock_margin_low": 3454938.2232784014,
+    "margin": 82329788.0,
+    "lock_margin": 5084935.032949693,
+    "lock_margin_low": 3654938.2232784014,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -397,7 +359,7 @@
      "Martin Satriano",
      "Roger Brugue"
     ],
-    "cash_if_lost": 6624946.032949693,
+    "cash_if_lost": 6824946.032949693,
     "not_listed": [],
     "gain": 0.8828673997513761,
     "points_lost_if_won": 0.0,
@@ -405,7 +367,7 @@
     "net": 0.7733752653778553,
     "base": -0.0
    },
-   "line": "buy Beñat Gerenabarrena at 1.7 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+0.8 if won, +0.0 if lost); displaces Pablo Ibañez. Cash at the lock 4.9 million if won, 6.6 million if lost; worst case +0.0 points."
+   "line": "buy Beñat Gerenabarrena at 1.7 million (100% to win), funded by selling nobody (cash covers it): +0.8 points expected (+0.8 if won, +0.0 if lost); displaces Pablo Ibañez. Cash at the lock 5.1 million if won, 6.8 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
@@ -415,83 +377,11 @@
    "pos": "MED",
    "asking": 957827.0,
    "gain": 0.8560795242942589,
-   "net": 0.03650433448066026,
+   "net": 0.190618180750378,
    "net_alone": 0.7609989749417063,
    "covered_by": "Andres Castrin",
    "reason": "covered",
-   "why": "it takes a place another buy already takes (covered by Andres Castrin) (net +0.0, +0.8 alone)"
-  },
-  {
-   "name": "Adrian Molina",
-   "key": "13813",
-   "pos": "POR",
-   "asking": 700962.0,
-   "gain": 0.0,
-   "net": 0.0007140134132020198,
-   "net_alone": 0.0007140134132020198,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
-  },
-  {
-   "name": "Unai Egiluz",
-   "key": "11676",
-   "pos": "DEF",
-   "asking": 697127.0,
-   "gain": 0.0,
-   "net": 0.0007034049000920592,
-   "net_alone": 0.0007034049000920592,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
-  },
-  {
-   "name": "Asier Osambela",
-   "key": "12453",
-   "pos": "MED",
-   "asking": 700156.0,
-   "gain": 0.0,
-   "net": 0.0002819908405638001,
-   "net_alone": 0.0002819908405638001,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
-  },
-  {
-   "name": "Unai Santos",
-   "key": "16982",
-   "pos": "DEF",
-   "asking": 700026.0,
-   "gain": 0.0,
-   "net": 0.00021092610993300205,
-   "net_alone": 0.00021092610993300205,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
-  },
-  {
-   "name": "Manel Usedo",
-   "key": "18241",
-   "pos": "MED",
-   "asking": 701234.0,
-   "gain": 0.0,
-   "net": 0.0001780542066790731,
-   "net_alone": 0.0001780542066790731,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
-  },
-  {
-   "name": "Fran Perez",
-   "key": "10210",
-   "pos": "MED",
-   "asking": 701141.0,
-   "gain": 0.0,
-   "net": 0.00012814781975167169,
-   "net_alone": 0.00012814781975167169,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
+   "why": "it takes a place another buy already takes (covered by Andres Castrin) (net +0.2, +0.8 alone)"
   }
  ],
  "shadow": {
@@ -502,11 +392,11 @@
    null
   ],
   "binding": false,
-  "capacity": 6.624946032949692,
-  "used": 3.7856870449123625,
+  "capacity": 6.8249460329496925,
+  "used": 3.08609206927739,
   "to_zero": 0.0,
   "slots": 10,
-  "cash_all_won": 2.6061625762711214,
+  "cash_all_won": 3.5071735762711214,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -520,18 +410,6 @@
     "per_million": 1.1991306882463038,
     "net_at_s": 3.700627707024056,
     "bid": 11000011.0,
-    "funded": true,
-    "reason": null
-   },
-   {
-    "key": "13813",
-    "name": "Adrian Molina",
-    "kind": "buy",
-    "net": 0.0007140134132020198,
-    "need": 0.6995949756349725,
-    "per_million": 0.0010206096928497244,
-    "net_at_s": 0.0007140134132020198,
-    "bid": 701011.0,
     "funded": true,
     "reason": null
    }
@@ -581,111 +459,21 @@
     "rungs": 8,
     "walk_away": 2207194.517620374,
     "walk_away_at_s": 2207194.517620374
-   },
-   {
-    "key": "13813",
-    "name": "Adrian Molina",
-    "kind": "buy",
-    "net": 0.0007140134132020198,
-    "need": 0.6995949756349725,
-    "per_million": 0.0010206096928497244,
-    "net_at_s": 0.0007140134132020198,
-    "bid": 701011.0,
-    "funded": true,
-    "reason": null,
-    "rungs": 1,
-    "walk_away": 702057.5460195008,
-    "walk_away_at_s": 702057.5460195008
-   },
-   {
-    "key": "11676",
-    "name": "Unai Egiluz",
-    "kind": "buy",
-    "net": 0.0007034049000920592,
-    "need": 0.6966515557735413,
-    "per_million": 0.0010096940059381898,
-    "net_at_s": 0.0007034049000920592,
-    "bid": 698011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 699041.9221093185,
-    "walk_away_at_s": 699041.9221093185
-   },
-   {
-    "key": "12453",
-    "name": "Asier Osambela",
-    "kind": "buy",
-    "net": 0.0002819908405638001,
-    "need": 0.6996437267281236,
-    "per_million": 0.00040304919459869566,
-    "net_at_s": 0.0002819908405638001,
-    "bid": 701011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 701424.2917149675,
-    "walk_away_at_s": 701424.2917149675
-   },
-   {
-    "key": "16982",
-    "name": "Unai Santos",
-    "kind": "buy",
-    "net": 0.00021092610993300205,
-    "need": 0.6996516003213329,
-    "per_million": 0.0003014730615010797,
-    "net_at_s": 0.00021092610993300205,
-    "bid": 701011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 701320.1342701437,
-    "walk_away_at_s": 701320.1342701437
-   },
-   {
-    "key": "18241",
-    "name": "Manel Usedo",
-    "kind": "buy",
-    "net": 0.0001780542066790731,
-    "need": 0.7006369797039721,
-    "per_million": 0.00025413189973829705,
-    "net_at_s": 0.0001780542066790731,
-    "bid": 702011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 702271.9617818706,
-    "walk_away_at_s": 702271.9617818706
-   },
-   {
-    "key": "10210",
-    "name": "Fran Perez",
-    "kind": "buy",
-    "net": 0.00012814781975167169,
-    "need": 0.7006426107800529,
-    "per_million": 0.00018290040853924042,
-    "net_at_s": 0.00012814781975167169,
-    "bid": 702011.0,
-    "funded": false,
-    "reason": "displaced",
-    "rungs": 1,
-    "walk_away": 702198.8159198684,
-    "walk_away_at_s": 702198.8159198684
    }
   ],
   "sales": [],
   "base_sells": [],
   "lambda": 0.029723391043231188,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 6.6M it leaves"
+  "line": "cash at the lock does not bind: every move that adds points fits in the 6.8M it leaves"
  },
  "base": {
   "feasible": true,
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 94610680.0,
-  "lock_margin": 6624946.032949693,
-  "lock_margin_low": 5194949.223278401,
+  "margin": 84069799.0,
+  "lock_margin": 6824946.032949693,
+  "lock_margin_low": 5394949.223278401,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -702,7 +490,7 @@
    "Martin Satriano",
    "Roger Brugue"
   ],
-  "cash_if_lost": 6624946.032949693,
+  "cash_if_lost": 6824946.032949693,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 0.0,
@@ -710,10 +498,10 @@
   "net": 0.0,
   "base": 0.0,
   "cost": 0.0,
-  "cash": 438794.0,
+  "cash": 638794.0,
   "risk": {
    "low_inflow": 4756155.223278401,
-   "p_short": 1.4474694221000561e-09,
+   "p_short": 4.776871675993277e-10,
    "shortfall_if_low": 0.0,
    "below_points": 0.0
   }
@@ -2266,7 +2054,7 @@
      },
      "gap": []
     },
-    "cash_after": 54021275.03294969,
+    "cash_after": 54221275.03294969,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2302,9 +2090,9 @@
       }
      ],
      "raises": 48097340.0,
-     "margin": 132934320.80000001,
-     "lock_margin": 54021275.03294969,
-     "lock_margin_low": 52591278.2232784,
+     "margin": 122393439.80000001,
+     "lock_margin": 54221275.03294969,
+     "lock_margin_low": 52791278.2232784,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2320,7 +2108,7 @@
       "Martin Satriano",
       "Roger Brugue"
      ],
-     "cash_if_lost": 54722286.03294969,
+     "cash_if_lost": 54922286.03294969,
      "not_listed": [],
      "gain": 0.0,
      "points_lost_if_won": 171.00061613129765,
