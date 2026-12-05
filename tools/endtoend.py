@@ -80,7 +80,7 @@ def _selftest() -> None:
             "every listing on sale with a gain is a funded plan or in the rejected with its reason: none is dropped silently"
         assert {b["key"] for b in doc["buys"]} <= {p["key"] for p in doc["plans"]} and all(r["reason"] for r in doc["rejected"]), "the buys are funded plans"
         assert all(b["net"] is None or b["net"] > 0 for b in doc["buys"]), "no buy that adds nothing to doing nothing is shown"
-        (listing,) = doc["do"]
+        (listing,) = [d for d in doc["do"] if d["what"] == "list"]
         assert listing["what"] == "list" and listing["accepts"] == [None] and len(listing["act"]) == len(mine), \
             "no one of yours is listed yet: one line lists them all, each with his place in your team"
         assert {a["player_team"] for a in listing["act"]} == {"t%d" % n for n in range(1, len(mine) + 1)}, listing["act"]

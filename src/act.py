@@ -700,6 +700,12 @@ def _selftest() -> None:
     got = accept(ask("list nobody"), board, call, base)
     assert got["message"] == "that line is no longer on the board: refresh", got
     call, sent = app()
+    items = [{"what": w, "label": "%s Xavi to 9.0 million" % w, "accepts": [], "act": [{"player": "1", "market": "2", "bid": "3"}]} for w in ("bid", "raise")]
+    for item in items:
+        assert accept(ask(item["label"], 9e6), {**board, "do": [*board["do"], item]}, call, base)["state"] == "failed", \
+            "a bid or raise item of do is advice: no tap on it reaches the app (only a list line is accepted)"
+    assert sent == [], "refused before any call to the app"
+    call, sent = app()
     got = accept(ask("list Bil Nsongo, Manu Bueno", generated_at="an older board"), board, call, base)
     assert got["state"] == "placed" and len(changes(sent)) == 2, \
         ("a tap made on an older board is done while its line is still on the board as it stands", got)

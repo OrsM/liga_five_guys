@@ -864,7 +864,7 @@ def why_not_placed(line: Doc, room: Room) -> str | None:
     says so even when cash is also short, the judgement of the board next, the person last): `bid_limit` (the bid is above what bids can total:
     room.can_bid), `slots` (no squad place is left), `cash` (the line's funded plan does not carry the cash at the lock: approach.funded_room below 0,
     which an unfunded plan is, or the cover owns the money the bid needs; cash below 0 at the cut is not a reason, the plan's sales fund it before the
-    lock, and a bid closing after a lock is not charged to it), `win_chance` (the chance at the advised bid is under hurdle.WIN_FLOOR),
+    lock; the plan charges the bid to the next lock whenever it closes, which can only make `cash` too early, never too late), `win_chance` (the chance at the advised bid is under hurdle.WIN_FLOOR),
     else `person`: nothing binds, the advice stands and it is for you to place it."""
     if line["done"]:
         return None
@@ -1732,6 +1732,8 @@ def _selftest_placed() -> None:
         assert {k for k, r in priced_rows.items() if r.bid is not None} == {p["key"] for p in plans} | {b["key"] for b in shown if b["done"] and b["advised"] is not None}, \
             "a row carries a bid iff its player has a funded plan or an advised bid placed"
         assert all((priced_rows[p["key"]].bid, priced_rows[p["key"]].win) == (p["bid"], p["win"]) for p in plans), "and it is the plan's"
+        assert all(b["advised_net"] == b["net"] == p["net"] for b in shown if not b["done"] for p in plans if p["key"] == b["key"]), \
+            "the net of the advised bid is one fact: the plan's, the line's and the advised_net the record keeps, whether or not a bid is placed"
         assert all(p["walk_away"] is None or p["bid"] <= p["walk_away"] + 1e-6 or p["net"] >= 0 for p in plans), "a plan is never bid above its zero-net price while the net there is negative"
         curve_of = decision.curves_of(inp)
         for b in shown[:len(mine)]:

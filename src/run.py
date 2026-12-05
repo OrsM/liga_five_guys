@@ -271,6 +271,8 @@ if __name__ == "__main__":
             assert ("obs" in _params) == (_stage.name in READING), "%s takes obs= if it is a reading stage" % _stage.name
         assert [st.makes for st in STAGES] == sorted((st.makes for st in STAGES), reverse=True), \
             "the stages that make the report come first"
+        assert [st.spec for st in STAGES if st.name == __import__("grading").CAPTURE_STAGE] == ["grading:record_grades"], \
+            "the capture is measured under the name of the stage that runs grading.record_grades"
         print("run.py selftest OK (%d stages)" % len(STAGES))
         raise SystemExit(0)
     raise SystemExit(main(sys.argv[1:]))

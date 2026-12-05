@@ -111,7 +111,7 @@ def capture_line(measures: Iterable[RunMeasure]) -> str:
     the net of the listings won over the net advised, `capture_read`)."""
     from grading import capture_read
     c = capture_read(measures)
-    return "no closed advised listing has a net recorded yet" if c.ratio is None else "capture %.0f%% (net won %.1f of %.1f advised, %d closed listings)" % (
+    return "no capture measured this run (no closed listing was advised with a net recorded, or the grade stage did not run)" if c.ratio is None else "capture %.0f%% (net won %.1f of %.1f advised, %d closed listings)" % (
         100 * c.ratio, c.won, c.advised, c.listings)
 
 
@@ -368,7 +368,7 @@ def _selftest() -> None:
     from grading import Capture, capture_measures
     measured = [RunMeasure(1, "grade", k, float(v)) for k, v in capture_measures(Capture(4, 10.0, 4.0)).items()] + [RunMeasure(1, "board", "capture_won", 99.0)]
     assert "capture 40%" in capture_line(measured) and "4 closed" in capture_line(measured), "the capture is told from the grade stage's measures only"
-    assert "no closed advised" in capture_line([]), "with none measured it says so"
+    assert "no capture measured" in capture_line([]), "with none measured it says so"
     print("health self-test OK")
 
 
