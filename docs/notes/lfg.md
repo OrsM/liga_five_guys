@@ -331,6 +331,29 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   logged pairwise calls against the points the standings gave at their settle stamps with the points-so-far call and a coin beside it, "too few jornadas
   yet" under 3 settled jornadas. Numbers only; no advice reads it. Reproduces the analysis on the 2026-12-06T0904Z cut (200k draws: Burton 89.7, Miguel
   8.1, Laporta 2.0, Suso 0.13); the stage's 20,000 draws give a win-chance standard error of 0.2 points.
+  Fixed constants of `odds.py`, each a judgment of the odds analysis (~/.cache/odds/report.md, sections 3 and 5) chosen from its backtest and none tuned
+  since: `NOISE_SCALE` 0.75 (multiplier of every sd), `DRIFT_CAP` 6 and `DRIFT_LAG_MAX` 6 (the longest lag measured), `DRIFT_SHRINK` 0.5 (a coach's gain
+  rate halfway to the league's), `EFF_PSEUDO_DF` 8 (the lineup sd's weight on the pool), `LAPSE_SMOOTH` (0.5, 50) (the lapse rate's prior), `KAPPA_CAP`
+  1.5, `E_FLOOR` 0.2 and `E_CORE` 1.5 (the e above which a player counts in a variance and in a residual), `MIN_CELLS` 4, `MIN_JORNADAS` 4 (graded
+  jornadas the fit needs), `CHECK_AHEAD` 4 (jornadas past the last lock at which the pairwise calls settle; the grade horizon). `BACKTEST` is the report's
+  pairwise Brier shown beside the odds (7 overlapping cuts of one league path: thin, shown as such). The frozen round's share is the e still to play now
+  (`decision.cells_at` at the cut: a locked jornada has no known points, they are in team_points) over the e the lock cells gave it (known points of a
+  match advanced before the lock included): on 2026-12-06T0904Z the shares are Burton .549, Miguel .729, Laporta .487, Suso .456, Magic .676, the
+  report's remaining over total e of jornada 15 to the digit.
+  Named rules of `odds.py`, each tested there: `odds_are_a_distribution` (win chances sum to 1, each with its standard error);
+  `odds_ignore_the_order_given` (coaches and players taken in name order: another order gives the same TitleOdds); `odds_are_the_seeds` (chunks of
+  `CHUNK` draws from `SeedSequence([seed, chunk])`); `more_points_never_lower_the_odds` (common random numbers); `no_noise_is_the_leader` (no noise and
+  no lapse: the greatest expected final wins, a tie shared; expected final = points + the sum of V); `frozen_round_counts_what_is_left` (the lock
+  eleven's e still to play plus its share of the lineup effect; no drift, no lapse; a frozen round with nothing left to play adds no variance: the round
+  shock moves only a player with e above 0); `drift_and_lapse_are_per_round_ahead`; `gap_is_against_the_strongest_rival`;
+  `ahead_is_pairwise_at_the_check`; `cells_are_as_the_board_read_them` (the graded forecast of a lock plus the points known then);
+  `fit_recovers_what_made_the_league`; `fit_needs_jornadas` (under `MIN_JORNADAS` graded jornadas no odds); `one_record_per_coach`;
+  `a_cut_is_made_once` (a cut with rows is not made again; the logged rows are read once a stage; `reports/odds.json` is a function of the rows and is
+  renamed into place); `history_is_one_cut_a_slot`; `health_scores_the_logged_calls` (Brier equal-weighted by check jornada and told by lag, with the
+  points-so-far call at the same cut and a coin beside it; a call settles a minute before the lock of the jornada after its check jornada, so one on the
+  last jornada, or whose next lock is unknown, is never scored; "too few jornadas yet" under `MIN_SCORED`; STALE past `STALE_HOURS`);
+  `the_stage_is_after_the_report` (run.py selftest) and the health stage's own line is guarded (`health.odds_line`: a failure there prints
+  `title odds: unavailable (<error class>)` and stops nothing).
 - **`eleven.py`** (pure, no database): the eleven is fixed, never searched by formation. `points(squad, pos, value)` is V,
   the points of the best legal eleven of one jornada (the best shape's top players of each position summed), `None` when
   no legal eleven exists (fewer than 11 players or no shape fits; that depends on the positions alone, never on value).

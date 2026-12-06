@@ -240,7 +240,7 @@ class DecSwap(NamedTuple):
 class TitleOddsRow(NamedTuple):
     """One coach's odds of the league title at a run's cut (odds.title_odds): `points` his known points, `win` his chance of the title and `win_se` its
     standard error over the draws, `mean_final` and `sd_final` of his final points, `gap_05`..`gap_95` the quantiles of his final points less those of `rival`
-    (the other coach of the greatest expected final), `check_j` the jornada whose end `ahead` calls (a JSON object, each other coach to the chance this one
+    (the other coach of the greatest expected final), `check_j` the jornada whose end `ahead` calls (`lag` jornadas past the last lock; `ahead` a JSON object, each other coach to the chance this one
     is ahead of him after `check_j`) and `settle` the stamp (a minute before the lock of the next jornada) at which the standings settle those calls (None: no jornada
     follows), `drift` his gain in V per jornada of lag, `drift_cap`, `scale` and `jornadas` (graded jornadas the noise was fitted on), `draws` and `seed`."""
     cut: str
@@ -257,6 +257,7 @@ class TitleOddsRow(NamedTuple):
     gap_75: float
     gap_95: float
     check_j: int
+    lag: int
     settle: str | None
     ahead: str
     drift: float
@@ -422,7 +423,7 @@ def _selftest() -> None:
         "price_grade": PriceGrade(7, ">30M", "rise", 14, "episodes", 120, 40, 0.69, 0.55, 0.82, None, 1 / 3),
         "dec_swap": DecSwap("2026-11-01T1000Z", "Pedri", None, "MED", True, 2e7, -0.1, 0.7, -0.07, None, None, None, None, None, None, None, 26, 0.045, 1 / 3,
                             None, None, None, 0.1 + 0.2, None, None, None, None),
-        "title_odds": TitleOddsRow("2026-11-01T1000Z", "Ana ñ", 700.0, 1 / 3, 0.0015, 2400.5, 100.0, "Bo", -300.0, -200.0, -100.0, 0.1 + 0.2, 90.0, 20,
+        "title_odds": TitleOddsRow("2026-11-01T1000Z", "Ana ñ", 700.0, 1 / 3, 0.0015, 2400.5, 100.0, "Bo", -300.0, -200.0, -100.0, 0.1 + 0.2, 90.0, 20, 4,
                                    "2026-12-01T1959Z", '{"Bo": 0.25}', 1.7, 6, 0.75, 13, 40000, 164)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():

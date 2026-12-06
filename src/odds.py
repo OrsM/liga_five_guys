@@ -3,45 +3,23 @@
 
 A coach's round is the eleven of his squad (eleven.build over the board's cells, V = eleven.total) plus noise: each player's points about e
 (variance kappa x (a e + b e^2), a share rho of it common to the players of one club in the round, a persistent draw per player of relative
-sd tau held over every round, a league-wide round shock nu), a lineup effect per coach and, in a round still to lock, with probability p0 the
-whole round is lost (cash below 0 at the lock). A round under way is frozen: the eleven built at its lock, only the e of the fixtures still to play
-counts (its played part is in the known points) and its lineup effect is scaled by the share still to play. Squads of the rounds ahead are the squads
-as they stand, drifting at each coach's own gain rate: + g x min(lag, DRIFT_CAP) a round, lag in jornadas past the last lock. Every noise sd is
-multiplied by Noise.scale. The title is the greatest total of known points and drawn points; a tie shares it.
+sd tau held over every round, a league-wide round shock nu that moves only a player with points still to come), a lineup effect per coach and, in a
+round still to lock, with probability p0 the whole round is lost (cash below 0 at the lock). A round under way is frozen: the eleven built at its lock,
+only the e of the fixtures still to play counts (its played part is in the known points) and its lineup effect is scaled by the share still to play (the
+e still to play over the e the lock cells gave it, known points of an advanced match included). Squads of the rounds ahead are the squads as they stand,
+drifting at each coach's own gain rate: + g x min(lag, DRIFT_CAP) a round, lag in jornadas past the last lock. Every noise sd is multiplied by
+Noise.scale. The title is the greatest total of known points and drawn points; a tie shares it.
 
-The noise is fitted at every cut from the board's graded forecasts (the grade_cell records, with the points the players and the coaches then scored); no
-fitted number is written down here. What no data in the store can measure is fixed, each a judgment of the odds analysis (its report, sections 3 and 5)
-that it chose from its backtest, none tuned since: NOISE_SCALE 0.75 (the multiplier of every sd), DRIFT_CAP 6 and DRIFT_LAG_MAX 6 (the longest lag
-measured), DRIFT_SHRINK 0.5 (a coach's gain rate halfway to the league's), EFF_PSEUDO_DF 8 (the lineup sd's weight on the pool), LAPSE_SMOOTH (0.5, 50) (the
-lapse rate's prior), KAPPA_CAP 1.5, E_FLOOR 0.2 and E_CORE 1.5 (the e above which a player counts in a variance and in a residual), MIN_CELLS 4, MIN_JORNADAS 4
-(graded jornadas the fit needs) and CHECK_AHEAD 4 (the jornadas past the last lock at which the pairwise calls settle, the grade horizon). BACKTEST is
-the report's pairwise Brier shown beside the odds, 7 overlapping cuts of one league path: a thin line, shown as such.
-
-Named rules, each tested:
-  odds_are_a_distribution: the win chances of a TitleOdds sum to 1 and each is within its draws' standard error of what it is.
-  odds_ignore_the_order_given: coaches and players are taken in name order, so the same league in another order gives the same TitleOdds.
-  odds_are_the_seeds: draws come from SeedSequence([seed, chunk]) per chunk of CHUNK draws; the same seed gives the same TitleOdds, another does not.
-  more_points_never_lower_the_odds: with common random numbers a coach with more known points has odds no lower (and the others' no higher).
-  no_noise_is_the_leader: with no noise and no lapse the title is the greatest expected final (a tie shared), expected final = points + the sum of V.
-  frozen_round_counts_what_is_left: in a round that has locked, a coach's eleven is the one built at the lock and adds only its e still to play, plus
-    its share of his lineup effect; no drift, no lapse (the lock has passed).
-  drift_and_lapse_are_per_round_ahead: a coach gains g x min(lag, DRIFT_CAP) a round ahead; with chance p0 a round ahead scores 0.
-  gap_is_against_the_strongest_rival: a coach's gap is his final less that of the other coach of the greatest expected final.
-  ahead_is_pairwise_at_the_check: P(a finishes jornada `check` ahead of b) from the draws' running totals; a tie counts half.
-  cells_are_as_the_board_read_them: the graded forecast of a lock is the board's cells at it: the forecast's e plus the points known then.
-  fit_recovers_what_made_the_league: the noise fitted from a league simulated with known noise is close to it.
-  fit_needs_jornadas: fewer than MIN_JORNADAS graded jornadas, no fit (None); no number is made up.
-  one_record_per_coach: rows_of has a row a coach, with the same fields whatever the league, and the record kind title_odds reads it back.
-  a_cut_is_made_once: a cut that has rows is not made again; the document is a function of the rows alone.
-  history_is_one_cut_a_slot: the sparkline keeps the newest cut of each SLOT_HOURS slot, the last HISTORY_CUTS of them, oldest first.
-  health_scores_the_logged_calls: the pairwise Brier of the logged calls against the points the standings then gave, with the points-so-far call and a coin
-    beside it; "too few jornadas yet" under MIN_SCORED; STALE when the newest record is more than STALE_HOURS before the cut.
-  the_stage_is_after_the_report: the odds stage follows the board and does not make the report (run.py selftest), so its failure gates nothing."""
+The noise is fitted at every cut from the board's graded forecasts (the grade_cell records, with the points the players and the coaches then scored);
+the judgments the store cannot measure are named constants, listed with their source in docs/notes/lfg.md ("Title odds"), as are the named rules
+the tests of this module state.
+"""
 from __future__ import annotations
 
 import datetime as dt
 import json
 import math
+import os
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
@@ -191,6 +169,13 @@ class Columns(NamedTuple):
     gain: Floats
 
 
+class Draws(NamedTuple):
+    """Draws of every coach's points (rows: draws, columns: coaches in name order): `total` over every round and `checked` the running total at the
+    check jornada."""
+    total: Floats
+    checked: Floats
+
+
 def columns_of(inp: Inputs, names: Sequence[str], elevens: Sequence[Mapping[str, frozenset[str] | None]], players: Mapping[str, int],
                clubs: Mapping[str, int]) -> list[Columns]:
     """The Columns of each round, from the elevens of its coaches."""
@@ -203,15 +188,17 @@ def columns_of(inp: Inputs, names: Sequence[str], elevens: Sequence[Mapping[str,
             keys += sorted(el[m] or ())
             span.append((start, len(keys)))
         e = np.array([r.e.get(p, 0.0) for p in keys])
-        out.append(Columns(e, np.sqrt(variance(inp.noise, e)), np.array([clubs.get(inp.club.get(p, ""), 0) for p in keys], dtype=np.intp),
-                           np.array([float(inp.club.get(p, "") in clubs) for p in keys]), np.array([players[p] for p in keys], dtype=np.intp), tuple(span),
-                           np.array([el[m] is not None for m in names]), np.array([r.frozen[m].share if m in r.frozen else 1.0 for m in names]),
-                           np.array([m not in r.frozen for m in names]), np.array([inp.drift.get(m, 0.0) for m in names]) * min(max(r.lag, 0), DRIFT_CAP)))
+        out.append(Columns(
+            e=e, sd=np.sqrt(variance(inp.noise, e)), club=np.array([clubs.get(inp.club.get(p, ""), 0) for p in keys], dtype=np.intp),
+            has=np.array([float(inp.club.get(p, "") in clubs) for p in keys]), player=np.array([players[p] for p in keys], dtype=np.intp), span=tuple(span),
+            live=np.array([el[m] is not None for m in names]), share=np.array([r.frozen[m].share if m in r.frozen else 1.0 for m in names]),
+            ahead=np.array([m not in r.frozen for m in names]), gain=np.array([inp.drift.get(m, 0.0) for m in names]) * min(max(r.lag, 0), DRIFT_CAP)))
     return out
 
 
-def simulate(inp: Inputs, plan: Sequence[Columns], names: Sequence[str], players: int, clubs: int, n: int, rng: np.random.Generator) -> tuple[Floats, Floats]:
-    """n draws of each coach's points over the rounds (coaches in name order): the totals (n, coaches) and the running totals at the check jornada."""
+def simulate(inp: Inputs, plan: Sequence[Columns], names: Sequence[str], players: int, clubs: int, n: int, rng: np.random.Generator) -> Draws:
+    """n Draws of each coach's points over the rounds (coaches in name order). The round shock moves only a player with e above 0 (one with nothing
+    left to play in the round, or no cell, has no points to shift)."""
     noise, s = inp.noise, inp.noise.scale
     zeta = rng.standard_normal((n, players))
     mean = np.array([noise.eff.get(m, Efficiency(0.0, 0.0)).mean for m in names])
@@ -224,15 +211,15 @@ def simulate(inp: Inputs, plan: Sequence[Columns], names: Sequence[str], players
         lost = rng.random((n, len(names)))
         eta = rng.standard_normal((n, len(c.e)))
         z = math.sqrt(noise.rho) * factor[:, c.club] * c.has + math.sqrt(1 - noise.rho) * eta
-        x = c.e + c.sd * s * z + c.e * noise.tau * s * zeta[:, c.player] + shock[:, None]
+        x = c.e + c.sd * s * z + c.e * noise.tau * s * zeta[:, c.player] + shock[:, None] * (c.e > 0)
         t = np.stack([x[:, a:b].sum(1) for a, b in c.span], 1) + c.share * (mean + sd * rng.standard_normal((n, len(names)))) + np.where(c.ahead, c.gain, 0.0)
         total += np.where(c.live, np.where(c.ahead & (lost < noise.p0), 0.0, t), 0.0)
         if rnd.jornada <= inp.check:
             checked = total.copy()
-    return total, checked
+    return Draws(total, checked)
 
 
-def stir(inp: Inputs, n: int, seed: int) -> tuple[Floats, Floats]:
+def stir(inp: Inputs, n: int, seed: int) -> Draws:
     """simulate over ceil(n / CHUNK) chunks, the chunk c drawn from SeedSequence([seed, c]); the draws (a multiple of CHUNK at least n, in whole chunks)."""
     names = sorted(inp.points)
     elevens = elevens_of(inp, names)
@@ -241,7 +228,7 @@ def stir(inp: Inputs, n: int, seed: int) -> tuple[Floats, Floats]:
     plan = columns_of(inp, names, elevens, players, clubs)
     chunks = max(1, -(-n // CHUNK))
     parts = [simulate(inp, plan, names, len(players), len(clubs), CHUNK, np.random.default_rng(np.random.SeedSequence([seed, c]))) for c in range(chunks)]
-    return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
+    return Draws(np.concatenate([p.total for p in parts]), np.concatenate([p.checked for p in parts]))
 
 
 def shares(final: Floats) -> Floats:
@@ -259,10 +246,10 @@ def title_odds(inp: Inputs, seed: int = SEED, draws: int = CHUNK) -> TitleOdds:
     """The TitleOdds of the league: draws (rounded up to whole CHUNKs) of every coach's final points from the model above, deterministic for the
     seed and the same for any order of the coaches. Win chances sum to 1."""
     names = sorted(inp.points)
-    total, checked = stir(inp, draws, seed)
-    n = len(total)
+    drawn = stir(inp, draws, seed)
+    n = len(drawn.total)
     base = np.array([inp.points[m] for m in names])
-    final = total + base
+    final = drawn.total + base
     win = shares(final)
     mean = final.mean(0)
     coaches = tuple(CoachOdds(m, float(base[i]), float(win[i]), math.sqrt(win[i] * (1 - win[i]) / n), float(mean[i]), float(final[:, i].std()),
@@ -272,7 +259,7 @@ def title_odds(inp: Inputs, seed: int = SEED, draws: int = CHUNK) -> TitleOdds:
         rival = max((j for j in range(len(names)) if j != i), key=lambda j: (mean[j], names[j]), default=None)
         gaps.append(Gap(m, names[rival], dict(zip(GAP_QUANTILES, map(float, np.quantile(final[:, i] - final[:, rival], GAP_QUANTILES)))))
                     if rival is not None else Gap(m, m, {}))
-    kept = checked + base
+    kept = drawn.checked + base
     ahead = {Pair(a, b): ahead_chance(kept[:, i], kept[:, j]) for i, a in enumerate(names) for j, b in enumerate(names) if i != j}
     return TitleOdds(coaches, tuple(gaps), ahead, inp.check, n, seed, DRIFT_CAP, inp.noise.scale)
 
@@ -673,15 +660,19 @@ def check_of(rounds: Sequence[Round], last_lock: int) -> int:
 
 
 def settle_of(calendar: Iterable[season_facts.Calendar], check: int) -> str | None:
-    """The stamp the standings settle the calls about `check` at: a minute before the lock of the next jornada (None when none follows)."""
+    """The stamp the standings settle the calls about `check` at: a minute before the lock of the next jornada, by when its matches are scored (the
+    calendar stamps no moment a jornada is done, only its state at a cut). None when no jornada follows (the last) or the next one's lock is not known:
+    such calls are never scored."""
     return next((lock_moment(c.lock) for c in calendar if c.jornada == check + 1 and c.lock is not None), None)
 
 
 class Read(NamedTuple):
-    """What the stage reads of the world: the odds' Inputs and the settle stamp of its calls."""
+    """What the stage reads of the world: the odds' Inputs, the settle stamp of its calls, the jornadas their noise was fitted on and the lag of the
+    check jornada (its jornadas past the last lock)."""
     inputs: Inputs
     settle: str | None
     jornadas: int
+    lag: int
 
 
 def read(loaded: loader.Loaded, world: state.World, records: RunRecords) -> Read | None:
@@ -707,10 +698,10 @@ def read(loaded: loader.Loaded, world: state.World, records: RunRecords) -> Read
     frozen = frozen_read(loaded, world, calendar, history.locks, pos, now, loaded.league.me)
     rounds = tuple(Round(c.jornada, now.get(c.jornada, {}), c.jornada - last_lock, frozen.get(c.jornada, {})) for c in left)
     inp = Inputs({m: points[m] for m in squads}, squads, pos, club, rounds, fitted.noise, fitted.drift, check_of(rounds, last_lock))
-    return Read(inp, settle_of(calendar, inp.check), fitted.jornadas)
+    return Read(inp, settle_of(calendar, inp.check), fitted.jornadas, inp.check - last_lock)
 
 
-def rows_of(cut: str, made: TitleOdds, settle: str | None, jornadas: int) -> list[TitleOddsRow]:
+def rows_of(cut: str, made: TitleOdds, settle: str | None, jornadas: int, lag: int) -> list[TitleOddsRow]:
     """The record rows of a TitleOdds, one per coach in name order."""
     gaps = {g.coach: g for g in made.gaps}
     out = []
@@ -719,7 +710,7 @@ def rows_of(cut: str, made: TitleOdds, settle: str | None, jornadas: int) -> lis
         q = g.quantiles
         calls = {pair.second: p for pair, p in sorted(made.ahead.items()) if pair.first == c.coach}
         out.append(TitleOddsRow(cut, c.coach, c.points, c.win, c.win_se, c.mean_final, c.sd_final, g.rival, q.get(0.05, 0.0), q.get(0.25, 0.0), q.get(0.5, 0.0), q.get(0.75, 0.0),
-                                q.get(0.95, 0.0), made.check, settle,
+                                q.get(0.95, 0.0), made.check, lag, settle,
                                 json.dumps(calls), c.drift, made.drift_cap, made.scale, jornadas, made.draws, made.seed))
     return out
 
@@ -787,7 +778,7 @@ def document(rows: Sequence[TitleOddsRow], me: str) -> dict[str, object]:
         "cut": cut, "me": me,
         "draws": top.draws if top else 0, "seed": top.seed if top else 0, "scale": top.scale if top else 0.0,
         "jornadas_fitted": top.jornadas if top else 0,
-        "check": {"jornada": top.check_j, "settle": top.settle} if top else None,
+        "check": {"jornada": top.check_j, "lag": top.lag, "settle": top.settle} if top else None,
         "drift": {"rule": "each coach's squad gains g x min(lag, cap) points a jornada, g his own measured rate", "cap": top.drift_cap if top else 0,
                   "rates": {r.coach: r.drift for r in now}},
         "backtest": {**BACKTEST._asdict(), "line": "pairwise Brier %.3f against %.3f for points so far, over %d overlapping cuts (thin)" % (
@@ -799,51 +790,55 @@ def document(rows: Sequence[TitleOddsRow], me: str) -> dict[str, object]:
 
 
 def write(rows: Sequence[TitleOddsRow], me: str) -> Path:
-    """document(rows) written to REPORTS/odds.json (the board's decisions.json is not touched)."""
+    """document(rows) written to REPORTS/odds.json through a temporary file renamed over it, so a reader sees the old file or the new, never half of one
+    (the board's decisions.json is not touched)."""
     REPORTS.mkdir(exist_ok=True)
     path = REPORTS / "odds.json"
-    path.write_text(json.dumps(document(rows, me), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(document(rows, me), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
     return path
 
 
-def publish(records: RunRecords, at: str, me: str, got: Read | None) -> dict[str, float]:
+def publish(records: RunRecords, at: str, me: str, got: Read | None, held: Sequence[TitleOddsRow]) -> dict[str, float]:
     """The odds of `got` made at the cut as the run's records (one title_odds row per coach and the fitted noise as params rows) unless the cut already
-    has rows (the odds are a function of the cut) or there is nothing to make (got None), and reports/odds.json written from the rows of the last
-    HISTORY_DAYS days. Returns the stage's counts."""
-    made = 0.0
-    if not any(r.cut == at for r in logged(records, at, HISTORY_DAYS)) and got is not None:
-        records.add("title_odds", rows_of(at, title_odds(got.inputs, SEED, DRAWS), got.settle, got.jornadas))
+    has rows among `held` (the logged rows up to the cut: the odds are a function of the cut) or there is nothing to make (got None), and
+    reports/odds.json written from `held` and the new rows. Returns the stage's counts."""
+    made = [] if got is None or any(r.cut == at for r in held) else rows_of(at, title_odds(got.inputs, SEED, DRAWS), got.settle, got.jornadas, got.lag)
+    if got is not None and made:
+        records.add("title_odds", made)
         records.add("params", params_of(got.inputs.noise, got.inputs.drift))
-        made = 1.0
-    rows = logged(records, at, HISTORY_DAYS)
+    rows = sorted([*held, *made], key=lambda r: (r.cut, r.coach))
     print("odds: wrote %s" % write(rows, me))
     if made:
-        now = [r for r in rows if r.cut == at]
-        print("odds: %d draws, win chance standard error at most %.2f points of a hundred" % (now[0].draws, 100 * max(r.win_se for r in now)))
-    return {"made": made, "rows": float(len(rows)), "cuts": float(len({r.cut for r in rows}))}
+        print("odds: %d draws, win chance standard error at most %.2f points of a hundred" % (made[0].draws, 100 * max(r.win_se for r in made)))
+    return {"made": float(bool(made)), "rows": float(len(rows)), "cuts": float(len({r.cut for r in rows}))}
 
 
 def main(records: RunRecords, obs: ob.Observations | None = None) -> dict[str, float]:
-    """The odds stage (run.py odds): the odds of the run's cut read from the one World (read; nothing is read when the cut already has rows) and
-    published (publish). A cut with nothing to fit or to play makes no rows."""
+    """The odds stage (run.py odds): the logged rows read once, the odds of the run's cut read from the one World (read; nothing is read when the cut
+    already has rows) and published (publish). A cut with nothing to fit or to play makes no rows."""
     config = league.load_config()
     at = cut()
+    held = logged(records, at, HISTORY_DAYS)
     got = None
-    if not any(r.cut == at for r in logged(records, at, HISTORY_DAYS)):
+    if not any(r.cut == at for r in held):
         loaded = loader.load(config, obs=obs)
         got = read(loaded, state.world_at(loaded.obs, at), records)
         if got is None:
             print("odds: nothing made at %s (no jornada left, no squads, or fewer than %d graded jornadas)" % (at, MIN_JORNADAS))
-    return publish(records, at, config.me, got)
+    return publish(records, at, config.me, got, held)
 
 
 class Scored(NamedTuple):
-    """The logged calls scored: how many pairwise calls, on how many check jornadas, their Brier, and that of the points-so-far call (the coach ahead
-    on points at the cut stays ahead)."""
+    """The logged calls scored: how many pairwise calls, on how many check jornadas, their Brier and that of the points-so-far call (the coach ahead on
+    points at the cut stays ahead), each the mean over the check jornadas of the mean over its calls (a jornada weighs the same however many cuts called
+    it), and `by_lag` the Brier of the calls at each lag (check jornada less the last locked one)."""
     calls: int
     jornadas: int
     brier: float
     points_so_far: float
+    by_lag: Mapping[int, float]
 
 
 def slotted(rows: Iterable[TitleOddsRow]) -> list[TitleOddsRow]:
@@ -856,12 +851,29 @@ def slotted(rows: Iterable[TitleOddsRow]) -> list[TitleOddsRow]:
     return sorted((r for r in held if r.cut in keep), key=lambda r: (r.cut, r.coach))
 
 
+class Call(NamedTuple):
+    """One pairwise call scored: the check jornada and lag it was about, its squared error and the squared error of the points-so-far call."""
+    jornada: int
+    lag: int
+    hit: float
+    naive: float
+
+
+def equal_weight(calls: Iterable[tuple[int, float]]) -> float:
+    """The mean over the jornadas of the mean of each one's values."""
+    by: dict[int, list[float]] = {}
+    for j, v in calls:
+        by.setdefault(j, []).append(v)
+    return float(np.mean([np.mean(v) for v in by.values()]))
+
+
 def score_calls(rows: Iterable[TitleOddsRow], points_at: Mapping[str, Mapping[str, float]]) -> Scored | None:
     """The Scored of the rows whose settle stamp has points in points_at (coach -> points then): for each pair once, the call that its first coach (in name
-    order) finishes the check jornada ahead of the other against what the points then say (a tie half); None when no call can be scored."""
+    order) finishes the check jornada ahead of the other against what the points then say (a tie half), the points-so-far call read at the same cut;
+    None when no call can be scored."""
     held = list(rows)
     at_cut = {(r.cut, r.coach): r.points for r in held}
-    hits, naive, jornadas = [], [], set()
+    calls = []
     for r in held:
         if r.settle is None or r.settle not in points_at:
             continue
@@ -870,10 +882,12 @@ def score_calls(rows: Iterable[TitleOddsRow], points_at: Mapping[str, Mapping[st
             if r.coach < other and r.coach in end and other in end and (r.cut, other) in at_cut:
                 y = 1.0 if end[r.coach] > end[other] else 0.5 if end[r.coach] == end[other] else 0.0
                 before = at_cut[(r.cut, r.coach)] - at_cut[(r.cut, other)]
-                hits.append((p - y) ** 2)
-                naive.append(((1.0 if before > 0 else 0.5 if before == 0 else 0.0) - y) ** 2)
-                jornadas.add(r.check_j)
-    return Scored(len(hits), len(jornadas), float(np.mean(hits)), float(np.mean(naive))) if hits else None
+                calls.append(Call(r.check_j, r.lag, (p - y) ** 2, ((1.0 if before > 0 else 0.5 if before == 0 else 0.0) - y) ** 2))
+    if not calls:
+        return None
+    lags = sorted({c.lag for c in calls})
+    return Scored(len(calls), len({c.jornada for c in calls}), equal_weight((c.jornada, c.hit) for c in calls), equal_weight((c.jornada, c.naive) for c in calls),
+                  {lag: equal_weight((c.jornada, c.hit) for c in calls if c.lag == lag) for lag in lags})
 
 
 def points_settled(obs: ob.Observations, stamps: Iterable[str]) -> dict[str, dict[str, float]]:
@@ -884,8 +898,8 @@ def points_settled(obs: ob.Observations, stamps: Iterable[str]) -> dict[str, dic
 
 def health_line(rows: Sequence[TitleOddsRow], scored: Scored | None, at: str) -> str:
     """The standing health line of the title odds: the newest logged cut and STALE when it is more than STALE_HOURS before `at`, then the calibration of
-    the logged calls (Brier of the pairwise ahead-of calls, the points-so-far call and a coin beside it, with their count and jornadas), "too few jornadas
-    yet" under MIN_SCORED."""
+    the logged calls (Brier of the pairwise ahead-of calls, equal weight a check jornada, by lag when they have more than one; the points-so-far call and a
+    coin beside it, with their count and jornadas), "too few jornadas yet" under MIN_SCORED."""
     if not rows:
         return "title odds: none logged yet"
     newest = max(r.cut for r in rows)
@@ -894,8 +908,9 @@ def health_line(rows: Sequence[TitleOddsRow], scored: Scored | None, at: str) ->
     if scored is None:
         return "title odds: %s; calibration: no call has settled yet (too few jornadas yet, %d needed)" % (fresh, MIN_SCORED)
     thin = "; too few jornadas yet (%d needed)" % MIN_SCORED if scored.jornadas < MIN_SCORED else ""
-    return "title odds: %s; pairwise ahead-of Brier %.3f over %d calls on %d jornada%s (points so far %.3f, coin 0.250)%s" % (
-        fresh, scored.brier, scored.calls, scored.jornadas, "" if scored.jornadas == 1 else "s", scored.points_so_far, thin)
+    lags = " by lag %s" % ", ".join("%d: %.3f" % (lag, b) for lag, b in sorted(scored.by_lag.items())) if len(scored.by_lag) > 1 else ""
+    return "title odds: %s; pairwise ahead-of Brier %.3f over %d calls on %d jornada%s%s (points so far %.3f, coin 0.250)%s" % (
+        fresh, scored.brier, scored.calls, scored.jornadas, "" if scored.jornadas == 1 else "s", lags, scored.points_so_far, thin)
 
 
 def health(records: RunRecords | None = None, obs: ob.Observations | None = None) -> str:
@@ -982,6 +997,14 @@ def _selftest_model() -> None:
     still = {m: sum(clear.rounds[0].e[k] for k in el) for m, el in (("A", el_a), ("B", el_b))}
     assert abs(left["A"] - (100.0 + still["A"] + 1.0)) < 1e-9 and abs(left["B"] - (100.0 + still["B"] + 2.0)) < 1e-9 and left["C"] == 100.0, \
         "frozen_round_counts_what_is_left: the e still to play of the lock eleven and the share of the lineup effect; no drift, no lapse; others lose the round"
+
+    played = Round(1, {}, 0, {"A": Frozen(el_a, 0.0), "B": Frozen(el_b, 0.0)})
+    shocked = clear._replace(rounds=(played,), noise=QUIET._replace(nu=2.0, tau=0.5, rho=0.3, a=3.0, b=0.05, kappa=1.0, eff={"A": Efficiency(0.0, 4.0)}))
+    for c in title_odds(shocked, 1, CHUNK).coaches[:2]:
+        assert c.sd_final == 0.0 and c.mean_final == c.points, "a frozen round with nothing left to play adds no variance: the round shock moves only players with e above 0"
+    half = Round(1, {k: 5.0 for k in list(el_a)[:1]}, 0, {"A": Frozen(el_a, 1.0)})
+    one = title_odds(clear._replace(rounds=(half,), noise=QUIET._replace(nu=2.0), points={"A": 0.0, "B": 0.0, "C": 0.0}), 1, CHUNK).coaches[0]
+    assert abs(one.sd_final - 2.0 * NOISE_SCALE) < 0.05, "a round shock moves the one player with e above 0 once, not the ten with none"
 
     wide = title_odds(base, 3, 2 * CHUNK)
     mean = {c.coach: c.mean_final for c in wide.coaches}
@@ -1072,17 +1095,17 @@ def _selftest_fit() -> None:
 
 
 def _rows(cut: str, win: Mapping[str, float], settle: str | None = "2026-12-20T1959Z", check: int = 20, points: Mapping[str, float] | None = None,
-          calls: Mapping[Pair, float] | None = None) -> list[TitleOddsRow]:
+          calls: Mapping[Pair, float] | None = None, lag: int = 4) -> list[TitleOddsRow]:
     names = sorted(win)
     pts = points or dict.fromkeys(names, 100.0)
-    return [TitleOddsRow(cut, m, pts[m], win[m], 0.001, 2000.0 + 10 * i, 90.0, names[-1] if m != names[-1] else names[0], -3.0, -2.0, -1.0, 0.0, 1.0, check, settle,
+    return [TitleOddsRow(cut, m, pts[m], win[m], 0.001, 2000.0 + 10 * i, 90.0, names[-1] if m != names[-1] else names[0], -3.0, -2.0, -1.0, 0.0, 1.0, check, lag, settle,
                          json.dumps({b: (calls or {}).get(Pair(m, b), 0.5) for b in names if b != m}), 1.5, DRIFT_CAP, NOISE_SCALE, 13, DRAWS, SEED) for i, m in enumerate(names)]
 
 
 def _selftest_records() -> None:
     from ffcore import records as rec
     odds_ = title_odds(_league(), 3, CHUNK)
-    rows = rows_of("2026-12-06T0904Z", odds_, "2026-12-20T1959Z", 13)
+    rows = rows_of("2026-12-06T0904Z", odds_, "2026-12-20T1959Z", 13, 4)
     assert [r.coach for r in rows] == ["A", "B", "C"] and len(rows) == len(odds_.coaches), "one_record_per_coach"
     assert all(type(r) is TitleOddsRow and (r.cut, r.check_j, r.draws, r.seed, r.jornadas, r.settle) == ("2026-12-06T0904Z", odds_.check, odds_.draws, odds_.seed, 13,
                                                                                                           "2026-12-20T1959Z") for r in rows)
@@ -1096,7 +1119,7 @@ def _selftest_records() -> None:
     store_.add("title_odds", [r._asdict() for r in rows])
     assert store_.rows("title_odds") == rows, "a run's records take the rows"
     one = title_odds(_league(coaches=("A",)), 3, CHUNK)
-    alone = rows_of("c", one, None, 1)
+    alone = rows_of("c", one, None, 1, 1)
     assert len(alone) == 1 and alone[0].win == 1.0 and alone[0].gap_50 == 0.0 and alone[0].settle is None, "a league of one is a row with no gap"
 
     names = ["A", "B", "C"]
@@ -1129,6 +1152,14 @@ def _selftest_health() -> None:
     assert "STALE" in health_line(rows, None, "2026-12-07T1001Z") and "STALE" not in health_line(rows, None, "2026-12-07T0859Z"), "stale past a day"
     thin = health_line(rows, got, at)
     assert "0.247" in thin and "3 calls on 1 jornada " in thin and "too few jornadas yet" in thin and "points so far 0.333" in thin and "coin 0.250" in thin
+    two = [*_rows("2026-12-06T0900Z", {"A": 0.5, "B": 0.3, "C": 0.2}, points={"A": 120.0, "B": 100.0, "C": 110.0}, calls=call, check=20, lag=4),
+           *[r for k in range(3) for r in _rows("2026-12-0%dT0900Z" % (7 + k), {"A": 0.5, "B": 0.3, "C": 0.2}, settle="2026-12-27T1959Z", check=21, lag=3,
+                                                 points={"A": 120.0, "B": 100.0, "C": 110.0}, calls={Pair("A", "B"): 0.5, Pair("A", "C"): 0.5, Pair("B", "C"): 0.5})]]
+    both = score_calls(two, {**end, "2026-12-27T1959Z": {"A": 200.0, "B": 190.0, "C": 210.0}})
+    assert both is not None and both.calls == 12 and both.jornadas == 2 and set(both.by_lag) == {3, 4}
+    assert abs(both.by_lag[4] - got.brier) < 1e-12 and abs(both.by_lag[3] - ((0.5 - 1) ** 2 + 0.25 + 0.25) / 3) < 1e-12 and abs(both.brier - (both.by_lag[3] + both.by_lag[4]) / 2) < 1e-12, \
+        "a check jornada weighs the same however many cuts called it, and the Brier is told by lag"
+    assert "by lag 3: " in health_line(two, both, at) and "by lag" not in thin
     full = health_line(rows, got._replace(jornadas=MIN_SCORED), at)
     assert "too few" not in full and "MIN" not in full and "on %d jornadas" % MIN_SCORED in full
 
@@ -1142,7 +1173,7 @@ def _selftest_stage() -> None:
     global REPORTS, DRAWS
     kept = (REPORTS, DRAWS, os.environ.get("FF_ROOT"))
     inp = _league()
-    got = Read(inp, "2026-12-20T1959Z", 13)
+    got = Read(inp, "2026-12-20T1959Z", 13, 4)
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["FF_ROOT"] = str(Path(tmp) / "data")
         REPORTS, DRAWS = Path(tmp) / "reports", CHUNK
@@ -1150,7 +1181,7 @@ def _selftest_stage() -> None:
             out = io.StringIO()
             with redirect_stdout(out):
                 records = RunRecords(1, "x")
-                counts = publish(records, "2026-12-06T0904Z", "A", got)
+                counts = publish(records, "2026-12-06T0904Z", "A", got, [])
                 assert counts == {"made": 1.0, "rows": 3.0, "cuts": 1.0} and len(records.rows("title_odds")) == 3, "one_record_per_coach: a run adds a row a coach"
                 assert {r.component for r in records.rows("params")} == {"odds"} and {r.term for r in records.rows("params")} >= {"a", "b", "kappa", "rho", "tau", "nu", "p0"}
                 doc = json.loads((REPORTS / "odds.json").read_text())
@@ -1158,16 +1189,17 @@ def _selftest_stage() -> None:
                 assert [c["coach"] for c in doc["coaches"]] == ["A", "B", "C"] and abs(sum(c["win"] for c in doc["coaches"]) - 1.0) < 1e-9
                 assert set(doc["coaches"][0]["gap"]) == {"q05", "q25", "q50", "q75", "q95"} and doc["mc_se_max"] > 0 and doc["backtest"]["pair_brier"] == BACKTEST.pair_brier
                 assert doc["history"] == [{"cut": "2026-12-06T0904Z", "win": {c["coach"]: c["win"] for c in doc["coaches"]}}] and doc["drift"]["cap"] == DRIFT_CAP
-                assert doc["check"] == {"jornada": inp.check, "settle": "2026-12-20T1959Z"} and doc["draws"] == CHUNK
-                again = publish(records, "2026-12-06T0904Z", "A", got)
+                assert doc["check"] == {"jornada": inp.check, "lag": 4, "settle": "2026-12-20T1959Z"} and doc["draws"] == CHUNK
+                again = publish(records, "2026-12-06T0904Z", "A", got, records.rows("title_odds"))
                 assert again["made"] == 0.0 and len(records.rows("title_odds")) == 3, "a cut already logged is not made again"
                 assert json.loads((REPORTS / "odds.json").read_text()) == doc, "odds.json is a function of the rows"
-                none = publish(RunRecords(2, "x"), "2026-12-07T0904Z", "A", None)
+                none = publish(RunRecords(2, "x"), "2026-12-07T0904Z", "A", None, [])
                 assert none["made"] == 0.0 and json.loads((REPORTS / "odds.json").read_text())["cut"] == "", "nothing to make: no rows, an empty document"
                 later = RunRecords(3, "x")
                 later.add("title_odds", _rows("2026-12-06T0904Z", {"A": 0.5, "B": 0.3, "C": 0.2}))
-                assert publish(later, "2026-12-05T0000Z", "A", got)["rows"] == 3.0 and json.loads((REPORTS / "odds.json").read_text())["cut"] == "2026-12-05T0000Z", \
+                assert logged(later, "2026-12-05T0000Z", HISTORY_DAYS) == [] and len(logged(later, "2026-12-06T0904Z", HISTORY_DAYS)) == 3, \
                     "rows of a cut after the run's are not its past"
+                assert sorted(p.name for p in REPORTS.iterdir()) == ["odds.json"], "odds.json is renamed into place: no temporary file is left"
         finally:
             REPORTS, DRAWS = kept[0], kept[1]
             if kept[2] is None:

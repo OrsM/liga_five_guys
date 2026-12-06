@@ -264,7 +264,7 @@ def _selftest() -> None:
             "price_grade": [rec.PriceGrade(i, ">30M", "fall", 14, "pairs", 90, 30, rng.random(), 0.3, 0.9, 0.5, None)],
             "dec_swap": [rec.DecSwap("2026-11-0%dT1000Z" % i, "Pedri", None, "MED", True, 2e7, -0.1, rng.random(), -0.07, None, None, None, None, None, None, None,
                                      26, 0.045, 1e-7, None, None, None, 0.5, None, None, None, None)],
-            "title_odds": [rec.TitleOddsRow("2026-11-0%dT1000Z" % i, "Ana", 700.0, rng.random(), 0.001, 2400.5, 100.0, "Bo", -300.0, -200.0, -100.0, 0.0, 90.0, 20,
+            "title_odds": [rec.TitleOddsRow("2026-11-0%dT1000Z" % i, "Ana", 700.0, rng.random(), 0.001, 2400.5, 100.0, "Bo", -300.0, -200.0, -100.0, 0.0, 90.0, 20, 4,
                                             None, '{"Bo": 0.25}', 1.7, 6, 0.75, 13, 40000, 164)]}
 
     with tempfile.TemporaryDirectory() as tmp:

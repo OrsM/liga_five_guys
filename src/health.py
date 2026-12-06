@@ -34,7 +34,6 @@ from ffcore import identity, parsed, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.identity import Unmatched
-import odds
 import pricegrade
 import swapgrade
 import salegrade
@@ -230,6 +229,16 @@ def offers_excluded(records: RunRecords | None = None) -> int:
     return sound_offers([*store.records("dec_offer"), *(records.rows("dec_offer") if records is not None else ())])[1]
 
 
+def odds_line(records: RunRecords | None, obs: ob.Observations | None) -> str:
+    """The standing line of the title odds (odds.health), or `title odds: unavailable (<error class>)` when it cannot be made: the odds are read by no
+    decision and a failure computing their line stops no other health line and no notice."""
+    try:
+        import odds
+        return odds.health(records, obs)
+    except Exception as e:
+        return "title odds: unavailable (%s)" % type(e).__name__
+
+
 def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observations | None = None) -> dict[str, int]:
     """The health stage: tell said(records, obs) if it is new (sent holds what was told last), forget it when there is
     nothing to say."""
@@ -250,7 +259,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
         if notify(told):
             sent.parent.mkdir(parents=True, exist_ok=True)
             sent.write_text(told, encoding="utf-8")
-    print("health: %s" % odds.health(records, obs))
+    print("health: %s" % odds_line(records, obs))
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
 
 
@@ -400,6 +409,24 @@ def _selftest() -> None:
     assert "none raised" in shadow_line([]) and "none raised" in shadow_line([RunMeasure(1, "board", "shadow_failed", 0.0), RunMeasure(1, "grade", "shadow_failed", 3.0)]), \
         "no board shadow failed: it says so, whatever another stage measures"
     assert shadow_line([RunMeasure(1, "board", "shadow_failed", 2.0)]).startswith("board shadows: 2 raised"), "a failed shadow is on the health lines"
+    import contextlib
+    import io
+    from unittest import mock
+
+    import odds
+
+    def raising(records: RunRecords | None = None, obs: ob.Observations | None = None) -> str:
+        raise KeyError("the odds could not be read")
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"FF_ROOT": str(Path(tmp) / "data")}), \
+            mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: "told once"), mock.patch.object(odds, "health", raising), \
+            mock.patch.object(sys.modules[__name__], "notify", lambda text: True):
+        sent_file = Path(tmp) / "sent"
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            result = main(None, sent_file)
+        assert result == {"trouble": 1, "offers_excluded": 0} and sent_file.read_text(encoding="utf-8") == "told once", \
+            "an odds line that raises changes neither what the health stage returns nor the notice it sent"
+        assert "health: title odds: unavailable (KeyError)" in printed.getvalue() and "dec_offer rows excluded" in printed.getvalue(), "the other lines are there, the odds line says why it is not"
     print("health self-test OK")
 
 
