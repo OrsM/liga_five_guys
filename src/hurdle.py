@@ -17,6 +17,7 @@ from datetime import timedelta
 from typing import NamedTuple
 
 from ffcore.auction import Curve, chance
+from ffcore.price_fold import BANDS, GRADE_HORIZONS, RATIO_MIN_N, Ratio, band_of
 from ffcore.records import DecOpportunity
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.rules import SALE_ESTIMATE
@@ -146,6 +147,42 @@ def held_rise(value: float, fitted: float) -> float:
     if fitted < 0:
         return fitted
     return HOLD_EDGE * min(HOLD_BOUND, fitted) * (HOLD_ABOVE_FACTOR if value > HOLD_VALUE else 1.0)
+
+
+def ratio_at(ratios: Iterable[Ratio], value: float, h: int) -> float:
+    """The share of a fitted fall that a player of this value realises over h nights, from the price fold's Ratios: the ratio of the fall cell of his
+    band (price_fold.band_of) at each horizon of GRADE_HORIZONS, 1 where the band has no such cell or one of fewer than RATIO_MIN_N episodes (the fit as it
+    stands), held within 0 and 1 (a fall is never credited more than the fit, nor a rise to it), linear in h between the horizons and flat past the
+    first and the last. Continuous in h; at a horizon of GRADE_HORIZONS the cell's ratio; nondecreasing in each cell's ratio."""
+    band = band_of(value)
+    cell = {r.h: r.ratio for r in ratios if (r.band, r.sign) == (band, "fall") and r.n >= RATIO_MIN_N}
+    at = [min(1.0, max(0.0, cell.get(g, 1.0))) for g in GRADE_HORIZONS]
+    if h <= GRADE_HORIZONS[0]:
+        return at[0]
+    for i in range(1, len(GRADE_HORIZONS)):
+        if h <= GRADE_HORIZONS[i]:
+            toward = (h - GRADE_HORIZONS[i - 1]) / (GRADE_HORIZONS[i] - GRADE_HORIZONS[i - 1])
+            return at[i - 1] * (1 - toward) + at[i] * toward
+    return at[-1]
+
+
+def credit(value: float, fitted: float, ratios: Iterable[Ratio], h: int) -> float:
+    """The change credited to a player of this value whose price fold fits `fitted` (a fraction) over h nights, signed: a fall is the fitted fall
+    scaled by ratio_at (the share of it his band realises), a rise is held_rise. Sign-preserving, 0 at 0, never beyond the fit for a fall,
+    nondecreasing in the fit, the fit itself where ratio_at is 1."""
+    return fitted * ratio_at(ratios, value, h) if fitted < 0 else held_rise(value, fitted)
+
+
+def fall(exit: Exit, ratios: Iterable[Ratio]) -> float:
+    """The fall credited to the player of the exit over HOLD_NIGHTS (credit of his fitted fall, which is his negative hold), 0 or less; 0 for a player
+    with no fall. Between the exit's hold and 0."""
+    return credit(exit.value, exit.hold, ratios, HOLD_NIGHTS) if exit.hold < 0 else 0.0
+
+
+def resale(exit: Exit) -> float:
+    """What a player of the exit is expected to fetch when his position is closed, in euros: draw(value) x (1 + his fall), the fall being the negative
+    part of the exit's hold (0 for none). At most draw(value), equal to it for a hold of 0 or more, nonincreasing in the fall, scale-invariant."""
+    return draw(exit.value) * (1 + min(0.0, exit.hold))
 
 
 def draw(value: float) -> float:
@@ -430,6 +467,41 @@ def _selftest_fall() -> None:
         assert h > 0 or holding(e) == e, "a faller is not held"
 
 
+def _selftest_credit() -> None:
+    rng = random.Random(163)
+    bands = [b.name for b in BANDS]
+    for _ in range(2000):
+        cells = [Ratio(rng.choice(bands), rng.choice(("fall", "rise")), g, rng.randint(1, 80), rng.uniform(-0.5, 1.6)) for g in GRADE_HORIZONS for _ in range(rng.randint(0, 3))]
+        cells = [c for i, c in enumerate(cells) if (c.band, c.sign, c.h) not in {(d.band, d.sign, d.h) for d in cells[:i]}]
+        value, h, fitted = rng.choice([1e6, 5e6, 20e6, 40e6, 90e6]) * rng.uniform(0.5, 1.4), rng.randint(1, 25), rng.uniform(-0.6, 1.5)
+        rho = ratio_at(cells, value, h)
+        assert 0.0 <= rho <= 1.0, "a share between none and all of the fit"
+        assert ratio_at(cells[::-1], value, h) == rho and ratio_at([], value, h) == 1.0, "in any order; no cell: the fit as it stands"
+        mine = {c.h: c for c in cells if (c.band, c.sign) == (band_of(value), "fall")}
+        for g, c in mine.items():
+            assert ratio_at(cells, value, g) == (min(1.0, max(0.0, c.ratio)) if c.n >= RATIO_MIN_N else 1.0), \
+                "at a horizon of the table the cell's ratio, 1 when it has fewer than RATIO_MIN_N episodes"
+        assert abs(ratio_at(cells, value, h + 1) - rho) <= 1.0 / (GRADE_HORIZONS[1] - GRADE_HORIZONS[0]), "no jump between nights"
+        raised = [c._replace(ratio=c.ratio + 0.1) if (c.band, c.sign) == (band_of(value), "fall") else c for c in cells]
+        assert ratio_at(raised, value, h) >= rho - 1e-12, "nondecreasing in the cells' ratios"
+        assert ratio_at([c._replace(n=RATIO_MIN_N - 1) for c in cells], value, h) == 1.0, "cells of too few episodes are not read"
+        c_fit = credit(value, fitted, cells, h)
+        if fitted < 0:
+            assert fitted - 1e-12 <= c_fit <= 0.0 and abs(c_fit) <= abs(fitted) + 1e-12 and abs(credit(value, fitted, [], h) - fitted) < 1e-12, "a fall is credited no more than the fit, all of it with no cell"
+        else:
+            assert c_fit == held_rise(value, fitted) and c_fit >= 0.0, "a rise is the hold's credit as before"
+        assert credit(value, 0.0, cells, h) == 0.0 and credit(value, fitted + 0.05, cells, h) >= c_fit - 1e-12, "0 at 0, nondecreasing in the fit"
+        e = Exit(value, rng.randint(1, 12), rng.uniform(-TREND_CAP, TREND_CAP), 0.0, fitted)
+        got = fall(e, cells)
+        assert min(0.0, fitted) - 1e-12 <= got <= 0.0, "the credited fall lies between the fit and 0"
+        assert got == (credit(value, fitted, cells, HOLD_NIGHTS) if fitted < 0 else 0.0), "the fall is the credit at HOLD_NIGHTS, 0 for no fall"
+        bought = resale(e._replace(hold=got))
+        assert bought <= draw(value) and (bought == draw(value)) == (got == 0.0) and abs(resale(e._replace(value=2 * value, hold=got)) - 2 * bought) < 1e-3, \
+            "a resale is at most the draw, the draw with no fall, and scales with the value"
+        assert resale(e._replace(hold=got - 0.05)) <= bought and resale(e._replace(hold=abs(fitted))) == draw(value), "nonincreasing in the fall, a rise is not credited"
+        assert resale(e._replace(hold=got)) >= resale(e._replace(hold=min(0.0, fitted))) - 1e-9, "a credited fall fetches no less than the fitted one"
+
+
 def _selftest_exit() -> None:
     rng = random.Random(21)
     for _ in range(2000):
@@ -466,6 +538,7 @@ def _selftest() -> None:
     _selftest_sale()
     _selftest_hold()
     _selftest_fall()
+    _selftest_credit()
     _selftest_exit()
     print("hurdle self-test OK")
 

@@ -19,6 +19,7 @@ import decision
 import hurdle
 import pricegrade
 import salegrade
+import swapgrade
 import valuation
 import worth
 from approach import Closer, Club, Money, Option, Plan, Rounds, Side, approach, cover, gains, plan, ratios_of, secure
@@ -347,7 +348,7 @@ def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> di
     scored: dict[str, float] = {} if auctions_scored(sha, loaded, summarised(results)) else dict(record_auction(records, loaded, cuts))
     scored |= capture_measures(record_capture(results, moment))
     record_sales(loaded, records)
-    record_prices(loaded, records)
+    record_swaps(loaded, records, record_prices(loaded, records), results)
     if standing:
         print("  grade: this code's grades stand (every jornada done graded)")
         return {"resolved": resolved, "forecasts": 0, **scored}
@@ -1836,12 +1837,38 @@ def price_grades(loaded: loader.Loaded) -> list[price_fold.Grade]:
     return state.sweep(loaded.obs, [stamp(run_now())], lambda world: price_fold.price_grade(price_fold.price_state(world)), PRICE_FOLDS)[0]
 
 
-def record_prices(loaded: loader.Loaded, records: RunRecords) -> None:
+def record_prices(loaded: loader.Loaded, records: RunRecords) -> list[price_fold.Grade]:
     """The grade table of the price forecast (price_grades) is printed (pricegrade.table) and its fall and rise cells added to the
-    run's records as price_grade (pricegrade.record_rows)."""
+    run's records as price_grade (pricegrade.record_rows); the table is returned."""
     grades = price_grades(loaded)
     records.add("price_grade", pricegrade.record_rows(grades))
     print(pricegrade.table(grades))
+    return grades
+
+
+def record_swaps(loaded: loader.Loaded, records: RunRecords, table: Sequence[price_fold.Grade], results: Iterable[auction_facts.AuctionResult]) -> None:
+    """The swaps the board logged as dec_swap (the store's and this run's) that are HORIZON_DAYS old, graded (swapgrade: the eleven's and the squad's
+    episodes, the falls of the players held, and the gate's figures with the table's cells) and added to the measure_log as swap_grade, beside the number of
+    jornadas played since the first cut logged. `results` are the auction results seen, which give the price a listing was won at. Informational: no
+    decision reads it; nothing is logged with no swap due."""
+    rows = swapgrade.due([*store.records("dec_swap"), *records.rows("dec_swap")], run_now())
+    if not rows:
+        return
+    wanted: dict[dt.datetime, set[str]] = {}
+    for r in rows:
+        wanted.setdefault(swapgrade.moment_of(r.cut), set()).update(p for p in (r.out, r.into) if p is not None)
+    seen = {moment: facts.market for moment, facts in facts_for(loaded, wanted).items()}
+    won = {(x.player, snapshot_stamp(x.closed)): x.won for x in results if x.won is not None}
+
+    def outcome(r: rec.DecSwap) -> swapgrade.Outcome:
+        market = seen[swapgrade.moment_of(r.cut)]
+        return swapgrade.Outcome(market.get(r.out), None if r.into is None else market.get(r.into),
+                                 None if r.into is None or r.close_y is None else won.get((r.into, snapshot_stamp(r.close_y))))
+    now = season(loaded)
+    jornadas = swapgrade.played(min(r.cut for r in rows), now.locks, now.done)
+    values = swapgrade.measure_values(swapgrade.graded_cells(rows, outcome), swapgrade.held_falls(rows, lambda r: outcome(r).x), table, jornadas)
+    log_measure(records, swapgrade.MEASURE, values)
+    print("  swaps: %d rows graded, %s" % (len(rows), ", ".join("%s %d episodes" % (k, values["%s.n" % k]) for k in swapgrade.SETS)))
 
 
 def _season(entries: tuple[ledger.LedgerEntry, ...] = (), locks: dict[int, dt.datetime] | None = None, done: set[int] | None = None,
@@ -1955,6 +1982,39 @@ def _selftest_prices() -> None:
                 "the records are the grades' fall and rise cells"
             assert out.getvalue().strip() == pricegrade.table(price_grades(loaded)).strip() and (not wanted or "overlapping" in out.getvalue())
             assert not wanted or "pairs" in {r.basis for r in made}
+    finally:
+        globals()["run_now"] = kept
+
+
+def _selftest_swaps() -> None:
+    """record_swaps grades the dec_swap rows that are swapgrade.HORIZON_DAYS old against the market then (what swapgrade makes of the values seen there and the
+    price a result says a listing was won at), logs them as swap_grade and nothing else; a row that is not yet due, or an unseen player, changes none of it, and
+    with no row due it logs nothing."""
+    import io
+    day = lambda n: (dt.date(2026, 10, 1) + dt.timedelta(days=n)).isoformat()  # noqa: E731
+    market = [ob.Market(day(d) + "T1000Z", "", v, p, "MED", "c") for d in range(25) for p, v in (("p1", 40e6 - d * 0.4e6), ("p2", 10e6 + d * 0.1e6))]
+    loaded: Any = loader.Loaded(ob.of({"market": market}), current.Identity({}, {}), ledger.League("me", 0.0), {}, ())
+    swap = rec.DecSwap("2026-10-01T1000Z", "p1", "p2", "MED", True, 40e6, -0.15, 0.7, -0.1, 10e6, 10e6, "2026-10-02T2100Z", 0.0, 1.0, 0.0, 2.0, 26, 0.045, 1e-7, 10e6,
+                       0.9, -1.0, 1.0, 0.1, -1.0, 1.0, None)
+    results = [auction_facts.AuctionResult("p2", "2026-10-02T2100Z", "2026-10-02T2100Z", 10e6, auction_facts.LEAGUE_SELLER, 10.5e6, None, None)]
+    kept = globals()["run_now"]
+    try:
+        globals()["run_now"] = lambda: dt.datetime(2026, 10, 20, 12, tzinfo=dt.timezone.utc)
+        with _selftest_scratch_store():
+            made = {}
+            for name, rows, seen in (("due", [swap], results), ("unpriced", [swap], []), ("not due", [swap._replace(cut="2026-10-10T1000Z")], results), ("none", [], results)):
+                records = RunRecords(5, "c")
+                records.add("dec_swap", rows)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    record_swaps(loaded, records, [], seen)
+                made[name] = {r.key: r.value for r in records.rows("measure_log") if r.measure == swapgrade.MEASURE}
+            x14, y14 = 40e6 - 14 * 0.4e6, 10e6 + 14 * 0.1e6
+            money = 1e-7 * (hurdle.draw(40e6) - hurdle.draw(x14) + hurdle.draw(y14) - 10.5e6)
+            assert made["due"]["eleven.n"] == made["due"]["squad.n"] == 1.0 and abs(made["due"]["eleven.money"] - money) < 1e-9, \
+                "the money is the draws of the values 14 nights on, less the price the result says"
+            assert abs(made["due"]["fall.eleven.30-60M.ratio"] - (x14 / 40e6 - 1) / -0.15) < 1e-9 and abs(made["due"]["eleven.avoided"] - 1e-7 * (hurdle.draw(40e6) - hurdle.draw(x14))) < 1e-9
+            assert abs(made["unpriced"]["eleven.money"] - (money + 1e-7 * (10.5e6 - 10e6 * swapgrade.CLEARING))) < 1e-9, "no result: the ask at the clearing ratio"
+            assert made["not due"] == made["none"] == {}, "nothing is logged while no row is 14 nights old"
     finally:
         globals()["run_now"] = kept
 
@@ -2704,6 +2764,7 @@ def _selftest() -> None:
     _selftest_stand()
     _selftest_window()
     _selftest_prices()
+    _selftest_swaps()
     print("grading self-test OK")
 
 

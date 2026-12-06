@@ -127,7 +127,8 @@ class Inputs(NamedTuple):
     """The league at t as the decision reads it: your money, a sequence of named rows a dec_* table, the cells
     (player, jornada, e: cells_at), every player who is not yours with his status (market, rival, unlisted), and each player's
     price forecast (rows up to the longer of the next lock and hurdle.HOLD_NIGHTS; `nights` the nights to that lock, None: every
-    row is a sale's), and the bonus credits that land before the next lock (inflow.Credit)."""
+    row is a sale's), the price fold's Ratios (what each band realised of the fits it made: read by hurdle.ratio_at, as the fits are by exit_of), and
+    the bonus credits that land before the next lock (inflow.Credit)."""
     money: Money
     players: Sequence[Player] = ()
     curves: Sequence[CurvePoint] = ()
@@ -141,6 +142,7 @@ class Inputs(NamedTuple):
     prices: Sequence[Price] = ()
     credits: Sequence[Credit] = ()
     nights: int | None = None
+    ratios: Sequence[price_fold.Ratio] = ()
 
 
 def julian_stamp(t: float) -> str:
@@ -279,7 +281,7 @@ def inputs_at(world: state.World, identity: Identity, league: League, seen: Seen
         cells=cells, universe=universe_of(seen, fc.clubs, league),
         prices=prices_of(price_fold.price_forecast(prices_at, next_lock, hurdle.HOLD_NIGHTS)),
         credits=credits_of(world, league, fc, frozenset(m.player for m in my_squad(seen, league)), locks),
-        nights=price_fold.price_nights(prices_at, next_lock))
+        nights=price_fold.price_nights(prices_at, next_lock), ratios=price_fold.price_ratios(prices_at))
 
 
 def squad_of(inp: Inputs) -> frozenset[str]:
@@ -363,6 +365,19 @@ def rises_of(inp: Inputs) -> dict[str, dict[int, float]]:
         if x.value:
             out.setdefault(x.player, {})[x.h] = x.expected_value / x.value - 1
     return out
+
+
+class Fall(NamedTuple):
+    """The fall expected of a player over the hold and what is credited of it: `fit` the price fold's fitted change (0 or less), `ratio` the share of a
+    fall his value band realises (hurdle.ratio_at) and `credited` what hurdle.fall credits (between fit and 0)."""
+    fit: float
+    ratio: float
+    credited: float
+
+
+def fall_of(inp: Inputs, exit: hurdle.Exit) -> Fall:
+    """The Fall of the player of the exit, from the Ratios of the inputs. The one place inp.ratios is read."""
+    return Fall(min(0.0, exit.hold), hurdle.ratio_at(inp.ratios, exit.value, hurdle.HOLD_NIGHTS), hurdle.fall(exit, inp.ratios))
 
 
 def sale_rises(inp: Inputs, steps: Mapping[int, float]) -> dict[int, float]:
@@ -1076,6 +1091,14 @@ def _selftest_one_reader() -> None:
             "one horizon: the furthest row's, its rise held within TREND_CAP"
         near = {h: r for h, r in by.items() if h <= hurdle.HOLD_NIGHTS}
         assert (e.hold < 0) == (bool(near) and near[max(near)] < 0) and (e.hold == near[max(near)] if e.hold < 0 else True), "a fall is the row the hold reads, unclamped"
+    for _ in range(300):
+        value, fit = rng.uniform(1e5, 5e7), rng.uniform(-0.5, 0.5)
+        table = [price_fold.Ratio(price_fold.band_of(value), "fall", g, price_fold.RATIO_MIN_N, rng.uniform(0.0, 1.0)) for g in price_fold.GRADE_HORIZONS]
+        e = hurdle.Exit(value, hold=fit)
+        got = fall_of(Inputs(Money(0.0, 0.0, 0.0, 0, 0), ratios=table), e)
+        assert got == Fall(min(0.0, fit), hurdle.ratio_at(table, value, hurdle.HOLD_NIGHTS), hurdle.fall(e, table)) and min(0.0, fit) <= got.credited <= 0.0, \
+            "the fall of an exit is read from the inputs' ratios and lies between the fit and 0"
+        assert fall_of(Inputs(Money(0.0, 0.0, 0.0, 0, 0)), e) == Fall(min(0.0, fit), 1.0, min(0.0, fit)), "no ratios: the fit as it stands"
     risers = {"r1": 1e6, "r2": 2e6, "r3": 3e6}
     unfallen = {r.player: r for r in prospects(_holds_inputs(1e7, risers, rise=0.0))}
     for fall in (-0.005, -0.02, -0.1):

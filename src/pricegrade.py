@@ -20,7 +20,7 @@ from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 import hurdle
-from ffcore.price_fold import BANDS, EPISODE_FIT, GRADE_HORIZONS, ROLLUPS, SIGNS, Grade, Overshoot
+from ffcore.price_fold import BANDS, EPISODE_FIT, GRADE_HORIZONS, RATIO_MIN_N, ROLLUPS, SIGNS, Grade, Overshoot
 from ffcore.records import PriceGrade
 
 GATE_H = hurdle.HOLD_NIGHTS
@@ -29,7 +29,7 @@ GATE_BAND = next(name for name, parts in ROLLUPS.items()
 GATE_BASIS = "episodes"
 GATE_FLOOR = 0.4
 GATE_HALVES = (0.8, 1.2)
-GATE_MIN_N = 30
+GATE_MIN_N = RATIO_MIN_N
 GATE_SIGNS = ("rise",)
 TABLE_MIN_N = 20
 

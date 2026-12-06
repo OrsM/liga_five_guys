@@ -39,10 +39,12 @@ Named rules, each tested:
     calendar middle of its start days.
   episodes_are_one_pair_per_player_per_h_nights: a cell's episodes are, of its pairs fitted EPISODE_FIT % or more either way, each
     player's first by start day and then each the next that starts at least h nights after the one kept; they have their own Overshoot.
+  ratios_are_the_episodes_ratios: price_ratios holds, for each fall or rise cell of price_grade with episodes, the ratio, n of its Grade.episodes,
+    each pair in one cell (one band, sign and horizon); ratios_read_no_later_row: a row after the cut changes none of them.
   momentum_reads_no_later_row: price_change_at (player, stamp) is the newest value above 0 observed at or before the stamp
     over the same MOMENTUM_DAYS earlier, less 1; None when either has none; a row after the stamp changes nothing, and
     several snapshots on one day each count.
-Selectors: price_state; the selectors by their names (price_values .. price_grade) over a PriceState;
+Selectors: price_state; the selectors by their names (price_values .. price_grade, price_ratios) over a PriceState;
 price_momentum_of is the Prices of the state."""
 from __future__ import annotations
 
@@ -51,7 +53,7 @@ import math
 import random
 from collections import defaultdict
 from datetime import date, timedelta
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple, TypeVar, cast
 
 import numpy as np
@@ -69,6 +71,7 @@ GRADE_DRAWS = 4000
 EPISODE_FIT = 10.0  # an episode is a pair fitted at least this many % either way
 GRADE_SEED = 57
 GRADE_TAIL = 5.0  # the interval is the GRADE_TAIL and 100 - GRADE_TAIL percentiles
+RATIO_MIN_N = 30  # a cell of fewer episodes has no ratio worth reading: the fit stands as it is
 SIGNS = ("fall", "flat", "rise")
 
 
@@ -154,6 +157,16 @@ class Predicted(NamedTuple):
     fit: float
     actual: float | None
     again: float
+
+
+class Ratio(NamedTuple):
+    """What the fit realised in one cell of the grade table, as a decision reads it: the realised over the fitted change of the episodes
+    (EPISODE_FIT) of a value band (a BANDS name or a ROLLUPS one) and a sign (fall or rise) at h updates, over n episodes."""
+    band: str
+    sign: str
+    h: int
+    n: int
+    ratio: float
 
 
 class Band(NamedTuple):
@@ -727,22 +740,29 @@ def sign_of(fit: float) -> str:
     return "fall" if fit <= -MOVE else "rise" if fit >= MOVE else "flat"
 
 
-def _ratio(rows: list[Predicted]) -> float | None:
+def ratio_of(rows: list[Predicted]) -> float | None:
     """The sum of the realised changes over the sum of the fitted ones (None for no rows, or fits that sum to 0)."""
     fit = math.fsum(r.fit for r in rows)
     return math.fsum(r.actual for r in rows if r.actual is not None) / fit if rows and fit != 0 else None
 
 
+def cluster_interval(sums: Sequence[tuple[float, float]]) -> tuple[float, float]:
+    """The GRADE_TAIL and 100 - GRADE_TAIL percentiles of the sum of the first over the sum of the second of GRADE_DRAWS resamples, under GRADE_SEED,
+    of the clusters `sums` (a pair of sums each): the interval of a ratio over clusters, the same for the clusters in any order once sorted by the caller.
+    The one bootstrap of a ratio."""
+    clusters = np.array(sums)
+    draws = np.random.default_rng(GRADE_SEED).integers(0, len(clusters), (GRADE_DRAWS, len(clusters)))
+    lo, hi = np.percentile(clusters[:, 0][draws].sum(axis=1) / clusters[:, 1][draws].sum(axis=1), [GRADE_TAIL, 100 - GRADE_TAIL])
+    return float(lo), float(hi)
+
+
 def _interval(rows: list[Predicted]) -> tuple[float, float]:
-    """The GRADE_TAIL and 100 - GRADE_TAIL percentiles of _ratio over GRADE_DRAWS resamples of the players of rows (all of one
-    sign, so a draw's fitted sum is not 0), under GRADE_SEED: the same for the rows in any order."""
+    """cluster_interval of the realised and fitted sums of each player of rows (all of one sign, so a draw's fitted sum is not 0): the same for the
+    rows in any order."""
     by_player: dict[str, list[Predicted]] = defaultdict(list)
     for r in rows:
         by_player[r.ff_id].append(r)
-    sums = np.array([(math.fsum(r.actual or 0.0 for r in by_player[p]), math.fsum(r.fit for r in by_player[p])) for p in sorted(by_player)])
-    draws = np.random.default_rng(GRADE_SEED).integers(0, len(sums), (GRADE_DRAWS, len(sums)))
-    lo, hi = np.percentile(sums[:, 0][draws].sum(axis=1) / sums[:, 1][draws].sum(axis=1), [GRADE_TAIL, 100 - GRADE_TAIL])
-    return float(lo), float(hi)
+    return cluster_interval([(math.fsum(r.actual or 0.0 for r in by_player[p]), math.fsum(r.fit for r in by_player[p])) for p in sorted(by_player)])
 
 
 def _halves(rows: list[Predicted]) -> tuple[list[Predicted], list[Predicted]]:
@@ -752,27 +772,34 @@ def _halves(rows: list[Predicted]) -> tuple[list[Predicted], list[Predicted]]:
     return ([r for r, d in zip(rows, days) if d < middle], [r for r, d in zip(rows, days) if d >= middle])
 
 
-def _overshoot(rows: list[Predicted]) -> Overshoot | None:
+def overshoot(rows: list[Predicted]) -> Overshoot | None:
     """The Overshoot of rows of one sign (None for none)."""
-    ratio = _ratio(rows)
+    ratio = ratio_of(rows)
     if ratio is None:
         return None
     early, late = _halves(rows)
     lo, hi = _interval(rows)
-    return Overshoot(len(rows), len({r.ff_id for r in rows}), ratio, lo, hi, _ratio(early), _ratio(late))
+    return Overshoot(len(rows), len({r.ff_id for r in rows}), ratio, lo, hi, ratio_of(early), ratio_of(late))
+
+
+def spaced(rows: Iterable[T], key: Callable[[T], tuple[str, str, int]]) -> list[T]:
+    """The rows, in the order given, that start a spell: key(row) is (player, day, h), and a row is kept when its player has none kept or the
+    last kept started h or more days before. The one spacing of episodes, whatever the rows are."""
+    last: dict[str, int] = {}
+    out = []
+    for r in rows:
+        who, day, h = key(r)
+        at = date.fromisoformat(day).toordinal()
+        if who not in last or at - last[who] >= h:
+            last[who] = at
+            out.append(r)
+    return out
 
 
 def episodes(rows: list[Predicted]) -> list[Predicted]:
     """The rows fitted EPISODE_FIT % or more either way, one per player per h nights (rule episodes_are_one_pair_per_player_per_h_nights):
-    in order of start day, a row is kept when its player has none kept or the last kept started h or more days before."""
-    kept: dict[str, Predicted] = {}
-    out = []
-    for r in sorted((r for r in rows if abs(r.fit) >= EPISODE_FIT), key=lambda r: (r.day, r.ff_id, r.fit)):
-        last = kept.get(r.ff_id)
-        if last is None or date.fromisoformat(r.day).toordinal() - date.fromisoformat(last.day).toordinal() >= r.h:
-            kept[r.ff_id] = r
-            out.append(r)
-    return out
+    in order of start day, a row is kept when its player has none kept or the last kept started h or more days before (spaced)."""
+    return spaced(sorted((r for r in rows if abs(r.fit) >= EPISODE_FIT), key=lambda r: (r.day, r.ff_id, r.fit)), lambda r: (r.ff_id, r.day, r.h))
 
 
 def _cell(band: str, sign: str, h: int, rows: list[Predicted]) -> Grade:
@@ -782,13 +809,14 @@ def _cell(band: str, sign: str, h: int, rows: list[Predicted]) -> Grade:
     return Grade(band, sign, h, len(rows), len({r.ff_id for r in rows}),
                  _root([(p - a) ** 2 for p, a, _ in both]), _root([a * a for a in actual]), _root([(g - a) ** 2 for _, a, g in both]),
                  _mean([abs(p - a) for p, a, _ in both]), _mean([abs(a) for a in actual]), _mean([p for p, _, _ in both]), _mean(actual),
-                 _overshoot(rows) if moved else None, _overshoot(episodes(rows)) if moved else None)
+                 overshoot(rows) if moved else None, overshoot(episodes(rows)) if moved else None)
 
 
-def price_grade(s: PriceState) -> list[Grade]:
-    """Momentum's forecast of a change over h updates, each day refitted on the pairs ended by it (from the day a
-    quarter through the change days), against what happened: one Grade per value band of the pair's start (BANDS, then ROLLUPS),
-    sign of its fit (SIGNS) and h in GRADE_HORIZONS that has pairs, in that order (rule grade_partitions_the_pairs)."""
+@_held
+def _cells(s: PriceState) -> dict[tuple[str, str, int], list[Predicted]]:
+    """Momentum's forecast of a change over h updates, each day refitted on the pairs ended by it (from the day a quarter through the
+    change days), against what happened: the pairs of each value band of the pair's start (BANDS, then ROLLUPS), sign of its fit (SIGNS)
+    and h in GRADE_HORIZONS (rule grade_partitions_the_pairs)."""
     top = price_hmax(s)
     changes = price_series(s)
     days = sorted({c.day for c in changes})
@@ -814,8 +842,33 @@ def price_grade(s: PriceState) -> list[Grade]:
             for h in GRADE_HORIZONS:
                 if any(cells.get((part, sign, h)) for part in parts):
                     cells[(name, sign, h)] = [r for part in parts for r in cells.get((part, sign, h), [])]
-    return [_cell(band, sign, h, cells[(band, sign, h)]) for band in [b.name for b in BANDS] + list(ROLLUPS)
-            for sign in SIGNS for h in GRADE_HORIZONS if cells.get((band, sign, h))]
+    return cells
+
+
+def _cell_keys(cells: Mapping[tuple[str, str, int], Any]) -> list[tuple[str, str, int]]:
+    """The keys of the cells that have pairs, by band (BANDS, then ROLLUPS), sign (SIGNS) and h (GRADE_HORIZONS)."""
+    return [(band, sign, h) for band in [b.name for b in BANDS] + list(ROLLUPS) for sign in SIGNS for h in GRADE_HORIZONS if cells.get((band, sign, h))]
+
+
+def price_grade(s: PriceState) -> list[Grade]:
+    """The cells of the grade table of the pairs of the price fold's forecast (_cells): one Grade per value band of the pair's start (BANDS,
+    then ROLLUPS), sign of its fit (SIGNS) and h in GRADE_HORIZONS that has pairs, in that order (rule grade_partitions_the_pairs)."""
+    cells = _cells(s)
+    return [_cell(*key, cells[key]) for key in _cell_keys(cells)]
+
+
+def price_ratios(s: PriceState) -> tuple[Ratio, ...]:
+    """The Ratio of each fall and rise cell of the grade table that has episodes, in the order of price_grade: the realised over the fitted
+    change (ratio_of) of the cell's episodes, the ratio its Grade.episodes states, without the interval. A function of the rows up to the
+    cut (rule ratios_read_no_later_row)."""
+    cells = _cells(s)
+    out = []
+    for band, sign, h in _cell_keys(cells):
+        eps = episodes(cells[(band, sign, h)]) if sign != "flat" else []
+        got = ratio_of(eps)
+        if got is not None:
+            out.append(Ratio(band, sign, h, len(eps), got))
+    return tuple(out)
 
 
 def price_momentum_of(s: PriceState) -> Prices:
@@ -948,6 +1001,26 @@ def _selftest_grade() -> None:
         return x == y if x is None or y is None or isinstance(x, (str, int)) else math.isclose(x, y, rel_tol=1e-9)
     assert len(shuffled) == len(cells) and all(close(a, b) for a, b in zip(shuffled, cells)), \
         "rows in any order give one grade (to the last digits of the fold's own sums)"
+    state_of = price_state(st.world_at(ob.of({"market": market(True)}), cut, {"price": FOLD}))
+    ratios = price_ratios(state_of)
+    moving = {(c.band, c.sign, c.h): c.episodes for c in cells if c.episodes is not None}
+    assert ratios and {(x.band, x.sign, x.h): (x.n, x.ratio) for x in ratios} == {k: (e.n, e.ratio) for k, e in moving.items()} \
+        and [(x.band, x.sign, x.h) for x in ratios] == [k for k in ((c.band, c.sign, c.h) for c in cells) if k in moving], \
+        "a Ratio for each fall or rise cell with episodes, in the grade's order, the ratio and n its Grade.episodes states: one implementation"
+    assert all(x.sign != "flat" and x.band in {b.name for b in BANDS} | set(ROLLUPS) and x.h in GRADE_HORIZONS and x.n > 0 for x in ratios)
+    assert [(x.band, x.sign, x.h, x.n) for x in price_ratios(price_state(st.world_at(ob.of({"market": market(True)[::-1]}), cut, {"price": FOLD})))] \
+        == [(x.band, x.sign, x.h, x.n) for x in ratios], "rows in any order give the same cells"
+    assert all(close(a.ratio, b.ratio) for a, b in zip(price_ratios(price_state(st.world_at(ob.of({"market": market(True)[::-1]}), cut, {"price": FOLD}))), ratios))
+    assert price_ratios(price_state(st.world_at(ob.of({"market": [r for r in market(True) if r.observed_at <= "2026-10-01T0800Z"]}), cut, {"price": FOLD}))) == price_ratios(
+        price_state(st.world_at(ob.of({"market": market(True)}), "2026-10-01T0900Z", {"price": FOLD}))), "the ratios of a cut read no later row"
+    spell = [(rng.choice("abc"), day(rng.randint(0, 40)), rng.choice((3, 7, 14)), i) for i in range(300)]
+    spell.sort(key=lambda r: r[1])
+    kept = spaced(spell, lambda r: r[:3])
+    assert kept == [r for r in spell if r in kept], "spaced keeps rows, in the order given"
+    for who in "abc":
+        mine = [r for r in kept if r[0] == who]
+        assert all(date.fromisoformat(b[1]).toordinal() - date.fromisoformat(a[1]).toordinal() >= b[2] for a, b in zip(mine, mine[1:])), "a player's spells start h days apart"
+    assert spaced([], lambda r: r[:3]) == [] and spaced(kept, lambda r: r[:3]) == kept, "spaced is idempotent"
     earlier = ob.of({"market": [r for r in market(True) if r.observed_at <= "2026-10-01T0800Z"]})
     assert price_grade(price_state(st.world_at(earlier, cut, {"price": FOLD}))) == price_grade(
         price_state(st.world_at(ob.of({"market": market(True)}), "2026-10-01T0900Z", {"price": FOLD}))), "the grade of a cut reads no later row"

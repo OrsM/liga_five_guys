@@ -55,6 +55,8 @@ REASONS = {"no_curve": "no chance of winning is known for this auction", "no_win
 TOP_TARGETS = 10
 TOP_REPLACEMENTS = 8
 EXAMINED_REPLACEMENTS = 40
+TOP_SWAPS = 3
+EXAMINED_SWAPS = 8
 SOLD_VALUE = -1e-6
 
 
@@ -981,6 +983,54 @@ def replacement_rows(inp: decision.Inputs, names: dict[str, str], club: Club, go
             sale["replacement"] = replacement_row(inp, names, club, sold, best[2], best[3])
 
 
+def swap_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decision.Prospect], rate: float) -> list[rec.DecSwap]:
+    """The dec_swap records of the cut, a shadow nothing reads: for each player of the squad whose hold is a fall (hurdle.Exit), the TOP_SWAPS best of the
+    EXAMINED_SWAPS best forecast listed players of his position (a buy of `got` with a curve) by the net with the fall credited (DecSwap.net1), each
+    the pair that sells him (at his standing offer, else at his draw) and buys the other, funded as replacement_row funds a pair (approach.replacement,
+    against the cost of the plan with no buy), its points from valuation.read; the player alone (`into` None) when none is funded. The funded net
+    as the board makes it today is net0; net1 adds the credited falls of both (hurdle.fall, as hurdle.resale reads them), which no decision reads."""
+    club, rounds = made.club, made.rounds
+    pos, cells = decision.cells_of(inp)
+    curves = decision.curves_of(inp)
+    locks = decision.lock_times(inp)
+    window = decision.window_of(locks, cells, None)
+    terms = terms_of(inp, club, rate, rounds.closes)
+    kappa = Money(rate, len(window)).kappa
+    eleven_now = the_eleven(inp)
+    shadow_s = made.doc["shadow"]["s"]
+    market = {r.player: r for r in got if r.buyable and r.player in curves and r.player not in club.squad}
+    ahead = {k: sum(cells[j].get(k, 0.0) for j in r.window) for k, r in market.items()}
+    held = {k: e for k, e in exits_of(inp, club.worth).items() if e.hold < 0}
+    out: list[rec.DecSwap] = []
+    for x, ex in sorted(held.items()):
+        fx = decision.fall_of(inp, ex)
+        owed = kappa * hurdle.draw(ex.value) * -fx.credited
+        alone = rec.DecSwap(at, x, None, club.pos.get(x, ""), x in eleven_now, ex.value, fx.fit, fx.ratio, fx.credited, None, None, None, None, None, None,
+                            None, len(window), rate, kappa, None, None, None, owed, None, None, None, shadow_s)
+        rivals = sorted((k for k, r in market.items() if r.pos == club.pos.get(x)), key=lambda k: (-ahead[k], k))[:EXAMINED_SWAPS]
+        exits = exits_of(inp, {k: market[k].value or market[k].ask for k in rivals})
+        swaps = []
+        for k in rivals:
+            r = market[k]
+            held_club, rounds_k, money = terms(r, resale_of(r))
+            if x not in held_club.offers:
+                held_club = held_club._replace(offers={**held_club.offers, x: hurdle.draw(ex.value)})
+
+            def fund(amount: float, win: float, k: str = k, held_club: Club = held_club, rounds_k: Rounds = rounds_k, money: Money = money) -> Approach:
+                return replacement(held_club, x, k, amount, win, rounds_k, money, made.cost0)
+            offer = bidding(curves[k], r.ask, fund, money.kappa).best
+            if offer is None:
+                continue
+            fy = decision.fall_of(inp, exits[k])
+            gain_y = kappa * (hurdle.resale(exits[k]._replace(hold=fy.credited)) - resale_of(r))
+            pair = valuation.read(club.squad, valuation.Move(frozenset({x}), frozenset({k}), None, r.close_at), window, locks, pos, cells)
+            swaps.append(alone._replace(into=k, value_y=exits[k].value, ask_y=r.ask, close_y=r.close_at, fit_y=fy.fit, ratio_y=fy.ratio, credited_y=fy.credited,
+                                        points=pair.points, bid=offer.amount, win=offer.win, money_today=kappa * (resale_of(r) - offer.amount),
+                                        money_credit_y=gain_y, net0=offer.found.net, net1=offer.found.net + owed + gain_y))
+        out += sorted(swaps, key=lambda s: (-(s.net1 or 0.0), s.into or ""))[:TOP_SWAPS] or [alone]
+    return out
+
+
 def funds(buys: list[Doc], sells: list[Doc]) -> None:
     for sale in sells:
         sale["for"] = [b["name"] for b in buys
@@ -1243,18 +1293,24 @@ def with_plans(got: Sequence[decision.Prospect], buys: Sequence[Doc], plans: Seq
     return [r._replace(bid=bid, win=win, net=net) for r in got for bid, win, net in [said.get(r.player, (None, None, None))]]
 
 
+def exits_of(inp: decision.Inputs, values: dict[str, float]) -> dict[str, hurdle.Exit]:
+    """The hurdle.Exit (decision.exit_of) of each player of `values`, of his value there, the price forecast's rows read once."""
+    steps = decision.rises_of(inp)
+    return {k: decision.exit_of(inp, k, v, steps.get(k, {})) for k, v in values.items()}
+
+
 def club_at(inp: decision.Inputs, extras: decision.Extras) -> tuple[Club, Rounds]:
-    """The Club of the inputs (squad, positions, worths, standing offers, cash, bids pending, the credit due, who is not listed) and the Rounds its sales
+    """The Club of the inputs (squad, positions, worths, standing offers, cash, bids pending, the credit due, who is not listed, each player's drift and credited fall) and the Rounds its sales
     are valued over (the jornadas the next lock counts for, one window for the sales and the buys)."""
     mine = decision.squad_of(inp)
     pos = {p.player: p.pos for p in inp.players if p.pos in POSITIONS}
     _, cells = decision.cells_of(inp)
     worth = {h.player: h.value for h in extras.held}
-    steps = decision.rises_of(inp)
+    exits = exits_of(inp, {k: v for k, v in worth.items() if k in mine})
     club = Club(mine, pos, worth, {o.player: o.money for o in extras.offers}, inp.money.cash,
                 inp.money.team_value, (len(inp.bids), sum(b.amount for b in inp.bids)), debt=inp.money.debt, inflow=inflow_of(inp.credits, mine, pos, cells),
-                unlisted=mine - extras.listed,
-                drift={k: hurdle.drift(decision.exit_of(inp, k, worth[k], steps.get(k, {}))) for k in mine if k in worth})
+                unlisted=mine - extras.listed, drift={k: hurdle.drift(e) for k, e in exits.items()},
+                fall={k: decision.fall_of(inp, e).credited for k, e in exits.items()})
     window = decision.window_of(decision.lock_times(inp), cells, None)
     return club, Rounds(cells, window, window)
 
@@ -1286,9 +1342,24 @@ def opportunity_record(cut: str, r: decision.Prospect) -> rec.DecOpportunity:
                               r.bid, r.win, r.placed, r.net)
 
 
+class Board(NamedTuple):
+    """The cut's decisions document `doc` and what it was made from: the `club` and `rounds` of the cut and `cost0`, the cost of the plan with no buy."""
+    doc: Doc
+    club: Club
+    rounds: Rounds
+    cost0: float
+
+
 def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[rec.DecOpportunity],
           extras: decision.Extras, health: Iterable[Health], offers: worth.OfferDistribution = worth.NO_OFFERS,
           rate: float = hurdle.FALLBACK_LAMBDA) -> Doc:
+    """The decisions document of board_of."""
+    return board_of(inp, got, previous, extras, health, offers, rate).doc
+
+
+def board_of(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[rec.DecOpportunity],
+             extras: decision.Extras, health: Iterable[Health], offers: worth.OfferDistribution = worth.NO_OFFERS,
+             rate: float = hurdle.FALLBACK_LAMBDA) -> Board:
     """The decisions document of the cut over its Prospects `got` (alerts: those that arrived since `previous`, the opportunity records of earlier cuts); extras are what the World gives beside the inputs, health the status of each
     source (source_health.parser_health over the loaded snapshots), offers the nightly offers seen by the cut (offers_at) and
     rate the exchange rate LAMBDA the buys and sales are read at (hurdle.lam), stated as `lambda`."""
@@ -1324,7 +1395,7 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
         act_rows(club, found, sells, names, clock)
     sold = (found.sells if found is not None and found.feasible else frozenset()) | {s["key"] for s in sells if s["verdict"] == "sell"}
     squad = squad_rows(inp, names, sold)
-    return {
+    return Board({
         "generated_at": stamped(cut()), "market_at": market_at(extras.market_read), "sources": sources(health),
         "lock_at": lock_at.replace("Z", ":00+00:00") if lock_at else None,
         "cash": cash, "cash_locked": bids, "can_bid": can_bid,
@@ -1333,7 +1404,7 @@ def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence
         "base": base_doc(club, names, base, found), "targets": target_lines(names, got), "lambda": rate,
         "alerts": alerts,
         "sells": sells,
-        "squad": [{k: v for k, v in r.items() if k != "key"} for r in squad]}
+        "squad": [{k: v for k, v in r.items() if k != "key"} for r in squad]}, club, rounds, cost0)
 
 
 # The constants a run is built with, by module: what params records as such.
@@ -1414,9 +1485,11 @@ def main(records: RunRecords | None = None, obs: ob.Observations | None = None) 
     rate = hurdle.lam(loader.daily_opportunities(hurdle.since(cut()), cut()), cut(), max(cells, default=0))
     records.add("params", rows + [_param("hurdle", "lambda", rate)])
     got = decision.prospects(d.inputs, rate)
-    doc = board(d.inputs, got, loaded.previous, d.extras, loader.health_at(loaded, cut()), offers, rate)
+    made = board_of(d.inputs, got, loaded.previous, d.extras, loader.health_at(loaded, cut()), offers, rate)
+    doc = made.doc
     records.add("dec_opportunity", [opportunity_record(cut(), r) for r in with_plans(got, doc["buys"], doc["plans"])])
     records.add("dec_offer", offer_rows(cut(), doc["sells"], stood_offers(d.extras.held, standing)))
+    records.add("dec_swap", swap_records(cut(), d.inputs, made, got, rate))
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "decisions.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print("wrote %s" % (REPORTS / "decisions.json"))
@@ -1457,6 +1530,7 @@ def _selftest_world() -> None:
         r for r in params([], ratios, ()) if r["component"] == "pricing.offer_ratios"]
     carry = price_fold.price_carry(price_fold.price_state(world))
     assert [r["value"] for r in got.params if r["component"] == "pricing.carry"] == [c.carry for c in sorted(carry, key=lambda c: c.h)]
+    assert d.inputs.ratios == price_fold.price_ratios(price_fold.price_state(world)), "the inputs carry the price fold's ratios of the cut"
     assert state.sweep(obs, _CUTS, lambda w: moment_at(loaded, w)) == [moment_at(loaded, state.world_at(obs, c)) for c in _CUTS]
     assert isinstance(moment_at(loaded, state.world_at(obs, _CUTS[0])).decided, decision.Stale)
     assert moment_at(loaded, state.world_at(obs, _CUTS[0])).params == [], "no decision, no params"
@@ -1617,6 +1691,64 @@ def _selftest_replacements() -> None:
     none = offer_lines(inp, names, [decision.Offer("POR0", 4e6, 4e6)], {})
     replacement_rows(inp, names, Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {"POR0": 4e6}, 5e7, 1e8), [], none, 0.0, 0.0, 1)
     assert none[0]["replacement"] is None and none[0]["replacement_why_not"] == "no_candidate", "no player of the market fits"
+
+
+def _selftest_swaps() -> None:
+    """The dec_swap records are a shadow of the board: a player of the squad whose hold is a fall has one record alone or up to TOP_SWAPS with a listed
+    player of his position; net1 is net0 plus what the credit adds on each side, which is kappa x the draw x the credited fall (none at a ratio of 0, all of
+    the fit at 1); net0 is the funded net (approach.replacement) of the bid logged; the decisions document is the one board() makes; nothing the records
+    read is changed."""
+    shape = {"POR": 1, "DEF": 4, "MED": 4, "DEL": 2}
+    squad = {"%s%d" % (p, i): p for p, n in shape.items() for i in range(n)}
+    market = {"%s%d" % (p, i): p for p in shape for i in range(10, 13)}
+    value, rate = 20e6, 0.045
+    fits = {"DEF0": 0.85, "MED1": 0.9, "DEL0": 0.95, "DEF1": 1.1}
+    inp = _inp_of(squad, market)._replace(curves=[decision.CurvePoint(k, r, p) for k in sorted(market) for r, p in ((1.0, 0.5), (1.2, 0.8), (1.5, 1.0))],
+                                          prices=[decision.Price(k, hurdle.HOLD_NIGHTS, f * value, value) for k, f in fits.items()])
+    pos, cells = decision.cells_of(inp)
+    locks = decision.lock_times(inp)
+    window = decision.window_of(locks, cells, None)
+    got = [_row(k, p, 5.0, 1e6, window=window) for k, p in sorted(market.items())]
+    club = Club(frozenset(squad), pos, {k: value for k in squad}, {"DEF0": 19e6}, 50e6, 1e9)
+    kappa = hurdle.in_points(1.0, len(window), rate)
+    for ratio in (None, 1.0, 0.5, 0.0):
+        sized = inp._replace(ratios=[] if ratio is None else [price_fold.Ratio("10-30M", "fall", h, price_fold.RATIO_MIN_N, ratio) for h in price_fold.GRADE_HORIZONS])
+        made = Board({"shadow": {"s": 0.3}}, club._replace(fall={k: decision.fall_of(sized, e).credited for k, e in exits_of(sized, club.worth).items()}),
+                     Rounds(cells, window, window, 1), 0.0)
+        out = swap_records("2026-11-01T1000Z", sized, made, got, rate)
+        assert out == swap_records("2026-11-01T1000Z", sized, made, got[::-1], rate) and out, "the same for the candidates in any order"
+        assert {r.out for r in out} == {k for k, f in fits.items() if f < 1}, "a record for each player whose hold is a fall, none for the others"
+        assert all(r.shadow_s == 0.3 and r.cut == "2026-11-01T1000Z" and r.n == len(window) and abs(r.kappa - kappa) < 1e-18 and r.rate == rate for r in out)
+        for x in {r.out for r in out}:
+            mine = [r for r in out if r.out == x]
+            assert len(mine) <= TOP_SWAPS and (len(mine) == 1 or all(r.into is not None for r in mine)), "TOP_SWAPS at most, or the player alone"
+            assert [r.net1 for r in mine] == sorted((r.net1 for r in mine), key=lambda v: -(v or 0.0)) or mine[0].into is None, "the greatest net1 first"
+        for r in out:
+            fit = fits[r.out] - 1.0
+            shown = hurdle.ratio_at(sized.ratios, value, hurdle.HOLD_NIGHTS)
+            assert abs(r.fit_x - fit) < 1e-12 and abs(r.ratio_x - shown) < 1e-12 and abs(r.credited_x - fit * shown) < 1e-12 and r.in_eleven == (r.out in the_eleven(sized))
+            assert abs(r.money_credit - kappa * hurdle.draw(value) * -r.credited_x) < 1e-9 and (ratio != 0.0 or r.money_credit == 0.0), "what the credit adds is kappa x draw x the fall"
+            assert ratio is None or ratio != 1.0 or abs(r.credited_x - r.fit_x) < 1e-12, "a ratio of 1 credits the whole fit"
+            if r.into is None:
+                assert r.net0 is None and r.net1 is None and r.bid is None and r.points is None
+                continue
+            assert r.into in market and market[r.into] == squad[r.out] == r.pos and r.into not in squad, "a listed player of his position"
+            assert r.net0 is not None and r.net1 is not None and r.money_credit_y is not None and abs(r.net1 - r.net0 - r.money_credit - r.money_credit_y) < 1e-9
+            assert r.money_credit_y >= -1e-9, "a credited fall is never worse than the fitted one"
+            row = next(g for g in got if g.player == r.into)
+            held_club, rounds_k, money = terms_of(sized, club, rate, 1)(row, resale_of(row))
+            held_club = held_club if r.out in held_club.offers else held_club._replace(offers={**held_club.offers, r.out: hurdle.draw(value)})
+            funded = replacement(held_club, r.out, r.into, r.bid or 0.0, r.win or 0.0, rounds_k, money, 0.0)
+            assert funded.feasible and abs(funded.net - r.net0) < 1e-9, "net0 is the funded net of the bid logged, the board's own pair"
+            assert abs(r.money_today - kappa * (resale_of(row) - (r.bid or 0.0))) < 1e-9
+            pair = valuation.read(club.squad, valuation.Move(frozenset({r.out}), frozenset({r.into}), None, row.close_at), window, locks, pos, cells)
+            assert r.points == pair.points and r.ask_y == row.ask
+        if ratio == 1.0:
+            assert all(abs(r.net1 - r.net0 - kappa * hurdle.draw(value) * -r.fit_x) < 1e-9 for r in out if r.into is not None and r.money_credit_y == 0.0)
+    alone = swap_records("c", inp, made, [], rate)
+    assert alone and all(r.into is None for r in alone) and {r.out for r in alone} == {r.out for r in out}, "no listing: each player alone"
+    assert swap_records("c", inp, made._replace(club=made.club._replace(fall={})), got, rate) == swap_records("c", inp, made, got, rate), "the records read the prices, not Club.fall"
+    assert sum(r.into is not None for r in out) >= 3, "the scenario funds swaps"
 
 
 def _selftest_one_meaning() -> None:
@@ -2284,6 +2416,7 @@ def _selftest() -> None:
     _selftest_settle()
     _selftest_your_call()
     _selftest_replacements()
+    _selftest_swaps()
     _selftest_one_meaning()
     _selftest_world()
     assert stamped("2026-10-30T1809Z") == "2026-10-30T18:09Z"

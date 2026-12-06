@@ -35,8 +35,9 @@ from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.identity import Unmatched
 import pricegrade
+import swapgrade
 import salegrade
-from ffcore.records import AuctionCalibration, PriceGrade, RunMeasure, SaleScore
+from ffcore.records import AuctionCalibration, MeasureLog, PriceGrade, RunMeasure, SaleScore
 from ffcore.source_health import HEALTH_SOURCES, Health, Snapshot, parser_health, snapshots_of, tenth
 from ffcore.store import RunRecords
 from publish import notify
@@ -104,6 +105,12 @@ def price_gate(pending: Iterable[PriceGrade] = ()) -> str:
         kept.setdefault(row.run_id, []).append(row)
     runs = ([held] if (held := list(pending)) else []) + [kept[r] for r in sorted(kept, reverse=True)]
     return pricegrade.gate_line(*(runs + [[], []])[:2])
+
+
+def swap_values(pending: Iterable[MeasureLog] = ()) -> dict[str, float]:
+    """The swap_grade values of this run's measure_log rows when it graded the swaps, else the newest logged of each (grading.latest_values)."""
+    from grading import latest_values
+    return {r.key: r.value for r in pending if r.measure == swapgrade.MEASURE} or latest_values(swapgrade.MEASURE)
 
 
 def capture_line(measures: Iterable[RunMeasure]) -> str:
@@ -223,6 +230,9 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
     stated = verdicts(sale_scores(records.rows("sale_score") if records is not None else ()))
     print("health: %s" % (stated.line if stated else "no sell verdict has been graded yet"))
     print("health: %s" % price_gate(records.rows("price_grade") if records is not None else ()))
+    swaps = swap_values(records.rows("measure_log") if records is not None else ())
+    print("health: %s" % swapgrade.held_line(swaps))
+    print("health: %s" % swapgrade.gate_line(swaps))
     print("health: %s" % capture_line(records.rows("run_measures") if records is not None else ()))
     print("health: %d dec_offer rows excluded from grading as made up (grading.FABRICATED_FROM)" % excluded)
     if not told:
@@ -360,6 +370,14 @@ def _selftest() -> None:
                 assert (told == "") == (not words) and all(w in told for w in summary.failing), "a failing verdict is told, in words"
                 assert not any(c.isdigit() for c in told), "the notice carries no figure, so it is the same until a verdict changes"
             assert text((), (), (), stated(worse_take, sound)) == text((), (), (), stated(((big + 6), 2, 0, big // 5), (small, 3, 1, 5))), "different figures, same words, same notice"
+            swap = [MeasureLog("t", "c", swapgrade.MEASURE, "eleven.n", 5.0), MeasureLog("t", "c", "other", "eleven.n", 9.0)]
+            assert swap_values() == {}, "no swap graded yet: no values"
+            assert swap_values(swap) == {"eleven.n": 5.0}, "this run's swap_grade values, no other measure"
+            logged = RunRecords(100, "c")
+            logged.add("measure_log", [MeasureLog("t", "c", swapgrade.MEASURE, "eleven.n", 3.0)._asdict(), MeasureLog("u", "c", swapgrade.MEASURE, "eleven.n", 4.0)._asdict()])
+            store.publish(Run(100, "t", "a", "service", "c", "f", 1, 1.0), measure_log=logged.rows("measure_log"))
+            assert swap_values() == {"eleven.n": 4.0}, "a run that graded none: the newest logged value of each key"
+            assert swap_values(swap) == {"eleven.n": 5.0}, "this run's values replace the logged ones"
         finally:
             if kept is None:
                 os.environ.pop("FF_ROOT")

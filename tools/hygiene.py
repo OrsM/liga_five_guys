@@ -1,7 +1,6 @@
 """Process hygiene, read-only (docs/notes/lfg.md "Processes"): what runs or is written must have a consumer, and say when it is reviewed.
 Its selftest is the gate's check that (1) every unit file in tools/systemd names a row of the Processes table, and no review date in the
-table has passed; (2) every record kind (ffcore.records.KINDS) and every top-level key of the decisions document (the dict `board.board`
-returns) has a reader in src/ or tools/ (outside records, store, peek, board for its own keys, and the selftests), or an entry in EXEMPT
+table has passed; (2) every record kind (ffcore.records.KINDS) and every top-level key of the decisions document (the document `board.board_of` returns) has a reader in src/ or tools/ (outside records, store, peek, board for its own keys, and the selftests), or an entry in EXEMPT
 (name: 'YYYY-MM-DD reason'; one past its date fails: delete the thing, give it a reader, or renew the date with a reason)."""
 import ast
 import re
@@ -32,10 +31,11 @@ def prod_sources() -> dict[str, str]:
 
 
 def doc_keys() -> list[str]:
-    """The top-level keys of the dict `board.board` returns."""
+    """The top-level keys of the document `board.board_of` returns (the first argument of its Board)."""
     tree = ast.parse((ROOT / "src/board.py").read_text())
-    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "board")
-    last = [n.value for n in ast.walk(fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.Dict)][-1]
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "board_of")
+    last = [n.value.args[0] for n in ast.walk(fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.Call) and n.value.args and isinstance(n.value.args[0], ast.Dict)][-1]
+    assert isinstance(last, ast.Dict)
     return [str(k.value) for k in last.keys if isinstance(k, ast.Constant)]
 
 

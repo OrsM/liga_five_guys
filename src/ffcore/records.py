@@ -15,7 +15,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import numpy.typing as npt
 
-__all__ = ["AuctionBrier", "AuctionCalibration", "DEC_OFFER_V1", "DecOffer", "DecOpportunity", "GRADE_CELL_DTYPE", "GradeCell", "KINDS", "KindSpec",
+__all__ = ["AuctionBrier", "AuctionCalibration", "DEC_OFFER_V1", "DecOffer", "DecOpportunity", "DecSwap", "GRADE_CELL_DTYPE", "GradeCell", "KINDS", "KindSpec",
            "LATEST", "Latest", "MeasureLog", "PLAYER_BYTES", "Param", "PlaceDry", "PriceGrade", "READERS", "Run", "RunMeasure", "SaleScore", "StoreError",
            "change", "decode", "encode", "grade_cell_array", "grade_cell_rows", "header", "latest", "parse_header"]
 
@@ -197,6 +197,46 @@ class PriceGrade(NamedTuple):
     late: float | None
 
 
+class DecSwap(NamedTuple):
+    """One swap the board could make at a run's cut, logged and advised to no one: my player `out` who is expected to fall (his hold is a fall: `fit_x`
+    the fitted change over the hold, `credited_x` what hurdle.fall credits of it by `ratio_x`, his band's share) and a market player `into` of his position
+    (None when none is listed: `out` is logged alone, so the falls are all there; every field about the buy is then None). `in_eleven` whether `out`
+    plays; `value_x` and `value_y` the values, `ask_y` the asking price and `close_y` the close of the listing, `fit_y`, `credited_y` and `ratio_y`
+    the same for `into`; `points` the pair's Delta over the season (valuation.read: sold `out`, bought `into` at his close); `n`, `rate` and `kappa`
+    the points per euro (hurdle.in_points of 1 over n jornadas at rate); `bid` and `win` the buy's bid and chance (approach.bidding) and `net0` the
+    funded net of the pair as the board funds it today (approach.replacement: `out` sold at his standing offer or, with none, at hurdle.draw of his value);
+    `money_today` the pair's money term (kappa x (resale - bid) of the buy, `out` kept at his draw), `money_credit` what crediting the fall of `out` adds
+    (kappa x hurdle.draw of his value x the fall) and `money_credit_y` what crediting that of `into` adds; `net1` is net0 plus both; `shadow_s` the cut's
+    shadow price of cash (points per million)."""
+    cut: str
+    out: str
+    into: str | None
+    pos: str
+    in_eleven: bool
+    value_x: float
+    fit_x: float
+    ratio_x: float
+    credited_x: float
+    value_y: float | None
+    ask_y: float | None
+    close_y: str | None
+    fit_y: float | None
+    ratio_y: float | None
+    credited_y: float | None
+    points: float | None
+    n: int
+    rate: float
+    kappa: float
+    bid: float | None
+    win: float | None
+    money_today: float | None
+    money_credit: float
+    money_credit_y: float | None
+    net0: float | None
+    net1: float | None
+    shadow_s: float | None
+
+
 class KindSpec(NamedTuple):
     """A kind's name, its row type and the file (inside a run directory) that holds it."""
     name: str
@@ -216,7 +256,8 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("dec_offer", DecOffer, "offer.jsonl"),
     KindSpec("place_dry", PlaceDry, "place_dry.jsonl"),
     KindSpec("sale_score", SaleScore, "sale_score.jsonl"),
-    KindSpec("price_grade", PriceGrade, "price_grade.jsonl"))}
+    KindSpec("price_grade", PriceGrade, "price_grade.jsonl"),
+    KindSpec("dec_swap", DecSwap, "swap.jsonl"))}
 
 LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2}.get(name, 1) for name in KINDS}
 
@@ -347,7 +388,9 @@ def _selftest() -> None:
                               752, 0.0, -0.0, True, "14;15", "Gavi;Raphinha", None, "wait", 1.5e6),
         "place_dry": PlaceDry("2026-11-01T20:00Z", "2026-11-01T21:06:00Z", "2026-11-01", 1, "Pedri ñ", "m1", 1 / 3, 0.1 + 0.2, None, None, False, "x"),
         "sale_score": SaleScore(7, "m1", "eleven-proxy bound", "season", 12, -3.5, -0.25, -9.0, 2.0, -11.5, 4.5),
-        "price_grade": PriceGrade(7, ">30M", "rise", 14, "episodes", 120, 40, 0.69, 0.55, 0.82, None, 1 / 3)}
+        "price_grade": PriceGrade(7, ">30M", "rise", 14, "episodes", 120, 40, 0.69, 0.55, 0.82, None, 1 / 3),
+        "dec_swap": DecSwap("2026-11-01T1000Z", "Pedri", None, "MED", True, 2e7, -0.1, 0.7, -0.07, None, None, None, None, None, None, None, 26, 0.045, 1 / 3,
+                            None, None, None, 0.1 + 0.2, None, None, None, None)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():
         assert type(row) is KINDS[kind].row, kind
@@ -357,6 +400,10 @@ def _selftest() -> None:
             back = decode(kind, parse_header(header(kind).encode(), kind), encode(row).encode())
         assert back == row, (kind, back, row)
         assert [type(a) for a in back] == [type(a) for a in row], "types, so None stays None and 1.0 stays a float"
+    paired = DecSwap("2026-11-01T1000Z", "Pedri", "Gavi", "MED", False, 2e7, -0.1, 0.7, -0.07, 1.5e7, 1.4e7, "2026-11-02T2100Z", -0.02, 1.0, -0.02, 3.5, 26, 0.045,
+                     1 / 3, 1.5e7, 0.6, -2.0, 1 / 3, 0.1, 4.0, 4.1, 0.8)
+    assert decode("dec_swap", 1, encode(paired).encode()) == paired and [type(a) for a in decode("dec_swap", 1, encode(paired).encode())] == [type(a) for a in paired], \
+        "a swap with its buy round-trips, types kept"
     v1 = {"cut": "2026-11-01T1000Z", "player": "Pedri", "offer_id": "9", "created_at": "c", "offer": 2.0, "value": 1.5, "ratio": None,
            "percentile": 0.5, "offers_seen": 4, "lost4": 1.5, "lost8": None, "lost_season": 0.0, "funds": "Gavi", "bench": True, "trend": 0.25}
     up = decode("dec_offer", parse_header(b'{"format": "dec_offer", "v": 1}', "dec_offer"), (json.dumps(v1) + "\n").encode())
