@@ -175,7 +175,7 @@ rather than reaching through them; ruff flags reads of private members.
 
     src/            run, ingest, sources, crosswalk, decision (the
                     inputs and the opportunities), board, approach, shadow (the price of lock cash, #156), eleven, valuation, worth,
-                    publish, grading, salegrade, act, health, stats
+                    publish, grading, salegrade, odds (the title odds, #164), act, health, stats
     src/ffcore/     parsed (the parse cache), store and records (the record store),
                     tidy (paths, rows with their numbers parsed), clock (now, t, stamps),
                     observations (the rows, read once), state (the World and
@@ -196,4 +196,4 @@ rather than reaching through them; ruff flags reads of private members.
     data/tidy/      parse caches (what parse fills is rebuilt from raw: the
                     registry each run; runs, their decisions,
                     grades are records, kept)
-    reports/        decisions.json, what the report page draws
+    reports/        decisions.json, what the report page draws; odds.json, the title odds and their history

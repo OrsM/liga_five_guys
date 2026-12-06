@@ -42,11 +42,12 @@ STAGES: list[Stage] = [
     Stage("board", "board:main", True),
     Stage("publish", "publish:main", False),
     Stage("grade", "grading:record_grades", False),
+    Stage("odds", "odds:main", False),
     Stage("health", "health:main", False),
 ]
 
-COLLECTING = frozenset({"board", "grade", "health"})  # the stages passed the run's RunRecords
-READING = frozenset({"crosswalk", "board", "grade", "health"})  # the stages passed the run's Observations (obs=)
+COLLECTING = frozenset({"board", "grade", "odds", "health"})  # the stages passed the run's RunRecords
+READING = frozenset({"crosswalk", "board", "grade", "odds", "health"})  # the stages passed the run's Observations (obs=)
 
 
 def call(spec: str) -> Callable[..., object]:
@@ -269,6 +270,8 @@ if __name__ == "__main__":
         for _stage in STAGES:
             _params = inspect.signature(call(_stage.spec)).parameters
             assert ("obs" in _params) == (_stage.name in READING), "%s takes obs= if it is a reading stage" % _stage.name
+        assert not [st for st in STAGES if st.name == "odds"][0].makes and _names.index("odds") > _names.index("board"), \
+            "the odds follow the board and do not make the report"
         assert [st.makes for st in STAGES] == sorted((st.makes for st in STAGES), reverse=True), \
             "the stages that make the report come first"
         assert [st.spec for st in STAGES if st.name == __import__("grading").CAPTURE_STAGE] == ["grading:record_grades"], \

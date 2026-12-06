@@ -313,6 +313,24 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   exactly the board without it). Moves are additive; the points of two buys of one place are not summed because they claim it. Not yet in: a
   second price for the squad places, rival-side cash, the replacement pairs, the bid limit (`rules.bid_margin`) as a joint constraint (it holds
   per plan).
+- **Title odds (#164, 2026-12-06; `odds.py`, grading layer).** The chance each coach finishes the league first, from the board's own forecast: V is
+  `eleven.build`/`eleven.total` over `decision.cells_at`, squads are `current.owners`, the calendar `season_facts.jornada_calendar`, known points
+  `api_standings` (`current.standings`); no second copy of any. `title_odds(inputs, seed, draws)` is pure: every round still to play (a jornada not done)
+  each coach scores the eleven of his squad plus noise (player variance kappa x (a e + b e^2), a share rho common to a club in a round, a persistent
+  draw per player of relative sd tau, a league-wide round shock nu, a lineup effect per coach, with chance p0 a round ahead is lost to cash below 0 at the
+  lock), a round under way is frozen (the eleven built at its lock, only the e still to play, from the board's lock cells), squads ahead drift at each
+  coach's own gain rate (g x min(lag, 6)). All noise parameters are fitted at every cut from the `grade_cell` forecasts against what players and coaches
+  scored (`odds.fit`); the judgments no store data measures (noise scale 0.75, drift cap 6, shrinkages) are named constants in the module docstring with
+  the odds analysis (~/.cache/odds/report.md) as source. Deterministic for a seed (chunks of 5000 draws, `SeedSequence([seed, chunk])`; the same seed at
+  every cut so successive cuts share random numbers), the same for any order of coaches. The stage `odds` (after `grade`, after the report: its failure gates
+  nothing) adds one `title_odds` row per coach per new cut (cut, points, win chance and its MC se, expected final and sd, the gap quantiles against the
+  strongest rival, the pairwise "ahead after the check jornada" calls, `settle` the stamp those calls are judged at) and the fitted noise as `params`
+  (component `odds`), and writes `reports/odds.json` (a sibling of decisions.json, whose bytes it does not touch): per coach the odds, expected final,
+  gap, MC error, the backtest line (pairwise Brier 0.071 against 0.136 for points so far over 7 overlapping cuts, thin) and the last 60 cuts of every
+  coach's odds, one cut per 6 hours, for the sparkline. The health stage prints `title odds: ...`: the newest cut (STALE past 24 h), and the Brier of the
+  logged pairwise calls against the points the standings gave at their settle stamps with the points-so-far call and a coin beside it, "too few jornadas
+  yet" under 3 settled jornadas. Numbers only; no advice reads it. Reproduces the analysis on the 2026-12-06T0904Z cut (200k draws: Burton 89.7, Miguel
+  8.1, Laporta 2.0, Suso 0.13); the stage's 20,000 draws give a win-chance standard error of 0.2 points.
 - **`eleven.py`** (pure, no database): the eleven is fixed, never searched by formation. `points(squad, pos, value)` is V,
   the points of the best legal eleven of one jornada (the best shape's top players of each position summed), `None` when
   no legal eleven exists (fewer than 11 players or no shape fits; that depends on the positions alone, never on value).

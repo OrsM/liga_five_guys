@@ -34,6 +34,7 @@ from ffcore import identity, parsed, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.identity import Unmatched
+import odds
 import pricegrade
 import swapgrade
 import salegrade
@@ -249,6 +250,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
         if notify(told):
             sent.parent.mkdir(parents=True, exist_ok=True)
             sent.write_text(told, encoding="utf-8")
+    print("health: %s" % odds.health(records, obs))
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
 
 
