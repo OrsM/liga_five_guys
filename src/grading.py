@@ -1982,6 +1982,10 @@ def _selftest_prices() -> None:
                 "the records are the grades' fall and rise cells"
             assert out.getvalue().strip() == pricegrade.table(price_grades(loaded)).strip() and (not wanted or "overlapping" in out.getvalue())
             assert not wanted or "pairs" in {r.basis for r in made}
+            with state.run_scope():
+                at = stamp(run_now())
+                assert price_fold.price_state(state.world_at(loaded.obs, at)) is price_fold.price_state(state.world_at(loaded.obs, at, PRICE_FOLDS)), \
+                    "in a run the board's World and the grade's share the one price state, so its cells (price_ratios, price_grade) are made once"
     finally:
         globals()["run_now"] = kept
 
