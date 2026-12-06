@@ -122,6 +122,13 @@ def capture_line(measures: Iterable[RunMeasure]) -> str:
         100 * c.ratio, c.won, c.advised, c.listings)
 
 
+def shadow_line(measures: Iterable[RunMeasure]) -> str:
+    """The standing line of the board's shadows (board.publish): how many raised this run (`shadow_failed` of the board stage, the log names each and
+    no rows were recorded for it), or that none did; nothing here gates a decision."""
+    failed = sum(m.value for m in measures if (m.stage, m.measure) == ("board", "shadow_failed"))
+    return "board shadows: %d raised this run, no rows recorded for them (the log names them)" % failed if failed else "board shadows: none raised this run"
+
+
 def sale_gate_line(scores: Iterable[SaleScore]) -> str | None:
     """The line that the sell-rule gate is due when Miguel's bench sales at the season horizon number SALE_GATE_N or more, else None."""
     n = max((s.n for s in scores if (s.group, s.case, s.horizon) == ("miguel", "bench", "season")), default=0)
@@ -234,6 +241,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
     print("health: %s" % swapgrade.held_line(swaps))
     print("health: %s" % swapgrade.gate_line(swaps))
     print("health: %s" % capture_line(records.rows("run_measures") if records is not None else ()))
+    print("health: %s" % shadow_line(records.rows("run_measures") if records is not None else ()))
     print("health: %d dec_offer rows excluded from grading as made up (grading.FABRICATED_FROM)" % excluded)
     if not told:
         sent.unlink(missing_ok=True)
@@ -387,6 +395,9 @@ def _selftest() -> None:
     measured = [RunMeasure(1, "grade", k, float(v)) for k, v in capture_measures(Capture(4, 10.0, 4.0)).items()] + [RunMeasure(1, "board", "capture_won", 99.0)]
     assert "capture 40%" in capture_line(measured) and "4 closed" in capture_line(measured), "the capture is told from the grade stage's measures only"
     assert "no capture measured" in capture_line([]), "with none measured it says so"
+    assert "none raised" in shadow_line([]) and "none raised" in shadow_line([RunMeasure(1, "board", "shadow_failed", 0.0), RunMeasure(1, "grade", "shadow_failed", 3.0)]), \
+        "no board shadow failed: it says so, whatever another stage measures"
+    assert shadow_line([RunMeasure(1, "board", "shadow_failed", 2.0)]).startswith("board shadows: 2 raised"), "a failed shadow is on the health lines"
     print("health self-test OK")
 
 

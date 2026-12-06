@@ -187,8 +187,8 @@ def fall(exit: Exit, ratios: Iterable[Ratio]) -> float:
 
 
 def resale(exit: Exit) -> float:
-    """What a player of the exit is expected to fetch when his position is closed, in euros: draw(value) x (1 + his fall), the fall being the negative
-    fitted_fall of the exit (0 for none). At most draw(value), equal to it for a hold of 0 or more, nonincreasing in the fall, scale-invariant."""
+    """What a player of the exit is expected to fetch when his position is closed, in euros: draw(value) x (1 + his fall), the fall being the exit's
+    fitted_fall (0 for none). At most draw(value), equal to it for a hold of 0 or more, nonincreasing in the fall, scale-invariant."""
     return draw(exit.value) * (1 + fitted_fall(exit))
 
 
