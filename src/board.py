@@ -1739,9 +1739,13 @@ def _selftest_swaps() -> None:
         sized = inp._replace(ratios=[] if ratio is None else [price_fold.Ratio(price_fold.band_of(v), "fall", h, price_fold.RATIO_MIN_N, ratio)
                                                               for v in (value, ask) for h in price_fold.GRADE_HORIZONS])
         made = Board({"shadow": {"s": 0.3}}, club, Rounds(cells, window, window, 1), 0.0)
-        reads = []
+        reads: list[decision.Inputs] = []
         real = decision.rises_of
-        decision.rises_of = lambda i: reads.append(i) or real(i)  # type: ignore[assignment]
+
+        def counted(i: decision.Inputs) -> dict[str, dict[int, float]]:
+            reads.append(i)
+            return real(i)
+        decision.rises_of = counted  # type: ignore[assignment]
         try:
             out = swap_records("2026-11-01T1000Z", sized, made, got, rate)
         finally:
@@ -1764,7 +1768,7 @@ def _selftest_swaps() -> None:
                 assert r.net0 is None and r.net1 is None and r.bid is None and r.points is None
                 continue
             assert r.into in market and market[r.into] == squad[r.out] == r.pos and r.into not in squad, "a listed player of his position"
-            assert r.net0 is not None and r.net1 is not None and r.money_credit_y is not None
+            assert r.net0 is not None and r.net1 is not None and r.money_credit_y is not None and r.credited_y is not None and r.fit_y is not None and r.ratio_y is not None
             row = next(g for g in got if g.player == r.into)
             fit_y = min(0.0, market_fits.get(r.into, 1.0) - 1.0)
             shown_y = hurdle.ratio_at(sized.ratios, ask, hurdle.HOLD_NIGHTS)
