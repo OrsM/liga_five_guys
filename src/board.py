@@ -12,7 +12,9 @@ import random
 import itertools
 from itertools import combinations
 import sys
+import traceback
 import types
+from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
@@ -1466,9 +1468,30 @@ def _param(component: str, term: str, value: float, kind: str = "fitted",
     return {"component": component, "term": term, "value": float(value), "kind": kind, "n": n}
 
 
-def main(records: RunRecords | None = None, obs: ob.Observations | None = None) -> None:
+def publish(records: RunRecords, doc: Doc, shadows: Mapping[str, Callable[[], Iterable[Any]]]) -> dict[str, float]:
+    """decisions.json written from doc, then each (kind, make) of shadows added to records as the rows make() gives. A shadow is read by no decision
+    and so never gates the board: the decisions are written before any shadow runs, and one that raises adds no rows and is reported (its traceback
+    and a line naming it on the log, `shadow_failed` in the stage's run_measures) while the others run on. Returns the stage's counts."""
+    REPORTS.mkdir(exist_ok=True)
+    path = REPORTS / "decisions.json"
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print("wrote %s" % path)
+    failed = 0
+    for kind, make in shadows.items():
+        try:
+            rows = list(make())
+        except Exception:
+            traceback.print_exc()
+            print("board: shadow %s FAILED (decisions.json is written; no %s rows this run)" % (kind, kind))
+            failed += 1
+            continue
+        records.add(kind, rows)
+    return {"shadow_failed": float(failed)}
+
+
+def main(records: RunRecords | None = None, obs: ob.Observations | None = None) -> dict[str, float] | None:
     """The board stage: decisions.json of the cut, and the run's params, opportunity and offer records added to records (the
-    board is the run's: run it as run.py board); obs is the parse cache as parsed.read gives it, read here when None."""
+    board is the run's: run it as run.py board); obs is the parse cache as parsed.read gives it, read here when None. Returns publish's counts."""
     if records is None:
         raise SystemExit("board: the board is the run's: run it as run.py board")
     loaded = loader.load(league.load_config(), cut(), previous=loader.previous_opportunities(), obs=obs)
@@ -1480,7 +1503,7 @@ def main(records: RunRecords | None = None, obs: ob.Observations | None = None) 
     left = d.rounds_left
     if managers < 2 or not left:
         print("board: nothing to decide (%d managers, %d jornadas left)" % (managers, len(left)))
-        return
+        return None
     _, cells = decision.cells_of(d.inputs)
     rate = hurdle.lam(loader.daily_opportunities(hurdle.since(cut()), cut()), cut(), max(cells, default=0))
     records.add("params", rows + [_param("hurdle", "lambda", rate)])
@@ -1489,10 +1512,7 @@ def main(records: RunRecords | None = None, obs: ob.Observations | None = None) 
     doc = made.doc
     records.add("dec_opportunity", [opportunity_record(cut(), r) for r in with_plans(got, doc["buys"], doc["plans"])])
     records.add("dec_offer", offer_rows(cut(), doc["sells"], stood_offers(d.extras.held, standing)))
-    records.add("dec_swap", swap_records(cut(), d.inputs, made, got, rate))
-    REPORTS.mkdir(exist_ok=True)
-    (REPORTS / "decisions.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print("wrote %s" % (REPORTS / "decisions.json"))
+    return publish(records, doc, {"dec_swap": lambda: swap_records(cut(), d.inputs, made, got, rate)})
 
 
 def _selftest_params() -> None:
@@ -1750,6 +1770,41 @@ def _selftest_swaps() -> None:
     assert alone and all(r.into is None for r in alone) and {r.out for r in alone} == {r.out for r in out}, "no listing: each player alone"
     assert swap_records("c", inp, made._replace(club=made.club._replace(fall={})), got, rate) == swap_records("c", inp, made, got, rate), "the records read the prices, not Club.fall"
     assert sum(r.into is not None for r in out) >= 3, "the scenario funds swaps"
+
+
+def _selftest_publish() -> None:
+    """A shadow never gates the board: decisions.json is written, whole and the same, before any shadow runs and whatever a shadow does; a shadow that
+    raises adds no rows, is named on the log and counted, and the shadows after it run."""
+    import contextlib
+    import io
+    import tempfile
+    doc = {"buys": [{"name": "Ñ"}], "plans": []}
+    seen: list[bytes] = []
+    here = globals()["REPORTS"]
+
+    def broken() -> list[Any]:
+        raise KeyError("a shadow field")
+
+    def probe() -> list[Any]:
+        seen.append((REPORTS / "decisions.json").read_bytes())
+        return []
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            outs = []
+            for n, shadows in enumerate(({}, {"dec_swap": probe}, {"dec_swap": broken, "dec_offer": probe}, {"dec_offer": broken, "dec_swap": broken})):
+                globals()["REPORTS"] = Path(tmp) / str(n)
+                records = RunRecords(1, "x")
+                log = io.StringIO()
+                with contextlib.redirect_stdout(log), contextlib.redirect_stderr(io.StringIO()):
+                    counts = publish(records, doc, shadows)
+                outs.append((REPORTS / "decisions.json").read_bytes())
+                failing = sum(m is broken for m in shadows.values())
+                assert counts == {"shadow_failed": float(failing)} and log.getvalue().count("FAILED") == failing, "a failed shadow is counted and on the log"
+                assert all(records.rows(k) == [] for k in shadows), "a shadow that raised, or gave none, adds no rows"
+    finally:
+        globals()["REPORTS"] = here
+    assert len(set(outs)) == 1 and json.loads(outs[0]) == doc, "decisions.json is the same bytes whatever the shadows do"
+    assert len(seen) == 2 and set(seen) == set(outs), "a shadow runs after decisions.json is written, and one that fails does not stop the next"
 
 
 def _selftest_one_meaning() -> None:
@@ -2418,6 +2473,7 @@ def _selftest() -> None:
     _selftest_your_call()
     _selftest_replacements()
     _selftest_swaps()
+    _selftest_publish()
     _selftest_one_meaning()
     _selftest_world()
     assert stamped("2026-10-30T1809Z") == "2026-10-30T18:09Z"
