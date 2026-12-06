@@ -42,7 +42,7 @@ from ffcore.records import DecSwap
 MEASURE = "swap_grade"
 HORIZON_DAYS = hurdle.HOLD_NIGHTS
 BLOCK_DAYS = 14
-CLEARING = 1.057  # the median ratio of a winning price to the asking price (#145): the price of a listing no result is known for
+CLEARING = 1.057  # the median clearing premium measured in #145, as the #163 replay (section C) used it; no code measures it: change it only with a new measurement
 SETS = ("eleven", "squad")
 TABLE_NIGHTS = (7, 14)
 
@@ -219,7 +219,7 @@ def held_falls(rows: Iterable[DecSwap], seen: Callable[[DecSwap], float | None])
 def measure_values(cells: Mapping[str, Cell], falls: Mapping[tuple[str, str], price_fold.Overshoot], table: Iterable[price_fold.Grade],
                    jornadas: int) -> dict[str, float]:
     """The numbers of a grading as the flat keys of the measure_log (MEASURE): `<set>.<field>` for each Cell, `fall.<set>.<band>.<field>` for each held
-    fall cell, `table.<band>.<h>` the ratio of the table's fall episodes of the GATE_BAND at the TABLE_NIGHTS, and `jornadas`. measure_read is its inverse."""
+    fall cell, `table.<band>.<h>` the ratio of the table's fall episodes of the GATE_BAND at the TABLE_NIGHTS, and `jornadas`; `conditions` and held_line read these keys."""
     out: dict[str, float] = {"jornadas": float(jornadas)}
     for name, c in cells.items():
         out |= {"%s.%s" % (name, f): float(getattr(c, f)) for f in ("n", "players", "blocks", "avoided", "y_drift", "premium", "money", "net")}
@@ -250,24 +250,24 @@ def _shown(x: float | None, form: str = "%+.1f") -> str:
     return "-" if x is None else form % x
 
 
-def conditions(values: Mapping[str, float], gate: Gate = STEP2) -> list[Condition]:
-    """The Conditions of the gate over the measure_log values of a grading (measure_values), in the order of the rule gate_is_the_pre_registered_rule;
+def conditions(values: Mapping[str, float]) -> list[Condition]:
+    """The Conditions of STEP2 over the measure_log values of a grading (measure_values), in the order of the rule gate_is_the_pre_registered_rule;
     a value the grading did not make reads as absent, never as 0."""
-    out = [Condition("jornadas", _status(values.get("jornadas", 0.0) >= gate.min_jornadas, True), "%d of %d" % (values.get("jornadas", 0.0), gate.min_jornadas))]
+    out = [Condition("jornadas", _status(values.get("jornadas", 0.0) >= STEP2.min_jornadas, True), "%d of %d" % (values.get("jornadas", 0.0), STEP2.min_jornadas))]
     for name in SETS:
         n, blocks = values.get(name + ".n", 0.0), values.get(name + ".blocks", 0.0)
-        enough = n >= gate.min_episodes and blocks >= gate.min_blocks
-        out.append(Condition(name + " episodes", _status(enough, True), "%d episodes of %d blocks, needs %d of %d" % (n, blocks, gate.min_episodes, gate.min_blocks)))
+        enough = n >= STEP2.min_episodes and blocks >= STEP2.min_blocks
+        out.append(Condition(name + " episodes", _status(enough, True), "%d episodes of %d blocks, needs %d of %d" % (n, blocks, STEP2.min_episodes, STEP2.min_blocks)))
         lows = [values.get("%s.net_lo_%s" % (name, by)) for by in ("player", "block")]
         known = all(x is not None for x in lows)
         net = values.get(name + ".net", 0.0)
-        out.append(Condition(name + " net", _status(known and net > gate.net_floor and all(x > gate.net_floor for x in lows if x is not None), enough and known),
+        out.append(Condition(name + " net", _status(known and net > STEP2.net_floor and all(x > STEP2.net_floor for x in lows if x is not None), enough and known),
                              "mean %+.1f, lower bound %s by player, %s by block" % (net, _shown(lows[0]), _shown(lows[1]))))
     key = "fall.eleven.%s." % pricegrade.GATE_BAND
     seen, ratio, low = values.get(key + "n", 0.0), values.get(key + "ratio"), values.get(key + "lo")
-    out.append(Condition("eleven's own fall", _status(ratio is not None and low is not None and ratio >= gate.ratio_min and low > gate.ratio_floor, seen >= gate.min_episodes),
+    out.append(Condition("eleven's own fall", _status(ratio is not None and low is not None and ratio >= STEP2.ratio_min and low > STEP2.ratio_floor, seen >= STEP2.min_episodes),
                          "%s %s: ratio %s [lower bound %s], needs %.1f and above %.1f" % (seen and "%d episodes of" % seen or "no", pricegrade.GATE_BAND,
-                                                                                       _shown(ratio, "%.2f"), _shown(low, "%.2f"), gate.ratio_min, gate.ratio_floor)))
+                                                                                       _shown(ratio, "%.2f"), _shown(low, "%.2f"), STEP2.ratio_min, STEP2.ratio_floor)))
     near, far = (values.get("table.%s.%d" % (pricegrade.GATE_BAND, h)) for h in TABLE_NIGHTS)
     out.append(Condition("horizon order", _status(near is not None and far is not None and near > far, near is not None and far is not None),
                          "%s fall at %d nights %s, at %d nights %s" % (pricegrade.GATE_BAND, TABLE_NIGHTS[0], "-" if near is None else "%.2f" % near, TABLE_NIGHTS[1],
@@ -275,11 +275,11 @@ def conditions(values: Mapping[str, float], gate: Gate = STEP2) -> list[Conditio
     return out
 
 
-def gate_line(values: Mapping[str, float], gate: Gate = STEP2) -> str:
+def gate_line(values: Mapping[str, float]) -> str:
     """One line: the gate's conditions and where each stands (conditions); nothing here advises a swap or is read by one."""
     if not values:
         return "swap gate (step 2, informational): no swap graded yet"
-    return "swap gate (step 2, pre-registered; informational, no decision reads it): " + "; ".join("%s %s (%s)" % (c.name, c.status, c.figures) for c in conditions(values, gate))
+    return "swap gate (step 2, pre-registered; informational, no decision reads it): " + "; ".join("%s %s (%s)" % (c.name, c.status, c.figures) for c in conditions(values))
 
 
 def held_line(values: Mapping[str, float]) -> str:
@@ -383,6 +383,16 @@ def _selftest() -> None:
         got = {c.name: c.status for c in conditions({**ready, key: worse})}
         assert got == {c.name: expected.get(c.name, "met") for c in conditions(ready)}, (key, got)
     assert {c.name: c.status for c in conditions({k: v for k, v in ready.items() if not k.startswith("table")})}["horizon order"] == "too few", "no table cell: too few, not 0"
+    global STEP2
+    pinned = STEP2
+    try:
+        STEP2 = pinned._replace(min_jornadas=9, min_episodes=3, ratio_min=0.9)
+        got = {c.name: c.status for c in conditions({**ready, "jornadas": 8.0, "eleven.n": 3.0, "squad.n": 3.0})}
+        assert got["jornadas"] == "not met" and got["eleven episodes"] == "met" and got["squad episodes"] == "met" and got["eleven's own fall"] == "not met", "the gate is STEP2, as it stands"
+        assert "of 9" in gate_line({**ready, "jornadas": 8.0}), "the line says the gate in force"
+    finally:
+        STEP2 = pinned
+    assert {c.status for c in conditions(ready)} == {"met"}
     assert [c.status for c in conditions({})][0] == "not met" and "no swap graded" in gate_line({}) and "no decision reads it" in gate_line(ready)
     assert all(x in gate_line(ready) for x in ("eleven episodes", "squad net", "eleven's own fall", "horizon order")), "every condition is on the line"
     assert "none graded" in held_line({}) and "eleven >30M 0.60" in held_line(ready | {"fall.eleven.>30M.hi": 0.9, "fall.eleven.>30M.players": 7.0})
