@@ -377,7 +377,7 @@ class Fall(NamedTuple):
 
 def fall_of(inp: Inputs, exit: hurdle.Exit) -> Fall:
     """The Fall of the player of the exit, from the Ratios of the inputs. The one place inp.ratios is read."""
-    return Fall(min(0.0, exit.hold), hurdle.ratio_at(inp.ratios, exit.value, hurdle.HOLD_NIGHTS), hurdle.fall(exit, inp.ratios))
+    return Fall(hurdle.fitted_fall(exit), hurdle.ratio_at(inp.ratios, exit.value, hurdle.HOLD_NIGHTS), hurdle.fall(exit, inp.ratios))
 
 
 def sale_rises(inp: Inputs, steps: Mapping[int, float]) -> dict[int, float]:
@@ -1096,9 +1096,9 @@ def _selftest_one_reader() -> None:
         table = [price_fold.Ratio(price_fold.band_of(value), "fall", g, price_fold.RATIO_MIN_N, rng.uniform(0.0, 1.0)) for g in price_fold.GRADE_HORIZONS]
         e = hurdle.Exit(value, hold=fit)
         got = fall_of(Inputs(Money(0.0, 0.0, 0.0, 0, 0), ratios=table), e)
-        assert got == Fall(min(0.0, fit), hurdle.ratio_at(table, value, hurdle.HOLD_NIGHTS), hurdle.fall(e, table)) and min(0.0, fit) <= got.credited <= 0.0, \
+        assert got == Fall(hurdle.fitted_fall(e), hurdle.ratio_at(table, value, hurdle.HOLD_NIGHTS), hurdle.fall(e, table)) and min(0.0, fit) <= got.credited <= 0.0, \
             "the fall of an exit is read from the inputs' ratios and lies between the fit and 0"
-        assert fall_of(Inputs(Money(0.0, 0.0, 0.0, 0, 0)), e) == Fall(min(0.0, fit), 1.0, min(0.0, fit)), "no ratios: the fit as it stands"
+        assert fall_of(Inputs(Money(0.0, 0.0, 0.0, 0, 0)), e) == Fall(hurdle.fitted_fall(e), 1.0, hurdle.fitted_fall(e)), "no ratios: the fit as it stands"
     risers = {"r1": 1e6, "r2": 2e6, "r3": 3e6}
     unfallen = {r.player: r for r in prospects(_holds_inputs(1e7, risers, rise=0.0))}
     for fall in (-0.005, -0.02, -0.1):

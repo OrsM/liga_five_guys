@@ -26,9 +26,8 @@ __all__ = ["Club", "Rounds", "Approach", "Plan", "Option", "Reserve", "Atom", "C
 
 class Club(NamedTuple):
     """The squad with its positions, worths and standing offers, cash, team value, bids pending (count, money), the squad cap and debt
-    share, the credit due, `unlisted` (the players of the squad not on the market, who are listed before the close), `drift` the price
-    fold's expected change of each player's value per night, as a fraction, and `fall` the fall credited to each player over the hold (hurdle.fall,
-    0 or less; the swap's side of a fall, which no sale or buy reads yet)."""
+    share, the credit due, `unlisted` (the players of the squad not on the market, who are listed before the close) and `drift` the price
+    fold's expected change of each player's value per night, as a fraction."""
     squad: frozenset[str]
     pos: Mapping[str, str]
     worth: Mapping[str, float]
@@ -41,7 +40,6 @@ class Club(NamedTuple):
     inflow: Inflow = NONE
     unlisted: frozenset[str] = frozenset()
     drift: Mapping[str, float] = {}
-    fall: Mapping[str, float] = {}
 
     def lock_cash(self, raised: float = 0.0, bid: float = 0.0, later: float = 0.0, credit: float | None = None) -> float:
         """The one spelling of cash at the lock (rules.cash_at_lock of this club): its cash, `raised` tonight, less the `bid` won, plus the sales

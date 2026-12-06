@@ -173,16 +173,23 @@ def credit(value: float, fitted: float, ratios: Iterable[Ratio], h: int) -> floa
     return fitted * ratio_at(ratios, value, h) if fitted < 0 else held_rise(value, fitted)
 
 
+def fitted_fall(exit: Exit) -> float:
+    """The fall the price fold fits the player of the exit over HOLD_NIGHTS, as a fraction, 0 or less: the negative part of his hold, 0 for a player
+    with no fall. The one definition of a fall: a player falls when it is below 0."""
+    return min(0.0, exit.hold)
+
+
 def fall(exit: Exit, ratios: Iterable[Ratio]) -> float:
-    """The fall credited to the player of the exit over HOLD_NIGHTS (credit of his fitted fall, which is his negative hold), 0 or less; 0 for a player
-    with no fall. Between the exit's hold and 0."""
-    return credit(exit.value, exit.hold, ratios, HOLD_NIGHTS) if exit.hold < 0 else 0.0
+    """The fall credited to the player of the exit over HOLD_NIGHTS (credit of his fitted_fall), 0 or less; 0 for a player with no fall. Between his
+    fitted_fall and 0."""
+    f = fitted_fall(exit)
+    return credit(exit.value, f, ratios, HOLD_NIGHTS) if f < 0 else 0.0
 
 
 def resale(exit: Exit) -> float:
     """What a player of the exit is expected to fetch when his position is closed, in euros: draw(value) x (1 + his fall), the fall being the negative
-    part of the exit's hold (0 for none). At most draw(value), equal to it for a hold of 0 or more, nonincreasing in the fall, scale-invariant."""
-    return draw(exit.value) * (1 + min(0.0, exit.hold))
+    fitted_fall of the exit (0 for none). At most draw(value), equal to it for a hold of 0 or more, nonincreasing in the fall, scale-invariant."""
+    return draw(exit.value) * (1 + fitted_fall(exit))
 
 
 def draw(value: float) -> float:
@@ -209,7 +216,7 @@ def holding(exit: Exit) -> Exit:
 def falling(exit: Exit) -> Exit:
     """The exit of a player bought for his points: HOLD_NIGHTS nights, his fall (the negative hold, 0 when none) as the rise and no reserve,
     so the drift of a Stake made of it is the price change he is expected to suffer (flat beyond the nights the forecast reaches)."""
-    return exit._replace(nights=HOLD_NIGHTS, rise=min(0.0, exit.hold), reserve=0.0)
+    return exit._replace(nights=HOLD_NIGHTS, rise=fitted_fall(exit), reserve=0.0)
 
 
 def in_points(money: float, n: int, rate: float) -> float:
@@ -494,7 +501,7 @@ def _selftest_credit() -> None:
         e = Exit(value, rng.randint(1, 12), rng.uniform(-TREND_CAP, TREND_CAP), 0.0, fitted)
         got = fall(e, cells)
         assert min(0.0, fitted) - 1e-12 <= got <= 0.0, "the credited fall lies between the fit and 0"
-        assert got == (credit(value, fitted, cells, HOLD_NIGHTS) if fitted < 0 else 0.0), "the fall is the credit at HOLD_NIGHTS, 0 for no fall"
+        assert got == (credit(value, fitted, cells, HOLD_NIGHTS) if fitted < 0 else 0.0) and fitted_fall(e) == min(0.0, fitted), "the fall is the credit at HOLD_NIGHTS of the fitted fall, 0 for no fall"
         bought = resale(e._replace(hold=got))
         assert bought <= draw(value) and (bought == draw(value)) == (got == 0.0) and abs(resale(e._replace(value=2 * value, hold=got)) - 2 * bought) < 1e-3, \
             "a resale is at most the draw, the draw with no fall, and scales with the value"

@@ -1003,7 +1003,7 @@ def swap_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decis
     market = {r.player: r for r in got if r.buyable and r.player in curves and r.player not in club.squad}
     ahead = {k: sum(cells[j].get(k, 0.0) for j in r.window) for k, r in market.items()}
     steps = decision.rises_of(inp)
-    held = {k: e for k, e in exits_of(inp, club.worth, steps).items() if e.hold < 0}
+    held = {k: e for k, e in exits_of(inp, club.worth, steps).items() if hurdle.fitted_fall(e) < 0}
     out: list[rec.DecSwap] = []
     for x, ex in sorted(held.items()):
         fx = decision.fall_of(inp, ex)
@@ -1304,7 +1304,7 @@ def exits_of(inp: decision.Inputs, values: Mapping[str, float], steps: Mapping[s
 
 
 def club_at(inp: decision.Inputs, extras: decision.Extras) -> tuple[Club, Rounds]:
-    """The Club of the inputs (squad, positions, worths, standing offers, cash, bids pending, the credit due, who is not listed, each player's drift and credited fall) and the Rounds its sales
+    """The Club of the inputs (squad, positions, worths, standing offers, cash, bids pending, the credit due, who is not listed, each player's drift) and the Rounds its sales
     are valued over (the jornadas the next lock counts for, one window for the sales and the buys)."""
     mine = decision.squad_of(inp)
     pos = {p.player: p.pos for p in inp.players if p.pos in POSITIONS}
@@ -1313,8 +1313,7 @@ def club_at(inp: decision.Inputs, extras: decision.Extras) -> tuple[Club, Rounds
     exits = exits_of(inp, {k: v for k, v in worth.items() if k in mine})
     club = Club(mine, pos, worth, {o.player: o.money for o in extras.offers}, inp.money.cash,
                 inp.money.team_value, (len(inp.bids), sum(b.amount for b in inp.bids)), debt=inp.money.debt, inflow=inflow_of(inp.credits, mine, pos, cells),
-                unlisted=mine - extras.listed, drift={k: hurdle.drift(e) for k, e in exits.items()},
-                fall={k: decision.fall_of(inp, e).credited for k, e in exits.items()})
+                unlisted=mine - extras.listed, drift={k: hurdle.drift(e) for k, e in exits.items()})
     window = decision.window_of(decision.lock_times(inp), cells, None)
     return club, Rounds(cells, window, window)
 
@@ -1739,8 +1738,7 @@ def _selftest_swaps() -> None:
     for ratio in (None, 1.0, 0.5, 0.25, 0.0):
         sized = inp._replace(ratios=[] if ratio is None else [price_fold.Ratio(price_fold.band_of(v), "fall", h, price_fold.RATIO_MIN_N, ratio)
                                                               for v in (value, ask) for h in price_fold.GRADE_HORIZONS])
-        made = Board({"shadow": {"s": 0.3}}, club._replace(fall={k: decision.fall_of(sized, e).credited for k, e in exits_of(sized, club.worth).items()}),
-                     Rounds(cells, window, window, 1), 0.0)
+        made = Board({"shadow": {"s": 0.3}}, club, Rounds(cells, window, window, 1), 0.0)
         reads = []
         real = decision.rises_of
         decision.rises_of = lambda i: reads.append(i) or real(i)  # type: ignore[assignment]
@@ -1785,7 +1783,6 @@ def _selftest_swaps() -> None:
             assert r.points == pair.points and r.ask_y == row.ask
     alone = swap_records("c", inp, made, [], rate)
     assert alone and all(r.into is None for r in alone) and {r.out for r in alone} == {r.out for r in out}, "no listing: each player alone"
-    assert swap_records("c", inp, made._replace(club=made.club._replace(fall={})), got, rate) == swap_records("c", inp, made, got, rate), "the records read the prices, not Club.fall"
     assert sum(r.into is not None for r in out) >= 3, "the scenario funds swaps"
     assert priced_y > 0, "the scenario swaps for players who are expected to fall: the Y side is exercised"
 
