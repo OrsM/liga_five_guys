@@ -1723,16 +1723,20 @@ def _selftest_swaps() -> None:
     market = {"%s%d" % (p, i): p for p in shape for i in range(10, 13)}
     value, rate = 20e6, 0.045
     fits = {"DEF0": 0.85, "MED1": 0.9, "DEL0": 0.95, "DEF1": 1.1}
+    ask = 1e6
+    market_fits = {"DEF10": 0.8, "MED10": 0.85, "MED11": 0.95, "DEL10": 0.9, "DEF11": 1.1}
     inp = _inp_of(squad, market)._replace(curves=[decision.CurvePoint(k, r, p) for k in sorted(market) for r, p in ((1.0, 0.5), (1.2, 0.8), (1.5, 1.0))],
-                                          prices=[decision.Price(k, hurdle.HOLD_NIGHTS, f * value, value) for k, f in fits.items()])
+                                          prices=[decision.Price(k, hurdle.HOLD_NIGHTS, f * v, v) for fs, v in ((fits, value), (market_fits, ask)) for k, f in fs.items()])
     pos, cells = decision.cells_of(inp)
     locks = decision.lock_times(inp)
     window = decision.window_of(locks, cells, None)
-    got = [_row(k, p, 5.0, 1e6, window=window) for k, p in sorted(market.items())]
+    got = [_row(k, p, 5.0, ask, window=window) for k, p in sorted(market.items())]
     club = Club(frozenset(squad), pos, {k: value for k in squad}, {"DEF0": 19e6}, 50e6, 1e9)
     kappa = hurdle.in_points(1.0, len(window), rate)
-    for ratio in (None, 1.0, 0.5, 0.0):
-        sized = inp._replace(ratios=[] if ratio is None else [price_fold.Ratio("10-30M", "fall", h, price_fold.RATIO_MIN_N, ratio) for h in price_fold.GRADE_HORIZONS])
+    priced_y = 0
+    for ratio in (None, 1.0, 0.5, 0.25, 0.0):
+        sized = inp._replace(ratios=[] if ratio is None else [price_fold.Ratio(price_fold.band_of(v), "fall", h, price_fold.RATIO_MIN_N, ratio)
+                                                              for v in (value, ask) for h in price_fold.GRADE_HORIZONS])
         made = Board({"shadow": {"s": 0.3}}, club._replace(fall={k: decision.fall_of(sized, e).credited for k, e in exits_of(sized, club.worth).items()}),
                      Rounds(cells, window, window, 1), 0.0)
         out = swap_records("2026-11-01T1000Z", sized, made, got, rate)
@@ -1754,9 +1758,15 @@ def _selftest_swaps() -> None:
                 continue
             assert r.into in market and market[r.into] == squad[r.out] == r.pos and r.into not in squad, "a listed player of his position"
             assert r.net0 is not None and r.net1 is not None and r.money_credit_y is not None
-            assert abs(r.net1 - r.net0 - r.money_credit - r.money_credit_y) < 1e-9
-            assert r.money_credit_y >= -1e-9, "a credited fall is never worse than the fitted one"
             row = next(g for g in got if g.player == r.into)
+            fit_y = min(0.0, market_fits.get(r.into, 1.0) - 1.0)
+            shown_y = hurdle.ratio_at(sized.ratios, ask, hurdle.HOLD_NIGHTS)
+            assert abs(r.fit_y - fit_y) < 1e-12 and abs(r.ratio_y - shown_y) < 1e-12 and abs(r.credited_y - fit_y * shown_y) < 1e-12, "the Y side is read as the X side is"
+            assert abs(r.money_credit_y - kappa * (hurdle.draw(ask) * (1 + r.credited_y) - resale_of(row))) < 1e-9, "what the credit does to `into` is its resale with the fall credited, less today's"
+            assert (r.money_credit_y != 0.0) == (r.credited_y != 0.0) and r.money_credit_y <= 1e-9, "a listed player's credited fall lowers what he fetches, and nothing else does"
+            assert abs(r.net1 - (r.net0 + r.money_credit + r.money_credit_y)) < 1e-9, "net1 is net0 and what the credit adds on both sides"
+            priced_y += r.credited_y < 0
+            assert ratio != 1.0 or abs(r.credited_y - r.fit_y) < 1e-12, "a ratio of 1 credits the whole fit of `into` too"
             held_club, rounds_k, money = terms_of(sized, club, rate, 1)(row, resale_of(row))
             held_club = held_club if r.out in held_club.offers else held_club._replace(offers={**held_club.offers, r.out: hurdle.draw(value)})
             funded = replacement(held_club, r.out, r.into, r.bid or 0.0, r.win or 0.0, rounds_k, money, 0.0)
@@ -1764,12 +1774,11 @@ def _selftest_swaps() -> None:
             assert abs((r.money_today or 0.0) - kappa * (resale_of(row) - (r.bid or 0.0))) < 1e-9
             pair = valuation.read(club.squad, valuation.Move(frozenset({r.out}), frozenset({r.into}), None, row.close_at), window, locks, pos, cells)
             assert r.points == pair.points and r.ask_y == row.ask
-        if ratio == 1.0:
-            assert all(abs((r.net1 or 0.0) - (r.net0 or 0.0) - kappa * hurdle.draw(value) * -r.fit_x) < 1e-9 for r in out if r.into is not None and r.money_credit_y == 0.0)
     alone = swap_records("c", inp, made, [], rate)
     assert alone and all(r.into is None for r in alone) and {r.out for r in alone} == {r.out for r in out}, "no listing: each player alone"
     assert swap_records("c", inp, made._replace(club=made.club._replace(fall={})), got, rate) == swap_records("c", inp, made, got, rate), "the records read the prices, not Club.fall"
     assert sum(r.into is not None for r in out) >= 3, "the scenario funds swaps"
+    assert priced_y > 0, "the scenario swaps for players who are expected to fall: the Y side is exercised"
 
 
 def _selftest_publish() -> None:

@@ -339,6 +339,7 @@ def _selftest() -> None:
         mine = [r for r in spells if r.out == who]
         assert all((day_of(b.cut) - day_of(a.cut)).days >= HORIZON_DAYS for a, b in zip(mine, mine[1:])), "a player's episodes start a horizon apart"
     assert not incremental(rows[0]._replace(net0=0.5, net1=1.0, fit_x=-0.2)) and not incremental(rows[0]._replace(net0=-1.0, net1=-0.5, fit_x=-0.2))
+    assert not incremental(rows[0]._replace(net0=-1.0, net1=0.0, fit_x=-0.2)) and not incremental(rows[0]._replace(net0=0.0, net1=0.0, fit_x=-0.2)), "the credit must make it pay: net1 above 0"
     assert incremental(rows[0]._replace(net0=0.0, net1=0.1, fit_x=-0.2)) and not incremental(rows[0]._replace(net0=-1.0, net1=0.1, fit_x=-0.01)), "a fall of 5% or more"
 
     sets = graded_cells(rows, lambda r: Outcome(r.value_x * 0.9, (r.value_y or 1e7) * 1.0, None))
