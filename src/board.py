@@ -1002,7 +1002,8 @@ def swap_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decis
     shadow_s = made.doc["shadow"]["s"]
     market = {r.player: r for r in got if r.buyable and r.player in curves and r.player not in club.squad}
     ahead = {k: sum(cells[j].get(k, 0.0) for j in r.window) for k, r in market.items()}
-    held = {k: e for k, e in exits_of(inp, club.worth).items() if e.hold < 0}
+    steps = decision.rises_of(inp)
+    held = {k: e for k, e in exits_of(inp, club.worth, steps).items() if e.hold < 0}
     out: list[rec.DecSwap] = []
     for x, ex in sorted(held.items()):
         fx = decision.fall_of(inp, ex)
@@ -1010,7 +1011,7 @@ def swap_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decis
         alone = rec.DecSwap(at, x, None, club.pos.get(x, ""), x in eleven_now, ex.value, fx.fit, fx.ratio, fx.credited, None, None, None, None, None, None,
                             None, len(window), rate, kappa, None, None, None, owed, None, None, None, shadow_s)
         rivals = sorted((k for k, r in market.items() if r.pos == club.pos.get(x)), key=lambda k: (-ahead[k], k))[:EXAMINED_SWAPS]
-        exits = exits_of(inp, {k: market[k].value or market[k].ask for k in rivals})
+        exits = exits_of(inp, {k: market[k].value or market[k].ask for k in rivals}, steps)
         swaps = []
         for k in rivals:
             r = market[k]
@@ -1295,9 +1296,10 @@ def with_plans(got: Sequence[decision.Prospect], buys: Sequence[Doc], plans: Seq
     return [r._replace(bid=bid, win=win, net=net) for r in got for bid, win, net in [said.get(r.player, (None, None, None))]]
 
 
-def exits_of(inp: decision.Inputs, values: Mapping[str, float]) -> dict[str, hurdle.Exit]:
-    """The hurdle.Exit (decision.exit_of) of each player of `values`, of his value there, the price forecast's rows read once."""
-    steps = decision.rises_of(inp)
+def exits_of(inp: decision.Inputs, values: Mapping[str, float], steps: Mapping[str, Mapping[int, float]] | None = None) -> dict[str, hurdle.Exit]:
+    """The hurdle.Exit (decision.exit_of) of each player of `values`, of his value there, the price forecast's rows read once (`steps`: decision.rises_of
+    of the inputs when the caller has it, read here when None)."""
+    steps = decision.rises_of(inp) if steps is None else steps
     return {k: decision.exit_of(inp, k, v, steps.get(k, {})) for k, v in values.items()}
 
 
@@ -1739,7 +1741,14 @@ def _selftest_swaps() -> None:
                                                               for v in (value, ask) for h in price_fold.GRADE_HORIZONS])
         made = Board({"shadow": {"s": 0.3}}, club._replace(fall={k: decision.fall_of(sized, e).credited for k, e in exits_of(sized, club.worth).items()}),
                      Rounds(cells, window, window, 1), 0.0)
-        out = swap_records("2026-11-01T1000Z", sized, made, got, rate)
+        reads = []
+        real = decision.rises_of
+        decision.rises_of = lambda i: reads.append(i) or real(i)  # type: ignore[assignment]
+        try:
+            out = swap_records("2026-11-01T1000Z", sized, made, got, rate)
+        finally:
+            decision.rises_of = real
+        assert len(reads) == 1, "the price forecast's rows are read once, not for each player who falls"
         assert out == swap_records("2026-11-01T1000Z", sized, made, got[::-1], rate) and out, "the same for the candidates in any order"
         assert {r.out for r in out} == {k for k, f in fits.items() if f < 1}, "a record for each player whose hold is a fall, none for the others"
         assert all(r.shadow_s == 0.3 and r.cut == "2026-11-01T1000Z" and r.n == len(window) and abs(r.kappa - kappa) < 1e-18 and r.rate == rate for r in out)
