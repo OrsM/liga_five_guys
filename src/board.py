@@ -13,7 +13,7 @@ import itertools
 from itertools import combinations
 import sys
 import types
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 import decision
@@ -1293,7 +1293,7 @@ def with_plans(got: Sequence[decision.Prospect], buys: Sequence[Doc], plans: Seq
     return [r._replace(bid=bid, win=win, net=net) for r in got for bid, win, net in [said.get(r.player, (None, None, None))]]
 
 
-def exits_of(inp: decision.Inputs, values: dict[str, float]) -> dict[str, hurdle.Exit]:
+def exits_of(inp: decision.Inputs, values: Mapping[str, float]) -> dict[str, hurdle.Exit]:
     """The hurdle.Exit (decision.exit_of) of each player of `values`, of his value there, the price forecast's rows read once."""
     steps = decision.rises_of(inp)
     return {k: decision.exit_of(inp, k, v, steps.get(k, {})) for k, v in values.items()}
@@ -1733,18 +1733,19 @@ def _selftest_swaps() -> None:
                 assert r.net0 is None and r.net1 is None and r.bid is None and r.points is None
                 continue
             assert r.into in market and market[r.into] == squad[r.out] == r.pos and r.into not in squad, "a listed player of his position"
-            assert r.net0 is not None and r.net1 is not None and r.money_credit_y is not None and abs(r.net1 - r.net0 - r.money_credit - r.money_credit_y) < 1e-9
+            assert r.net0 is not None and r.net1 is not None and r.money_credit_y is not None
+            assert abs(r.net1 - r.net0 - r.money_credit - r.money_credit_y) < 1e-9
             assert r.money_credit_y >= -1e-9, "a credited fall is never worse than the fitted one"
             row = next(g for g in got if g.player == r.into)
             held_club, rounds_k, money = terms_of(sized, club, rate, 1)(row, resale_of(row))
             held_club = held_club if r.out in held_club.offers else held_club._replace(offers={**held_club.offers, r.out: hurdle.draw(value)})
             funded = replacement(held_club, r.out, r.into, r.bid or 0.0, r.win or 0.0, rounds_k, money, 0.0)
-            assert funded.feasible and abs(funded.net - r.net0) < 1e-9, "net0 is the funded net of the bid logged, the board's own pair"
-            assert abs(r.money_today - kappa * (resale_of(row) - (r.bid or 0.0))) < 1e-9
+            assert funded.feasible and abs(funded.net - (r.net0 or 0.0)) < 1e-9, "net0 is the funded net of the bid logged, the board's own pair"
+            assert abs((r.money_today or 0.0) - kappa * (resale_of(row) - (r.bid or 0.0))) < 1e-9
             pair = valuation.read(club.squad, valuation.Move(frozenset({r.out}), frozenset({r.into}), None, row.close_at), window, locks, pos, cells)
             assert r.points == pair.points and r.ask_y == row.ask
         if ratio == 1.0:
-            assert all(abs(r.net1 - r.net0 - kappa * hurdle.draw(value) * -r.fit_x) < 1e-9 for r in out if r.into is not None and r.money_credit_y == 0.0)
+            assert all(abs((r.net1 or 0.0) - (r.net0 or 0.0) - kappa * hurdle.draw(value) * -r.fit_x) < 1e-9 for r in out if r.into is not None and r.money_credit_y == 0.0)
     alone = swap_records("c", inp, made, [], rate)
     assert alone and all(r.into is None for r in alone) and {r.out for r in alone} == {r.out for r in out}, "no listing: each player alone"
     assert swap_records("c", inp, made._replace(club=made.club._replace(fall={})), got, rate) == swap_records("c", inp, made, got, rate), "the records read the prices, not Club.fall"

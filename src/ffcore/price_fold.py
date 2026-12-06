@@ -1013,14 +1013,14 @@ def _selftest_grade() -> None:
     assert all(close(a.ratio, b.ratio) for a, b in zip(price_ratios(price_state(st.world_at(ob.of({"market": market(True)[::-1]}), cut, {"price": FOLD}))), ratios))
     assert price_ratios(price_state(st.world_at(ob.of({"market": [r for r in market(True) if r.observed_at <= "2026-10-01T0800Z"]}), cut, {"price": FOLD}))) == price_ratios(
         price_state(st.world_at(ob.of({"market": market(True)}), "2026-10-01T0900Z", {"price": FOLD}))), "the ratios of a cut read no later row"
-    spell = [(rng.choice("abc"), day(rng.randint(0, 40)), rng.choice((3, 7, 14)), i) for i in range(300)]
+    spell: list[tuple[str, str, int, int]] = [(rng.choice("abc"), day(rng.randint(0, 40)), rng.choice((3, 7, 14)), i) for i in range(300)]
     spell.sort(key=lambda r: r[1])
-    kept = spaced(spell, lambda r: r[:3])
-    assert kept == [r for r in spell if r in kept], "spaced keeps rows, in the order given"
+    starts = spaced(spell, lambda r: r[:3])
+    assert starts == [r for r in spell if r in starts], "spaced keeps rows, in the order given"
     for who in "abc":
-        mine = [r for r in kept if r[0] == who]
+        mine = [r for r in starts if r[0] == who]
         assert all(date.fromisoformat(b[1]).toordinal() - date.fromisoformat(a[1]).toordinal() >= b[2] for a, b in zip(mine, mine[1:])), "a player's spells start h days apart"
-    assert spaced([], lambda r: r[:3]) == [] and spaced(kept, lambda r: r[:3]) == kept, "spaced is idempotent"
+    assert spaced([], lambda r: r[:3]) == [] and spaced(starts, lambda r: r[:3]) == starts, "spaced is idempotent"
     earlier = ob.of({"market": [r for r in market(True) if r.observed_at <= "2026-10-01T0800Z"]})
     assert price_grade(price_state(st.world_at(earlier, cut, {"price": FOLD}))) == price_grade(
         price_state(st.world_at(ob.of({"market": market(True)}), "2026-10-01T0900Z", {"price": FOLD}))), "the grade of a cut reads no later row"

@@ -245,6 +245,11 @@ def _status(met: bool, enough: bool) -> str:
     return "too few" if not enough else "met" if met else "not met"
 
 
+def _shown(x: float | None, form: str = "%+.1f") -> str:
+    """A figure as `form` says, a dash for none."""
+    return "-" if x is None else form % x
+
+
 def conditions(values: Mapping[str, float], gate: Gate = STEP2) -> list[Condition]:
     """The Conditions of the gate over the measure_log values of a grading (measure_values), in the order of the rule gate_is_the_pre_registered_rule;
     a value the grading did not make reads as absent, never as 0."""
@@ -257,12 +262,12 @@ def conditions(values: Mapping[str, float], gate: Gate = STEP2) -> list[Conditio
         known = all(x is not None for x in lows)
         net = values.get(name + ".net", 0.0)
         out.append(Condition(name + " net", _status(known and net > gate.net_floor and all(x > gate.net_floor for x in lows if x is not None), enough and known),
-                             "mean %+.1f, lower bound %s by player, %s by block" % (net, *("-" if x is None else "%+.1f" % x for x in lows))))
+                             "mean %+.1f, lower bound %s by player, %s by block" % (net, _shown(lows[0]), _shown(lows[1]))))
     key = "fall.eleven.%s." % pricegrade.GATE_BAND
     seen, ratio, low = values.get(key + "n", 0.0), values.get(key + "ratio"), values.get(key + "lo")
     out.append(Condition("eleven's own fall", _status(ratio is not None and low is not None and ratio >= gate.ratio_min and low > gate.ratio_floor, seen >= gate.min_episodes),
                          "%s %s: ratio %s [lower bound %s], needs %.1f and above %.1f" % (seen and "%d episodes of" % seen or "no", pricegrade.GATE_BAND,
-                                                                                       *("-" if x is None else "%.2f" % x for x in (ratio, low)), gate.ratio_min, gate.ratio_floor)))
+                                                                                       _shown(ratio, "%.2f"), _shown(low, "%.2f"), gate.ratio_min, gate.ratio_floor)))
     near, far = (values.get("table.%s.%d" % (pricegrade.GATE_BAND, h)) for h in TABLE_NIGHTS)
     out.append(Condition("horizon order", _status(near is not None and far is not None and near > far, near is not None and far is not None),
                          "%s fall at %d nights %s, at %d nights %s" % (pricegrade.GATE_BAND, TABLE_NIGHTS[0], "-" if near is None else "%.2f" % near, TABLE_NIGHTS[1],

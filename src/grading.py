@@ -10,7 +10,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Generic, NamedTuple, TypeVar
+from typing import Any, Generic, NamedTuple, TypeVar, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -1993,7 +1993,7 @@ def _selftest_swaps() -> None:
     import io
     day = lambda n: (dt.date(2026, 10, 1) + dt.timedelta(days=n)).isoformat()  # noqa: E731
     market = [ob.Market(day(d) + "T1000Z", "", v, p, "MED", "c") for d in range(25) for p, v in (("p1", 40e6 - d * 0.4e6), ("p2", 10e6 + d * 0.1e6))]
-    loaded: Any = loader.Loaded(ob.of({"market": market}), current.Identity({}, {}), ledger.League("me", 0.0), {}, ())
+    loaded: Any = loader.Loaded(ob.of({"market": market}), current.Identity({}, {}), ledger.League("me", 0.0), cast(Any, {}), ())
     swap = rec.DecSwap("2026-10-01T1000Z", "p1", "p2", "MED", True, 40e6, -0.15, 0.7, -0.1, 10e6, 10e6, "2026-10-02T2100Z", 0.0, 1.0, 0.0, 2.0, 26, 0.045, 1e-7, 10e6,
                        0.9, -1.0, 1.0, 0.1, -1.0, 1.0, None)
     results = [auction_facts.AuctionResult("p2", "2026-10-02T2100Z", "2026-10-02T2100Z", 10e6, auction_facts.LEAGUE_SELLER, 10.5e6, None, None)]
