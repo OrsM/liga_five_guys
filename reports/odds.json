@@ -1,0 +1,126 @@
+{
+ "cut": "2026-12-07T0908Z",
+ "me": "miguel_autentico",
+ "draws": 20000,
+ "seed": 164,
+ "scale": 0.75,
+ "jornadas_fitted": 13,
+ "check": {
+  "jornada": 19,
+  "lag": 4,
+  "settle": "2027-01-17T1859Z"
+ },
+ "drift": {
+  "rule": "each coach's squad gains g x min(lag, cap) points a jornada, g his own measured rate",
+  "cap": 6,
+  "rates": {
+   "Albert Laporta": 1.6897131642400651,
+   "BurtonGM89": 1.8148956322346812,
+   "Magic Mike 333": 1.2761253910039194,
+   "SusoGattuso": 1.644266110133914,
+   "miguel_autentico": 1.7850038680135851
+  }
+ },
+ "backtest": {
+  "pair_brier": 0.071,
+  "points_so_far": 0.136,
+  "cuts": 7,
+  "source": "odds analysis 2026-12-06 (#164), ~/.cache/odds/report.md section 4",
+  "line": "pairwise Brier 0.071 against 0.136 for points so far, over 7 overlapping cuts (thin)"
+ },
+ "mc_se_max": 0.002449527479943836,
+ "coaches": [
+  {
+   "coach": "Albert Laporta",
+   "points": 693.0,
+   "win": 0.0053,
+   "win_se": 0.0005134155237232315,
+   "mean_final": 2222.740359347815,
+   "sd_final": 91.59422290961494,
+   "rival": "BurtonGM89",
+   "gap": {
+    "q05": -535.5558167879248,
+    "q25": -404.85505180307916,
+    "q50": -313.0797682361231,
+    "q75": -222.86010082151074,
+    "q95": -89.8493213930863
+   }
+  },
+  {
+   "coach": "BurtonGM89",
+   "points": 791.0,
+   "win": 0.86055,
+   "win_se": 0.002449527479943836,
+   "mean_final": 2535.5210049262264,
+   "sd_final": 101.29386328068226,
+   "rival": "miguel_autentico",
+   "gap": {
+    "q05": -73.45077117501785,
+    "q25": 57.499047735346835,
+    "q50": 146.95258857538101,
+    "q75": 235.3574270881229,
+    "q95": 366.42691622768973
+   }
+  },
+  {
+   "coach": "Magic Mike 333",
+   "points": 601.0,
+   "win": 0.0,
+   "win_se": 0.0,
+   "mean_final": 1874.798774751674,
+   "sd_final": 82.19534602206271,
+   "rival": "BurtonGM89",
+   "gap": {
+    "q05": -870.7873444912985,
+    "q25": -749.7131191806081,
+    "q50": -660.731770531359,
+    "q75": -572.6887883207953,
+    "q95": -447.7474895184055
+   }
+  },
+  {
+   "coach": "SusoGattuso",
+   "points": 634.0,
+   "win": 0.0015,
+   "win_se": 0.00027365580571221215,
+   "mean_final": 2192.774084600656,
+   "sd_final": 89.16505165189957,
+   "rival": "BurtonGM89",
+   "gap": {
+    "q05": -561.1614835113589,
+    "q25": -431.9238548584317,
+    "q50": -344.7017835938959,
+    "q75": -254.1206847337578,
+    "q95": -122.61503093601858
+   }
+  },
+  {
+   "coach": "miguel_autentico",
+   "points": 825.0,
+   "win": 0.13265,
+   "win_se": 0.0023984784499761513,
+   "mean_final": 2389.225874548221,
+   "sd_final": 89.63966549440661,
+   "rival": "BurtonGM89",
+   "gap": {
+    "q05": -366.42691622768973,
+    "q25": -235.3574270881229,
+    "q50": -146.95258857538101,
+    "q75": -57.499047735346835,
+    "q95": 73.4507711750178
+   }
+  }
+ ],
+ "history": [
+  {
+   "cut": "2026-12-07T0908Z",
+   "win": {
+    "Albert Laporta": 0.0053,
+    "BurtonGM89": 0.86055,
+    "Magic Mike 333": 0.0,
+    "SusoGattuso": 0.0015,
+    "miguel_autentico": 0.13265
+   }
+  }
+ ]
+}
