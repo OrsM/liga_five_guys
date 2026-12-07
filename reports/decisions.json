@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-07T20:45Z",
- "market_at": "2026-12-07T20:45Z",
+ "generated_at": "2026-12-07T20:48Z",
+ "market_at": "2026-12-07T20:48Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-07T20:45Z",
+   "at": "2026-12-07T20:48Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -144,8 +144,8 @@
    "your_call": true,
    "call": "your call: selling him loses 4.5 points over the season and raises 8.1M (106% of his value)",
    "points_lost": 4.482276697953466,
-   "rent": 5.1701017604765145,
-   "reserve": 6783068.007240623,
+   "rent": 5.18460421599912,
+   "reserve": 6763451.563060555,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -266,10 +266,10 @@
  "plans": [],
  "rejected": [],
  "shadow": {
-  "s": 0.5183513341781677,
-  "per_jornada": 0.022537014529485554,
+  "s": 0.5182510006576947,
+  "per_jornada": 0.022532652202508465,
   "bracket": [
-   0.5183513341781677,
+   0.5182510006576947,
    null
   ],
   "binding": true,
@@ -290,9 +290,9 @@
     "key": "9157",
     "name": "Roger Brugue",
     "kind": "keep",
-    "net": 4.192943423815865,
+    "net": 4.192131826069092,
     "need": 8.088999,
-    "per_million": 0.5183513341781677,
+    "per_million": 0.5182510006576947,
     "net_at_s": 0.0,
     "bid": null,
     "funded": false,
@@ -302,7 +302,7 @@
   "base_sells": [
    "Roger Brugue"
   ],
-  "lambda": 0.027789227451282452,
+  "lambda": 0.02786717795473301,
   "line": "cash at the lock is worth 0.518 points per M (up to no more): 6.2M of capacity is used; Roger Brugue is refused; 1.9M more would stop it mattering"
  },
  "base": {
@@ -525,7 +525,7 @@
    "available": false
   }
  ],
- "lambda": 0.027789227451282452,
+ "lambda": 0.02786717795473301,
  "alerts": [],
  "sells": [
   {
@@ -568,8 +568,8 @@
    "your_call": true,
    "call": "your call: selling him loses 36.8 points over the season and raises 70.9M (92% of his value)",
    "points_lost": 36.81525121315235,
-   "rent": 45.31320237391218,
-   "reserve": 59911990.41776138,
+   "rent": 45.44030871194176,
+   "reserve": 59750870.440333895,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -683,8 +683,8 @@
    "your_call": true,
    "call": "your call: selling him loses 4.5 points over the season and raises 8.1M (106% of his value)",
    "points_lost": 4.482276697953466,
-   "rent": 5.1701017604765145,
-   "reserve": 6783068.007240623,
+   "rent": 5.18460421599912,
+   "reserve": 6763451.563060555,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -782,8 +782,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 9.059440202771157,
-   "rent": 10.126784838525335,
-   "reserve": 13806346.686876217,
+   "rent": 10.15519109695344,
+   "reserve": 13766698.531482002,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -897,8 +897,8 @@
    "your_call": true,
    "call": "your call: selling him loses 33.6 points over the season and raises 51.2M (93% of his value)",
    "points_lost": 33.6329160385601,
-   "rent": 32.70022848526557,
-   "reserve": 50967344.04036648,
+   "rent": 32.79195465065982,
+   "reserve": 50820151.38258509,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1012,8 +1012,8 @@
    "your_call": true,
    "call": "your call: selling him loses 5.7 points over the season and raises 7.7M (103% of his value)",
    "points_lost": 5.71754209360779,
-   "rent": 4.925614527233693,
-   "reserve": 8720443.176728044,
+   "rent": 4.939431180930683,
+   "reserve": 8695420.659626933,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1127,8 +1127,8 @@
    "your_call": true,
    "call": "your call: selling him loses 21.8 points over the season and raises 28.3M (97% of his value)",
    "points_lost": 21.826098010596752,
-   "rent": 18.06407956680136,
-   "reserve": 33568188.97341672,
+   "rent": 18.114750428345523,
+   "reserve": 33472668.223104935,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1242,8 +1242,8 @@
    "your_call": true,
    "call": "your call: selling him loses 51.7 points over the season and raises 65.9M (94% of his value)",
    "points_lost": 51.737270556806834,
-   "rent": 42.11551928625495,
-   "reserve": 82902776.04085176,
+   "rent": 42.23365592525295,
+   "reserve": 82676350.6440506,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1357,8 +1357,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 14.77949513659928,
-   "rent": 11.736302461650801,
-   "reserve": 22581423.029857174,
+   "rent": 11.76922351665809,
+   "reserve": 22516741.36005105,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1472,8 +1472,8 @@
    "your_call": true,
    "call": "your call: selling him loses 39.8 points over the season and raises 46.8M (91% of his value)",
    "points_lost": 39.78711472694977,
-   "rent": 29.891536641387045,
-   "reserve": 63786731.78413908,
+   "rent": 29.97538425227122,
+   "reserve": 63612605.60502935,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1587,8 +1587,8 @@
    "your_call": true,
    "call": "your call: selling him loses 19.4 points over the season and raises 20.5M (100% of his value)",
    "points_lost": 19.361735980209232,
-   "rent": 13.123802887379822,
-   "reserve": 30907688.23966943,
+   "rent": 13.160615966982364,
+   "reserve": 30822952.637947563,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1702,8 +1702,8 @@
    "your_call": true,
    "call": "your call: selling him loses 56.1 points over the season and raises 57.2M (109% of his value)",
    "points_lost": 56.13775638334141,
-   "rent": 36.569009271978885,
-   "reserve": 86255562.58119857,
+   "rent": 36.67158760699868,
+   "reserve": 86009878.69359054,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1817,8 +1817,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 11.725544854240752,
-   "rent": 6.438312092045331,
-   "reserve": 18173402.699875772,
+   "rent": 6.456371956063739,
+   "reserve": 18122086.4801031,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -1932,8 +1932,8 @@
    "your_call": true,
    "call": "your call: selling him loses 27.2 points over the season and raises 17.8M (104% of his value)",
    "points_lost": 27.155875629113325,
-   "rent": 11.397322323368604,
-   "reserve": 41970974.8002634,
+   "rent": 11.429292518101523,
+   "reserve": 41852128.563331485,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -2047,8 +2047,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 6.2590349168742705,
-   "rent": 2.148472515800526,
-   "reserve": 9886434.163120305,
+   "rent": 2.154499114220721,
+   "reserve": 9859041.831646431,
    "reserves": [
     {
      "until": "2026-12-07T21:24Z",
@@ -2187,7 +2187,7 @@
     "bid": 703011.0,
     "win": 0.9980604728966839,
     "gain": 0.0,
-    "net": -102.53004464202948,
+    "net": -102.53266158453391,
     "delta": {
      "points": -103.57074256962528,
      "window": {
@@ -2218,7 +2218,7 @@
      ],
      [
       "net points",
-      -102.53004464202948,
+      -102.53266158453391,
       "points"
      ]
     ],
@@ -2259,8 +2259,8 @@
      "gain": 0.0,
      "points_lost_if_won": 103.57074256962528,
      "points_lost_if_lost": 1397.000995660293,
-     "net": -102.53004464202948,
-     "base": 4.192943423815865
+     "net": -102.53266158453391,
+     "base": 4.192131826069092
     }
    },
    "replacement_why_not": null,
@@ -2271,7 +2271,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 27.783367786992848,
+   "rent": 27.861301853722296,
    "reserve": null,
    "reserves": [
     {
