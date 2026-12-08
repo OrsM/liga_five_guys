@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-08T09:00Z",
- "market_at": "2026-12-08T09:00Z",
+ "generated_at": "2026-12-08T20:45Z",
+ "market_at": "2026-12-08T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-08T09:00Z",
+   "at": "2026-12-08T20:45Z",
    "hours": 0.0,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-11T20:00:00+00:00",
- "cash": 6186912.0,
+ "cash": 6386912.0,
  "cash_locked": 0,
- "can_bid": 101574398.2,
+ "can_bid": 101774398.2,
  "ping": "",
  "do": [],
  "lineup": {
@@ -185,9 +185,9 @@
      }
     ],
     "raises": 79460559.0,
-    "margin": 2198398.0,
-    "lock_margin": 3311672.3974899948,
-    "lock_margin_low": -1229187.709166944,
+    "margin": 2398398.0,
+    "lock_margin": 3511672.3974899948,
+    "lock_margin_low": -1029187.709166944,
     "if_won": [
      "Pepelu"
     ],
@@ -206,7 +206,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 85647471.0,
+    "cash_if_lost": 85847471.0,
     "not_listed": [],
     "gain": 109.44212060749078,
     "points_lost_if_won": 90.08136288448736,
@@ -216,7 +216,7 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy Arda Guler at 162.0 million (84% to win), funded by selling tonight Natan, Aymeric Laporte, then Pepelu if won: +1.2 points expected (+13.5 if won, -65.1 if lost); displaces Pepelu, Ruben Vargas. Cash at the lock 3.3 million if won, 85.6 million if lost; worst case -65.1 points.",
+   "line": "buy Arda Guler at 162.0 million (84% to win), funded by selling tonight Natan, Aymeric Laporte, then Pepelu if won: +1.2 points expected (+13.5 if won, -65.1 if lost); displaces Pepelu, Ruben Vargas. Cash at the lock 3.5 million if won, 85.8 million if lost; worst case -65.1 points.",
    "gain_with_better": 109.44212060749088,
    "why_not_placed": "bid_limit"
   }
@@ -240,8 +240,8 @@
     "Pepelu",
     "Ruben Vargas"
    ],
-   "cash_if_won": 3311672.3974899948,
-   "cash_if_lost": 85647471.0,
+   "cash_if_won": 3511672.3974899948,
+   "cash_if_lost": 85847471.0,
    "funding": {
     "feasible": true,
     "short": 0.0,
@@ -258,9 +258,9 @@
      }
     ],
     "raises": 79460559.0,
-    "margin": 2198398.0,
-    "lock_margin": 3311672.3974899948,
-    "lock_margin_low": -1229187.709166944,
+    "margin": 2398398.0,
+    "lock_margin": 3511672.3974899948,
+    "lock_margin_low": -1029187.709166944,
     "if_won": [
      "Pepelu"
     ],
@@ -279,7 +279,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 85647471.0,
+    "cash_if_lost": 85847471.0,
     "not_listed": [],
     "gain": 109.44212060749078,
     "points_lost_if_won": 90.08136288448736,
@@ -287,7 +287,7 @@
     "net": 1.1645327149050821,
     "base": -0.0
    },
-   "line": "buy Arda Guler at 162.0 million (84% to win), funded by selling tonight Natan, Aymeric Laporte, then Pepelu if won: +1.2 points expected (+13.5 if won, -65.1 if lost); displaces Pepelu, Ruben Vargas. Cash at the lock 3.3 million if won, 85.6 million if lost; worst case -65.1 points."
+   "line": "buy Arda Guler at 162.0 million (84% to win), funded by selling tonight Natan, Aymeric Laporte, then Pepelu if won: +1.2 points expected (+13.5 if won, -65.1 if lost); displaces Pepelu, Ruben Vargas. Cash at the lock 3.5 million if won, 85.8 million if lost; worst case -65.1 points."
   }
  ],
  "rejected": [
@@ -308,12 +308,12 @@
    "key": "14017",
    "pos": "MED",
    "asking": 5059522.0,
-   "gain": 1.4310073590251378,
-   "net": 0.23151923157348903,
-   "net_alone": 0.8204795069453495,
-   "covered_by": "Arda Guler",
-   "reason": "covered",
-   "why": "it takes a place another buy already takes (covered by Arda Guler) (net +0.2, +0.8 alone)"
+   "gain": 1.0572977170595905,
+   "net": 0.47445116132062937,
+   "net_alone": 0.47445116132062937,
+   "covered_by": null,
+   "reason": "net_not_positive",
+   "why": "its funded net is not above the floor of 0.5 points (net +0.5)"
   },
   {
    "name": "Pablo Maffeo",
@@ -384,11 +384,11 @@
    null
   ],
   "binding": false,
-  "capacity": 6.186912,
+  "capacity": 6.386912,
   "used": -9.311438214060795,
   "to_zero": 0.0,
   "slots": 10,
-  "cash_all_won": 2.6066613974899946,
+  "cash_all_won": 2.8066613974899948,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -398,8 +398,8 @@
     "name": "Arda Guler",
     "kind": "buy",
     "net": 1.1645327149050821,
-    "need": -10.015075418104288,
-    "per_million": -0.11627797757767776,
+    "need": -10.015075418104287,
+    "per_million": -0.11627797757767779,
     "net_at_s": 1.1645327149050821,
     "bid": 162000011.0,
     "funded": true,
@@ -410,8 +410,8 @@
     "name": "Igor Galdin",
     "kind": "buy",
     "net": 0.001254623083969916,
-    "need": 0.7036372040434945,
-    "per_million": 0.0017830539328508317,
+    "need": 0.7036372040434936,
+    "per_million": 0.001783053932850834,
     "net_at_s": 0.001254623083969916,
     "bid": 705011.0,
     "funded": true,
@@ -424,8 +424,8 @@
     "name": "Arda Guler",
     "kind": "buy",
     "net": 1.1645327149050821,
-    "need": -10.015075418104288,
-    "per_million": -0.11627797757767776,
+    "need": -10.015075418104287,
+    "per_million": -0.11627797757767779,
     "net_at_s": 1.1645327149050821,
     "bid": 162000011.0,
     "funded": true,
@@ -439,8 +439,8 @@
     "name": "Jose Maria Gimenez",
     "kind": "buy",
     "net": -2.940256078631164,
-    "need": 2.1191648057925754,
-    "per_million": -1.3874598476693263,
+    "need": 2.119164805792576,
+    "per_million": -1.387459847669326,
     "net_at_s": -2.940256078631164,
     "bid": 26300011.0,
     "funded": false,
@@ -453,16 +453,16 @@
     "key": "14017",
     "name": "Peio Canales",
     "kind": "buy",
-    "net": 0.8204795069453495,
+    "net": 0.47445116132062937,
     "need": 4.833356080865622,
-    "per_million": 0.16975358182143435,
-    "net_at_s": 0.8204795069453495,
+    "per_million": 0.09816184725120818,
+    "net_at_s": 0.47445116132062937,
     "bid": 5220011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 6,
-    "walk_away": 6616080.609875396,
-    "walk_away_at_s": 6616080.609875396
+    "walk_away": 6027171.833247389,
+    "walk_away_at_s": 6027171.833247389
    },
    {
     "key": "2663",
@@ -529,8 +529,8 @@
     "name": "Igor Galdin",
     "kind": "buy",
     "net": 0.001254623083969916,
-    "need": 0.7036372040434945,
-    "per_million": 0.0017830539328508317,
+    "need": 0.7036372040434936,
+    "per_million": 0.001783053932850834,
     "net_at_s": 0.001254623083969916,
     "bid": 705011.0,
     "funded": true,
@@ -543,16 +543,16 @@
   "sales": [],
   "base_sells": [],
   "lambda": 0.027596592173427466,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 6.2M it leaves"
+  "line": "cash at the lock does not bind: every move that adds points fits in the 6.4M it leaves"
  },
  "base": {
   "feasible": true,
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 101574398.2,
-  "lock_margin": 6186912.0,
-  "lock_margin_low": 6186912.0,
+  "margin": 101774398.2,
+  "lock_margin": 6386912.0,
+  "lock_margin_low": 6386912.0,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -571,7 +571,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 6186912.0,
+  "cash_if_lost": 6386912.0,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 0.0,
@@ -579,7 +579,7 @@
   "net": 0.0,
   "base": 0.0,
   "cost": 0.0,
-  "cash": 6186912.0
+  "cash": 6386912.0
  },
  "targets": [
   {
@@ -597,6 +597,23 @@
    "price_lock": 0.03861753539194601,
    "n": 23,
    "yield": 0.03244431634216975,
+   "available": false
+  },
+  {
+   "name": "Kylian Mbappe",
+   "pos": "DEL",
+   "status": "unlisted",
+   "gain": 117.56840799765888,
+   "asking": null,
+   "bid": null,
+   "win": null,
+   "placed": null,
+   "replaces": "Ruben Vargas",
+   "per_million": 0.6343532072727552,
+   "price_next": -0.0013926727915645198,
+   "price_lock": -0.005292664834216199,
+   "n": 23,
+   "yield": 0.027580574229250227,
    "available": false
   },
   {
@@ -632,23 +649,6 @@
    "n": 23,
    "yield": 0.03041156778566482,
    "available": true
-  },
-  {
-   "name": "Kylian Mbappe",
-   "pos": "DEL",
-   "status": "unlisted",
-   "gain": 105.89784154652165,
-   "asking": null,
-   "bid": null,
-   "win": null,
-   "placed": null,
-   "replaces": "Ruben Vargas",
-   "per_million": 0.5713833892318736,
-   "price_next": -0.0013926727915645198,
-   "price_lock": -0.005292664834216199,
-   "n": 23,
-   "yield": 0.024842756053559723,
-   "available": false
   },
   {
    "name": "Jude Bellingham",
@@ -702,40 +702,6 @@
    "available": false
   },
   {
-   "name": "Vinicius Junior",
-   "pos": "DEL",
-   "status": "unlisted",
-   "gain": 56.56437913733367,
-   "asking": null,
-   "bid": null,
-   "win": null,
-   "placed": null,
-   "replaces": "Ruben Vargas",
-   "per_million": 0.5498534571943757,
-   "price_next": 0.0038829464329193097,
-   "price_lock": 0.01475661344368584,
-   "n": 23,
-   "yield": 0.023906672051929378,
-   "available": false
-  },
-  {
-   "name": "Yan Diomande",
-   "pos": "DEL",
-   "status": "unlisted",
-   "gain": 56.20011196391393,
-   "asking": null,
-   "bid": null,
-   "win": null,
-   "placed": null,
-   "replaces": "Ruben Vargas",
-   "per_million": 0.5098540434476241,
-   "price_next": 0.006507977355728167,
-   "price_lock": 0.024732688899480104,
-   "n": 23,
-   "yield": 0.02216756710641844,
-   "available": false
-  },
-  {
    "name": "Julian Alvarez",
    "pos": "DEL",
    "status": "unlisted",
@@ -750,6 +716,40 @@
    "price_lock": 0.024899574822523585,
    "n": 23,
    "yield": 0.02508690805638609,
+   "available": false
+  },
+  {
+   "name": "Vinicius Junior",
+   "pos": "DEL",
+   "status": "unlisted",
+   "gain": 52.97048707510375,
+   "asking": null,
+   "bid": null,
+   "win": null,
+   "placed": null,
+   "replaces": "Ruben Vargas",
+   "per_million": 0.5149177961769941,
+   "price_next": 0.0038829464329193097,
+   "price_lock": 0.01475661344368584,
+   "n": 23,
+   "yield": 0.02238773026856496,
+   "available": false
+  },
+  {
+   "name": "Yan Diomande",
+   "pos": "DEL",
+   "status": "unlisted",
+   "gain": 52.72717541822293,
+   "asking": null,
+   "bid": null,
+   "win": null,
+   "placed": null,
+   "replaces": "Ruben Vargas",
+   "per_million": 0.4783471535397438,
+   "price_next": 0.006507977355728167,
+   "price_lock": 0.024732688899480104,
+   "n": 23,
+   "yield": 0.020797702327814947,
    "available": false
   }
  ],
@@ -2213,7 +2213,7 @@
      },
      "gap": []
     },
-    "cash_after": 45962904.0,
+    "cash_after": 46162904.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2249,9 +2249,9 @@
       }
      ],
      "raises": 40481003.0,
-     "margin": 132529417.60000001,
-     "lock_margin": 45962904.0,
-     "lock_margin_low": 45962904.0,
+     "margin": 132729417.60000001,
+     "lock_margin": 46162904.0,
+     "lock_margin_low": 46162904.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2269,7 +2269,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 46667915.0,
+     "cash_if_lost": 46867915.0,
      "not_listed": [],
      "gain": 0.0,
      "points_lost_if_won": 165.1603123272787,
