@@ -1,66 +1,66 @@
 {
- "generated_at": "2026-12-09T20:00Z",
- "market_at": "2026-12-09T19:59Z",
+ "generated_at": "2026-12-09T20:45Z",
+ "market_at": "2026-12-09T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-09T19:59Z",
+   "at": "2026-12-09T20:45Z",
    "hours": 0.0,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-11T20:00:00+00:00",
- "cash": 6386912.0,
- "cash_locked": 0,
- "can_bid": 102503140.0,
+ "cash": 6586912.0,
+ "cash_locked": 42556430.0,
+ "can_bid": 60146710.0,
  "ping": "",
  "do": [
   {
-   "what": "bid",
-   "label": "bid 43.5 million on Eric Garcia by 09 Dec 22:24 CET",
-   "step": "bid",
+   "what": "raise",
+   "label": "raise Eric Garcia to 43.5 million by 09 Dec 22:24 CET",
+   "step": "raise",
    "name": "Eric Garcia",
    "key": "7542",
    "pos": "DEF",
@@ -72,8 +72,17 @@
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Eric Garcia at 43.5 million (82% to win), funded by selling Aymeric Laporte, Victor Chust if won: +2.9 points expected (+3.5 if won, +0.0 if lost); displaces Aymeric Laporte, Victor Chust, Ruben Vargas. Cash at the lock 0.9 million if won, 6.4 million if lost; worst case +0.0 points. Place it now and make the sales before the lock (2026-12-11 21:00 CET): the cash at the lock is 0 or more only if they are made.",
-   "act": []
+   "why": "Your bid of 42.6 million has a 28% chance, against a zero-net price of 47.6 million and a yield of 0.026 points per million per jornada. Counting its chance of winning it nets +1.1 points against the plan with no buy. A bid of 43.5 million has a 82% chance and nets +2.9 points: raise it to 43.5 million.",
+   "act": [
+    {
+     "player_team": null,
+     "player": "2354",
+     "market": "837419058",
+     "bid": "66874296",
+     "pos": "DEF",
+     "value": null
+    }
+   ]
   }
  ],
  "lineup": {
@@ -114,25 +123,25 @@
    "pos": "DEF",
    "what": "buy",
    "label": "buy Eric Garcia",
-   "step": "bid",
+   "step": "placed",
    "price": 42556430.0,
    "asking": 42556430.0,
-   "amount": 43500011.0,
-   "win": 0.821426724908846,
+   "amount": 42556430.0,
+   "win": 0.2758333599737,
    "advised": 43500011.0,
    "advised_win": 0.821426724908846,
    "advised_net": 2.9021989762197506,
-   "move": "bid",
-   "to": null,
-   "to_win": null,
+   "move": "raise",
+   "to": 43500011.0,
+   "to_win": 0.821426724908846,
    "closes": "2026-12-09T21:24Z",
-   "why": null,
+   "why": "Your bid of 42.6 million has a 28% chance, against a zero-net price of 47.6 million and a yield of 0.026 points per million per jornada. Counting its chance of winning it nets +1.1 points against the plan with no buy. A bid of 43.5 million has a 82% chance and nets +2.9 points: raise it to 43.5 million.",
    "plan": false,
-   "done": false,
+   "done": true,
    "key": "7542",
    "gain": 25.272530389119417,
-   "net": 2.9021989762197506,
-   "net_alone": 2.9021989762197506,
+   "net": 1.1386628547833448,
+   "net_alone": 1.1386628547833448,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -144,9 +153,9 @@
    "per_million": 0.5938592684846783,
    "n": 23,
    "yield": 0.025819968194986012,
-   "walk_away": 46166417.16912146,
+   "walk_away": 47620839.54698204,
    "reason": null,
-   "if_won_points": 3.533119739,
+   "if_won_points": 4.128082459,
    "if_lost_points": 0.0,
    "displaces": [
     "Aymeric Laporte",
@@ -163,16 +172,26 @@
     ],
     [
      "walk-away price",
-     46166417.16912146,
+     47620839.54698204,
      "money"
     ],
     [
      "bid",
-     43500011.0,
+     42556430.0,
      "money"
     ],
     [
      "chance to win",
+     0.2758333599737,
+     "chance"
+    ],
+    [
+     "advised bid",
+     43500011.0,
+     "money"
+    ],
+    [
+     "chance at the advised bid",
      0.821426724908846,
      "chance"
     ],
@@ -182,9 +201,9 @@
      "points"
     ]
    ],
-   "bids": 1,
+   "bids": 2,
    "auction": {
-    "yours": false,
+    "yours": true,
     "listings": 22,
     "thin": false,
     "cell": "1/1/*"
@@ -194,9 +213,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 59003129.0,
-    "lock_margin": 852246.2998833731,
-    "lock_margin_low": -1311778.382209979,
+    "margin": 60146710.0,
+    "lock_margin": 1995827.299883373,
+    "lock_margin_low": -168197.382209979,
     "if_won": [
      "Aymeric Laporte",
      "Victor Chust"
@@ -218,83 +237,30 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 6386912.0,
+    "cash_if_lost": 6586912.0,
     "not_listed": [],
     "gain": 25.272530389119538,
     "points_lost_if_won": 21.216042215949756,
     "points_lost_if_lost": 0.0,
-    "net": 2.9021989762197506,
+    "net": 1.1386628547833448,
     "base": -0.0
    },
    "accepts": [],
-   "act": [],
-   "line": "buy Eric Garcia at 43.5 million (82% to win), funded by selling Aymeric Laporte, Victor Chust if won: +2.9 points expected (+3.5 if won, +0.0 if lost); displaces Aymeric Laporte, Victor Chust, Ruben Vargas. Cash at the lock 0.9 million if won, 6.4 million if lost; worst case +0.0 points.",
-   "gain_with_better": 25.272530389119417,
-   "why_not_placed": "person"
-  }
- ],
- "plans": [
-  {
-   "name": "Eric Garcia",
-   "key": "7542",
-   "pos": "DEF",
-   "asking": 42556430.0,
-   "bid": 43500011.0,
-   "win": 0.821426724908846,
-   "walk_away": 46166417.16912146,
-   "net": 2.9021989762197506,
-   "net_alone": 2.9021989762197506,
-   "gain": 25.272530389119417,
-   "if_won_points": 3.533119739,
-   "if_lost_points": 0.0,
-   "worst": 0.0,
-   "displaces": [
-    "Aymeric Laporte",
-    "Victor Chust",
-    "Ruben Vargas"
+   "act": [
+    {
+     "player_team": null,
+     "player": "2354",
+     "market": "837419058",
+     "bid": "66874296",
+     "pos": "DEF",
+     "value": null
+    }
    ],
-   "cash_if_won": 852246.2998833731,
-   "cash_if_lost": 6386912.0,
-   "funding": {
-    "feasible": true,
-    "short": 0.0,
-    "tonight": [],
-    "raises": 0,
-    "margin": 59003129.0,
-    "lock_margin": 852246.2998833731,
-    "lock_margin_low": -1311778.382209979,
-    "if_won": [
-     "Aymeric Laporte",
-     "Victor Chust"
-    ],
-    "if_lost": [],
-    "held": [
-     "Pablo Ibañez",
-     "Natan",
-     "Dean Huijsen",
-     "Andres Castrin",
-     "Javier Hernandez",
-     "Pablo Fornals",
-     "Mikel Oyarzabal",
-     "Pepelu",
-     "Alvaro Valles",
-     "Aymeric Laporte",
-     "Aitor Paredes",
-     "Victor Chust",
-     "Martin Satriano",
-     "Ruben Vargas"
-    ],
-    "cash_if_lost": 6386912.0,
-    "not_listed": [],
-    "gain": 25.272530389119538,
-    "points_lost_if_won": 21.216042215949756,
-    "points_lost_if_lost": 0.0,
-    "net": 2.9021989762197506,
-    "base": -0.0
-   },
-   "line": "buy Eric Garcia at 43.5 million (82% to win), funded by selling Aymeric Laporte, Victor Chust if won: +2.9 points expected (+3.5 if won, +0.0 if lost); displaces Aymeric Laporte, Victor Chust, Ruben Vargas. Cash at the lock 0.9 million if won, 6.4 million if lost; worst case +0.0 points."
+   "gain_with_better": 25.272530389119417,
+   "why_not_placed": null
   }
  ],
+ "plans": [],
  "rejected": [
   {
    "name": "Fermin Lopez",
@@ -302,11 +268,11 @@
    "pos": "MED",
    "asking": 127959803.0,
    "gain": 64.6260654132551,
-   "net": -10.138899564801584,
-   "net_alone": -10.138899564801584,
+   "net": -16.529603207722143,
+   "net_alone": -16.529603207722143,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -10.1)"
+   "why": "its funded net is not above the floor of 0.5 points (net -16.5)"
   },
   {
    "name": "Yan Diomande",
@@ -314,11 +280,11 @@
    "pos": "DEL",
    "asking": 111358101.0,
    "gain": 52.68726977009359,
-   "net": -7.757897813526577,
-   "net_alone": -7.757897813526577,
+   "net": -11.240758631000793,
+   "net_alone": -11.240758631000793,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -7.8)"
+   "why": "its funded net is not above the floor of 0.5 points (net -11.2)"
   },
   {
    "name": "Ilaix Moriba",
@@ -341,11 +307,11 @@
    null
   ],
   "binding": false,
-  "capacity": 6.386912,
-  "used": 4.546322319512127,
+  "capacity": 6.586912,
+  "used": 4.546322319512126,
   "to_zero": 0.0,
   "slots": 10,
-  "cash_all_won": 0.8522462998833731,
+  "cash_all_won": 1.052246299883373,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -355,8 +321,8 @@
     "name": "Eric Garcia",
     "kind": "buy",
     "net": 2.9021989762197506,
-    "need": 4.546322319512127,
-    "per_million": 0.6383619049102506,
+    "need": 4.546322319512126,
+    "per_million": 0.6383619049102508,
     "net_at_s": 2.9021989762197506,
     "bid": 43500011.0,
     "funded": true,
@@ -365,49 +331,49 @@
   ],
   "candidates": [
    {
+    "key": "7542",
+    "name": "Eric Garcia",
+    "kind": "buy",
+    "net": 2.9021989762197506,
+    "need": 4.546322319512126,
+    "per_million": 0.6383619049102508,
+    "net_at_s": 2.9021989762197506,
+    "bid": 43500011.0,
+    "funded": true,
+    "reason": null,
+    "rungs": 8,
+    "walk_away": 47620839.54698204,
+    "walk_away_at_s": 47620839.54698204
+   },
+   {
     "key": "11709",
     "name": "Fermin Lopez",
     "kind": "buy",
-    "net": -10.138899564801584,
-    "need": -9.023551931194335,
-    "per_million": 1.1236040577049822,
-    "net_at_s": -10.138899564801584,
-    "bid": 139000011.0,
+    "net": -16.529603207722143,
+    "need": -13.26668757356269,
+    "per_million": 1.2459480270464542,
+    "net_at_s": -16.529603207722143,
+    "bid": 140000011.0,
     "funded": false,
     "reason": "net_not_positive",
-    "rungs": 7,
-    "walk_away": 37299678.42203708,
-    "walk_away_at_s": 37299678.42203708
+    "rungs": 8,
+    "walk_away": null,
+    "walk_away_at_s": null
    },
    {
     "key": "15342",
     "name": "Yan Diomande",
     "kind": "buy",
-    "net": -7.757897813526577,
-    "need": -5.443365255434275,
-    "per_million": 1.425202507912111,
-    "net_at_s": -7.757897813526577,
+    "net": -11.240758631000793,
+    "need": -13.061438111133482,
+    "per_million": 0.8606065071363961,
+    "net_at_s": -11.240758631000793,
     "bid": 114000011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 4,
-    "walk_away": 58855348.22011012,
-    "walk_away_at_s": 58855348.22011012
-   },
-   {
-    "key": "7542",
-    "name": "Eric Garcia",
-    "kind": "buy",
-    "net": 2.9021989762197506,
-    "need": 4.546322319512127,
-    "per_million": 0.6383619049102506,
-    "net_at_s": 2.9021989762197506,
-    "bid": 43500011.0,
-    "funded": true,
-    "reason": null,
-    "rungs": 7,
-    "walk_away": 46166417.16912146,
-    "walk_away_at_s": 46166417.16912146
+    "walk_away": 16035116.249336734,
+    "walk_away_at_s": 16035116.249336734
    },
    {
     "key": "8082",
@@ -428,16 +394,16 @@
   "sales": [],
   "base_sells": [],
   "lambda": 0.027414651536183745,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 6.4M it leaves"
+  "line": "cash at the lock does not bind: every move that adds points fits in the 6.6M it leaves"
  },
  "base": {
   "feasible": true,
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 102503140.0,
-  "lock_margin": 6386912.0,
-  "lock_margin_low": 6386912.0,
+  "margin": 60146710.0,
+  "lock_margin": 6586912.0,
+  "lock_margin_low": 6586912.0,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -456,7 +422,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 6386912.0,
+  "cash_if_lost": 6586912.0,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 0.0,
@@ -464,7 +430,7 @@
   "net": 0.0,
   "base": 0.0,
   "cost": 0.0,
-  "cash": 6386912.0
+  "cash": 6586912.0
  },
  "targets": [
   {
@@ -2042,7 +2008,7 @@
      },
      "gap": []
     },
-    "cash_after": 47642451.0,
+    "cash_after": 47842451.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2078,9 +2044,9 @@
       }
      ],
      "raises": 41953550.0,
-     "margin": 135041640.60000002,
-     "lock_margin": 47642451.0,
-     "lock_margin_low": 47642451.0,
+     "margin": 92685210.60000002,
+     "lock_margin": 47842451.0,
+     "lock_margin_low": 47842451.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2098,7 +2064,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 48340462.0,
+     "cash_if_lost": 48540462.0,
      "not_listed": [],
      "gain": 0.0,
      "points_lost_if_won": 165.25551533983753,
