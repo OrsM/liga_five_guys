@@ -27,7 +27,7 @@ every golden decision: after tools/auction_table.py regenerates it, bless in the
 its commit says why the goldens changed. Nothing here reads tools/oracle.py or writes outside a bless.
 
 Cash audit golden (audit-<stamp>.json): the last fixture cut decided again with its cash set to DEFICIT_CASH, so the bids
-together leave a lock short and board.cash_audit drops one: the keys of the buys kept and the rejected rows of reason
+together leave a lock short and cashaudit.cash_audit drops one: the keys of the buys kept and the rejected rows of reason
 cash_set (key, why with the joint net J with and without, net), so a change of the audit's kept set or figures shows.
 
 Rules (one assertion each in the self-test):
