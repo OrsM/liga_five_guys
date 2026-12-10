@@ -479,22 +479,29 @@ def bucket_of(gap: float) -> int:
 
 
 def recourse(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mapping[str, float], need: float, gain: Mapping[str, float] | None = None, *,
-             exists: float = 1.0, keep: int = 1, proper: bool = True, budget: int | None = None) -> Recourse | None:
+             exists: float = 1.0, keep: int = 1, proper: bool = True, budget: int | None = None, lapses: bool = True) -> Recourse | None:
     """The one price of covering `need` of money at the lock, on top of `fixed` (sold), by selling players of `pool` at `price` (what the sales
     `covers` chooses by points less `gain`, by player, search as `covers` takes `proper` and `budget`). The `keep` best sets are the covers in order of
     preference (with no need, the one that sells nothing); each player's offer exists with probability `exists` x rules.RELIABILITY, and the first
     cover all of whose players have one is made (first_available). The points of the case where none is lose the first jornada of the window
     (Side.lapse) on top of the cost of `fixed`: the chance of it is `uncovered`; with `keep` sets that is exact when fewer exist (the cap otherwise
     gives the last kept set the chance beyond UNCOVERED, optimistic at low existence). The sets kept are the shortest prefix of the covers that leaves
-    at most UNCOVERED chance of none. A smaller need never costs more points. None when no eleven is left."""
+    at most UNCOVERED chance of none. With `lapses` False the need is a constraint, not a price: None where no set covers it. A smaller need never costs more points.
+    None when no eleven is left."""
     asked = keep if need > 1e-6 else 1
     got = covers(side, fixed, pool, price, need, gain, asked, proper, budget)
     reach = exists * RELIABILITY
+    credit = gain or {}
+    if got and reach >= 1.0:
+        first = got[0]
+        return Recourse(first.cost, sum(price[k] for k in first.sells), sum(credit.get(k, 0.0) for k in first.sells), first.sells, first.cost, 1.0)
     exhausted = len(got) < asked or need <= 1e-6
     while len(got) > 1 and 1.0 - sum(first_available([x.sells for x in got[:-1]], reach)) <= UNCOVERED:
         got = got[:-1]
     chance = first_available([x.sells for x in got], reach)
     missing = 1.0 - sum(chance)
+    if not got and not lapses:
+        return None
     lapsed = None
     if exhausted or not got:
         lost = side.cost(fixed)
@@ -503,7 +510,6 @@ def recourse(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Map
         return None if lapsed is None else Recourse(lapsed, 0.0, 0.0, frozenset(), lapsed, 1.0, 1.0)
     if not exhausted:
         chance[-1] += missing
-    credit = gain or {}
     outcomes = [Outcome(w, x.cost, sum(price[k] for k in x.sells), sum(credit.get(k, 0.0) for k in x.sells)) for x, w in zip(got, chance)]
     if exhausted:
         outcomes.append(Outcome(missing, lapsed if lapsed is not None else 0.0, 0.0, 0.0))
@@ -821,17 +827,16 @@ def approach(club: Club, player: str | None, bid: float, win: float, rounds: Rou
         margin = bid_margin(club.cash, raised, club.team_value, sold, bid, pend_amount, club.debt)
         if margin >= -1e-6:
             need_won, need_lost = -club.lock_cash(raised, bid), -club.lock_cash(raised)
-            credits = over if money.kappa else None
-            won = cover(won_side, a, club.squad - a, price, need_won, credits)
-            lost = cover(lost_side, a, club.squad - a, price, need_lost, credits)
-            if won and lost and len(club.squad) + (player is not None) - len(a) - len(won.sells) + pend_n <= club.squad_max:
-                after_won, after_lost = sum(over[k] for k in won.sells), sum(over[k] for k in lost.sells)
-                lost_cost = lost.cost + early - now_credit - after_lost
+            won = recourse(won_side, a, club.squad - a, price, need_won, over, proper=False, lapses=False)
+            lost = recourse(lost_side, a, club.squad - a, price, need_lost, over, proper=False, lapses=False)
+            if won is not None and lost is not None and len(club.squad) + (player is not None) - len(a) - len(won.sells) + pend_n <= club.squad_max:
+                after_won, after_lost = won.gain, lost.gain
+                lost_cost = lost.points + early - now_credit - after_lost
                 if player is not None:
                     lost_cost = lost_branch(lost_cost, base)
-                ev = win * (won.cost - after_won + early - now_credit) + (1 - win) * lost_cost
+                ev = win * (won.points - after_won + early - now_credit) + (1 - win) * lost_cost
                 if best is None or ev < best.value:
-                    best = Choice(ev, a, won.sells, lost.sells, won.cost + early, lost.cost + early, now_credit + after_won, lost.cost + early - lost_cost)
+                    best = Choice(ev, a, won.sells, lost.sells, won.points + early, lost.points + early, now_credit + after_won, lost.points + early - lost_cost)
         elif margin + reach[i] < -1e-6:
             continue
         for j in range(i, len(offered)):
@@ -887,8 +892,7 @@ def replacement(club: Club, sold: str, player: str, bid: float, win: float, roun
     gain = won_side.points - lost_side.points
     price = prices(club, True, rounds.closes)
     over = gains(club, money, {k: price[k] for k in club.squad})
-    won = cover(won_side, tonight, club.squad - tonight, price, -club.lock_cash(raised, bid),
-                over if money.kappa else None)
+    won = recourse(won_side, tonight, club.squad - tonight, price, -club.lock_cash(raised, bid), over, proper=False, lapses=False)
     if won is None or len(club.squad) - len(tonight) - len(won.sells) + pend_n + 1 > club.squad_max:
         return unfunded(club, 0.0, margin, gain)
     early = before.forgone(tonight)
@@ -896,7 +900,7 @@ def replacement(club: Club, sold: str, player: str, bid: float, win: float, roun
     lost_cost = lost_branch(lost_side.forgone(tonight) + early - now_credit, base)
     return funded(club, tonight, won.sells, frozenset(), bid, win,
                   Points(gain, won_side.forgone(tonight | won.sells) + early, lost_side.forgone(tonight) + early,
-                         now_credit + sum(over[k] for k in won.sells), lost_side.forgone(tonight) + early - lost_cost, money.paid(bid)), base, price)
+                         now_credit + won.gain, lost_side.forgone(tonight) + early - lost_cost, money.paid(bid)), base, price)
 
 
 class Offer(NamedTuple):
@@ -1558,6 +1562,7 @@ def _selftest_recourse() -> None:
         exact = cover(side, frozenset(), club.squad, price, need, pay, True)
         if exact is None:
             assert every is not None and every.uncovered == 1.0 and every.points == free + side.lapse(frozenset()) and not every.sells, "no sale covers it: the lapse"
+            assert recourse(side, frozenset(), club.squad, price, need, pay, lapses=False) is None, "a need that is a constraint, not a price: none where no set covers it"
             lapsed += 1
             continue
         assert every is not None and every.points == exact.cost and every.sells == exact.sells and every.uncovered == 0.0, "every sale made: the cover itself"
