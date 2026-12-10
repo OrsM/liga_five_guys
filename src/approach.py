@@ -405,10 +405,10 @@ def plan(club: Club, found: Approach | None, rounds: Rounds, n_closes: int, side
         sells = found.tonight | found.if_lost
         return Plan(True, sells, sum(price[k] for k in sells), found.cost_lost, 0.0)
     pool = club.squad if n_closes > 0 else frozenset(club.offers) & club.squad
-    got = None if n_closes > 0 else cover(side, frozenset(), pool, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), True)
+    got = None if n_closes > 0 else recourse(side, frozenset(), pool, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), lapses=False)
     if got is None:
         return Plan(False, frozenset(), 0.0, 0.0, max(0.0, -club.lock_cash() - sum(price[k] for k in pool)))
-    return Plan(True, got.sells, sum(price[k] for k in got.sells), got.cost, 0.0)
+    return Plan(True, got.sells, sum(price[k] for k in got.sells), got.points, 0.0)
 
 
 def won_club(club: Club, won: Mapping[str, tuple[float, float]]) -> Club:

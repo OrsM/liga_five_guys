@@ -23,7 +23,7 @@ import salegrade
 import swapgrade
 import valuation
 import worth
-from approach import Closer, Club, Money, Option, Plan, Rounds, Side, approach, cover, gains, plan, ratios_of, secure
+from approach import Closer, Club, Money, Option, Plan, Rounds, Side, approach, gains, plan, ratios_of, recourse, secure
 from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
 from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, price_fold, season_facts, state, store
 from ffcore import observations as ob
@@ -1045,7 +1045,7 @@ def follow(day: CoverDay, side: Side, option: Option, closings: Sequence[Closing
            graded: float | None = None) -> Realised:
     """The Realised of `option` over the offers drawn at each close (closing_offers, or NOT_SEEN for every one: all drawn): the players of `now`
     sold at the day's standing offers, each waiting player at the first offer at or above his reserve (at the last, one that beats keeping him; none if he has
-    none that does at the last close: he stays), then for cash still below 0 the recourse of the last close: approach.cover at its offers (a player with none
+    none that does at the last close: he stays), then for cash still below 0 the recourse of the last close: approach.recourse at its offers (a player with none
     cannot be sold) by points less the gain of the sales at `rate`, as Closer.fill chooses (when none closes the gap the first jornada is lost, Side.lapse). Its gain is read at `graded` (`rate` by default)."""
     club = day.club
     sales = {k: club.offers[k] for k in option.now}
@@ -1063,13 +1063,12 @@ def follow(day: CoverDay, side: Side, option: Option, closings: Sequence[Closing
     last = len(closings) - 1
     slots = {k: slot_of(day, closings[last], k, last, label) for k in club.squad - fixed - frozenset(r.player for r in option.wait)}
     price = {k: slot.offer or 0.0 for k, slot in slots.items()}
-    covered = cover(side, fixed, frozenset(slots), price, -cash if cash < 0 else 0.0, gains(club, Money(rate, len(side.rounds)), price), True)
+    covered = recourse(side, fixed, frozenset(slots), price, -cash if cash < 0 else 0.0, gains(club, Money(rate, len(side.rounds)), price))
     scored = rate if graded is None else graded
     if covered is None:
-        lost = side.cost(fixed)
-        return Realised(math.inf if lost is None else lost + side.lapse(fixed), cash, filled, gained(day, side, sales, scored))
+        return Realised(math.inf, cash, filled, gained(day, side, sales, scored))
     sales |= {k: price[k] for k in covered.sells}
-    return Realised(covered.cost, cash + sum(price[k] for k in covered.sells), filled + sum(slots[k].drawn for k in covered.sells), gained(day, side, sales, scored))
+    return Realised(covered.points, cash + sum(price[k] for k in covered.sells), filled + sum(slots[k].drawn for k in covered.sells), gained(day, side, sales, scored))
 
 
 def follow_plan(day: CoverDay, side: Side, found: Plan, closings: Sequence[Closing], rate: float = hurdle.FALLBACK_LAMBDA, label: str = "") -> Realised:
