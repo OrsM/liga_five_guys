@@ -314,7 +314,8 @@ class Recourse(NamedTuple):
     """What covering a need of cash at the lock costs, in expectation over which covering moves exist (recourse): the `points` lost, the money
     `raised`, the `gain` (points the prices above the players' worth are worth), the players sold when all have one (`sells`: the moves the
     result depends on), the most points it can lose (`worst`) and the chance of that (`p_worst`), and the chance `uncovered` that no set kept
-    is available (1.0 when no set covers the need at all)."""
+    is available (1.0 when no set covers the need at all). When the cap on the sets kept binds (recourse), the points already carry that chance in the
+    last cover kept (not the lapse), so `uncovered` reports the chance `missing` while the cost does not price it."""
     points: float
     raised: float
     gain: float
@@ -479,18 +480,20 @@ def bucket_of(gap: float) -> int:
 
 
 def recourse(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mapping[str, float], need: float, gain: Mapping[str, float] | None = None, *,
-             exists: float = 1.0, keep: int = 1, proper: bool = True, budget: int | None = None, lapses: bool = True) -> Recourse | None:
+             exists: float = 1.0, keep: int = 1, proper: bool = True, budget: int | None = None, lapses: bool = True, reliability: float = RELIABILITY) -> Recourse | None:
     """The one price of covering `need` of money at the lock, on top of `fixed` (sold), by selling players of `pool` at `price` (what the sales
     `covers` chooses by points less `gain`, by player, search as `covers` takes `proper` and `budget`). The `keep` best sets are the covers in order of
-    preference (with no need, the one that sells nothing); each player's offer exists with probability `exists` x rules.RELIABILITY, and the first
+    preference (with no need, the one that sells nothing); each player's offer exists with probability `exists` x `reliability` (rules.RELIABILITY unless the caller says), and the first
     cover all of whose players have one is made (first_available). The points of the case where none is lose the first jornada of the window
     (Side.lapse) on top of the cost of `fixed`: the chance of it is `uncovered`; with `keep` sets that is exact when fewer exist (the cap otherwise
     gives the last kept set the chance beyond UNCOVERED, optimistic at low existence). The sets kept are the shortest prefix of the covers that leaves
     at most UNCOVERED chance of none. With `lapses` False the need is a constraint, not a price: None where no set covers it. A smaller need never costs more points.
-    None when no eleven is left."""
+    None when no eleven is left. Only the expectation over the `keep` sets reads `exists` and `reliability`: a caller with keep=1 prices the first cover as
+    made whatever they are (it is reliability-blind: the lapse is not weighed against it); with `lapses` False and a cover found at reliability under 1,
+    `uncovered` is the chance beyond the sets kept, not 1 less the chance of a cover, and the cost does not carry the lapse of it (S3 decides what these callers mean)."""
     asked = keep if need > 1e-6 else 1
     got = covers(side, fixed, pool, price, need, gain, asked, proper, budget)
-    reach = exists * RELIABILITY
+    reach = exists * reliability
     credit = gain or {}
     if got and reach >= 1.0:
         first = got[0]
@@ -539,8 +542,8 @@ class Closer:
     offer (his worth) is worth `rate` points per million per jornada over the jornadas the side scores (hurdle.in_points) of the excess, below it
     costs the same: an Option's objective is its points lost less that gain."""
 
-    def __init__(self, club: Club, side: Side, offers: worth.OfferDistribution, closes: int, rate: float = hurdle.FALLBACK_LAMBDA):
-        self.club, self.side, self.closes = club, side, closes
+    def __init__(self, club: Club, side: Side, offers: worth.OfferDistribution, closes: int, rate: float = hurdle.FALLBACK_LAMBDA, reliability: float = RELIABILITY):
+        self.club, self.side, self.closes, self.reliability = club, side, closes, reliability
         self.ratios, self.exists = ratios_of(offers), offers.exists
         self.n = len(side.rounds)
         self.pricing = pricing_of(club, self.ratios)
@@ -560,7 +563,7 @@ class Closer:
         chooses it); recourse over COVERS sets at this Closer's existence of an offer, memoised."""
         key = (self.side.mask(fixed), self.side.mask(plan), step)
         if key not in self.filled:
-            self.filled[key] = recourse(self.side, fixed, self.club.squad - plan, self.price, step * BUCKET, self.sale_gain, exists=self.exists, keep=COVERS)
+            self.filled[key] = recourse(self.side, fixed, self.club.squad - plan, self.price, step * BUCKET, self.sale_gain, exists=self.exists, keep=COVERS, reliability=self.reliability)
         return self.filled[key]
 
     def least(self, player: str, payoff: Callable[[float], float], rho: float) -> float:
@@ -1543,8 +1546,7 @@ def _selftest_gain() -> None:
 def _selftest_recourse() -> None:
     """The properties of recourse over random squads: with every sale made it is `cover` (cost and sells) or the lapse where none covers; a smaller
     need and more cash never cost more; a surer move never leaves more uncovered; at reliability 0 no cover exists, so the cost is the
-    lapsed one and the whole chance is uncovered; reliability 1 is the existence alone."""
-    global RELIABILITY
+    lapsed one and the whole chance is uncovered; reliability 1 is the existence alone; keep=1 is blind to both."""
     rng = random.Random(21)
     town = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
     seen = lapsed = 0
@@ -1571,19 +1573,43 @@ def _selftest_recourse() -> None:
         assert more is not None and more.points <= every.points + 1e-9, "more cash never raises the points lost"
         group = frozenset(rng.sample(sorted(town), 3))
         short = rng.uniform(0.3, 0.9) * sum(price[k] for k in group)
-        at: dict[float, Recourse | None] = {}
-        try:
-            for r in (1.0, 0.5, 0.0):
-                RELIABILITY = r
-                at[r] = recourse(side, frozenset(), group, price, short, pay, exists=0.93, keep=COVERS)
-        finally:
-            RELIABILITY = 1.0
+        at = {r: recourse(side, frozenset(), group, price, short, pay, exists=0.93, keep=COVERS, reliability=r) for r in (1.0, 0.5, 0.0)}
         none, half, full = at[0.0], at[0.5], at[1.0]
         assert none is not None and half is not None and full is not None
         assert none.uncovered == 1.0 and abs(none.points - (free + side.lapse(frozenset()))) < 1e-9, "reliability 0: no cover is made, the chance short is 1 and the cost the lapse"
         assert full.uncovered <= half.uncovered <= none.uncovered, "a surer move never leaves more uncovered"
+        blind = recourse(side, frozenset(), group, price, short, pay, exists=0.5, reliability=0.0)
+        sure = recourse(side, frozenset(), group, price, short, pay)
+        assert blind is not None and sure is not None and blind.points == sure.points and blind.sells == sure.sells, \
+            "keep=1 is reliability-blind: the first cover is priced as made whatever the existence and reliability say (S3 decides)"
+        wide = [recourse(side, frozenset(), club.squad, price, n, pay, exists=0.93, keep=COVERS) for n in (need, need - rng.uniform(0.0, 4e6))]
+        assert wide[0] is not None and wide[1] is not None and wide[1].points <= wide[0].points + 1e-9, "more cash never raises the points lost, at existence .93 over COVERS sets"
         seen += 1
     assert seen >= 20 and lapsed >= 1, (seen, lapsed)
+
+
+def _selftest_base_plan() -> None:
+    """The empty bid set is the base plan: for a club short at the lock with no standing offers, one close left and every offer existing, the Closer's
+    recourse for the gap is `cover_cost` of the club, and where `secure` sells the covering player at the last close (a waiter whose every offer covers) its cost
+    is that recourse's points. Where `secure` chooses to wait for a better offer or sells to the offers drawn, it differs by design."""
+    club, side, _ = _star()
+    club = club._replace(cash=-25e6 + 0.5)
+    season = tuple(range(1, 26))
+    rounds = Rounds({j: {k: (0.04 if k in ("m14", "m15") else 2.5 if k == "m07" else 2.0) for k in club.squad} for j in season}, valuation.Window(season), valuation.Window(season))
+    side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
+    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    rate = hurdle.FALLBACK_LAMBDA
+    judge = Closer(club, side, study, 1, rate)
+    step = bucket_of(-club.lock_cash())
+    filled = judge.fill(frozenset(), frozenset(), step)
+    assert filled is not None and filled.uncovered == 0.0 and filled.points > 1.0 and filled.sells == frozenset({"m07"})
+    assert filled.points == cover_cost(club, rounds, rate), "the Closer's recourse for the gap is the cover cost of the club"
+    found = plan(club, approach(club, None, 0.0, 1.0, rounds), rounds, 1, side, rate=rate)
+    assert found is not None and found.feasible
+    chosen = secure(club, found, side, study, 1, rate)
+    assert abs(chosen.cost - filled.points) < 1e-9, "where secure sells what the recourse sells, at the last close, the cost is the recourse's points"
+    richer = Closer(club._replace(cash=club.cash + 5e6), side, study, 1, rate).fill(frozenset(), frozenset(), bucket_of(-club.lock_cash() - 5e6))
+    assert richer is not None and richer.points <= filled.points + 1e-9, "more cash never raises the loss"
 
 
 SEARCH_ITERATIONS = 70
@@ -2064,6 +2090,7 @@ def _selftest_rest() -> None:
     _selftest_offer_model()
     _selftest_gain()
     _selftest_recourse()
+    _selftest_base_plan()
     print("approach self-test OK")
 
 
