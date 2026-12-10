@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-10T21:25Z",
- "market_at": "2026-12-10T21:25Z",
+ "generated_at": "2026-12-10T21:37Z",
+ "market_at": "2026-12-10T21:37Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-10T21:25Z",
+   "at": "2026-12-10T21:37Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -55,7 +55,7 @@
  "cash": -13134491.0,
  "cash_locked": 0,
  "can_bid": 88619646.0,
- "ping": "on the market: Iñaki Williams (+16 points), Tyrhys Dolan (+1 points), Boyomo (+0 points)",
+ "ping": "",
  "do": [
   {
    "what": "cover",
@@ -124,8 +124,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 7.66271019963915,
-   "rent": 10.045700205828375,
-   "reserve": 12126177.455662247,
+   "rent": 10.000415051023621,
+   "reserve": 12182316.98556001,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -181,36 +181,6 @@
    "why": "cash -13.1M; sells Pablo Ibañez now; expects +3.12M at the lock",
    "set_points_lost": 7.66271019963915,
    "set_cash_after": 3118330.0
-  },
-  {
-   "name": "Ville Koski",
-   "pos": "",
-   "what": "list",
-   "label": "list Ville Koski",
-   "step": "list",
-   "amount": null,
-   "done": false,
-   "accepts": [
-    null
-   ],
-   "gain": null,
-   "per": null,
-   "facts": [],
-   "more": false,
-   "detail": null,
-   "trace": null,
-   "flip": null,
-   "plan": false,
-   "act": [
-    {
-     "player_team": "124754868",
-     "player": "2938",
-     "market": null,
-     "bid": null,
-     "pos": "DEF",
-     "value": 34908474.0
-    }
-   ]
   }
  ],
  "lineup": {
@@ -249,8 +219,8 @@
    "pos": "DEL",
    "asking": 34140956.0,
    "gain": 16.06802737977666,
-   "net": -1.7046069557310055,
-   "net_alone": -1.7046069557310055,
+   "net": -1.697940826176361,
+   "net_alone": -1.697940826176361,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -1.7)"
@@ -261,8 +231,8 @@
    "pos": "DEL",
    "asking": 5613720.0,
    "gain": 1.1998362396707734,
-   "net": -2.459626784635496,
-   "net_alone": -2.459626784635496,
+   "net": -2.4583843713095996,
+   "net_alone": -2.4583843713095996,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -2.5)"
@@ -273,18 +243,18 @@
    "pos": "DEF",
    "asking": 6752072.0,
    "gain": 0.34760400398378266,
-   "net": -2.7172681426025136,
-   "net_alone": -2.7172681426025136,
+   "net": -2.7182671191902648,
+   "net_alone": -2.7182671191902648,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -2.7)"
   }
  ],
  "shadow": {
-  "s": 0.48900986565234994,
-  "per_jornada": 0.02126129850662391,
+  "s": 0.48893079541304246,
+  "per_jornada": 0.02125786067013228,
   "bracket": [
-   0.48900986565234994,
+   0.48893079541304246,
    null
   ],
   "binding": true,
@@ -304,46 +274,46 @@
     "key": "1934",
     "name": "Iñaki Williams",
     "kind": "buy",
-    "net": -1.7046069557310055,
+    "net": -1.697940826176361,
     "need": -1.0359901942203324,
-    "per_million": 1.645389083063534,
-    "net_at_s": -1.197997530038169,
+    "per_million": 1.6389545341731742,
+    "net_at_s": -1.1914133164761016,
     "bid": 34200011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 31303120.788391866,
-    "walk_away_at_s": 33063356.413415924
+    "walk_away": 31301382.758844793,
+    "walk_away_at_s": 33066670.20286498
    },
    {
     "key": "16202",
     "name": "Tyrhys Dolan",
     "kind": "buy",
-    "net": -2.459626784635496,
+    "net": -2.4583843713095996,
     "need": -2.107799992307625,
-    "per_million": 1.1669165924717035,
-    "net_at_s": -1.4288917935751204,
+    "per_million": 1.1663271564102031,
+    "net_at_s": -1.4278160444990278,
     "bid": 5620011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 1,
-    "walk_away": 1613247.84017492,
-    "walk_away_at_s": 4320474.128151057
+    "walk_away": 1597136.976190073,
+    "walk_away_at_s": 4318082.876137649
    },
    {
     "key": "8695",
     "name": "Boyomo",
     "kind": "buy",
-    "net": -2.7172681426025136,
+    "net": -2.7182671191902648,
     "need": -0.975590882718286,
-    "per_million": 2.785253727496302,
-    "net_at_s": -2.240194576112787,
+    "per_million": 2.786277698307681,
+    "net_at_s": -2.241270692905101,
     "bid": 6760011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 1,
-    "walk_away": 2333598.1209644955,
-    "walk_away_at_s": 4722640.698904195
+    "walk_away": 2311919.17795028,
+    "walk_away_at_s": 4716372.7224235255
    }
   ],
   "sales": [
@@ -351,9 +321,9 @@
     "key": "10258",
     "name": "Pablo Ibañez",
     "kind": "keep",
-    "net": 7.947789813681691,
+    "net": 7.9465046992358,
     "need": 16.252821,
-    "per_million": 0.4890098656523499,
+    "per_million": 0.4889307954130424,
     "net_at_s": -8.881784197001252e-16,
     "bid": null,
     "funded": false,
@@ -363,7 +333,7 @@
   "base_sells": [
    "Pablo Ibañez"
   ],
-  "lambda": 0.026873462407938354,
+  "lambda": 0.026752319144616888,
   "line": "cash at the lock is worth 0.489 points per M (up to no more): 3.1M of capacity is used; Pablo Ibañez is refused; 13.1M more would stop it mattering"
  },
  "base": {
@@ -401,7 +371,7 @@
   "gain": 0.0,
   "points_lost_if_won": 7.66271019963915,
   "points_lost_if_lost": 7.66271019963915,
-  "net": -7.947789813681691,
+  "net": -7.9465046992358,
   "base": 0.0,
   "cost": 7.66271019963915,
   "cash": -13134491.0
@@ -578,33 +548,8 @@
    "available": false
   }
  ],
- "lambda": 0.026873462407938354,
- "alerts": [
-  {
-   "name": "Iñaki Williams",
-   "gain": 16.06802737977666,
-   "asking": 34140956.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Tyrhys Dolan",
-   "gain": 1.1998362396707734,
-   "asking": 5613720.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Boyomo",
-   "gain": 0.34760400398378266,
-   "asking": 6752072.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  }
- ],
+ "lambda": 0.026752319144616888,
+ "alerts": [],
  "sells": [
   {
    "name": "Pablo Ibañez",
@@ -646,8 +591,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 7.66271019963915,
-   "rent": 10.045700205828375,
-   "reserve": 12126177.455662247,
+   "rent": 10.000415051023621,
+   "reserve": 12182316.98556001,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -745,8 +690,8 @@
    "your_call": true,
    "call": "your call: selling him loses 36.4 points over the season and raises 80.2M (98% of his value)",
    "points_lost": 36.43841626403082,
-   "rent": 49.558105558365035,
-   "reserve": 61416746.51684375,
+   "rent": 49.334701869616815,
+   "reserve": 61683706.31383282,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -844,8 +789,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 8.605622494276076,
-   "rent": 9.82307482668737,
-   "reserve": 13700196.35506649,
+   "rent": 9.778793247994914,
+   "reserve": 13763243.969907649,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -943,8 +888,8 @@
    "your_call": true,
    "call": "your call: selling him loses 3.6 points over the season and raises 6.6M (90% of his value)",
    "points_lost": 3.6173037457128885,
-   "rent": 4.079772954830073,
-   "reserve": 5734235.302596456,
+   "rent": 4.0613816883138245,
+   "reserve": 5760736.857071439,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1042,8 +987,8 @@
    "your_call": true,
    "call": "your call: selling him loses 25.2 points over the season and raises 44.2M (103% of his value)",
    "points_lost": 25.236381448158227,
-   "rent": 27.33604386212724,
-   "reserve": 41549799.91653406,
+   "rent": 27.212815321290666,
+   "reserve": 41734689.92984644,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1141,8 +1086,8 @@
    "your_call": true,
    "call": "your call: selling him loses 45.0 points over the season and raises 73.6M (101% of his value)",
    "points_lost": 45.009644760286164,
-   "rent": 45.48003791283898,
-   "reserve": 74312744.98111092,
+   "rent": 45.27501780321895,
+   "reserve": 74642500.4112232,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1240,8 +1185,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 6.624288160738615,
-   "rent": 6.103041783353031,
-   "reserve": 10793564.517896224,
+   "rent": 6.075529794514397,
+   "reserve": 10842096.227116898,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1339,8 +1284,8 @@
    "your_call": true,
    "call": "your call: selling him loses 25.7 points over the season and raises 32.1M (103% of his value)",
    "points_lost": 25.71075402071665,
-   "rent": 19.840909079394155,
-   "reserve": 42530239.523696475,
+   "rent": 19.75146796322327,
+   "reserve": 42718604.94616906,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1438,8 +1383,8 @@
    "your_call": true,
    "call": "your call: selling him loses 38.7 points over the season and raises 48.1M (91% of his value)",
    "points_lost": 38.680075178739344,
-   "rent": 29.724981936018157,
-   "reserve": 63499821.37687162,
+   "rent": 29.590984267268293,
+   "reserve": 63783204.30280387,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1537,8 +1482,8 @@
    "your_call": true,
    "call": "your call: selling him loses 18.4 points over the season and raises 22.5M (104% of his value)",
    "points_lost": 18.370161904208317,
-   "rent": 13.905721280232335,
-   "reserve": 30371234.837873474,
+   "rent": 13.843035481537916,
+   "reserve": 30505820.673247572,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1636,8 +1581,8 @@
    "your_call": true,
    "call": "your call: selling him loses 51.4 points over the season and raises 50.2M (91% of his value)",
    "points_lost": 51.37675842229737,
-   "rent": 31.04840764926575,
-   "reserve": 84779172.6313987,
+   "rent": 30.908444090924416,
+   "reserve": 85155575.62594683,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1735,8 +1680,8 @@
    "your_call": true,
    "call": "your call: selling him loses 24.8 points over the season and raises 15.3M (94% of his value)",
    "points_lost": 24.76484736473526,
-   "rent": 9.452829245659036,
-   "reserve": 39580998.78547841,
+   "rent": 9.410216702286082,
+   "reserve": 39762434.18533362,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1834,8 +1779,8 @@
    "your_call": true,
    "call": "your call: selling him loses 10.8 points over the season and raises 3.4M (96% of his value)",
    "points_lost": 10.769125899290657,
-   "rent": 2.108540474620339,
-   "reserve": 17529705.927735478,
+   "rent": 2.099035355031974,
+   "reserve": 17608604.078604408,
    "reserves": [
     {
      "until": "2026-12-11T20:00Z",
@@ -1958,7 +1903,7 @@
     "bid": 703011.0,
     "win": 0.996990674743302,
     "gain": 0.0,
-    "net": -212.70580715872234,
+    "net": -212.71564051180542,
     "delta": {
      "points": -218.9235786632396,
      "window": {
@@ -1991,7 +1936,7 @@
      ],
      [
       "net points",
-      -212.70580715872234,
+      -212.71564051180542,
       "points"
      ]
     ],
@@ -2031,8 +1976,8 @@
      "gain": 0.0,
      "points_lost_if_won": 218.92357866323948,
      "points_lost_if_lost": 1423.9418402893616,
-     "net": -212.70580715872234,
-     "base": 7.947789813681691
+     "net": -212.71564051180542,
+     "base": 7.9465046992358
     }
    },
    "replacement_why_not": null,
@@ -2043,7 +1988,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 28.439027288826,
+   "rent": 28.310826593316108,
    "reserve": null,
    "reserves": [
     {
