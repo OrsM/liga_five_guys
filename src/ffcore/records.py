@@ -109,19 +109,26 @@ class DecOpportunity(NamedTuple):
 
 
 class Conduct(NamedTuple):
-    """What the owner did about one move the board advised at `cut` (a fact, no estimate): `kind` bid, raise or sell, `advised` its amount (a bid or raise: the
-    bid; a sell: the offer), `held` my bid at the cut for a raise (None otherwise), `window_end` the stamp the move had until (a listing's close; for a sell the
-    first lock after the cut), `outcome` none, placed (a bid or raise seen, not won) or accepted (the listing won, or the player sold), `at` the stamp the
-    outcome was first seen (None for none), `amount` the last bid seen for placed, the price paid or received for accepted (None for none), `seen_until` the
-    stamp of the last observation of the window and `covered` whether the window was observed closely enough for a none to mean not done (always true for
-    placed and accepted). Written once the window is closed, once per (cut, kind, player, window_end)."""
+    """What the owner did about one move the board advised (a fact, no estimate). The move is (`kind` bid, raise or sell, `player`, `window_end`): the board
+    advised it at `n_cuts` cuts from `first_cut` on, and this row is its state at `cut` (`advised` the amount: the bid, or the offer; `held` my bid at the cut
+    for a raise; `net` the points the board gave it: the funded net of a bid, the season Delta of a sale, None when not stated). `window_end` is the stamp the
+    move had until (a listing's close; for a sell the first lock after the cut). `outcome`: none; placed (a bid or raise seen in the window, though it may
+    have been withdrawn since; a raise only above `held`; never for a sell); accepted (a listing won at a price above `held`, or the player sold inside the
+    window); late (a sell after the window, within conduct.LATE_DAYS of it; never for a bid, which cannot follow the close). `lo` and `at` bound a placed bid's moment
+    (after `lo`, the later of the cut and the previous look; seen at `at`); for accepted `at` is the close or the sale's minute, `amount` the price, `lo` None.
+    `seen_until` the stamp the window was observed to and `covered` whether a none means not done (always for any other outcome). Written once the window is
+    closed and observed, so a row never changes; a rate over rows counts a move once: rows with cut == first_cut, or each row weighted 1 / n_cuts."""
     cut: str
     kind: str
     player: str
     advised: float
     held: float | None
+    net: float | None
     window_end: str
+    first_cut: str
+    n_cuts: int
     outcome: str
+    lo: str | None
     at: str | None
     amount: float | None
     seen_until: str | None
@@ -446,7 +453,8 @@ def _selftest() -> None:
                             None, None, None, 0.1 + 0.2, None, None, None, None),
         "title_odds": TitleOddsRow("2026-11-01T1000Z", "Ana ñ", 700.0, 1 / 3, 0.0015, 2400.5, 100.0, "Bo", -300.0, -200.0, -100.0, 0.1 + 0.2, 90.0, 20, 4,
                                    "2026-12-01T1959Z", '{"Bo": 0.25}', 1.7, 6, 0.75, 13, 40000, 164),
-        "conduct": Conduct("2026-11-01T1000Z", "raise", "Pedri ñ", 1 / 3, 0.1 + 0.2, "2026-11-01T2024Z", "placed", "2026-11-01T1130Z", 1.5e7, "2026-11-01T2019Z", True)}
+        "conduct": Conduct("2026-11-01T1000Z", "raise", "Pedri ñ", 1 / 3, 0.1 + 0.2, None, "2026-11-01T2024Z", "2026-11-01T0900Z", 3, "placed", "2026-11-01T1100Z", "2026-11-01T1130Z", 1.5e7,
+                        "2026-11-01T2019Z", True)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():
         assert type(row) is KINDS[kind].row, kind

@@ -47,7 +47,7 @@ import bisect
 import random
 import sys
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, NamedTuple
@@ -196,6 +196,11 @@ def _utc(text: str | None) -> datetime | None:
     except ValueError:
         return None
     return t.replace(tzinfo=timezone.utc) if t.tzinfo is None else t.astimezone(timezone.utc)
+
+
+def lock_after(at: datetime, locks: Sequence[datetime]) -> datetime | None:
+    """The first of the locks strictly after at (a lock at at itself is not after it), or None if none is."""
+    return min((x for x in locks if x > at), default=None)
 
 
 @lru_cache(maxsize=INSTANTS)

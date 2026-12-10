@@ -266,7 +266,7 @@ def _selftest() -> None:
                                      26, 0.045, 1e-7, None, None, None, 0.5, None, None, None, None)],
             "title_odds": [rec.TitleOddsRow("2026-11-0%dT1000Z" % i, "Ana", 700.0, rng.random(), 0.001, 2400.5, 100.0, "Bo", -300.0, -200.0, -100.0, 0.0, 90.0, 20, 4,
                                             None, '{"Bo": 0.25}', 1.7, 6, 0.75, 13, 40000, 164)],
-            "conduct": [rec.Conduct("2026-11-0%dT1000Z" % i, "sell", "Pedri", 2e6, None, "2026-11-0%dT2024Z" % i, "none", None, None, "2026-11-0%dT2030Z" % i, True)]}
+            "conduct": [rec.Conduct("2026-11-0%dT1000Z" % i, "sell", "Pedri", 2e6, None, -1.5, "2026-11-0%dT2024Z" % i, "2026-11-0%dT0900Z" % i, 2, "none", None, None, None, "2026-11-0%dT2030Z" % i, True)]}
 
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["FF_ROOT"] = str(Path(tmp) / "data")

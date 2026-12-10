@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import io
 import math
 import os
 import random
@@ -30,6 +31,7 @@ from ffcore.clock import CLOSE, MADRID, Clock, run_now
 from ffcore import records as rec
 from ffcore.store import RunRecords
 from ffcore.parse import snapshot_stamp, stamp
+from ffcore.season_facts import lock_after
 from ffcore.rules import OFFER_EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
 from salegrade import HORIZONS
 
@@ -236,14 +238,14 @@ def capture_of(rows: Iterable[rec.DecOpportunity], results: Iterable[auction_fac
     the close (a cut at or after the close is not read); it is advised when that row states a bid and a net above 0 (a row with no net, as version 1 rows
     have, or whose advice was withdrawn, is not), and `won` is the net of those the result says are mine. A fact of the set of rows and results, not of
     their order."""
-    closed = {(r.player, snapshot_stamp(r.closed)): r for r in results}
-    last: dict[tuple[str, dt.datetime], tuple[dt.datetime, float]] = {}
+    closed = {auction_facts.listing_key(r.player, r.closed): r for r in results}
+    last: dict[tuple[str, str | None], tuple[dt.datetime, float]] = {}
     for o in rows:
-        close, at = snapshot_stamp(o.close_at or ""), snapshot_stamp(o.cut)
-        if close is None or at is None or at >= close or (o.player, close) not in closed:
+        close, at, key = snapshot_stamp(o.close_at or ""), snapshot_stamp(o.cut), auction_facts.listing_key(o.player, o.close_at)
+        if close is None or at is None or at >= close or key not in closed:
             continue
         net = conduct.net_advised(o)
-        last[(o.player, close)] = max(last.get((o.player, close), (at, net)), (at, net))
+        last[key] = max(last.get(key, (at, net)), (at, net))
     advised = {k: net for k, (_, net) in last.items() if net > 0}
     return Capture(len(advised), sum(advised.values()), sum(net for k, net in advised.items() if closed[k].by_me))
 
@@ -287,8 +289,8 @@ def record_conduct(loaded: loader.Loaded, records: RunRecords, now: Season, mome
     my sales by trades, the newest feed row) and added to the run's records as conduct; the sweep is made only when a pending move's window has ended.
     Returns the number of moves written and pending."""
     advice = conduct.advice_of(opportunities, store.records("dec_offer", since=since), sorted(now.locks.values()))
-    known = {(c.cut, c.player, c.window_end) for c in store.records("conduct", since=since)}
-    pending = [a for a in advice if (a.cut, a.player, a.window_end) not in known]
+    known = {conduct.key(c) for c in store.records("conduct", since=since)}
+    pending = [a for a in advice if conduct.key(a) not in known]
     if not any(a.window_end <= stamp(moment) for a in pending):
         return {"conduct_written": 0.0, "conduct_pending": float(len(pending))}
 
@@ -513,11 +515,6 @@ def trades(season: Season, side: str, since: str, who: str | None = None) -> lis
     found = [Trade(str(e.player), dt.datetime.fromisoformat(e.at), e.amount, str(e.buyer if side == "buy" else e.seller))
              for e in season.entries if e.kind in SIDES[side] and e.at >= since]
     return sorted((t for t in found if who in (None, t.manager)), key=lambda t: (t.at, t.player))
-
-
-def lock_after(at: dt.datetime, locks: Sequence[dt.datetime]) -> dt.datetime | None:
-    """The first of the locks strictly after at, or None if none is."""
-    return min((x for x in locks if x > at), default=None)
 
 
 def buys_between(buys: Sequence[Trade], start: dt.datetime, end: dt.datetime | None) -> bool:
@@ -1986,6 +1983,14 @@ def _selftest_stand() -> None:
             measured = record_grades(RunRecords(5, "c"))
             assert [e for e in entered if e != "prices"] == want and entered.count("prices") == 1, (g, a, entered)
             assert capture_read(rec.RunMeasure(5, CAPTURE_STAGE, k, float(v)) for k, v in measured.items()) == Capture(2, 5.0, 2.0), "the capture is measured whether or not the grades stand"
+        def broken(*given: Any) -> dict[str, float]:
+            raise ValueError("conduct broke")
+        globals()["record_conduct"] = broken
+        held.update(graded=False, scored=True)
+        entered.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            measured = record_grades(RunRecords(5, "c"))
+        assert measured["conduct_failed"] == 1.0 and "grades" in entered, "a failing conduct is measured and does not stop the grades after it"
     finally:
         globals().update(kept)
 

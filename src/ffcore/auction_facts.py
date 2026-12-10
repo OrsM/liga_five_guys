@@ -139,6 +139,11 @@ LOOKS = "looks"
 AUCTION_FACTS = (MARKET_ENDS, BUYS, FEED_SEEN, USER_IDS, BID_CHANGES, LOOKS)
 
 
+def listing_key(player: str, close_text: str | None) -> tuple[str, str | None]:
+    """The identity of a listing: its player and the UTC stamp of its close (None when the close is no instant), whatever spelling of the instant the text has."""
+    return player, utc_stamp(close_text)
+
+
 def _end_step(ends: dict[tuple[str, float], End], row: ob.ApiMarket) -> dict[tuple[str, float], End]:
     close = julian_day(row.expires_at)
     if (row.seller in LISTING_SELLERS and close is not None and row.sale_price is not None and row.sale_price > 0):
