@@ -2391,6 +2391,9 @@ def _selftest_cash_cover() -> None:
         limited = cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6, budget=steps)
         assert limited is not None and limited.cost >= exact.cost - 1e-9, "a cover that exists is never lost to the budget, and the budget never beats the exact one"
         assert limited == cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6, budget=steps), "the same answer every time"
+        proper = cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6, None, True, steps)
+        assert proper is not None and cover_cost(short, rounds, 0.0, steps) == proper.cost, \
+            "every sale made (reliability 1): the cover cost is the proper cover's points, number for number"
         assert cover_cost(short, rounds, 0.0, steps) >= cover_cost(short, rounds, 0.0) - 1e-9 and cover_cost(short, rounds, 0.0, steps) < Side(short.squad, pos, cells, window).lapse(frozenset()) + 1e-9
     assert cover(Side(short.squad, pos, cells, window), frozenset(), short.squad, price, 12e6, budget=100000) == exact, "a budget the search does not need changes nothing"
     broke = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {}, -1e12, 1e8)

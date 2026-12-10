@@ -6,7 +6,7 @@ from __future__ import annotations
 import random
 from collections.abc import Sequence
 
-__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
+__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "RELIABILITY", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
 
 POSITIONS = ("POR", "DEF", "MED", "DEL")
 
@@ -53,6 +53,7 @@ def bid_limit(cash: float, team_value: float, debt: float = DEBT_SHARE) -> float
 SALE_ESTIMATE = 0.997  # what a player with no standing offer is expected to sell at, over his value (the nightly offers' mean)
 SALE_SD = 0.057        # the spread of those offers over value
 OFFER_EXISTS = 0.93    # the chance a player listed when a close comes has an offer on it (grading.offer_existence: 669 of 716, 0.93, 95% 0.91 to 0.95)
+RELIABILITY = 1.0      # the chance a covering move the advice relies on happens, given an offer exists for it: multiplies every cover's existence (approach.recourse); 1.0 assumes the sale is made
 
 
 def bid_margin(cash: float, raised: float, team_value: float, sold_worth: float, bid: float, pending: float = 0.0,
