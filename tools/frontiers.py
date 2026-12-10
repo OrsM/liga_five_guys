@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["rules", "ingest", "forecast", "decision", "board", "grading", "run"]
 OWNS = {**dict.fromkeys(["rules", "pricing", "parse", "text", "names", "clock", "stats", "source", "publish", "selftest_units"], "rules"),
         **dict.fromkeys(["ingest", "crosswalk", "league", "jornadas", "tidy", "observations", "parsed", "identity", "state", "current",
-                         "season_facts", "ledger", "store", "records", "auction_facts", "auth", "sources", "footballdata", "futbolfantasy",
+                         "season_facts", "ledger", "store", "records", "auction_facts", "conduct", "auth", "sources", "footballdata", "futbolfantasy",
                          "laliga_api", "source_health"], "ingest"),
         **dict.fromkeys(["forecast", "forecast_facts", "price_fold", "eleven"], "forecast"),
         **dict.fromkeys(["auction", "auction_table", "inflow", "decision", "hurdle", "valuation", "worth", "approach", "decision_facts",

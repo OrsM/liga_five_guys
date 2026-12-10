@@ -24,7 +24,7 @@ import valuation
 import worth
 from approach import Closer, Club, Money, Option, Plan, Rounds, Side, approach, cover, gains, plan, ratios_of, secure
 from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
-from ffcore import auction, auction_facts, auction_table, current, forecast_facts, league, ledger, loader, price_fold, season_facts, state, store
+from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, price_fold, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import CLOSE, MADRID, Clock, run_now
 from ffcore import records as rec
@@ -46,6 +46,7 @@ def folds_of(names: Iterable[str]) -> dict[str, state.Fold]:
 
 RESULT_FOLDS = folds_of((auction_facts.MARKET_ENDS, auction_facts.BUYS, auction_facts.FEED_SEEN, auction_facts.USER_IDS))
 AUCTION_FOLDS = folds_of(("price", *auction_facts.AUCTION_FACTS))
+CONDUCT_FOLDS = folds_of(conduct.FOLDS)
 PRICE_FOLDS = folds_of(("price",))
 SEASON_FOLDS = folds_of((*ledger.LEDGER_FACTS, "kickoffs", "first_results", "points_changes", "latest_market",
                          "latest_matches", "latest_starters"))
@@ -241,7 +242,7 @@ def capture_of(rows: Iterable[rec.DecOpportunity], results: Iterable[auction_fac
         close, at = snapshot_stamp(o.close_at or ""), snapshot_stamp(o.cut)
         if close is None or at is None or at >= close or (o.player, close) not in closed:
             continue
-        net = o.net if o.bid is not None and o.net is not None else 0.0
+        net = conduct.net_advised(o)
         last[(o.player, close)] = max(last.get((o.player, close), (at, net)), (at, net))
     advised = {k: net for k, (_, net) in last.items() if net > 0}
     return Capture(len(advised), sum(advised.values()), sum(net for k, net in advised.items() if closed[k].by_me))
@@ -262,12 +263,40 @@ def capture_read(measures: Iterable[rec.RunMeasure]) -> Capture:
     return Capture(int(got.get("capture_listings", 0)), got.get("capture_advised", 0.0), got.get("capture_won", 0.0))
 
 
-def record_capture(results: Iterable[auction_facts.AuctionResult], moment: dt.datetime) -> Capture:
-    """The Capture of the opportunities the store holds from the last CAPTURE_DAYS days (the runs made then are read) against `results`."""
-    first = moment - dt.timedelta(days=CAPTURE_DAYS)
+def first_run_since(moment: dt.datetime, days: int) -> int:
+    """The id of the first published run made at or after `days` days before the moment (the next id when none was)."""
+    first = moment - dt.timedelta(days=days)
     runs = store.runs()
-    since = next((r.run_id for r in runs if (at := snapshot_stamp(r.as_of)) is not None and at >= first), runs[-1].run_id + 1 if runs else 0)
-    return capture_of(store.records("dec_opportunity", since=since), results)
+    return next((r.run_id for r in runs if (at := snapshot_stamp(r.as_of)) is not None and at >= first), runs[-1].run_id + 1 if runs else 0)
+
+
+def recent_opportunities(since: int) -> list[rec.DecOpportunity]:
+    """The opportunity rows of the runs from run `since` on (first_run_since CAPTURE_DAYS): what the capture and the conduct both read, read once."""
+    return list(store.records("dec_opportunity", since=since))
+
+
+def record_capture(results: Iterable[auction_facts.AuctionResult], opportunities: Iterable[rec.DecOpportunity]) -> Capture:
+    """The Capture of the opportunities (recent_opportunities) against `results`."""
+    return capture_of(opportunities, results)
+
+
+def record_conduct(loaded: loader.Loaded, records: RunRecords, now: Season, moment: dt.datetime, since: int,
+                   opportunities: Iterable[rec.DecOpportunity]) -> dict[str, float]:
+    """The moves advised in the runs from run `since` on (the opportunity rows given and the offer rows the store holds) whose window is closed and
+    that no earlier run wrote are joined to what was observed (conduct.conduct_of: my bid changes, when each listing was last seen, the results of the auctions,
+    my sales by trades, the newest feed row) and added to the run's records as conduct; the sweep is made only when a pending move's window has ended.
+    Returns the number of moves written and pending."""
+    advice = conduct.advice_of(opportunities, store.records("dec_offer", since=since), sorted(now.locks.values()))
+    known = {(c.cut, c.player, c.window_end) for c in store.records("conduct", since=since)}
+    pending = [a for a in advice if (a.cut, a.player, a.window_end) not in known]
+    if not any(a.window_end <= stamp(moment) for a in pending):
+        return {"conduct_written": 0.0, "conduct_pending": float(len(pending))}
+
+    sales = [conduct.Sale(t.player, t.at, t.amount) for t in trades(now, "sell", "", now.me)]
+    seen = state.sweep(loaded.obs, [stamp(moment)], lambda world: conduct.observed(world, loaded.identity, loaded.league, sales), CONDUCT_FOLDS)[0]
+    written = conduct.conduct_of(pending, seen, known)
+    records.add("conduct", written)
+    return {"conduct_written": float(len(written)), "conduct_pending": float(len(pending) - len(written))}
 
 
 def scored_at(sha: str) -> str | None:
@@ -346,9 +375,16 @@ def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> di
     standing = bool(now.done) and graded(sha, max(now.done))
     results = results_at(loaded, moment)
     scored: dict[str, float] = {} if auctions_scored(sha, loaded, summarised(results)) else dict(record_auction(records, loaded, cuts))
-    scored |= capture_measures(record_capture(results, moment))
+    since = first_run_since(moment, CAPTURE_DAYS)
+    recent = recent_opportunities(since)
+    scored |= capture_measures(record_capture(results, recent))
     record_sales(loaded, records)
     record_swaps(loaded, records, record_prices(loaded, records), results)
+    try:
+        scored |= record_conduct(loaded, records, now, moment, since, recent)
+    except Exception as error:
+        print("  grade: conduct not recorded (%s: %s)" % (type(error).__name__, error))
+        scored["conduct_failed"] = 1.0
     if standing:
         print("  grade: this code's grades stand (every jornada done graded)")
         return {"resolved": resolved, "forecasts": 0, **scored}
@@ -1936,7 +1972,8 @@ def _selftest_stand() -> None:
         return []
     stub: dict[str, Any] = {
         "read_storage": lambda obs=None: (None, []), "season": lambda loaded: _season(done={1, 2}),
-        "results_at": lambda loaded, moment: (), "record_capture": lambda results, moment: Capture(2, 5.0, 2.0),
+        "results_at": lambda loaded, moment: (), "record_capture": lambda results, rows: Capture(2, 5.0, 2.0), "recent_opportunities": lambda since: [], "first_run_since": lambda moment, days: 0,
+        "record_conduct": lambda *given: {},
         "graded": lambda sha, last: held["graded"], "auctions_scored": lambda sha, loaded, now: held["scored"],
         "record_auction": auction_scored, "backtest": regraded, "record_sales": lambda loaded, records: None,
         "record_prices": lambda loaded, records: entered.append("prices")}

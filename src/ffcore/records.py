@@ -15,7 +15,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import numpy.typing as npt
 
-__all__ = ["AuctionBrier", "AuctionCalibration", "DEC_OFFER_V1", "DecOffer", "DecOpportunity", "DecSwap", "GRADE_CELL_DTYPE", "GradeCell", "KINDS", "KindSpec",
+__all__ = ["AuctionBrier", "AuctionCalibration", "Conduct", "DEC_OFFER_V1", "DecOffer", "DecOpportunity", "DecSwap", "GRADE_CELL_DTYPE", "GradeCell", "KINDS", "KindSpec",
            "LATEST", "Latest", "MeasureLog", "PLAYER_BYTES", "Param", "PlaceDry", "PriceGrade", "READERS", "Run", "RunMeasure", "SaleScore", "StoreError",
            "TitleOddsRow", "change", "decode", "encode", "grade_cell_array", "grade_cell_rows", "header", "latest", "parse_header"]
 
@@ -106,6 +106,26 @@ class DecOpportunity(NamedTuple):
     win: float | None
     placed: float | None
     net: float | None = None
+
+
+class Conduct(NamedTuple):
+    """What the owner did about one move the board advised at `cut` (a fact, no estimate): `kind` bid, raise or sell, `advised` its amount (a bid or raise: the
+    bid; a sell: the offer), `held` my bid at the cut for a raise (None otherwise), `window_end` the stamp the move had until (a listing's close; for a sell the
+    first lock after the cut), `outcome` none, placed (a bid or raise seen, not won) or accepted (the listing won, or the player sold), `at` the stamp the
+    outcome was first seen (None for none), `amount` the last bid seen for placed, the price paid or received for accepted (None for none), `seen_until` the
+    stamp of the last observation of the window and `covered` whether the window was observed closely enough for a none to mean not done (always true for
+    placed and accepted). Written once the window is closed, once per (cut, kind, player, window_end)."""
+    cut: str
+    kind: str
+    player: str
+    advised: float
+    held: float | None
+    window_end: str
+    outcome: str
+    at: str | None
+    amount: float | None
+    seen_until: str | None
+    covered: bool
 
 
 class DecOffer(NamedTuple):
@@ -289,7 +309,8 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("sale_score", SaleScore, "sale_score.jsonl"),
     KindSpec("price_grade", PriceGrade, "price_grade.jsonl"),
     KindSpec("dec_swap", DecSwap, "swap.jsonl"),
-    KindSpec("title_odds", TitleOddsRow, "title_odds.jsonl"))}
+    KindSpec("title_odds", TitleOddsRow, "title_odds.jsonl"),
+    KindSpec("conduct", Conduct, "conduct.jsonl"))}
 
 LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2}.get(name, 1) for name in KINDS}
 
@@ -424,7 +445,8 @@ def _selftest() -> None:
         "dec_swap": DecSwap("2026-11-01T1000Z", "Pedri", None, "MED", True, 2e7, -0.1, 0.7, -0.07, None, None, None, None, None, None, None, 26, 0.045, 1 / 3,
                             None, None, None, 0.1 + 0.2, None, None, None, None),
         "title_odds": TitleOddsRow("2026-11-01T1000Z", "Ana ñ", 700.0, 1 / 3, 0.0015, 2400.5, 100.0, "Bo", -300.0, -200.0, -100.0, 0.1 + 0.2, 90.0, 20, 4,
-                                   "2026-12-01T1959Z", '{"Bo": 0.25}', 1.7, 6, 0.75, 13, 40000, 164)}
+                                   "2026-12-01T1959Z", '{"Bo": 0.25}', 1.7, 6, 0.75, 13, 40000, 164),
+        "conduct": Conduct("2026-11-01T1000Z", "raise", "Pedri ñ", 1 / 3, 0.1 + 0.2, "2026-11-01T2024Z", "placed", "2026-11-01T1130Z", 1.5e7, "2026-11-01T2019Z", True)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():
         assert type(row) is KINDS[kind].row, kind
