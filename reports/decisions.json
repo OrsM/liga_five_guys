@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-11T21:36Z",
- "market_at": "2026-12-11T21:36Z",
+ "generated_at": "2026-12-11T21:59Z",
+ "market_at": "2026-12-11T21:59Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-11T21:36Z",
+   "at": "2026-12-11T21:59Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -55,7 +55,7 @@
  "cash": 3318330.0,
  "cash_locked": 0,
  "can_bid": 102265956.80000001,
- "ping": "on the market: Georges Mikautadze (+35 points), Javi Puado (+0 points), Angel Recio (+0 points)",
+ "ping": "",
  "do": [
   {
    "what": "bid",
@@ -72,7 +72,7 @@
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Georges Mikautadze at 55.4 million (78% to win), funded by selling Mikel Oyarzabal if won: +8.0 points expected (+10.2 if won, +0.0 if lost); displaces Mikel Oyarzabal, Ruben Vargas. Cash at the lock 6.7 million if won, 8.1 million if lost; worst case +0.0 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
+   "why": "buy Georges Mikautadze at 55.4 million (78% to win), funded by selling Mikel Oyarzabal if won: +8.0 points expected (+10.2 if won, +0.0 if lost); displaces Mikel Oyarzabal, Ruben Vargas. Cash at the lock 7.0 million if won, 8.4 million if lost; worst case +0.0 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
    "act": []
   }
  ],
@@ -189,8 +189,8 @@
     "tonight": [],
     "raises": 0,
     "margin": 46865945.80000001,
-    "lock_margin": 6705968.1152895,
-    "lock_margin_low": 2160455.836202829,
+    "lock_margin": 7005968.1152895,
+    "lock_margin_low": 2460455.836202829,
     "if_won": [
      "Mikel Oyarzabal"
     ],
@@ -211,7 +211,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 8059614.689489497,
+    "cash_if_lost": 8359614.689489497,
     "not_listed": [],
     "gain": 35.375161578376265,
     "points_lost_if_won": 23.232378247620773,
@@ -221,7 +221,7 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy Georges Mikautadze at 55.4 million (78% to win), funded by selling Mikel Oyarzabal if won: +8.0 points expected (+10.2 if won, +0.0 if lost); displaces Mikel Oyarzabal, Ruben Vargas. Cash at the lock 6.7 million if won, 8.1 million if lost; worst case +0.0 points.",
+   "line": "buy Georges Mikautadze at 55.4 million (78% to win), funded by selling Mikel Oyarzabal if won: +8.0 points expected (+10.2 if won, +0.0 if lost); displaces Mikel Oyarzabal, Ruben Vargas. Cash at the lock 7.0 million if won, 8.4 million if lost; worst case +0.0 points.",
    "gain_with_better": 35.37516157837625,
    "why_not_placed": "person"
   }
@@ -245,16 +245,16 @@
     "Mikel Oyarzabal",
     "Ruben Vargas"
    ],
-   "cash_if_won": 6705968.1152895,
-   "cash_if_lost": 8059614.689489497,
+   "cash_if_won": 7005968.1152895,
+   "cash_if_lost": 8359614.689489497,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
     "margin": 46865945.80000001,
-    "lock_margin": 6705968.1152895,
-    "lock_margin_low": 2160455.836202829,
+    "lock_margin": 7005968.1152895,
+    "lock_margin_low": 2460455.836202829,
     "if_won": [
      "Mikel Oyarzabal"
     ],
@@ -275,7 +275,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 8059614.689489497,
+    "cash_if_lost": 8359614.689489497,
     "not_listed": [],
     "gain": 35.375161578376265,
     "points_lost_if_won": 23.232378247620773,
@@ -283,7 +283,7 @@
     "net": 7.971131399018115,
     "base": -0.0
    },
-   "line": "buy Georges Mikautadze at 55.4 million (78% to win), funded by selling Mikel Oyarzabal if won: +8.0 points expected (+10.2 if won, +0.0 if lost); displaces Mikel Oyarzabal, Ruben Vargas. Cash at the lock 6.7 million if won, 8.1 million if lost; worst case +0.0 points."
+   "line": "buy Georges Mikautadze at 55.4 million (78% to win), funded by selling Mikel Oyarzabal if won: +8.0 points expected (+10.2 if won, +0.0 if lost); displaces Mikel Oyarzabal, Ruben Vargas. Cash at the lock 7.0 million if won, 8.4 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
@@ -320,11 +320,11 @@
    null
   ],
   "binding": false,
-  "capacity": 8.059614689489496,
+  "capacity": 8.359614689489497,
   "used": 1.0545472027427387,
   "to_zero": 0.0,
   "slots": 10,
-  "cash_all_won": 6.7059681152895,
+  "cash_all_won": 7.0059681152895,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -392,7 +392,7 @@
   "sales": [],
   "base_sells": [],
   "lambda": 0.02656626117604529,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 8.1M it leaves"
+  "line": "cash at the lock does not bind: every move that adds points fits in the 8.4M it leaves"
  },
  "base": {
   "feasible": true,
@@ -400,8 +400,8 @@
   "tonight": [],
   "raises": 0,
   "margin": 102265956.80000001,
-  "lock_margin": 8059614.689489497,
-  "lock_margin_low": 6594745.182673431,
+  "lock_margin": 8359614.689489497,
+  "lock_margin_low": 6894745.182673431,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -420,7 +420,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 8059614.689489497,
+  "cash_if_lost": 8359614.689489497,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 0.0,
@@ -430,8 +430,8 @@
   "cost": 0.0,
   "cash": 3318330.0,
   "risk": {
-   "low_inflow": 3276415.182673431,
-   "p_short": 8.86402062860725e-13,
+   "low_inflow": 3576415.182673431,
+   "p_short": 1.2989609388114332e-13,
    "shortfall_if_low": 0.0,
    "below_points": 0.0
   }
@@ -609,32 +609,7 @@
   }
  ],
  "lambda": 0.02656626117604529,
- "alerts": [
-  {
-   "name": "Georges Mikautadze",
-   "gain": 35.37516157837625,
-   "asking": 51224573.0,
-   "bid": 55400011.0,
-   "win": 0.7790417549469842,
-   "placed": null
-  },
-  {
-   "name": "Javi Puado",
-   "gain": 0.320616899235155,
-   "asking": 1163629.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Angel Recio",
-   "gain": 0.016712623371574864,
-   "asking": 1767080.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  }
- ],
+ "alerts": [],
  "sells": [
   {
    "name": "Aitor Paredes",
@@ -1930,7 +1905,7 @@
      },
      "gap": []
     },
-    "cash_after": 28997228.6894895,
+    "cash_after": 29297228.6894895,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -1967,8 +1942,8 @@
      ],
      "raises": 22107625.0,
      "margin": 118782995.0,
-     "lock_margin": 28997228.6894895,
-     "lock_margin_low": 27532359.182673432,
+     "lock_margin": 29297228.6894895,
+     "lock_margin_low": 27832359.182673432,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -1986,7 +1961,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 30167239.6894895,
+     "cash_if_lost": 30467239.6894895,
      "not_listed": [],
      "gain": 0.3206168992351195,
      "points_lost_if_won": 52.796477115871994,
@@ -2159,7 +2134,7 @@
      },
      "gap": []
     },
-    "cash_after": 58142583.6894895,
+    "cash_after": 58442583.6894895,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2196,8 +2171,8 @@
      ],
      "raises": 51252980.0,
      "margin": 141429530.4,
-     "lock_margin": 58142583.6894895,
-     "lock_margin_low": 56677714.18267343,
+     "lock_margin": 58442583.6894895,
+     "lock_margin_low": 56977714.18267343,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2215,7 +2190,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 59312594.6894895,
+     "cash_if_lost": 59612594.6894895,
      "not_listed": [],
      "gain": 0.3206168992351195,
      "points_lost_if_won": 56.95593276197906,
@@ -2388,7 +2363,7 @@
      },
      "gap": []
     },
-    "cash_after": 84388792.6894895,
+    "cash_after": 84688792.6894895,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2425,8 +2400,8 @@
      ],
      "raises": 77499189.0,
      "margin": 161953150.8,
-     "lock_margin": 84388792.6894895,
-     "lock_margin_low": 82923923.18267342,
+     "lock_margin": 84688792.6894895,
+     "lock_margin_low": 83223923.18267342,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2444,7 +2419,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 85558803.6894895,
+     "cash_if_lost": 85858803.6894895,
      "not_listed": [],
      "gain": 0.3206168992351195,
      "points_lost_if_won": 70.97344839581638,
@@ -2617,7 +2592,7 @@
      },
      "gap": []
     },
-    "cash_after": 52038106.6894895,
+    "cash_after": 52338106.6894895,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2654,8 +2629,8 @@
      ],
      "raises": 44732503.0,
      "margin": 137735704.0,
-     "lock_margin": 52038106.6894895,
-     "lock_margin_low": 50573237.18267343,
+     "lock_margin": 52338106.6894895,
+     "lock_margin_low": 50873237.18267343,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2673,7 +2648,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 52792117.6894895,
+     "cash_if_lost": 53092117.6894895,
      "not_listed": [],
      "gain": 0.0,
      "points_lost_if_won": 90.5676380471582,
