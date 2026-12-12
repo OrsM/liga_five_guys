@@ -40,7 +40,7 @@ from ffcore.store import RunRecords
 from ffcore.tidy import REPORTS
 
 __all__ = ["Price", "price_of", "lead_draws", "Efficiency", "Noise", "Frozen", "Round", "Inputs", "CoachOdds", "Gap", "TitleOdds", "title_odds", "SEED", "NOISE_SCALE", "DRIFT_CAP",
-           "CHECK_AHEAD", "CHUNK", "GAP_QUANTILES", "History", "At", "Held", "Pair", "Fit", "fit", "main", "health", "health_line", "document", "rows_of"]
+           "CHECK_AHEAD", "MIN_NEAR", "CHUNK", "GAP_QUANTILES", "History", "At", "Held", "Pair", "Fit", "fit", "main", "health", "health_line", "document", "rows_of"]
 
 NOISE_SCALE = 0.75
 DRIFT_CAP = 6
@@ -54,6 +54,7 @@ E_CORE = 1.5
 MIN_CELLS = 4
 MIN_JORNADAS = 4
 CHECK_AHEAD = 4
+MIN_NEAR = 30
 CHUNK = 5000
 SEED = 164
 GAP_QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.95)
@@ -286,7 +287,7 @@ def lead_draws(final: Floats, i: int) -> Floats:
 
 
 def price_of(coach: str, g: Floats) -> Price | None:
-    """The Price of the lead draws g by a Gaussian kernel of bandwidth sd(g) n^(-1/7) for the density and its slope at 0; None when g has no spread or no draw within the kernel's reach of 0. Both
+    """The Price of the lead draws g by a Gaussian kernel of bandwidth sd(g) n^(-1/7) for the density and its slope at 0; None when g has no spread or fewer than MIN_NEAR draws lie within a bandwidth of 0 (a density there is not measured). Both
     estimates are means over the draws, so their standard errors follow from the draws alone (the ratio's by the delta method)."""
     n, sd = len(g), float(g.std())
     if n < 2 or sd == 0.0:
@@ -295,9 +296,9 @@ def price_of(coach: str, g: Floats) -> Price | None:
     u = g / h
     k = np.exp(-0.5 * u * u) / math.sqrt(2 * math.pi)
     dens, slope = k / h, u * k / (h * h)
-    lam, df = float(dens.mean()), float(slope.mean())
-    if lam == 0.0:
+    if int((np.abs(g) < h).sum()) < MIN_NEAR:
         return None
+    lam, df = float(dens.mean()), float(slope.mean())
     theta = -df / (2 * lam)
     return Price(coach, float(g.mean()), sd, h, lam, float(dens.std() / math.sqrt(n)), theta, float((slope + 2 * theta * dens).std() / (2 * lam * math.sqrt(n))))
 
@@ -1288,7 +1289,7 @@ def _selftest_prices() -> None:
     assert wide is not None and tight is not None and abs(tight.lam / wide.lam - 2.0) < 1e-9, "halving_the_sd_doubles_the_density_at_0"
     assert abs(wide.theta) < 4 * wide.theta_se and abs(tight.theta) < 4 * tight.theta_se, "theta_is_nil_at_parity"
     assert price_of("A", np.zeros(10)) is None and price_of("A", z[:1]) is None, "a_lead_without_spread_has_no_price"
-    assert price_of("A", 1e6 + z) is None, "a_lead_nowhere_near_0_has_no_price"
+    assert price_of("A", 1e6 + z) is None and price_of("A", 5.0 * z - 40.0 * 5.0) is None, "a_lead_nowhere_near_0_has_no_price"
 
     behind = _league(coaches=("A", "B"), rounds=8, strength={"A": 1.0, "B": 1.0}, points={"A": 70.0, "B": 100.0})
     got = title_odds(behind, 5, 4 * CHUNK)
