@@ -334,8 +334,9 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   The same draws price a point and a unit of variance (#166 S0, log-only: nothing in decision reads it): per coach the lead G = his final less the best
   rival's, `lambda_win` = f(0) (title chance per final point) and `theta` = -f'(0) / (2 f(0)) (points of mean per unit of variance of the lead; positive
   behind, nil at parity, negative ahead), by a Gaussian kernel of bandwidth sd(G) n^(-1/7) with their Monte Carlo standard errors (`odds.price_of`);
-  logged as `params` rows of component `odds`, kind `measured`, terms `lambda_win:<coach>`, `theta:<coach>` (+ `_se`, `gap_mean`, `gap_sd`, `bandwidth`),
-  not in `odds.json`. The finite difference of the title chance under points +-x (common random numbers) is its test.
+  logged as `params` rows of component `odds`, kind `measured`, terms `lambda_win:<coach>`, `theta:<coach>` (+ `_se`, `lead_mean`, `lead_sd`, `bandwidth`),
+  not in `odds.json`. The lead is against the best rival draw by draw (not the `Gap`'s best rival by expected final); read `theta_se` beside `theta`
+  (a lead with ~30-100 draws near 0 has a huge one). Independent check: noise of sd sx added at fixed mean raises the title chance by lambda x theta x sx^2. The finite difference of the title chance under points +-x (common random numbers) is its test.
   Fixed constants of `odds.py`, each a judgment of the odds analysis (~/.cache/odds/report.md, sections 3 and 5) chosen from its backtest and none tuned
   since: `NOISE_SCALE` 0.75 (multiplier of every sd), `DRIFT_CAP` 6 and `DRIFT_LAG_MAX` 6 (the longest lag measured), `DRIFT_SHRINK` 0.5 (a coach's gain
   rate halfway to the league's), `EFF_PSEUDO_DF` 8 (the lineup sd's weight on the pool), `LAPSE_SMOOTH` (0.5, 50) (the lapse rate's prior), `KAPPA_CAP`

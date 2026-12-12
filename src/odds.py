@@ -133,7 +133,8 @@ class Gap(NamedTuple):
 class Price(NamedTuple):
     """What a point and a unit of variance of a coach's lead G (his final less the best rival's) are worth in title chance, from the draws of G: its
     `mean` and `sd`, the kernel `bandwidth` used, `lam` = f(0) the density of G at 0 (title chance per final point) and `theta` = -f'(0) / (2 f(0)) (points
-    of mean per unit of variance of the lead), each with its Monte Carlo standard error over the draws."""
+    of mean per unit of variance of the lead), each with its Monte Carlo standard error over the draws. The lead is against the best rival draw by draw
+    (not the Gap's best rival by expected final). With few draws near 0 theta_se is large: a consumer must read it beside theta."""
     coach: str
     mean: float
     sd: float
@@ -277,8 +278,8 @@ def title_odds(inp: Inputs, seed: int = SEED, draws: int = CHUNK) -> TitleOdds:
                     if rival is not None else Gap(m, m, {}))
     kept = drawn.checked + base
     ahead = {Pair(a, b): ahead_chance(kept[:, i], kept[:, j]) for i, a in enumerate(names) for j, b in enumerate(names) if i != j}
-    prices = (price_of(m, lead_draws(final, i)) for i, m in enumerate(names) if len(names) > 1)
-    return TitleOdds(coaches, tuple(gaps), ahead, inp.check, n, seed, DRIFT_CAP, inp.noise.scale, tuple(p for p in prices if p is not None))
+    prices = () if len(names) < 2 else tuple(p for i, m in enumerate(names) if (p := price_of(m, lead_draws(final, i))) is not None)
+    return TitleOdds(coaches, tuple(gaps), ahead, inp.check, n, seed, DRIFT_CAP, inp.noise.scale, prices)
 
 
 def lead_draws(final: Floats, i: int) -> Floats:
@@ -287,8 +288,8 @@ def lead_draws(final: Floats, i: int) -> Floats:
 
 
 def price_of(coach: str, g: Floats) -> Price | None:
-    """The Price of the lead draws g by a Gaussian kernel of bandwidth sd(g) n^(-1/7) for the density and its slope at 0; None when g has no spread or fewer than MIN_NEAR draws lie within a bandwidth of 0 (a density there is not measured). Both
-    estimates are means over the draws, so their standard errors follow from the draws alone (the ratio's by the delta method)."""
+    """The Price of the lead draws g (kernel of bandwidth sd(g) n^(-1/7)); None when g has no spread or fewer than MIN_NEAR draws lie within a
+    bandwidth of 0. Both estimates are means over the draws, so their standard errors follow from the draws alone (the ratio's by the delta method)."""
     n, sd = len(g), float(g.std())
     if n < 2 or sd == 0.0:
         return None
@@ -770,7 +771,7 @@ def params_of(fitted_noise: Noise, drift: Mapping[str, float], prices: Iterable[
     terms |= {"drift:" + m: g for m, g in sorted(drift.items())}
     rows: list[dict[str, object]] = [{"component": "odds", "term": t, "value": float(v), "kind": "fitted", "n": None} for t, v in terms.items()]
     for p in prices:
-        measured = {"lambda_win": p.lam, "lambda_win_se": p.lam_se, "theta": p.theta, "theta_se": p.theta_se, "gap_mean": p.mean, "gap_sd": p.sd, "bandwidth": p.bandwidth}
+        measured = {"lambda_win": p.lam, "lambda_win_se": p.lam_se, "theta": p.theta, "theta_se": p.theta_se, "lead_mean": p.mean, "lead_sd": p.sd, "bandwidth": p.bandwidth}
         rows += [{"component": "odds", "term": "%s:%s" % (t, p.coach), "value": float(v), "kind": "measured", "n": draws} for t, v in measured.items()]
     return rows
 
@@ -1307,12 +1308,23 @@ def _selftest_prices() -> None:
         x = p.bandwidth
         win = [title_odds(league._replace(points={"A": pts + d, "B": 100.0}), 5, 4 * CHUNK).coaches[0].win for d in (-x, x)]
         assert abs((win[1] - win[0]) / (2 * x) - p.lam) < 3 * p.lam_se + 0.06 * p.lam, "lambda_win_is_the_finite_difference_of_the_title_chance_in_the_points"
+    drawn = stir(behind._replace(points={"A": 80.0, "B": 100.0}), 4 * CHUNK, 5)
+    final = drawn.total + np.array([80.0, 100.0])
+    p = next(p for p in title_odds(behind._replace(points={"A": 80.0, "B": 100.0}), 5, 4 * CHUNK).prices if p.coach == "A")
+    w0 = shares(final)[0]
+    for frac in (0.3, 0.5):
+        sx = frac * p.sd
+        wide = final + np.array([sx, 0.0]) * np.random.default_rng(3).standard_normal((len(final), 1))
+        gain = shares(wide)[0] - w0
+        se = math.sqrt(2 * w0 * (1 - w0) / len(final))
+        assert abs(gain - p.lam * p.theta * sx * sx) < 3 * se + 3 * p.lam * p.theta_se * sx * sx + 0.1 * abs(gain), \
+            "theta_prices_variance: independent noise of sd sx at fixed mean adds lambda x theta x sx^2 to the title chance"
     three = _league()
     assert all(p.lam >= 0.0 for p in title_odds(three, 5, CHUNK).prices) and len(title_odds(three, 5, CHUNK).prices) == 3
     assert title_odds(_league(coaches=("A",)), 5, CHUNK).prices == (), "a_league_of_one_has_no_lead"
     rows = params_of(TRUTH, {}, got.prices, got.draws)
     measured = {r["term"]: r for r in rows if r["kind"] == "measured"}
-    assert set(measured) == {"%s:%s" % (t, c) for c in "AB" for t in ("lambda_win", "lambda_win_se", "theta", "theta_se", "gap_mean", "gap_sd", "bandwidth")}
+    assert set(measured) == {"%s:%s" % (t, c) for c in "AB" for t in ("lambda_win", "lambda_win_se", "theta", "theta_se", "lead_mean", "lead_sd", "bandwidth")}
     assert measured["lambda_win:A"]["value"] == a.lam and measured["theta:B"]["value"] == b.theta and {r["n"] for r in measured.values()} == {got.draws}
     assert [r for r in rows if r["kind"] != "measured"] == params_of(TRUTH, {}), "the_fitted_terms_are_unchanged"
 
