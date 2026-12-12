@@ -58,15 +58,15 @@ OFFER_EXISTS = 0.93    # the chance a player listed when a close comes has an of
 RELIABILITY = 1.0      # the chance a covering move the advice relies on happens, given an offer exists for it: multiplies every cover's existence (approach.recourse); 1.0 assumes the sale is made
 
 
-Name = tuple[str, str]     # (component, term): what a fitted estimate is called
+Name = tuple[str, str]
 
 MODES = ("streaming", "blessed")
 STATES = ("fitted", "shadow", "prior-absent", "prior-thin", "prior-stale", "prior-off")
-OFF_SE = 2.0               # standard errors a usable measurement may sit from its prior before the prior is called off
+OFF_SE = 2.0
 
 
 class Measurement(NamedTuple):
-    """What grading measured of one name: the estimate, its standard error (0 or more), the evidence behind it (None: not
+    """What grading measured of one name (a Name is (component, term); OFF_SE the standard errors a usable measurement may sit from its prior before state_of calls the prior off): the estimate, its standard error (0 or more), the evidence behind it (None: not
     stated) and its age in days at the cut."""
     value: float
     se: float

@@ -26,6 +26,7 @@ __all__ = ["Read", "fitted_before"]
 
 
 class Read(NamedTuple):
+    """What one name reads (value, with its state from rules.STATES) beside its prior and the evidence behind it."""
     value: float
     state: str
     prior: float
