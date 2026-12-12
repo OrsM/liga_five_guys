@@ -23,7 +23,8 @@ from typing import Any, NamedTuple
 import approach
 import hurdle
 import valuation
-from approach import Approach, Bidding, Club, Money, Offer, Plan, Side
+from approach import Approach, Bidding, Club, Money, Offer, Plan
+from recourse import Side
 
 __all__ = ["Move", "Limits", "Shadow", "Ladder", "Base", "solve", "base_of", "buy_rungs", "toggles", "report", "walk_away_at", "BINDING", "DISPLACED"]
 

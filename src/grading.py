@@ -23,7 +23,8 @@ import salegrade
 import swapgrade
 import valuation
 import worth
-from approach import Closer, Club, Money, Option, Plan, Rounds, Side, approach, gains, plan, ratios_of, recourse, secure
+from approach import Closer, Club, Money, Option, Plan, Rounds, approach, gains, plan, ratios_of, secure
+from recourse import Side, recourse
 from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
 from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, price_fold, season_facts, state, store
 from ffcore import observations as ob

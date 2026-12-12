@@ -25,7 +25,8 @@ import shadow
 import worth
 from shadow import Ladder
 from cashaudit import Held, audit_cash, cash_audit, lost_of
-from approach import Approach, Bidding, Club, Money, Offer, Option, Plan, Reserve, Rounds, Side, Spend, Stand, approach, bidding, cover, cover_cost, funded_room, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
+from approach import Approach, Bidding, Club, Money, Offer, Option, Plan, Reserve, Rounds, Spend, Stand, approach, bidding, cover_cost, funded_room, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
+from recourse import Side, cover
 from ffcore import current, league, loader, price_fold, state
 from ffcore import forecast as model, pricing, rules, tidy
 from ffcore import observations as ob
