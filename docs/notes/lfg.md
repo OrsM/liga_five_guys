@@ -331,6 +331,11 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   logged pairwise calls against the points the standings gave at their settle stamps with the points-so-far call and a coin beside it, "too few jornadas
   yet" under 3 settled jornadas. Numbers only; no advice reads it. Reproduces the analysis on the 2026-12-06T0904Z cut (200k draws: Burton 89.7, Miguel
   8.1, Laporta 2.0, Suso 0.13); the stage's 20,000 draws give a win-chance standard error of 0.2 points.
+  The same draws price a point and a unit of variance (#166 S0, log-only: nothing in decision reads it): per coach the lead G = his final less the best
+  rival's, `lambda_win` = f(0) (title chance per final point) and `theta` = -f'(0) / (2 f(0)) (points of mean per unit of variance of the lead; positive
+  behind, nil at parity, negative ahead), by a Gaussian kernel of bandwidth sd(G) n^(-1/7) with their Monte Carlo standard errors (`odds.price_of`);
+  logged as `params` rows of component `odds`, kind `measured`, terms `lambda_win:<coach>`, `theta:<coach>` (+ `_se`, `gap_mean`, `gap_sd`, `bandwidth`),
+  not in `odds.json`. The finite difference of the title chance under points +-x (common random numbers) is its test.
   Fixed constants of `odds.py`, each a judgment of the odds analysis (~/.cache/odds/report.md, sections 3 and 5) chosen from its backtest and none tuned
   since: `NOISE_SCALE` 0.75 (multiplier of every sd), `DRIFT_CAP` 6 and `DRIFT_LAG_MAX` 6 (the longest lag measured), `DRIFT_SHRINK` 0.5 (a coach's gain
   rate halfway to the league's), `EFF_PSEUDO_DF` 8 (the lineup sd's weight on the pool), `LAPSE_SMOOTH` (0.5, 50) (the lapse rate's prior), `KAPPA_CAP`

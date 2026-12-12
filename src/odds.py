@@ -39,7 +39,7 @@ from ffcore.records import GRADE_CELL_DTYPE, GradeCell, TitleOddsRow, grade_cell
 from ffcore.store import RunRecords
 from ffcore.tidy import REPORTS
 
-__all__ = ["Efficiency", "Noise", "Frozen", "Round", "Inputs", "CoachOdds", "Gap", "TitleOdds", "title_odds", "SEED", "NOISE_SCALE", "DRIFT_CAP",
+__all__ = ["Price", "price_of", "lead_draws", "Efficiency", "Noise", "Frozen", "Round", "Inputs", "CoachOdds", "Gap", "TitleOdds", "title_odds", "SEED", "NOISE_SCALE", "DRIFT_CAP",
            "CHECK_AHEAD", "CHUNK", "GAP_QUANTILES", "History", "At", "Held", "Pair", "Fit", "fit", "main", "health", "health_line", "document", "rows_of"]
 
 NOISE_SCALE = 0.75
@@ -129,9 +129,23 @@ class Gap(NamedTuple):
     quantiles: Mapping[float, float]
 
 
+class Price(NamedTuple):
+    """What a point and a unit of variance of a coach's lead G (his final less the best rival's) are worth in title chance, from the draws of G: its
+    `mean` and `sd`, the kernel `bandwidth` used, `lam` = f(0) the density of G at 0 (title chance per final point) and `theta` = -f'(0) / (2 f(0)) (points
+    of mean per unit of variance of the lead), each with its Monte Carlo standard error over the draws."""
+    coach: str
+    mean: float
+    sd: float
+    bandwidth: float
+    lam: float
+    lam_se: float
+    theta: float
+    theta_se: float
+
+
 class TitleOdds(NamedTuple):
     """The odds of a league at one cut: a CoachOdds and a Gap per coach (by name), `ahead` P(a finishes `check` ahead of b) for each ordered pair, and
-    what made them: draws, seed, the drift cap and the noise scale."""
+    what made them: draws, seed, the drift cap and the noise scale; `prices` the Price of each coach with a rival and a lead that is not constant."""
     coaches: tuple[CoachOdds, ...]
     gaps: tuple[Gap, ...]
     ahead: Mapping[Pair, float]
@@ -140,6 +154,7 @@ class TitleOdds(NamedTuple):
     seed: int
     drift_cap: int
     scale: float
+    prices: tuple[Price, ...] = ()
 
 
 def variance(noise: Noise, e: Floats) -> Floats:
@@ -261,7 +276,30 @@ def title_odds(inp: Inputs, seed: int = SEED, draws: int = CHUNK) -> TitleOdds:
                     if rival is not None else Gap(m, m, {}))
     kept = drawn.checked + base
     ahead = {Pair(a, b): ahead_chance(kept[:, i], kept[:, j]) for i, a in enumerate(names) for j, b in enumerate(names) if i != j}
-    return TitleOdds(coaches, tuple(gaps), ahead, inp.check, n, seed, DRIFT_CAP, inp.noise.scale)
+    prices = (price_of(m, lead_draws(final, i)) for i, m in enumerate(names) if len(names) > 1)
+    return TitleOdds(coaches, tuple(gaps), ahead, inp.check, n, seed, DRIFT_CAP, inp.noise.scale, tuple(p for p in prices if p is not None))
+
+
+def lead_draws(final: Floats, i: int) -> Floats:
+    """The lead G of coach (column) i over the draws (row) of final points: his total less the greatest of the others' (a league of one has none)."""
+    return np.asarray(final[:, i] - np.delete(final, i, axis=1).max(1), dtype=np.float64)
+
+
+def price_of(coach: str, g: Floats) -> Price | None:
+    """The Price of the lead draws g by a Gaussian kernel of bandwidth sd(g) n^(-1/7) for the density and its slope at 0; None when g has no spread or no draw within the kernel's reach of 0. Both
+    estimates are means over the draws, so their standard errors follow from the draws alone (the ratio's by the delta method)."""
+    n, sd = len(g), float(g.std())
+    if n < 2 or sd == 0.0:
+        return None
+    h = sd * n ** (-1 / 7)
+    u = g / h
+    k = np.exp(-0.5 * u * u) / math.sqrt(2 * math.pi)
+    dens, slope = k / h, u * k / (h * h)
+    lam, df = float(dens.mean()), float(slope.mean())
+    if lam == 0.0:
+        return None
+    theta = -df / (2 * lam)
+    return Price(coach, float(g.mean()), sd, h, lam, float(dens.std() / math.sqrt(n)), theta, float((slope + 2 * theta * dens).std() / (2 * lam * math.sqrt(n))))
 
 
 class At(NamedTuple):
@@ -722,13 +760,18 @@ def ahead_of(row: TitleOddsRow) -> dict[str, float]:
     return {str(k): float(v) for k, v in calls.items()}
 
 
-def params_of(fitted_noise: Noise, drift: Mapping[str, float]) -> list[dict[str, object]]:
-    """The fitted noise as `params` rows (component odds): one a term, plus eff_mean, eff_sd and drift per coach."""
+def params_of(fitted_noise: Noise, drift: Mapping[str, float], prices: Iterable[Price] = (), draws: int | None = None) -> list[dict[str, object]]:
+    """The fitted noise as `params` rows (component odds): one a term, plus eff_mean, eff_sd and drift per coach; and, kind measured with n the draws,
+    each Price's lambda_win, theta, their standard errors, the lead's mean and sd and the bandwidth, a term per coach."""
     terms = {"a": fitted_noise.a, "b": fitted_noise.b, "kappa": fitted_noise.kappa, "rho": fitted_noise.rho, "tau": fitted_noise.tau, "nu": fitted_noise.nu,
              "p0": fitted_noise.p0}
     terms |= {"eff_mean:" + m: e.mean for m, e in sorted(fitted_noise.eff.items())} | {"eff_sd:" + m: e.sd for m, e in sorted(fitted_noise.eff.items())}
     terms |= {"drift:" + m: g for m, g in sorted(drift.items())}
-    return [{"component": "odds", "term": t, "value": float(v), "kind": "fitted", "n": None} for t, v in terms.items()]
+    rows: list[dict[str, object]] = [{"component": "odds", "term": t, "value": float(v), "kind": "fitted", "n": None} for t, v in terms.items()]
+    for p in prices:
+        measured = {"lambda_win": p.lam, "lambda_win_se": p.lam_se, "theta": p.theta, "theta_se": p.theta_se, "gap_mean": p.mean, "gap_sd": p.sd, "bandwidth": p.bandwidth}
+        rows += [{"component": "odds", "term": "%s:%s" % (t, p.coach), "value": float(v), "kind": "measured", "n": draws} for t, v in measured.items()]
+    return rows
 
 
 def hours_between(a: str, b: str) -> float:
@@ -804,10 +847,11 @@ def publish(records: RunRecords, at: str, me: str, got: Read | None, held: Seque
     """The odds of `got` made at the cut as the run's records (one title_odds row per coach and the fitted noise as params rows) unless the cut already
     has rows among `held` (the logged rows up to the cut: the odds are a function of the cut) or there is nothing to make (got None), and
     reports/odds.json written from `held` and the new rows. Returns the stage's counts."""
-    made = [] if got is None or any(r.cut == at for r in held) else rows_of(at, title_odds(got.inputs, SEED, DRAWS), got.settle, got.jornadas, got.lag)
-    if got is not None and made:
+    odds = None if got is None or any(r.cut == at for r in held) else title_odds(got.inputs, SEED, DRAWS)
+    made = [] if got is None or odds is None else rows_of(at, odds, got.settle, got.jornadas, got.lag)
+    if got is not None and odds is not None and made:
         records.add("title_odds", made)
-        records.add("params", params_of(got.inputs.noise, got.inputs.drift))
+        records.add("params", params_of(got.inputs.noise, got.inputs.drift, odds.prices, odds.draws))
     rows = sorted([*held, *made], key=lambda r: (r.cut, r.coach))
     print("odds: wrote %s" % write(rows, me))
     if made:
@@ -1184,6 +1228,7 @@ def _selftest_stage() -> None:
                 counts = publish(records, "2026-12-06T0904Z", "A", got, [])
                 assert counts == {"made": 1.0, "rows": 3.0, "cuts": 1.0} and len(records.rows("title_odds")) == 3, "one_record_per_coach: a run adds a row a coach"
                 assert {r.component for r in records.rows("params")} == {"odds"} and {r.term for r in records.rows("params")} >= {"a", "b", "kappa", "rho", "tau", "nu", "p0"}
+                assert {r.term for r in records.rows("params") if r.kind == "measured"} >= {"lambda_win:A", "theta:A", "lambda_win:C", "theta:C"}, "the prices are logged"
                 doc = json.loads((REPORTS / "odds.json").read_text())
                 assert doc == document(records.rows("title_odds"), "A") and doc["cut"] == "2026-12-06T0904Z" and doc["me"] == "A"
                 assert [c["coach"] for c in doc["coaches"]] == ["A", "B", "C"] and abs(sum(c["win"] for c in doc["coaches"]) - 1.0) < 1e-9
@@ -1230,8 +1275,50 @@ def rec_cell(from_j: int, jornada: int, player: str, predicted: float, plays: fl
     return GradeCell(0, from_j, jornada, player, predicted, plays, 0)
 
 
+def _selftest_prices() -> None:
+    z = np.random.default_rng(11).standard_normal(200_000)
+    for mu, s in ((-130.0, 130.0), (0.0, 130.0), (100.0, 130.0), (-30.0, 40.0)):
+        one = price_of("A", mu + s * z)
+        assert one is not None and one.lam >= 0.0 and one.lam_se > 0.0 and one.theta_se > 0.0 and abs(one.mean - mu) < 2.0 + 0.01 * s
+        w = one.sd ** 2 + one.bandwidth ** 2
+        assert abs(one.lam - math.exp(-0.5 * one.mean ** 2 / w) / math.sqrt(2 * math.pi * w)) < 4 * one.lam_se, "a_gaussian_lead_has_its_closed_form_density"
+        assert abs(one.theta + one.mean / (2 * w)) < 4 * one.theta_se, "a_gaussian_lead_has_theta_minus_mean_over_twice_variance"
+        assert (one.theta > 0) == (mu < 0) or abs(one.theta) < 4 * one.theta_se, "theta_has_the_sign_of_minus_the_lead"
+    wide, tight = price_of("A", 130.0 * z), price_of("A", 65.0 * z)
+    assert wide is not None and tight is not None and abs(tight.lam / wide.lam - 2.0) < 1e-9, "halving_the_sd_doubles_the_density_at_0"
+    assert abs(wide.theta) < 4 * wide.theta_se and abs(tight.theta) < 4 * tight.theta_se, "theta_is_nil_at_parity"
+    assert price_of("A", np.zeros(10)) is None and price_of("A", z[:1]) is None, "a_lead_without_spread_has_no_price"
+    assert price_of("A", 1e6 + z) is None, "a_lead_nowhere_near_0_has_no_price"
+
+    behind = _league(coaches=("A", "B"), rounds=8, strength={"A": 1.0, "B": 1.0}, points={"A": 70.0, "B": 100.0})
+    got = title_odds(behind, 5, 4 * CHUNK)
+    again = title_odds(behind, 5, 4 * CHUNK)
+    assert got.prices == again.prices and {p.coach for p in got.prices} == {"A", "B"}, "prices_are_the_seeds"
+    flipped = behind._replace(points=dict(reversed(list(behind.points.items()))), squads=dict(reversed(list(behind.squads.items()))),
+                              pos=dict(reversed(list(behind.pos.items()))), club=dict(reversed(list(behind.club.items()))))
+    assert title_odds(flipped, 5, 4 * CHUNK).prices == got.prices, "prices_ignore_the_order_given"
+    a, b = (next(p for p in got.prices if p.coach == c) for c in "AB")
+    assert a.theta > 4 * a.theta_se and b.theta < -4 * b.theta_se and abs(a.mean + b.mean) < 1e-9 and abs(a.lam - b.lam) < 1e-9, \
+        "behind_is_risk_seeking_ahead_is_risk_averse: in a pair the two leads mirror"
+    for pts in (50.0, 90.0, 100.0, 130.0):
+        league = behind._replace(points={"A": pts, "B": 100.0})
+        p = next(p for p in title_odds(league, 5, 4 * CHUNK).prices if p.coach == "A")
+        x = p.bandwidth
+        win = [title_odds(league._replace(points={"A": pts + d, "B": 100.0}), 5, 4 * CHUNK).coaches[0].win for d in (-x, x)]
+        assert abs((win[1] - win[0]) / (2 * x) - p.lam) < 3 * p.lam_se + 0.06 * p.lam, "lambda_win_is_the_finite_difference_of_the_title_chance_in_the_points"
+    three = _league()
+    assert all(p.lam >= 0.0 for p in title_odds(three, 5, CHUNK).prices) and len(title_odds(three, 5, CHUNK).prices) == 3
+    assert title_odds(_league(coaches=("A",)), 5, CHUNK).prices == (), "a_league_of_one_has_no_lead"
+    rows = params_of(TRUTH, {}, got.prices, got.draws)
+    measured = {r["term"]: r for r in rows if r["kind"] == "measured"}
+    assert set(measured) == {"%s:%s" % (t, c) for c in "AB" for t in ("lambda_win", "lambda_win_se", "theta", "theta_se", "gap_mean", "gap_sd", "bandwidth")}
+    assert measured["lambda_win:A"]["value"] == a.lam and measured["theta:B"]["value"] == b.theta and {r["n"] for r in measured.values()} == {got.draws}
+    assert [r for r in rows if r["kind"] != "measured"] == params_of(TRUTH, {}), "the_fitted_terms_are_unchanged"
+
+
 def _selftest() -> None:
     _selftest_model()
+    _selftest_prices()
     _selftest_fit()
     _selftest_records()
     _selftest_health()
