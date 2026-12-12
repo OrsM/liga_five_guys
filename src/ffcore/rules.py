@@ -3,10 +3,12 @@ line-up role is worth in minutes. No data, no model: everything else may
 import this."""
 from __future__ import annotations
 
+import math
 import random
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from typing import NamedTuple
 
-__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "RELIABILITY", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
+__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "RELIABILITY", "MODES", "Measurement", "Name", "OFF_SE", "PRIORS", "Prior", "STATES", "blended", "evidence", "priors", "shrunk", "state_of", "weight", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
 
 POSITIONS = ("POR", "DEF", "MED", "DEL")
 
@@ -54,6 +56,114 @@ SALE_ESTIMATE = 0.997  # what a player with no standing offer is expected to sel
 SALE_SD = 0.057        # the spread of those offers over value
 OFFER_EXISTS = 0.93    # the chance a player listed when a close comes has an offer on it (grading.offer_existence: 669 of 716, 0.93, 95% 0.91 to 0.95)
 RELIABILITY = 1.0      # the chance a covering move the advice relies on happens, given an offer exists for it: multiplies every cover's existence (approach.recourse); 1.0 assumes the sale is made
+
+
+Name = tuple[str, str]     # (component, term): what a fitted estimate is called
+
+MODES = ("streaming", "blessed")
+STATES = ("fitted", "shadow", "prior-absent", "prior-thin", "prior-stale", "prior-off")
+OFF_SE = 2.0               # standard errors a usable measurement may sit from its prior before the prior is called off
+
+
+class Measurement(NamedTuple):
+    """What grading measured of one name: the estimate, its standard error (0 or more), the evidence behind it (None: not
+    stated) and its age in days at the cut."""
+    value: float
+    se: float
+    n: int | None
+    age_days: float
+
+
+class Prior(NamedTuple):
+    """The estimate a name has before, or instead of, a measurement, and the rule for when a measurement overrides it.
+    value: the default, inside [lo, hi]. sd: how far the prior may be off (0 to inf). n_min: the evidence below which a
+    measurement is ignored. max_age_days: the age beyond which a measurement is ignored. rev: the one version of a
+    measurement that counts. live: False reads the prior and only reports the measurement. writer: the one stage that
+    measures it. mode: "streaming" reads the measurements of runs before the cut, so the value is a function of
+    (store, cut) and a replay at a pinned cut reproduces it; "blessed" reads the prior always, changed only by editing
+    it in a commit, the measurements being audit only (never live)."""
+    value: float
+    sd: float
+    lo: float
+    hi: float
+    n_min: int
+    max_age_days: float
+    rev: int
+    live: bool
+    writer: str
+    mode: str = "streaming"
+
+
+def priors(entries: Iterable[tuple[Name, Prior]]) -> dict[Name, Prior]:
+    """The entries as a registry; ValueError for a name twice, a name with no writer, a Prior whose value is outside
+    [lo, hi], whose sd is negative or NaN, whose n_min or max_age_days is negative, whose mode is not in MODES, or a
+    blessed Prior that is live."""
+    out: dict[Name, Prior] = {}
+    for name, p in entries:
+        if name in out:
+            raise ValueError("%s.%s has more than one writer: %r and %r" % (*name, out[name].writer, p.writer))
+        if not p.writer:
+            raise ValueError("%s.%s has no writer" % name)
+        if not p.lo <= p.value <= p.hi:
+            raise ValueError("%s.%s: value %r outside [%r, %r]" % (*name, p.value, p.lo, p.hi))
+        if not p.sd >= 0 or p.n_min < 0 or not p.max_age_days >= 0:
+            raise ValueError("%s.%s: sd, n_min and max_age_days must be 0 or more" % name)
+        if p.mode not in MODES or (p.mode == "blessed" and p.live):
+            raise ValueError("%s.%s: mode %r live %r" % (*name, p.mode, p.live))
+        out[name] = p
+    return out
+
+
+def evidence(prior: Prior, m: Measurement | None) -> str:
+    """Whether a measurement counts: "absent" (none), "thin" (n below n_min, or not stated), "stale" (older than
+    max_age_days) or "usable"."""
+    if m is None:
+        return "absent"
+    if (m.n or 0) < prior.n_min:
+        return "thin"
+    return "stale" if m.age_days > prior.max_age_days else "usable"
+
+
+def weight(prior: Prior, m: Measurement | None) -> float:
+    """The share of the way from the prior to the measurement, in [0, 1]: 0 unless the measurement is usable, else
+    sd^2 / (sd^2 + se^2) (1 when sd is infinite or se is 0 with sd above 0, 0 when sd is 0). Non-decreasing as se falls."""
+    if m is None or evidence(prior, m) != "usable" or prior.sd == 0:
+        return 0.0
+    if math.isinf(prior.sd) or m.se == 0:
+        return 1.0
+    return prior.sd ** 2 / (prior.sd ** 2 + m.se ** 2)
+
+
+def blended(prior: Prior, m: Measurement | None) -> float:
+    """What the name would read if the measurement overrode the prior (live or not): the prior itself, exactly, at weight
+    0; else the prior moved by weight toward the measurement, clipped to [lo, hi]. Between prior and measurement."""
+    w = weight(prior, m)
+    if w == 0 or m is None:
+        return prior.value
+    return min(prior.hi, max(prior.lo, m.value if w == 1 else prior.value + w * (m.value - prior.value)))
+
+
+def shrunk(prior: Prior, m: Measurement | None) -> float:
+    """The value a name reads: blended when the prior is live and streaming, else the prior exactly."""
+    return blended(prior, m) if prior.live and prior.mode == "streaming" else prior.value
+
+
+def state_of(prior: Prior, m: Measurement | None) -> str:
+    """One of STATES: prior-absent, prior-thin or prior-stale by evidence; for a usable measurement fitted when it is
+    read (live and streaming), else prior-off when it sits more than OFF_SE standard errors from the prior, else shadow."""
+    got = evidence(prior, m)
+    if got != "usable" or m is None:
+        return "prior-" + got
+    if prior.live and prior.mode == "streaming":
+        return "fitted"
+    return "prior-off" if abs(m.value - prior.value) > OFF_SE * m.se else "shadow"
+
+
+PRIORS: Mapping[Name, Prior] = priors([
+    (("offer", "exists"), Prior(OFFER_EXISTS, math.sqrt(OFFER_EXISTS * (1 - OFFER_EXISTS) / 716), 0.0, 1.0, 30, 60.0, 1, False, "grading.offer_existence")),
+    (("sale", "estimate"), Prior(SALE_ESTIMATE, 0.01, 0.5, 1.5, 30, 14.0, 1, False, "current.offer_ratios")),
+    (("sale", "sd"), Prior(SALE_SD, 0.01, 0.0, 1.0, 30, 14.0, 1, False, "current.offer_ratios")),
+    (("recourse", "reliability"), Prior(RELIABILITY, 0.05, 0.0, 1.0, 10, 120.0, 1, False, "conduct.reliability"))])
 
 
 def bid_margin(cash: float, raised: float, team_value: float, sold_worth: float, bid: float, pending: float = 0.0,
@@ -151,6 +261,61 @@ def _selftest_block() -> None:
     assert main_block([0.0, BLOCK_GAP, 2 * BLOCK_GAP]) == (0.0, 2 * BLOCK_GAP), "a gap of BLOCK_GAP stays in the block"
 
 
+def _selftest_priors() -> None:
+    rng = random.Random(11)
+
+    def prior(**kw: object) -> Prior:
+        base = dict(value=rng.uniform(0.2, 0.8), sd=rng.uniform(0.001, 0.2), lo=-1.0, hi=2.0, n_min=rng.randint(0, 40),
+                    max_age_days=rng.uniform(1, 90), rev=1, live=True, writer="w")
+        return Prior(**(base | kw))  # type: ignore[arg-type]
+
+    def usable(p: Prior, **kw: object) -> Measurement:
+        base = dict(value=rng.uniform(-0.5, 1.5), se=rng.uniform(0.001, 0.3), n=p.n_min + rng.randint(0, 500), age_days=rng.uniform(0, p.max_age_days))
+        return Measurement(**(base | kw))  # type: ignore[arg-type]
+
+    for _ in range(300):
+        p = prior()
+        m = usable(p)
+        assert evidence(p, m) == "usable" and state_of(p, m) == "fitted"
+        thin = [m._replace(n=p.n_min - 1), m._replace(n=None)] if p.n_min else []
+        for off in (None, *thin, m._replace(age_days=p.max_age_days + 0.5)):
+            assert shrunk(p, off) == p.value and weight(p, off) == 0.0 and blended(p, off) == p.value, "absent, thin or stale reads the prior exactly"
+        assert shrunk(p._replace(live=False), m) == p.value and blended(p._replace(live=False), m) == blended(p, m), "shadow reads the prior, and knows the would-be value"
+        assert state_of(p._replace(live=False), m) in ("shadow", "prior-off")
+        assert shrunk(p._replace(live=False, mode="blessed"), m) == p.value and shrunk(p._replace(sd=0.0), m) == p.value, "blessed, or no belief in a measurement: the prior"
+        got = shrunk(p._replace(lo=-9.0, hi=9.0), m)
+        assert min(p.value, m.value) - 1e-12 <= got <= max(p.value, m.value) + 1e-12, "between the prior and the measurement"
+        assert 0.4 <= shrunk(p._replace(lo=0.4, hi=0.6, value=0.5), m) <= 0.6, "inside its bounds"
+        wide = p._replace(lo=-9.0, hi=9.0)
+        assert shrunk(wide._replace(sd=math.inf), m) == m.value and abs(shrunk(wide, m._replace(se=0.0)) - m.value) < 1e-12
+        ses = sorted(rng.uniform(0.0005, 0.5) for _ in range(6))
+        steps = [abs(shrunk(wide, m._replace(se=se)) - p.value) for se in ses]
+        assert all(a >= b - 1e-12 for a, b in zip(steps, steps[1:])), "the pull toward the measurement grows as se falls"
+        ns = [weight(wide, m._replace(se=0.5 / math.sqrt(n), n=n)) for n in range(max(p.n_min, 1), max(p.n_min, 1) + 40, 7)]
+        assert ns == sorted(ns), "and as n rises, se being 0.5 / sqrt(n)"
+        far = m._replace(value=p.value + 5 * m.se * (1 if m.value > p.value else -1))
+        assert state_of(p._replace(live=False), far) == "prior-off" and state_of(p, far) == "fitted"
+        assert state_of(p, None) == "prior-absent" and state_of(p, m._replace(age_days=p.max_age_days + 1)) == "prior-stale"
+        if p.n_min:
+            assert state_of(p, m._replace(n=p.n_min - 1)) == "prior-thin"
+
+    def refused(*entries: tuple[Name, Prior]) -> bool:
+        try:
+            priors(entries)
+        except ValueError:
+            return True
+        return False
+    ok = prior()
+    assert priors([(("a", "x"), ok), (("a", "y"), ok)]) == {("a", "x"): ok, ("a", "y"): ok}
+    assert refused((("a", "x"), ok), (("a", "x"), ok._replace(writer="other"))), "a second writer for a name raises"
+    assert refused((("a", "x"), ok._replace(writer=""))) and refused((("a", "x"), ok._replace(value=5.0))) and refused((("a", "x"), ok._replace(sd=-1.0)))
+    assert refused((("a", "x"), ok._replace(mode="live"))) and refused((("a", "x"), ok._replace(mode="blessed", live=True))), "a blessed Prior is never live"
+    assert not refused((("a", "x"), ok._replace(mode="blessed", live=False)))
+    assert PRIORS[("offer", "exists")].value == OFFER_EXISTS and PRIORS[("sale", "estimate")].value == SALE_ESTIMATE
+    assert PRIORS[("sale", "sd")].value == SALE_SD and PRIORS[("recourse", "reliability")].value == RELIABILITY
+    assert all(not p.live and p.writer and p.mode == "streaming" for p in PRIORS.values()), "no name is live: the old constants still decide"
+
+
 def _selftest() -> None:
     for cash in (-30e6, 0.0, 12e6):      # bids reach past your cash by the debt share of the team, never less, and grow with it
         assert bid_limit(cash, 0.0) == cash and bid_limit(cash, 100e6) == cash + DEBT_SHARE * 100e6
@@ -169,6 +334,7 @@ def _selftest() -> None:
     assert cash_at_lock(-5.0, 20.0, 12.0, 0.0) == 3.0 and cash_at_lock(-5.0, 20.0, 12.0, 4.0) == 7.0
     assert cash_at_lock(-5.0, 20.0, 12.0, 4.0, 6.0) == 13.0 and cash_at_lock(-5.0, 20.0, 12.0, 4.0, 0.0) == cash_at_lock(-5.0, 20.0, 12.0, 4.0)
     _selftest_block()
+    _selftest_priors()
     print("ffcore.rules self-test OK")
 
 

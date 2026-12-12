@@ -51,12 +51,17 @@ class MeasureLog(NamedTuple):
 
 
 class Param(NamedTuple):
+    """One named number a run was built with or measured (`kind`: constant, fitted or measured; only measured is meant to be read by a later
+    layer, through ffcore.fitted). `se` its standard error and `rev` the version of its definition, None and 0 in a version 1 row, which
+    stated neither."""
     run_id: int
     component: str
     term: str
     value: float
     kind: str
     n: int | None
+    se: float | None = None
+    rev: int = 0
 
 
 class AuctionCalibration(NamedTuple):
@@ -319,7 +324,7 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("title_odds", TitleOddsRow, "title_odds.jsonl"),
     KindSpec("conduct", Conduct, "conduct.jsonl"))}
 
-LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2}.get(name, 1) for name in KINDS}
+LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2, "params": 2}.get(name, 1) for name in KINDS}
 
 PLAYER_BYTES = 24
 GRADE_CELL_DTYPE = np.dtype([("from_j", "<i4"), ("jornada", "<i4"), ("player", f"S{PLAYER_BYTES}"),
@@ -349,7 +354,7 @@ def _dec_offer_v1(obj: Mapping[str, Any]) -> DecOffer:
 
 
 READERS: Mapping[tuple[str, int], Callable[[Mapping[str, Any]], Any]] = {
-    (name, v): _read_v1(name) for name, v in LATEST.items()} | {("dec_opportunity", 1): _read_v1("dec_opportunity", ("net",)), ("dec_offer", 1): _dec_offer_v1, ("dec_offer", 2): _read_v1("dec_offer", ("verdict", "reserve")),
+    (name, v): _read_v1(name) for name, v in LATEST.items()} | {("dec_opportunity", 1): _read_v1("dec_opportunity", ("net",)), ("params", 1): _read_v1("params", ("se", "rev")), ("dec_offer", 1): _dec_offer_v1, ("dec_offer", 2): _read_v1("dec_offer", ("verdict", "reserve")),
     ("place_dry", 1): _read_v1("place_dry", ("stale", "age_min", "would_have")), ("place_dry", 2): _read_v1("place_dry", ("would_have",))}
 
 
@@ -438,7 +443,7 @@ def _selftest() -> None:
         "runs": Run(7, "2026-11-01T10:00:00Z", "2026-11-01T10:00:00Z", "service", "abc1234", None, None, 12.5),
         "run_measures": RunMeasure(7, "board", "secs", 0.1 + 0.2),
         "measure_log": MeasureLog("2026-11-01T10:00:00Z", "abc1234", "accuracy", "rmse@5", 1 / 3),
-        "params": Param(7, "auction", "", 5e-324, "fitted", None),
+        "params": Param(7, "auction", "", 5e-324, "fitted", None, 1 / 3, 2),
         "auction_calibration": AuctionCalibration(7, "all", "0.1-0.2", 12, 0.15, 1e300, 1),
         "auction_brier": AuctionBrier(7, "all", 30, float("inf"), -0.0),
         "grade_cell": GradeCell(7, 3, 4, "Pedri ñ", 2.5, None, 1),
@@ -466,6 +471,18 @@ def _selftest() -> None:
         assert [type(a) for a in back] == [type(a) for a in row], "types, so None stays None and 1.0 stays a float"
     paired = DecSwap("2026-11-01T1000Z", "Pedri", "Gavi", "MED", False, 2e7, -0.1, 0.7, -0.07, 1.5e7, 1.4e7, "2026-11-02T2100Z", -0.02, 1.0, -0.02, 3.5, 26, 0.045,
                      1 / 3, 1.5e7, 0.6, -2.0, 1 / 3, 0.1, 4.0, 4.1, 0.8)
+    p1 = b'{"run_id": 7, "component": "odds", "term": "a", "value": 0.5, "kind": "fitted", "n": 3}\n'
+    assert decode("params", 1, p1) == Param(7, "odds", "a", 0.5, "fitted", 3, None, 0), "a version 1 params row reads as se None, rev 0"
+    assert decode("params", 2, encode(Param(7, "odds", "a", 0.5, "fitted", 3)).encode()) == Param(7, "odds", "a", 0.5, "fitted", 3, None, 0)
+    p2 = p1.replace(b'"n": 3}', b'"n": 3, "se": 1.0, "rev": 1}')
+    assert decode("params", 2, p2) == Param(7, "odds", "a", 0.5, "fitted", 3, 1.0, 1)
+    for version, line in ((2, p1), (1, p2)):
+        try:
+            decode("params", version, line)
+        except StoreError:
+            pass
+        else:
+            raise AssertionError("a params row with the fields of the other version is refused")
     assert decode("dec_swap", 1, encode(paired).encode()) == paired and [type(a) for a in decode("dec_swap", 1, encode(paired).encode())] == [type(a) for a in paired], \
         "a swap with its buy round-trips, types kept"
     v1 = {"cut": "2026-11-01T1000Z", "player": "Pedri", "offer_id": "9", "created_at": "c", "offer": 2.0, "value": 1.5, "ratio": None,

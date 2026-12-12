@@ -371,6 +371,11 @@ def _selftest() -> None:
             pass
         else:
             raise AssertionError("a row lacking a field is refused")
+        old = store_root() / "runs" / "2"
+        old.mkdir(parents=True)
+        (old / "params.jsonl").write_bytes(b'{"format": "params", "v": 1}\n{"run_id": 2, "component": "odds", "term": "a", "value": 0.5, "kind": "fitted", "n": 3}\n')
+        (old / "run.json").write_bytes((json.dumps({"format": "runs", "v": 1, "run": Run(2, "t", "a", "service", "abc", "f", 1, 1.0)._asdict(), "counts": {"params": 1}}) + "\n").encode())
+        assert list(records("params", 2)) == [rec.Param(2, "odds", "a", 0.5, "fitted", 3, None, 0)], "a run written before Param had se and rev reads as se None, rev 0"
         clear()
         os.environ.pop("FF_ROOT")
 
