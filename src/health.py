@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import statistics
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -239,14 +239,26 @@ def odds_line(records: RunRecords | None, obs: ob.Observations | None) -> str:
         return "title odds: unavailable (%s)" % type(e).__name__
 
 
+def guarded(label: str, make: Callable[[], str]) -> str:
+    """make(), or `<label>: unavailable (<error class>)` when it raises."""
+    try:
+        return make()
+    except Exception as e:
+        return "%s: unavailable (%s)" % (label, type(e).__name__)
+
+
 def availability_lines(records: RunRecords | None, obs: ob.Observations | None) -> tuple[str, ...]:
-    """The standing lines of the availability belief (availcal.health), or the one line `availability: unavailable (<error class>)` when they cannot be
-    made: no decision reads them and a failure computing them stops no other health line and no notice."""
+    """The standing lines of the availability belief, its cells read once (availgrade.graded): the grade, its strata and the calibration shadow, each
+    guarded apart (`<label>: unavailable (<error class>)`); the one line `availability: unavailable (<error class>)` when the cells cannot be read. No
+    decision reads them and a failure computing one stops no other health line and no notice."""
     try:
         import availcal
-        return availcal.health(records, obs)
+        import availgrade
+        got = availgrade.graded(records, obs)
     except Exception as e:
         return ("availability: unavailable (%s)" % type(e).__name__,)
+    return (guarded("availability", lambda: availgrade.standing_line(got)), guarded("availability strata", lambda: availgrade.strata_line(got)),
+            guarded("availability calibration", lambda: availcal.line(got.every.scored)))
 
 
 def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observations | None = None) -> dict[str, int]:
@@ -441,6 +453,12 @@ def _selftest() -> None:
             "an odds line that raises changes neither what the health stage returns nor the notice it sent"
         assert "health: title odds: unavailable (KeyError)" in printed.getvalue() and "dec_offer rows excluded" in printed.getvalue(), "the other lines are there, the odds line says why it is not"
         assert "health: availability: unavailable (KeyError)" in printed.getvalue(), "an availability line that raises says why and stops no other line, nor the notice"
+    import availcal
+    empty = availgrade.Graded(availgrade.Cells((), 0), availgrade.Cells((), 0))
+    with mock.patch.object(availgrade, "graded", lambda records, obs: empty), mock.patch.object(availcal, "line", raising):
+        lines = availability_lines(None, None)
+    assert len(lines) == 3 and lines[0].startswith("availability: no cell graded") and lines[2] == "availability calibration: unavailable (KeyError)", \
+        "a failing calibration shadow does not remove the standing line"
     print("health self-test OK")
 
 

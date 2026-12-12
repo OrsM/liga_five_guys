@@ -5,6 +5,9 @@ were said again. Two are fitted, a logistic one (Platt: p' = sigma(a logit p + b
 leave-one-jornada-out, so a cell is always mapped by a fit that has not seen its jornada. The cells of p = 0 and p = 1 are no evidence of a slope and
 stay where they are. The expected points e of a cell is p x the points he scores if he plays, so a map moves e in proportion: e' = e p' / p.
 
+Diagnostics only: the e error is not the gate (the realised points of the eleven, #167 U6, is), and leave-one-jornada-out trains on later jornadas and on
+neighbouring jornadas of the same player, so it is not out of time: a production change (S4) needs forward chaining.
+
 Named rules, each tested:
   identity_when_a_is_one_and_b_is_zero: Platt(1, 0) is the identity.
   zero_and_one_stay: every recalibration leaves p = 0 and p = 1 where they are.
@@ -23,12 +26,10 @@ import numpy as np
 
 import availgrade
 from availgrade import Scored
-from ffcore import observations as ob
-from ffcore.store import RunRecords
 
-__all__ = ["Isotonic", "Platt", "Recovery", "Shadow", "farther", "health", "isotonic", "leave_one_jornada_out", "line", "platt", "recovery", "shadow"]
+__all__ = ["Isotonic", "Platt", "Recovery", "Shadow", "farther", "isotonic", "leave_one_jornada_out", "line", "platt", "recovery", "shadow"]
 
-PRIOR_WEIGHT = 1.0
+PRIOR_SD = 1.0
 NEWTON_STEPS = 50
 CLIP = 1e-6
 
@@ -46,14 +47,15 @@ class Platt(NamedTuple):
 
 
 class Isotonic(NamedTuple):
-    """The non-decreasing map through the (knot, value) steps of an isotonic fit, linear between them and flat beyond; p = 0 and p = 1 stay."""
+    """The non-decreasing map through the (knot, value) steps of an isotonic fit, linear between them and anchored by the segments from (0, 0) and to (1, 1)
+    (so p' / p stays bounded as p -> 0); p = 0 and p = 1 stay."""
     knots: tuple[float, ...]
     values: tuple[float, ...]
 
     def __call__(self, p: float) -> float:
         if not 0.0 < p < 1.0 or not self.knots:
             return p
-        return float(np.interp(p, self.knots, self.values))
+        return float(np.interp(p, (0.0, *self.knots, 1.0), (0.0, *self.values, 1.0)))
 
 
 class Recalibration(Protocol):
@@ -69,8 +71,8 @@ def _inside(scored: Sequence[Scored]) -> list[Scored]:
 
 
 def platt(scored: Sequence[Scored]) -> Platt:
-    """The Platt map that fits the cells of p in (0, 1) by logistic regression of appeared on logit p, a pull of PRIOR_WEIGHT cells toward the identity
-    (a = 1, b = 0) keeping it defined when the cells are few or separable; the identity when there is none."""
+    """The Platt map that fits the cells of p in (0, 1) by logistic regression of appeared on logit p with a Gaussian prior of sd PRIOR_SD on (a, b) centred
+    on the identity (a = 1, b = 0), which keeps it defined when the cells are few or separable; the identity when there is none."""
     held = _inside(scored)
     if not held:
         return Platt(1.0, 0.0)
@@ -79,9 +81,9 @@ def platt(scored: Sequence[Scored]) -> Platt:
     theta = np.array([1.0, 0.0])
     for _ in range(NEWTON_STEPS):
         q = 1.0 / (1.0 + np.exp(-(theta[0] * x + theta[1])))
-        grad = np.array([np.sum((q - y) * x), np.sum(q - y)]) + PRIOR_WEIGHT * (theta - np.array([1.0, 0.0]))
+        grad = np.array([np.sum((q - y) * x), np.sum(q - y)]) + (theta - np.array([1.0, 0.0])) / PRIOR_SD ** 2
         w = q * (1.0 - q)
-        hess = np.array([[np.sum(w * x * x), np.sum(w * x)], [np.sum(w * x), np.sum(w)]]) + PRIOR_WEIGHT * np.eye(2)
+        hess = np.array([[np.sum(w * x * x), np.sum(w * x)], [np.sum(w * x), np.sum(w)]]) + np.eye(2) / PRIOR_SD ** 2
         step = np.linalg.solve(hess, grad)
         theta = theta - step
         if float(np.max(np.abs(step))) < 1e-10:
@@ -130,7 +132,7 @@ def leave_one_jornada_out(scored: Sequence[Scored], fit: Fit) -> tuple[float, ..
 
 class Recovery(NamedTuple):
     """What a recalibration recovers over n scored cells: the Brier of p and of p', the same over the watched bin (n cells of p in availgrade.WATCHED_BIN),
-    that bin's share of the total gain, and the mean squared error of e and of e' against the points."""
+    that bin's contribution to the Brier gain (its n x gain / n), and the mean squared error of e and of e' against the points."""
     n: int
     brier: float
     recalibrated: float
@@ -149,7 +151,7 @@ class Recovery(NamedTuple):
         return self.watched_brier - self.watched_recalibrated
 
     @property
-    def watched_share(self) -> float:
+    def watched_contribution(self) -> float:
         return self.watched_n * self.watched_gain / self.n
 
 
@@ -196,7 +198,7 @@ def farther(scored: Sequence[Scored]) -> tuple[tuple[int, Recovery], ...]:
 
 def line(scored: Sequence[Scored]) -> str:
     """The calibration shadow line over the scored cells of every ahead: for the cells at their lock (ahead 0), the Platt a and b fitted on all, the Brier
-    each recalibration recovers leave-one-jornada-out (overall and over p in the watched bin, with that bin's n, base rate and share of the total) and
+    each recalibration recovers leave-one-jornada-out (overall and over p in the watched bin, with that bin's n, base rate and contribution to the gain) and
     the mean squared error of e against the points before and after; then the Brier Platt recovers for the cells of each later ahead; "too few jornadas
     yet" under availgrade.MIN_JORNADAS, no cell graded at the lock when there is none."""
     now = shadow([s for s in scored if s.ahead == 0])
@@ -206,28 +208,25 @@ def line(scored: Sequence[Scored]) -> str:
     lo, hi = availgrade.WATCHED_BIN
     thin = "; too few jornadas yet (%d needed)" % availgrade.MIN_JORNADAS if now.jornadas < availgrade.MIN_JORNADAS else ""
     return ("availability calibration (shadow, leave-one-jornada-out, nothing reads it), cells at lock: Platt a=%.2f b=%.2f recovers Brier %.4f of %.3f, isotonic %.4f; "
-            "in %.1f-%.1f (n=%d, appeared %s) Platt recovers %.4f a cell (%.4f of the total), isotonic %.4f (%.4f); e error against points %.2f -> Platt %.2f, isotonic %.2f; "
+            "in %.1f-%.1f (n=%d, appeared %s) Platt recovers %.4f a cell (contributes %.4f of the %.4f), isotonic %.4f (contributes %.4f of the %.4f); e error against points %.2f -> Platt %.2f, isotonic %.2f; "
             "Platt recovers Brier by ahead: %s%s") % (
-        now.platt.a, now.platt.b, p.gain, p.brier, i.gain, lo, hi, p.watched_n, availgrade.pct(now.watched_rate), p.watched_gain, p.watched_share,
-        i.watched_gain, i.watched_share, p.e_error, p.e_recalibrated, i.e_recalibrated,
+        now.platt.a, now.platt.b, p.gain, p.brier, i.gain, lo, hi, p.watched_n, availgrade.pct(now.watched_rate), p.watched_gain, p.watched_contribution, p.gain,
+        i.watched_gain, i.watched_contribution, i.gain, p.e_error, p.e_recalibrated, i.e_recalibrated,
         ", ".join("%d %.4f" % (k, r.gain) for k, r in farther(scored)) or "none", thin)
-
-
-def health(records: RunRecords | None, obs: ob.Observations | None) -> tuple[str, ...]:
-    """The lines of the availability belief in the health stage, its cells read once (availgrade.graded): the standing line, the strata and the shadow."""
-    got = availgrade.graded(records, obs)
-    return availgrade.standing_line(got), availgrade.strata_line(got), line(got.every.scored)
 
 
 def _selftest() -> None:
     rng = random.Random(167)
+
+    def mk(jornada: int, p: float, appeared: bool, ahead: int = 0, flagged: bool = False, e: float = 0.0, points: float = 0.0) -> Scored:
+        return Scored(jornada=jornada, p=p, appeared=appeared, ahead=ahead, flagged=flagged, e=e, points=points)
 
     def synthetic(n: int, truth: Callable[[float], float], jornadas: int = 8, power: float = 1.0) -> tuple[list[Scored], list[float]]:
         cells, chance = [], []
         for i in range(n):
             p = rng.random() ** power
             q = truth(p)
-            cells.append(Scored(1 + i % jornadas, p, rng.random() < q, 0, False, 3.0 * p, 3.0 * (rng.random() < q)))
+            cells.append(mk(1 + i % jornadas, p, rng.random() < q, 0, False, 3.0 * p, 3.0 * (rng.random() < q)))
             chance.append(q)
         return cells, chance
 
@@ -254,12 +253,23 @@ def _selftest() -> None:
     assert off_shadow is not None and off_shadow.by_platt.gain > 0.0 and off_shadow.by_isotonic.gain > 0.0
     assert abs(off_shadow.platt.a - a) < 0.1 and abs(off_shadow.platt.b - b) < 0.1, "Platt finds the slope and the shift"
     assert abs(off_shadow.by_platt.gain - closed) < 0.002, "a_miscalibrated_forecast_is_fixed_by_Platt_by_the_closed_form_gain"
-    assert off_shadow.by_platt.watched_n > 0 and off_shadow.by_platt.watched_gain > 0.0 and 0.0 < off_shadow.by_platt.watched_share < off_shadow.by_platt.gain
+    assert off_shadow.by_platt.watched_n > 0 and off_shadow.by_platt.watched_gain > 0.0 and 0.0 < off_shadow.by_platt.watched_contribution < off_shadow.by_platt.gain
     assert off_shadow.by_platt.e_recalibrated < off_shadow.by_platt.e_error, "moving p toward what happened moves e toward the points"
 
+    import grading
+    from ffcore.records import GradeCell
+    cells = [GradeCell(0, 1 + i % 4, 1 + (i % 4) + i % 3, "p%d" % (i % 40), 0.5 + (i % 7), min(1.0, (i % 11) / 10), 0) for i in range(500)]
+    points = {"p%d" % k: {j: float((k * j) % 9) for j in range(1, 8) if (k + j) % 3} for k in range(40)}
+    held = availgrade.scored_cells(cells, set(), set(range(1, 8)), points)
+    rows = grading.grade_rows([grading.GradeCell(c.from_j, c.jornada, c.player, c.predicted, c.plays, c.flagged) for c in cells], points)
+    assert held.unscored == 0 and abs(recovery(held.scored, [s.p for s in held.scored]).e_error - grading.accuracy_of("all", 0, rows).rmse ** 2) < 1e-9, \
+        "the e error is the squared RMSE of grading.accuracy_of on the same cells"
+    low = isotonic([mk(1 + i % 5, 0.02 + 0.9 * (i % 50) / 50, i % 50 > 40) for i in range(500)])
+    assert max(low(10.0 ** -k) / 10.0 ** -k for k in range(2, 9)) <= low.values[0] / low.knots[0] + 1e-9, "p'/p is bounded as p goes to 0"
+
     ties, _ = synthetic(6000, lambda p: p ** 2)
-    ties = [s._replace(p=round(s.p, 1) or 0.1) for s in ties] + [Scored(1, 0.5, True), Scored(1, 0.5, False)]
-    for sample in (off[:3000], ties, [Scored(1, 0.3, True), Scored(1, 0.3, False), Scored(1, 0.7, False)]):
+    ties = [s._replace(p=round(s.p, 1) or 0.1) for s in ties] + [mk(1, 0.5, True), mk(1, 0.5, False)]
+    for sample in (off[:3000], ties, [mk(1, 0.3, True), mk(1, 0.3, False), mk(1, 0.7, False)]):
         fitted = isotonic(sample)
         assert all(x < y for x, y in zip(fitted.knots, fitted.knots[1:])) and all(x <= y for x, y in zip(fitted.values, fitted.values[1:])), "isotonic_is_monotone"
         grid = [i / 500 for i in range(501)]
@@ -288,7 +298,7 @@ def _selftest() -> None:
     assert same.gain == 0.0 and same.watched_gain == 0.0 and same.e_error == same.e_recalibrated and same.watched_n == sum(0.6 <= s.p < 0.8 for s in few), \
         "the identity recovers nothing"
     assert recovery(few, [0.0 if s.p == 0.0 else 1.0 for s in few]).n == len(few)
-    assert abs(recovery([Scored(1, 0.5, True, 0, False, 2.0, 4.0)], [0.75]).e_recalibrated - (3.0 - 4.0) ** 2) < 1e-12, "e moves in proportion to p"
+    assert abs(recovery([mk(1, 0.5, True, 0, False, 2.0, 4.0)], [0.75]).e_recalibrated - (3.0 - 4.0) ** 2) < 1e-12, "e moves in proportion to p"
 
     multi = [s._replace(ahead=i % 3) for i, s in enumerate(off[:6000])]
     said = line(multi)

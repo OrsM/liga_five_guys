@@ -20,11 +20,12 @@ import random
 import sys
 from bisect import bisect_right
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from typing import Any, NamedTuple, TypeVar
+from typing import Any, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
 
+import grading
 from ffcore import current, loader, season_facts, state
 from ffcore import observations as ob
 from ffcore.clock import cut
@@ -34,7 +35,6 @@ from ffcore.store import RunRecords
 __all__ = ["Bin", "Cells", "Graded", "Grade", "Murphy", "Outcomes", "Scored", "Standing", "Stratum", "WATCHED_BIN", "at_lock", "base_rate", "bin_of", "bins", "brier", "grade", "graded",
            "in_contention", "line", "murphy", "outcomes", "recent", "scored_cells", "standing", "standing_line", "strata", "strata_line", "stratify"]
 
-K = TypeVar("K", int, bool)
 EDGES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
 RECENT_JORNADAS = 3
 WATCHED_BIN = (0.6, 0.8)
@@ -49,10 +49,10 @@ class Scored(NamedTuple):
     jornada: int
     p: float
     appeared: bool
-    ahead: int = 0
-    flagged: bool = False
-    e: float = 0.0
-    points: float = 0.0
+    ahead: int
+    flagged: bool
+    e: float
+    points: float
 
 
 class Cells(NamedTuple):
@@ -97,17 +97,16 @@ def at_lock(cells: npt.NDArray[Any]) -> Iterator[GradeCell]:
 
 
 def scored_cells(cells: Iterable[GradeCell], appeared: Collection[tuple[str, int]], done: Collection[int],
-                 points: Mapping[tuple[str, int], float] | None = None) -> Cells:
-    """The cells with a p and of a done jornada, each with whether (player, jornada) is in appeared and the points he scored there (rule
-    actual_is_zero_without_points); and the number of cells that cannot be scored (no p, or jornada not done). The one place a cell meets an outcome."""
-    scored, unscored = [], 0
-    for c in cells:
-        if c.plays is None or c.jornada not in done:
-            unscored += 1
-        else:
-            scored.append(Scored(c.jornada, c.plays, (c.player, c.jornada) in appeared, c.jornada - c.from_j, bool(c.flagged), c.predicted,
-                                 0.0 if points is None else points.get((c.player, c.jornada), 0.0)))
-    return Cells(tuple(scored), unscored)
+                 points: Mapping[str, Mapping[int, float]]) -> Cells:
+    """The cells with a p and of a done jornada, each with whether (player, jornada) is in appeared (the one thing availgrade matches to a cell) and, from
+    grading.grade_rows, his expected points (predicted) and the points he scored (actual; rule actual_is_zero_without_points; points as a Season's scored
+    gives them); and the number of cells that cannot be scored (no p, or jornada not done)."""
+    every = list(cells)
+    held = [c for c in every if c.plays is not None and c.jornada in done]
+    rows = grading.grade_rows([grading.GradeCell(c.from_j, c.jornada, c.player, c.predicted, c.plays, c.flagged) for c in held], points)
+    scored = tuple(Scored(jornada=r.jornada, p=r.plays, appeared=(r.player, r.jornada) in appeared, ahead=r.jornada - r.from_j, flagged=bool(r.flagged),
+                          e=r.predicted, points=r.actual) for r in rows if r.plays is not None)
+    return Cells(scored, len(every) - len(scored))
 
 
 def brier(scored: Sequence[Scored]) -> float:
@@ -193,17 +192,20 @@ def line(everyone: Standing, contention: Standing, unscored: int) -> str:
 
 
 class Outcomes(NamedTuple):
-    """What happened: who appeared, as (player, jornada), the jornadas done, and the points each (player, jornada) that scored paid."""
+    """What happened: who appeared, as (player, jornada), the jornadas done, and the points each player scored by jornada (the shape of a Season's
+    scored)."""
     appeared: frozenset[tuple[str, int]]
     done: frozenset[int]
-    points: Mapping[tuple[str, int], float]
+    points: Mapping[str, Mapping[int, float]]
 
 
 def outcomes(world: state.World, identity: current.Identity) -> Outcomes:
     """The Outcomes of the world: season_facts.appearances, jornadas_done and the points of player_jornadas."""
-    return Outcomes(frozenset((a.player, a.jornada) for a in season_facts.appearances(world, identity)),
-                    frozenset(season_facts.jornadas_done(world)),
-                    {(p.player, p.jornada): p.pts for p in season_facts.player_jornadas(world, identity) if p.pts is not None})
+    scored: dict[str, dict[int, float]] = {}
+    for p in season_facts.player_jornadas(world, identity):
+        if p.pts is not None:
+            scored.setdefault(p.player, {})[p.jornada] = p.pts
+    return Outcomes(frozenset((a.player, a.jornada) for a in season_facts.appearances(world, identity)), frozenset(season_facts.jornadas_done(world)), scored)
 
 
 class Stratum(NamedTuple):
@@ -212,9 +214,9 @@ class Stratum(NamedTuple):
     grade: Grade
 
 
-def stratify(scored: Sequence[Scored], key: Callable[[Scored], K]) -> dict[K, tuple[Scored, ...]]:
+def stratify(scored: Sequence[Scored], key: Callable[[Scored], int]) -> dict[int, tuple[Scored, ...]]:
     """The scored cells by key, in the order of the keys (rule strata_partition_the_scored: each cell is in exactly one)."""
-    held: dict[K, list[Scored]] = {}
+    held: dict[int, list[Scored]] = {}
     for s in scored:
         held.setdefault(key(s), []).append(s)
     return {k: tuple(held[k]) for k in sorted(held)}
@@ -234,7 +236,6 @@ class Graded(NamedTuple):
 def graded(records: RunRecords | None, obs: ob.Observations | None) -> Graded:
     """The Graded of the latest grade_cell records (odds.latest_grades, the run's or the newest published run's) against the outcomes at the health cut
     (obs as parsed.read gives it, read here when None)."""
-    import grading
     import odds
     from ffcore import parsed
     if obs is None:
@@ -264,11 +265,13 @@ def strata_line(got: Graded) -> str:
         return "%s n=%d Brier %.3f (reliability %.3f, resolution %.3f, uncertainty %.3f), p=0 n=%d appeared %s, 0.6-0.8 n=%d mean p %s appeared %s" % (
             label, g.n, g.brier, g.murphy.reliability, g.murphy.resolution, g.murphy.uncertainty, zero.n, pct(zero.rate), upper.n,
             "-" if upper.forecast is None else "%.2f" % upper.forecast, pct(upper.rate))
-    held = {s.key: s.grade for s in strata(got.at_lock.scored, lambda s: s.flagged)}
+    held = {s.key: s.grade for s in strata(got.at_lock.scored, lambda s: int(s.flagged))}
     parts = [text(label, held[k]) if k in held else "%s none" % label for k, label in ((1, "flagged"), (0, "unflagged"))]
     ahead = "; ".join("ahead %d n=%d Brier %.3f reliability %.3f" % (s.key, s.grade.n, s.grade.brier, s.grade.murphy.reliability)
                       for s in strata(got.every.scored, lambda s: s.ahead)) or "none"
-    return "availability strata, at lock: %s; every cell by ahead: %s" % ("; ".join(parts), ahead)
+    return ("availability strata (Murphy parts of the binned forecast: reliability - resolution + uncertainty is the Brier of each cell forecast by its bin's "
+            "mean p, not of raw p; reliability carries a sampling bias of about rate(1-rate)/n a bin, so is not comparable across strata of different n), "
+            "at lock: %s; every cell by ahead: %s") % ("; ".join(parts), ahead)
 
 
 def pct(share: float | None) -> str:
@@ -279,27 +282,30 @@ def pct(share: float | None) -> str:
 def _selftest() -> None:
     rng = random.Random(167)
 
+    def mk(jornada: int, p: float, appeared: bool, ahead: int = 0, flagged: bool = False, e: float = 0.0, points: float = 0.0) -> Scored:
+        return Scored(jornada=jornada, p=p, appeared=appeared, ahead=ahead, flagged=flagged, e=e, points=points)
+
     def cell(player: str, j: int, p: float | None, from_j: int | None = None) -> GradeCell:
         return GradeCell(0, j if from_j is None else from_j, j, player, 1.0, p, 0)
     rows = [cell("p%d" % i, 1 + i % 6, rng.random()) for i in range(300)]
     appeared = {(c.player, c.jornada) for c in rows if rng.random() < 0.6}
-    got = scored_cells(rows, appeared, set(range(1, 7)))
+    got = scored_cells(rows, appeared, set(range(1, 7)), {})
     assert len(got.scored) == 300 and got.unscored == 0
     shuffled = list(got.scored)
     rng.shuffle(shuffled)
     assert brier(shuffled) == brier(got.scored) and grade(shuffled) == grade(got.scored), "order_of_rows_is_irrelevant"
 
-    perfect = tuple(Scored(1 + i % 4, float(i % 3 == 0), i % 3 == 0) for i in range(60))
+    perfect = tuple(mk(1 + i % 4, float(i % 3 == 0), i % 3 == 0) for i in range(60))
     assert brier(perfect) == 0.0, "a_perfect_forecast_scores_zero"
-    worst = tuple(Scored(1, float(i % 2), i % 2 == 0) for i in range(10))
+    worst = tuple(mk(1, float(i % 2), i % 2 == 0) for i in range(10))
     assert brier(worst) == 1.0
     for _ in range(20):
-        sample = [Scored(1 + i % 5, 0.0, rng.random() < rng.random()) for i in range(rng.randrange(1, 80))]
+        sample = [mk(1 + i % 5, 0.0, rng.random() < rng.random()) for i in range(rng.randrange(1, 80))]
         b = base_rate(sample)
         flat = [s._replace(p=b) for s in sample]
         assert abs(brier(flat) - b * (1 - b)) < 1e-12 and abs(grade(sample).constant - b * (1 - b)) < 1e-12, "constant_baseline_is_b_times_one_minus_b"  # type: ignore[union-attr]
     for edges in (EDGES, (0.0, 0.5, 1.0), (0.0, 0.1, 0.3, 0.9, 1.0)):
-        sample = [Scored(1, p, rng.random() < p) for p in [0.0, 1.0, *edges, *(rng.random() for _ in range(200))]]
+        sample = [mk(1, p, rng.random() < p) for p in [0.0, 1.0, *edges, *(rng.random() for _ in range(200))]]
         made = bins(sample, edges)
         assert len(made) == len(edges) and sum(b.n for b in made) == len(sample), "bins_partition_the_scored"
         assert made[0].n == sum(s.p == 0.0 for s in sample) and made[0].rate == base_rate([s for s in sample if s.p == 0.0]), "p == 0 is a bin of its own"
@@ -308,25 +314,25 @@ def _selftest() -> None:
         assert made[-1].n >= 2 and made[0].n >= 1 and made[1].lo == 0.0 and made[1].hi == edges[1], "p of 1 is in the last bin, p of 0 in the first"
     for bad in (-0.1, 1.1, math.nan):
         try:
-            bins([Scored(1, 0.5, True), Scored(1, bad, True)])
+            bins([mk(1, 0.5, True), mk(1, bad, True)])
         except ValueError:
             continue
         raise AssertionError("a p outside [0, 1] or NaN is refused: %r" % bad)
 
     mixed = [cell("a", 2, 0.5), cell("b", 2, None), cell("c", 9, 0.5), cell("e", 2, 0.8)]
-    got = scored_cells(mixed, {("a", 2)}, {2, 3})
-    assert got == Cells((Scored(2, 0.5, True, 0, False, 1.0), Scored(2, 0.8, False, 0, False, 1.0)), 2), "no_p_and_not_done_are_counted_never_scored"
-    assert scored_cells(mixed, {("a", 2)}, set()).scored == () and scored_cells(mixed, {("a", 2)}, set()).unscored == 4
+    got = scored_cells(mixed, {("a", 2)}, {2, 3}, {})
+    assert got == Cells((mk(2, 0.5, True, 0, False, 1.0), mk(2, 0.8, False, 0, False, 1.0)), 2) and got.scored[0].points == 0.0, "no_p_and_not_done_are_counted_never_scored"
+    assert scored_cells(mixed, {("a", 2)}, set(), {}).scored == () and scored_cells(mixed, {("a", 2)}, set(), {}).unscored == 4
     ahead = grade_cell_array([cell("a", 2, 0.5), cell("a", 3, 0.6, from_j=2), cell("a", 3, 0.7), cell("b", 2, None)])
     assert [(c.player, c.jornada, c.plays) for c in at_lock(ahead)] == [("a", 2, 0.5), ("a", 3, 0.7), ("b", 2, None)], "a cell of an earlier lock is not the unit"
 
-    many = tuple(Scored(j, 0.5, j % 2 == 0) for j in range(1, 9))
+    many = tuple(mk(j, 0.5, j % 2 == 0) for j in range(1, 9))
     assert {s.jornada for s in recent(many)} == {6, 7, 8} and set(recent(many)) <= set(many) and recent((), 3) == ()
     assert {s.jornada for s in recent(many, 20)} == set(range(1, 9)), "a window larger than the season is the season"
 
     assert grade(()) is None and standing(()) == Standing(None, None) and in_contention(()) == ()
     assert "no cell graded yet" in line(standing(()), standing(()), 4) and "4 without" in line(standing(()), standing(()), 4)
-    season_cells = tuple(Scored(1 + i % 8, p, rng.random() < p) for i in range(400) for p in [0.0 if i % 3 == 0 else rng.random()])
+    season_cells = tuple(mk(1 + i % 8, p, rng.random() < p) for i in range(400) for p in [0.0 if i % 3 == 0 else rng.random()])
     wide = standing(season_cells)
     cont = standing(in_contention(season_cells))
     assert wide.season is not None and cont.season is not None and all(s.p >= CONTENTION for s in in_contention(season_cells))
@@ -341,11 +347,11 @@ def _selftest() -> None:
         out = []
         for i in range(n):
             p = rng.random()
-            out.append(Scored(1 + i % 6, p, rng.random() < truth(p), i % 5, rng.random() < 0.3, 2.0 * p, 3.0 * (rng.random() < truth(p))))
+            out.append(mk(1 + i % 6, p, rng.random() < truth(p), i % 5, rng.random() < 0.3, 2.0 * p, 3.0 * (rng.random() < truth(p))))
         return out
     sample = stratified_sample(4000, lambda p: p)
     for part in (lambda s: s.flagged, lambda s: s.ahead):
-        held = strata(sample, part)  # type: ignore[arg-type]
+        held = strata(sample, part)
         assert sum(x.grade.n for x in held) == len(sample) and len({x.key for x in held}) == len(held), "strata_partition_the_scored"
         assert sum(x.grade.n * x.grade.base_rate for x in held) == sum(s.appeared for s in sample), "the strata's appearances sum to the whole's"
     shuffled = list(sample)
@@ -353,7 +359,7 @@ def _selftest() -> None:
     assert [(x.key, x.grade.n, round(x.grade.brier, 12)) for x in strata(shuffled, lambda s: s.ahead)] == [
         (x.key, x.grade.n, round(x.grade.brier, 12)) for x in strata(sample, lambda s: s.ahead)], "order_of_cells_is_irrelevant"
     for edges in (EDGES, (0.0, 0.5, 1.0)):
-        for data in (sample, stratified_sample(3000, lambda p: min(1.0, 1.25 * p)), [Scored(1, rng.choice((0.0, 0.1, 0.5, 0.9)), rng.random() < 0.5) for _ in range(500)]):
+        for data in (sample, stratified_sample(3000, lambda p: min(1.0, 1.25 * p)), [mk(1, rng.choice((0.0, 0.1, 0.5, 0.9)), rng.random() < 0.5) for _ in range(500)]):
             made = bins(data, edges)
             m = murphy(made)
             by_bin = [made[next(i for i, b in enumerate(bins([s], edges)) if b.n)] for s in data]
@@ -361,11 +367,11 @@ def _selftest() -> None:
             assert len(forecasts) == len(data) and abs(math.fsum((f - s.appeared) ** 2 for f, s in zip(forecasts, data)) / len(data) - (
                 m.reliability - m.resolution + m.uncertainty)) < 1e-9, "murphy_is_the_brier_of_the_binned_forecast"
             assert m.reliability >= 0.0 and m.resolution >= 0.0 and abs(m.uncertainty - base_rate(data) * (1 - base_rate(data))) < 1e-12
-    exact = [Scored(1, p, i < round(p * 1000)) for p in (0.0, 0.2, 0.5, 0.8) for i in range(1000)]
+    exact = [mk(1, p, i < round(p * 1000)) for p in (0.0, 0.2, 0.5, 0.8) for i in range(1000)]
     exact_murphy = murphy(bins(exact))
     assert exact_murphy.reliability < 1e-9 and abs(brier(exact) - (exact_murphy.reliability - exact_murphy.resolution + exact_murphy.uncertainty)) < 1e-9, \
         "a forecast that says what happened has no reliability term, and its Brier is the identity exactly"
-    off = murphy(bins([Scored(1, 0.3, i < 700) for i in range(1000)]))
+    off = murphy(bins([mk(1, 0.3, i < 700) for i in range(1000)]))
     assert abs(off.reliability - 0.4 ** 2) < 1e-9 and off.resolution == 0.0, "a forecast always 0.4 off has reliability 0.16 and cannot tell cells apart"
     said = strata_line(Graded(Cells(tuple(sample), 0), Cells(tuple(sample), 0)))
     assert said == strata_line(Graded(Cells(tuple(shuffled), 0), Cells(tuple(shuffled), 0))) and "flagged n=" in said and "unflagged n=" in said and "ahead 4 n=" in said
@@ -383,7 +389,7 @@ def _selftest() -> None:
     assert any(x[1] in seen.done for x in seen.appeared), "the world has appearances in a done jornada"
     got = scored_cells(at_lock(every), seen.appeared, seen.done, seen.points)
     assert got.unscored == 0 and len(got.scored) == len(players) * len(seen.done)
-    assert all(s.points == seen.points.get((p, s.jornada), 0.0) for p, s in zip((p for p in players for _ in seen.done), got.scored)), "points are 0 without a scored row"
+    assert all(s.points == seen.points.get(p, {}).get(s.jornada, 0.0) for p, s in zip((p for p in players for _ in seen.done), got.scored)), "points are 0 without a scored row"
     assert {(p, s.jornada) for p, s in zip((p for p in players for _ in seen.done), got.scored) if s.appeared} == {a for a in seen.appeared if a[1] in seen.done}, \
         "every appeared (player, jornada) with a cell is scored appeared, and no other is"
     print("availgrade self-test OK")
