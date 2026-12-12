@@ -209,7 +209,7 @@ def _selftest() -> None:
     sells = [row("s", win(i), ACCEPTED, SELL) for i in range(30)]
     sn = got(sells + [row("t", win(i), NONE, SELL) for i in range(0, 30, 2)], SELL)
     assert sn.p == got(sells, SELL).p and sn.lo_cens < got(sells, SELL).lo_cens and sn.censored_moves == 15, "a sell none is censored (the offer may have expired)"
-    assert got(sells + [row("t", win(0), LATE, SELL)], SELL).p < got(sells, SELL).p, "a late sale is a failure"
+    assert p_of(got(sells + [row("t", win(0), LATE, SELL)], SELL)) < p_of(got(sells, SELL)), "a late sale is a failure"
 
     small = [row("f%d" % i, win(i), ACCEPTED if i % 3 else NONE) for i in range(30)]
     held = [row("k%d" % i, win(40 + i), NONE, covered=False) for i in range(5)] + [row("m%d" % i, win(i), NONE, covered=False) for i in (0, 1, 2)]
