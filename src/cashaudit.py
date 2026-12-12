@@ -1,5 +1,5 @@
 """The cash audit: the one place a set of bids is made jointly cash-funded. Each bid's plan is funded alone against the full cash (approach.approach); the audit
-prices the covering sales of the set won together (approach.cover_cost: approach.recourse over the whole squad, every sale made) and keeps the advised bids of the
+prices the covering sales of the set won together (approach.cover_cost: recourse.recourse over the whole squad, every sale made) and keeps the advised bids of the
 greatest joint net (`audit_cash`, `cash_audit`). A decision concept; the board only reads it."""
 from __future__ import annotations
 

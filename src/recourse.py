@@ -19,6 +19,7 @@ from typing import NamedTuple
 import eleven
 import valuation
 from ffcore.rules import RELIABILITY
+from fixtures import random_cells, total_points
 
 __all__ = ["Side", "Round", "per_unit", "Covered", "covers", "cover", "Recourse", "Outcome", "first_available", "recourse", "COVERS", "UNCOVERED"]
 
@@ -272,29 +273,23 @@ def recourse(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Map
                     sum(o.p for o in seen if o.cost > worst - 1e-9), missing)
 
 
-def _total(sq: frozenset[str], pos: Mapping[str, str], cells: valuation.Cells, window: Iterable[int]) -> float | None:
-    seen = [eleven.best_total(sq, pos, cells[j]) for j in window]
-    return None if None in seen else sum(x for x in seen if x is not None)
-
-
 def _selftest_cover() -> None:
     """The properties of Side, Round, covers and first_available over random squads and windows."""
-    from approach import _cells
     rng = random.Random(9)
 
     for _ in range(40):
         own = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
-        cells = _cells(rng, own, (1, 2, 3, 4), [0, 1, 2, 3, 5])
+        cells = random_cells(rng, own, (1, 2, 3, 4), [0, 1, 2, 3, 5])
         window = tuple(j for j in cells if rng.random() < 0.6) or (2,)
         squad = frozenset(rng.sample(sorted(own), rng.randint(11, len(own))))
         side = Side(squad, own, cells, window)
-        base = _total(squad, own, cells, window)
+        base = total_points(squad, own, cells, window)
         assert side.fields == (base is not None) and (base is None or abs(side.points - base) < 1e-9)
         if base is None:
             continue
         for _ in range(12):
             gone = frozenset(rng.sample(sorted(squad), rng.randint(0, 5)))
-            left = _total(squad - gone, own, cells, window)
+            left = total_points(squad - gone, own, cells, window)
             paid = side.cost(gone)
             assert (paid is None) if left is None else paid is not None and abs(paid - (base - left)) < 1e-9
             mask = side.mask(gone)
@@ -310,7 +305,7 @@ def _selftest_cover() -> None:
         rest = sorted(pool)
         direct = [(side.points - left, set(b)) for m in range(len(rest) + 1) for b in combinations(rest, m)
                   if sum(price[k] for k in b) >= need - 1e-6
-                  and (left := _total(squad - fixed - frozenset(b), own, cells, window)) is not None]
+                  and (left := total_points(squad - fixed - frozenset(b), own, cells, window)) is not None]
         assert (covered is None) == (not direct), "a cover exists exactly when some set of the pool raises the need and keeps an eleven"
         if covered is not None:
             assert abs(covered.cost - min(c for c, _ in direct)) < 1e-9, "the cover is the cheapest set"
@@ -321,7 +316,7 @@ def _selftest_cover() -> None:
             ranked = covers(side, fixed, pool, price, need, bonus, 3, True)
             minimal = sorted(side.points - left - sum(bonus[k] for k in b) for m in range(len(rest) + 1) for b in combinations(rest, m)
                              if sum(price[k] for k in b) >= need - 1e-6 and all(sum(price[j] for j in b if j != k) < need - 1e-6 for k in b)
-                             and (left := _total(squad - fixed - frozenset(b), own, cells, window)) is not None)
+                             and (left := total_points(squad - fixed - frozenset(b), own, cells, window)) is not None)
             assert len(ranked) == min(3, len(minimal)) and all(abs(x.cost - sum(bonus[k] for k in x.sells) - y) < 1e-9 for x, y in zip(ranked, minimal)), \
                 "covers are the best minimal covers by cost less the credit of their members, best first"
             assert all(sum(price[j] for j in x.sells if j != k) < need - 1e-6 for x in ranked for k in x.sells), "no member of a cover is superfluous"
@@ -345,31 +340,28 @@ def _selftest_recourse() -> None:
     """The properties of recourse over random squads: with every sale made it is `cover` (cost and sells) or the lapse where none covers; a smaller
     need and more cash never cost more; a surer move never leaves more uncovered; at reliability 0 no cover exists, so the cost is the
     lapsed one and the whole chance is uncovered; reliability 1 is the existence alone; keep=1 is blind to both."""
-    from approach import Club, Money, _cells, gains, prices
-    import hurdle
     rng = random.Random(21)
     town = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
     seen = lapsed = 0
     for _ in range(60):
-        cells = _cells(rng, town, (1, 2, 3), [0, 0, 1, 3, 5])
-        worths = {k: rng.choice([2e6, 4e6, 6e6]) for k in town}
-        club = Club(frozenset(town), town, worths, {}, rng.choice([-1e9, -30e6, -9e6, -5e6, -1e6, 2e6]), 5e7)
-        side = Side(club.squad, town, cells, valuation.Window((1, 2, 3)))
-        price = prices(club, False)
-        pay = gains(club, Money(hurdle.FALLBACK_LAMBDA, len(side.rounds)), price)
+        cells = random_cells(rng, town, (1, 2, 3), [0, 0, 1, 3, 5])
+        squad = frozenset(town)
+        price = {k: rng.choice([2e6, 4e6, 6e6]) for k in town}
+        pay = dict.fromkeys(town, 0.0)
+        side = Side(squad, town, cells, valuation.Window((1, 2, 3)))
         free = side.cost(frozenset())
         assert free is not None
-        need = -club.lock_cash()
-        every = recourse(side, frozenset(), club.squad, price, need, pay)
-        exact = cover(side, frozenset(), club.squad, price, need, pay, True)
+        need = rng.choice([1e9, 30e6, 9e6, 5e6, 1e6, -2e6])
+        every = recourse(side, frozenset(), squad, price, need, pay)
+        exact = cover(side, frozenset(), squad, price, need, pay, True)
         if exact is None:
             assert every is not None and every.uncovered == 1.0 and every.points == free + side.lapse(frozenset()) and not every.sells, "no sale covers it: the lapse"
-            assert recourse(side, frozenset(), club.squad, price, need, pay, lapses=False) is None, "a need that is a constraint, not a price: none where no set covers it"
+            assert recourse(side, frozenset(), squad, price, need, pay, lapses=False) is None, "a need that is a constraint, not a price: none where no set covers it"
             lapsed += 1
             continue
         assert every is not None and every.points == exact.cost and every.sells == exact.sells and every.uncovered == 0.0, "every sale made: the cover itself"
         assert abs(every.raised - sum(price[k] for k in exact.sells)) < 1e-6 and abs(every.gain - sum(pay[k] for k in exact.sells)) < 1e-9
-        more = recourse(side, frozenset(), club.squad, price, need - rng.uniform(0.0, 4e6), pay)
+        more = recourse(side, frozenset(), squad, price, need - rng.uniform(0.0, 4e6), pay)
         assert more is not None and more.points <= every.points + 1e-9, "more cash never raises the points lost"
         group = frozenset(rng.sample(sorted(town), 3))
         short = rng.uniform(0.3, 0.9) * sum(price[k] for k in group)
@@ -382,7 +374,7 @@ def _selftest_recourse() -> None:
         sure = recourse(side, frozenset(), group, price, short, pay)
         assert blind is not None and sure is not None and blind.points == sure.points and blind.sells == sure.sells, \
             "keep=1 is reliability-blind: the first cover is priced as made whatever the existence and reliability say (S3 decides)"
-        wide = [recourse(side, frozenset(), club.squad, price, n, pay, exists=0.93, keep=COVERS) for n in (need, need - rng.uniform(0.0, 4e6))]
+        wide = [recourse(side, frozenset(), squad, price, n, pay, exists=0.93, keep=COVERS) for n in (need, need - rng.uniform(0.0, 4e6))]
         assert wide[0] is not None and wide[1] is not None and wide[1].points <= wide[0].points + 1e-9, "more cash never raises the points lost, at existence .93 over COVERS sets"
         seen += 1
     assert seen >= 20 and lapsed >= 1, (seen, lapsed)

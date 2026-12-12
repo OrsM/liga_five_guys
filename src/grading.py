@@ -1046,7 +1046,7 @@ def follow(day: CoverDay, side: Side, option: Option, closings: Sequence[Closing
            graded: float | None = None) -> Realised:
     """The Realised of `option` over the offers drawn at each close (closing_offers, or NOT_SEEN for every one: all drawn): the players of `now`
     sold at the day's standing offers, each waiting player at the first offer at or above his reserve (at the last, one that beats keeping him; none if he has
-    none that does at the last close: he stays), then for cash still below 0 the recourse of the last close: approach.recourse at its offers (a player with none
+    none that does at the last close: he stays), then for cash still below 0 the recourse of the last close: recourse.recourse at its offers (a player with none
     cannot be sold) by points less the gain of the sales at `rate`, as Closer.fill chooses (when none closes the gap the first jornada is lost, Side.lapse). Its gain is read at `graded` (`rate` by default)."""
     club = day.club
     sales = {k: club.offers[k] for k in option.now}

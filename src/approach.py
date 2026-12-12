@@ -17,6 +17,7 @@ import valuation
 import worth
 from ffcore.auction import Curve
 from ffcore.rules import DEBT_SHARE, RELIABILITY, SALE_ESTIMATE, SALE_SD, SQUAD_MAX, bid_margin, cash_at_lock
+from fixtures import random_cells, total_points
 from inflow import NONE, Inflow
 from recourse import COVERS, Recourse, Side, cover, per_unit, recourse
 from worth import NO_OFFERS, offer_ratio_distribution
@@ -844,7 +845,7 @@ def _raise(found: Bidding, here: Approach | None, placed: float, spent: Spend, n
 def _town(rng: random.Random, case: int) -> tuple[Club, Rounds, float, float]:
     own = {"m%02d" % i: p for i, p in enumerate(["POR"] + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
     pos = own | {"star": "DEL"}
-    cells = {j: {k: v * 2.0 for k, v in c.items()} | {"star": 18.0} for j, c in _cells(rng, own, (1, 2, 3), [0, 1, 2, 3, 5]).items()}
+    cells = {j: {k: v * 2.0 for k, v in c.items()} | {"star": 18.0} for j, c in random_cells(rng, own, (1, 2, 3), [0, 1, 2, 3, 5]).items()}
     now = valuation.Window((1, 2, 3))
     rounds = Rounds(cells, now, valuation.Window(now[case % 3:]))
     worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
@@ -952,7 +953,7 @@ def _selftest_after_result() -> None:
         leaver = rng.choice(sorted(squad_pos))
         places = squad_pos | {"new": squad_pos[leaver]}
         now = valuation.Window((1, 2, 3))
-        rounds = Rounds(_cells(rng, places, (1, 2, 3), [0, 1, 2, 3, 5]), now, valuation.Window(now[case % 3:]))
+        rounds = Rounds(random_cells(rng, places, (1, 2, 3), [0, 1, 2, 3, 5]), now, valuation.Window(now[case % 3:]))
         club = Club(frozenset(squad_pos), places, {k: 4e6 for k in squad_pos}, {leaver: rng.choice([4e6, 6e6])}, 20e6, 5e7)
         floor = rng.choice([0.0, 1.0, 6.0])
         got = replacement(club, leaver, "new", 6e6, rng.choice([0.4, 0.8]), rounds, Money(0.3, 3, hurdle.draw(5e6)), floor)
@@ -1153,10 +1154,6 @@ def _unfundable() -> Approach:
     return _stub(0.0)._replace(feasible=False)
 
 
-def _cells(rng: random.Random, players: Iterable[str], jornadas: Iterable[int], pick: Iterable[float]) -> dict[int, dict[str, float]]:
-    return {j: {k: rng.choice(list(pick)) for k in players} for j in jornadas}
-
-
 def _star() -> tuple[Club, Side, Plan]:
     """A squad of 16 in which one player (m07, 32.47M) is the only cover of a 31M deficit, the rest worth 1M, over a season of 25 jornadas."""
     star = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 6 + ["MED"] * 5 + ["DEL"] * 3)}
@@ -1273,7 +1270,7 @@ def _selftest_gain() -> None:
     seen = 0
     for _ in range(40):
         town = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
-        cells = _cells(rng, town, (1, 2, 3), [0, 0, 1, 3, 5])
+        cells = random_cells(rng, town, (1, 2, 3), [0, 0, 1, 3, 5])
         worths = {k: rng.choice([2e6, 4e6, 6e6]) for k in town}
         offers = {k: worths[k] * rng.choice([0.5, 0.9, 1.0, 1.3]) for k in rng.sample(sorted(town), rng.randint(3, 8))}
         club = Club(frozenset(town), town, worths, offers, rng.choice([-9e6, -5e6, -1e6]), 5e7)
@@ -1404,14 +1401,13 @@ def _selftest() -> None:
 
 
 def _selftest_rest() -> None:
-    from recourse import _total as total
     rng = random.Random(5)
     made = 0
     seen_early = 0
     for case in range(16):
         own = {"m%02d" % i: p for i, p in enumerate(["POR"] + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
         pos = own | {"star": "DEL"}
-        cells = _cells(rng, own, (1, 2, 3), [0, 1, 2, 3, 5]) 
+        cells = random_cells(rng, own, (1, 2, 3), [0, 1, 2, 3, 5]) 
         cells = {j: {k: v * 2.0 for k, v in c.items()} | {"star": 18.0} for j, c in cells.items()}
         now = valuation.Window((1, 2, 3))
         arrives = valuation.Window(now[case % 3:])
@@ -1476,7 +1472,7 @@ def _selftest_rest() -> None:
     rng = random.Random(11)
     for _ in range(30):
         own = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
-        cells = _cells(rng, own, (1, 2, 3), [0, 0, 1, 3, 5])
+        cells = random_cells(rng, own, (1, 2, 3), [0, 0, 1, 3, 5])
         window: tuple[int, ...] = (1, 2, 3)
         worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
         offers = {k: worth[k] * rng.choice([0.2, 0.9, 1.1]) for k in rng.sample(sorted(own), 6)}
@@ -1491,9 +1487,9 @@ def _selftest_rest() -> None:
             assert plan(club, found, flat, 3, rate=hurdle.FALLBACK_LAMBDA) == planned
             continue
         rest = sorted(offers)
-        owed = [(total(club.squad, own, cells, window) or 0.0) - left for m in range(len(rest) + 1) for b in combinations(rest, m)
+        owed = [(total_points(club.squad, own, cells, window) or 0.0) - left for m in range(len(rest) + 1) for b in combinations(rest, m)
                 if sum(offers[k] for k in b) >= -cash - 1e-6
-                and (left := total(club.squad - frozenset(b), own, cells, window)) is not None]
+                and (left := total_points(club.squad - frozenset(b), own, cells, window)) is not None]
         assert planned.feasible == bool(owed)
         if planned.feasible:
             assert planned.sells <= frozenset(offers), "the plan sells only standing offers"
@@ -1509,7 +1505,7 @@ def _selftest_rest() -> None:
     seen_wait = seen_options = 0
     for _ in range(40):
         town = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
-        tcells = _cells(rng, town, (1, 2, 3), [0, 0, 1, 3, 5])
+        tcells = random_cells(rng, town, (1, 2, 3), [0, 0, 1, 3, 5])
         tworth = {k: rng.choice([2e6, 4e6, 6e6]) for k in town}
         toffers = {k: tworth[k] * rng.choice([0.9, 1.0, 1.1]) for k in rng.sample(sorted(town), rng.randint(0, 6))}
         tcash = rng.choice([-12e6, -5e6, -1e6, 0.0, 2e6])
@@ -1614,7 +1610,7 @@ def _selftest_rest() -> None:
         squad_pos = {"m%02d" % i: p for i, p in enumerate(["POR"] + ["DEF"] * 4 + ["MED"] * 4 + ["DEL"] * 2)}
         leaver = rng.choice(sorted(squad_pos))
         places = squad_pos | {"new": squad_pos[leaver]}
-        forecast = _cells(rng, places, (1, 2, 3), [0, 1, 2, 3, 5])
+        forecast = random_cells(rng, places, (1, 2, 3), [0, 1, 2, 3, 5])
         now = valuation.Window((1, 2, 3))
         rounds = Rounds(forecast, now, valuation.Window(now[case % 3:]))
         values = {k: 4e6 for k in squad_pos}
@@ -1640,7 +1636,7 @@ def _selftest_rest() -> None:
         own = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
         places = own | {"star": rng.choice(["DEF", "MED", "DEL"])}
         window = valuation.Window((1, 2, 3))
-        forecast = _cells(rng, places, window, [0, 1, 2, 3, 5])
+        forecast = random_cells(rng, places, window, [0, 1, 2, 3, 5])
         rounds = Rounds(forecast, window, valuation.Window(window[case % 3:]))
         flat = Rounds(forecast, window, window)
         worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
@@ -1682,7 +1678,7 @@ def _selftest_rest() -> None:
         own = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
         places = own | {"star": rng.choice(["DEF", "MED", "DEL"])}
         window = valuation.Window((1, 2, 3))
-        forecast = _cells(rng, places, window, [0, 1, 2, 3, 5])
+        forecast = random_cells(rng, places, window, [0, 1, 2, 3, 5])
         flat = Rounds(forecast, window, window)
         rounds = Rounds(forecast, window, valuation.Window(window[case % 3:]))
         worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
