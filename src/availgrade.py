@@ -237,15 +237,15 @@ def _selftest() -> None:
 
     assert grade(()) is None and standing(()) == Standing(None, None) and in_contention(()) == ()
     assert "no cell graded yet" in line(standing(()), standing(()), 4) and "4 without" in line(standing(()), standing(()), 4)
-    sample = tuple(Scored(1 + i % 8, p, rng.random() < p) for i in range(400) for p in [0.0 if i % 3 == 0 else rng.random()])
-    wide = standing(sample)
-    cont = standing(in_contention(sample))
-    assert wide.season is not None and cont.season is not None and all(s.p >= CONTENTION for s in in_contention(sample))
-    assert set(in_contention(sample)) <= set(sample) and cont.season.n < wide.season.n and cont.season.base_rate > wide.season.base_rate, "contention drops the p of 0"
+    season_cells = tuple(Scored(1 + i % 8, p, rng.random() < p) for i in range(400) for p in [0.0 if i % 3 == 0 else rng.random()])
+    wide = standing(season_cells)
+    cont = standing(in_contention(season_cells))
+    assert wide.season is not None and cont.season is not None and all(s.p >= CONTENTION for s in in_contention(season_cells))
+    assert set(in_contention(season_cells)) <= set(season_cells) and cont.season.n < wide.season.n and cont.season.base_rate > wide.season.base_rate, "contention drops the p of 0"
     said = line(wide, cont, 3)
     assert "all players' cells: Brier %.3f" % wide.season.brier in said and "in contention (p>=0.05): Brier %.3f" % cont.season.brier in said
     assert "p=0 0.00->" in said and "3 unscored" in said and "too few" not in said and said.count("constant forecast") == 4
-    few = standing(sample[:2])
+    few = standing(season_cells[:2])
     assert "too few jornadas yet (%d needed)" % MIN_JORNADAS in line(few, few, 0) and "last 3 jornadas none" in line(Standing(wide.season, None), cont, 0)
 
     import grading
