@@ -108,12 +108,13 @@ def _selftest() -> None:
     """The named rules and the properties of the merge hold on generated rows: any order of the rows gives the same
     Signals, each is one of STATES at or before the cut, an injured word is never ok, the merge equals the brute-force
     maximum of the rows, rereading is the same, and a source or table with no row adds no Signal."""
+    Fake = tuple[str, str, str, str, float | None]
     ident = Identity({("s%d" % i, "n%d" % i, "t"): "p%d" % i for i in range(1, 6)}, {"a%d" % i: "p%d" % i for i in range(1, 6)})
     stamps = ["2026-12-%02dT0000Z" % d for d in range(1, 6)]
     app_words = list(APP_WORDS) + ["mystery"]
     ff_words = list(FF_WORDS) + ["mystery"]
 
-    def tables_of(rows: list[tuple[str, str, str, str, float | None]]) -> dict[str, list[Any]]:
+    def tables_of(rows: list[Fake]) -> dict[str, list[Any]]:
         out: dict[str, list[Any]] = {t: [] for t in (*APP_TABLES, FF_TABLE)}
         for table, who, at, word, pct in rows:
             if table == "api_teams":
@@ -127,12 +128,12 @@ def _selftest() -> None:
                                              "s" + who, "n" + who, "t", word, "note %s %s" % (at, word)))
         return out
 
-    def read(rows: list[tuple[str, str, str, str, float | None]], cut: str) -> tuple[state.World, tuple[Signal, ...]]:
+    def read(rows: list[Fake], cut: str) -> tuple[state.World, tuple[Signal, ...]]:
         only = {n: state.FOLDS[n] for n in FACT_NAMES}
         w = state.world_at(ob.of(tables_of(rows)), cut, only)
         return w, signals(w, ident)
 
-    def brute(rows: list[tuple[str, str, str, str, float | None]], cut: str) -> dict[tuple[str, str], tuple[str, str]]:
+    def brute(rows: list[Fake], cut: str) -> dict[tuple[str, str], tuple[str, str]]:
         """(player, source) -> (observed_at, state) the long way, from the last row stored of each table's snapshot."""
         live: dict[tuple[str, str], tuple[str, str]] = {}
         newest: dict[str, str] = {}
@@ -157,7 +158,7 @@ def _selftest() -> None:
 
     rng = random.Random(167)
     for _round in range(300):
-        rows = []
+        rows: list[Fake] = []
         for _ in range(rng.randrange(0, 18)):
             table = rng.choice((*APP_TABLES, FF_TABLE))
             word = rng.choice(ff_words if table == FF_TABLE else app_words)
@@ -189,9 +190,9 @@ def _selftest() -> None:
         assert not any(s.source == "ff" for s in without_ff), "absence_is_no_information: no ff row, no ff Signal"
         _, only_ff = read([r for r in rows if r[0] == FF_TABLE], cut)
         assert [s for s in got if s.source == "ff"] == list(only_ff), "a source's Signals do not depend on the other's rows"
-    ties = [("api_teams", "1", stamps[0], "ok", None), ("api_players_all", "1", stamps[0], "injured", None)]
+    ties: list[Fake] = [("api_teams", "1", stamps[0], "ok", None), ("api_players_all", "1", stamps[0], "injured", None)]
     assert read(ties, stamps[0])[1] == (Signal("p1", "app", "injured", None, stamps[0], ""),), "at one stamp the most severe state"
-    mixed = [("api_players_all", "1", stamps[0], "injured", None), ("api_teams", "1", stamps[1], "ok", None)]
+    mixed: list[Fake] = [("api_players_all", "1", stamps[0], "injured", None), ("api_teams", "1", stamps[1], "ok", None)]
     assert read(mixed, stamps[1])[1][0].state == "ok" and read(mixed, stamps[0])[1][0].state == "injured", "the newest stamp wins, and a cut hides later rows"
     assert read([("lineups", "1", stamps[0], "ok", 50.0), ("lineups", "1", stamps[0], "doubt", 90.0)], stamps[0])[1][0].state == "doubt"
     assert read([], stamps[0])[1] == () and unknown_tokens(read([], stamps[0])[0], ident) == ()
