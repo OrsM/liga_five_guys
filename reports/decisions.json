@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-12T20:16Z",
- "market_at": "2026-12-12T20:11Z",
+ "generated_at": "2026-12-12T20:20Z",
+ "market_at": "2026-12-12T20:20Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-12T20:11Z",
-   "hours": 0.1,
+   "at": "2026-12-12T20:20Z",
+   "hours": 0.0,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-19T13:00:00+00:00",
  "cash": 3518330.0,
- "cash_locked": 52279513.0,
- "can_bid": 50533624.2,
+ "cash_locked": 54579513.0,
+ "can_bid": 48233624.2,
  "ping": "",
  "do": [
   {
@@ -67,12 +67,12 @@
    "amount": 58100011.0,
    "win": 0.9272039269227781,
    "gain": 37.00210024802563,
-   "net": 10.751538378732748,
+   "net": 10.73281816396429,
    "until": "2026-12-12T21:24Z",
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "Your bid of 52.3 million has a 5% chance, against a zero-net price of 69.0 million and a yield of 0.032 points per million per jornada. Counting its chance of winning it nets +0.7 points against the plan with no buy. A bid of 58.1 million has a 93% chance and nets +10.8 points: raise it to 58.1 million.",
+   "why": "Your bid of 54.6 million has a 57% chance, against a zero-net price of 68.9 million and a yield of 0.032 points per million per jornada. Counting its chance of winning it nets +7.8 points against the plan with no buy. A bid of 58.1 million has a 93% chance and nets +10.7 points: raise it to 58.1 million.",
    "act": [
     {
      "player_team": null,
@@ -121,22 +121,22 @@
    "step": "placed",
    "price": 52279513.0,
    "asking": 52279513.0,
-   "amount": 52279513.0,
-   "win": 0.04622886661374584,
+   "amount": 54579513.0,
+   "win": 0.573160777380944,
    "advised": 58100011.0,
    "advised_win": 0.9272039269227781,
-   "advised_net": 10.751538378732748,
+   "advised_net": 10.73281816396429,
    "move": "raise",
    "to": 58100011.0,
    "to_win": 0.9272039269227781,
    "closes": "2026-12-12T21:24Z",
-   "why": "Your bid of 52.3 million has a 5% chance, against a zero-net price of 69.0 million and a yield of 0.032 points per million per jornada. Counting its chance of winning it nets +0.7 points against the plan with no buy. A bid of 58.1 million has a 93% chance and nets +10.8 points: raise it to 58.1 million.",
+   "why": "Your bid of 54.6 million has a 57% chance, against a zero-net price of 68.9 million and a yield of 0.032 points per million per jornada. Counting its chance of winning it nets +7.8 points against the plan with no buy. A bid of 58.1 million has a 93% chance and nets +10.7 points: raise it to 58.1 million.",
    "plan": false,
    "done": true,
    "key": "12139",
    "gain": 37.00210024802563,
-   "net": 0.6932818038028414,
-   "net_alone": 0.6932818038028414,
+   "net": 7.822188424909569,
+   "net_alone": 7.822188424909569,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -148,9 +148,9 @@
    "per_million": 0.7077743866517201,
    "n": 22,
    "yield": 0.032171563029623644,
-   "walk_away": 69046623.1053205,
+   "walk_away": 68935133.27993228,
    "reason": null,
-   "if_won_points": 14.996729416,
+   "if_won_points": 13.647459375,
    "if_lost_points": 0.0,
    "displaces": [
     "Mikel Oyarzabal",
@@ -166,17 +166,17 @@
     ],
     [
      "walk-away price",
-     69046623.1053205,
+     68935133.27993228,
      "money"
     ],
     [
      "bid",
-     52279513.0,
+     54579513.0,
      "money"
     ],
     [
      "chance to win",
-     0.04622886661374584,
+     0.573160777380944,
      "chance"
     ],
     [
@@ -207,9 +207,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 50533624.2,
-    "lock_margin": 9106579.827664891,
-    "lock_margin_low": 4952288.021492203,
+    "margin": 48233624.2,
+    "lock_margin": 6806579.827664891,
+    "lock_margin_low": 2652288.0214922028,
     "if_won": [
      "Mikel Oyarzabal"
     ],
@@ -235,7 +235,7 @@
     "gain": 37.00210024802573,
     "points_lost_if_won": 22.613635348975095,
     "points_lost_if_lost": 0.0,
-    "net": 0.6932818038028414,
+    "net": 7.822188424909569,
     "base": -0.0
    },
    "accepts": [],
@@ -261,8 +261,8 @@
    "pos": "MED",
    "asking": 1163629.0,
    "gain": 0.3210128434233468,
-   "net": 0.25871890862531854,
-   "net_alone": 0.25871890862531854,
+   "net": 0.25827442177618215,
+   "net_alone": 0.25827442177618215,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net +0.3)"
@@ -289,10 +289,10 @@
     "key": "12139",
     "name": "Georges Mikautadze",
     "kind": "buy",
-    "net": 10.751538378732748,
+    "net": 10.73281816396429,
     "need": 3.3995301189281464,
-    "per_million": 3.1626542500298984,
-    "net_at_s": 10.751538378732748,
+    "per_million": 3.157147543481182,
+    "net_at_s": 10.73281816396429,
     "bid": 58100011.0,
     "funded": true,
     "reason": null
@@ -303,36 +303,36 @@
     "key": "12139",
     "name": "Georges Mikautadze",
     "kind": "buy",
-    "net": 10.751538378732748,
+    "net": 10.73281816396429,
     "need": 3.3995301189281464,
-    "per_million": 3.1626542500298984,
-    "net_at_s": 10.751538378732748,
+    "per_million": 3.157147543481182,
+    "net_at_s": 10.73281816396429,
     "bid": 58100011.0,
     "funded": true,
     "reason": null,
     "rungs": 10,
-    "walk_away": 69046623.1053205,
-    "walk_away_at_s": 69046623.1053205
+    "walk_away": 68935133.27993228,
+    "walk_away_at_s": 68935133.27993228
    },
    {
     "key": "3807",
     "name": "Javi Puado",
     "kind": "buy",
-    "net": 0.25871890862531854,
+    "net": 0.25827442177618215,
     "need": 1.1670602075964631,
-    "per_million": 0.2216842858160205,
-    "net_at_s": 0.25871890862531854,
+    "per_million": 0.2213034255602743,
+    "net_at_s": 0.25827442177618215,
     "bid": 1170011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
-    "walk_away": 1613894.5740014394,
-    "walk_away_at_s": 1613894.5740014394
+    "walk_away": 1609951.5198947422,
+    "walk_away_at_s": 1609951.5198947422
    }
   ],
   "sales": [],
   "base_sells": [],
-  "lambda": 0.026560307510136643,
+  "lambda": 0.026752319144616888,
   "line": "cash at the lock does not bind: every move that adds points fits in the 7.0M it leaves"
  },
  "base": {
@@ -340,7 +340,7 @@
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 50533624.2,
+  "margin": 48233624.2,
   "lock_margin": 6952513.796099896,
   "lock_margin_low": 5900935.994726417,
   "if_won": [],
@@ -549,7 +549,7 @@
    "available": false
   }
  ],
- "lambda": 0.026560307510136643,
+ "lambda": 0.026752319144616888,
  "alerts": [],
  "sells": [
   {
@@ -592,8 +592,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 9.540684903808824,
-   "rent": 10.164666762318578,
-   "reserve": 16865523.775238745,
+   "rent": 10.238149882882409,
+   "reserve": 16748333.956945261,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -714,8 +714,8 @@
    "your_call": true,
    "call": "your call: selling him loses 43.9 points over the season and raises 69.1M (94% of his value)",
    "points_lost": 43.90917255006593,
-   "rent": 40.38639707138483,
-   "reserve": 77350098.35400523,
+   "rent": 40.678361240454976,
+   "reserve": 76810754.69006082,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -836,8 +836,8 @@
    "your_call": true,
    "call": "your call: selling him loses 30.0 points over the season and raises 47.2M (107% of his value)",
    "points_lost": 30.014295008488716,
-   "rent": 27.596890655177113,
-   "reserve": 52688132.829802364,
+   "rent": 27.79639602909836,
+   "reserve": 52319462.25596887,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -958,8 +958,8 @@
    "your_call": true,
    "call": "your call: selling him loses 35.5 points over the season and raises 54.7M (102% of his value)",
    "points_lost": 35.51290234672183,
-   "rent": 31.969322527633146,
-   "reserve": 62377637.32310661,
+   "rent": 32.20043739215097,
+   "reserve": 61941426.44149317,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -1080,8 +1080,8 @@
    "your_call": true,
    "call": "your call: selling him loses 22.1 points over the season and raises 33.6M (102% of his value)",
    "points_lost": 22.09181874197384,
-   "rent": 19.661788694491385,
-   "reserve": 38792748.56924272,
+   "rent": 19.803929073799633,
+   "reserve": 38521391.088071644,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -1202,8 +1202,8 @@
    "your_call": true,
    "call": "your call: selling him loses 21.1 points over the season and raises 31.7M (91% of his value)",
    "points_lost": 21.130704620772576,
-   "rent": 18.538053531141596,
-   "reserve": 35490089.789616205,
+   "rent": 18.67207012553676,
+   "reserve": 35230537.8329288,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -1324,8 +1324,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 7.870494700380277,
-   "rent": 6.874607898809259,
-   "reserve": 13798988.70511397,
+   "rent": 6.924306295507317,
+   "reserve": 13702314.110667486,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -1446,8 +1446,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 5.566731257284346,
-   "rent": 4.1499628961129735,
-   "reserve": 9310476.516703736,
+   "rent": 4.179964098411212,
+   "reserve": 9242099.431504184,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -1568,8 +1568,8 @@
    "your_call": true,
    "call": "your call: selling him loses 30.3 points over the season and raises 17.4M (109% of his value)",
    "points_lost": 30.300805962115874,
-   "rent": 10.163909474830849,
-   "reserve": 51377484.63560328,
+   "rent": 10.237387120758958,
+   "reserve": 51005294.80010952,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -1690,8 +1690,8 @@
    "your_call": true,
    "call": "your call: selling him loses 14.8 points over the season and raises 4.0M (102% of his value)",
    "points_lost": 14.8015322429153,
-   "rent": 2.3475818627317064,
-   "reserve": 25449509.512464378,
+   "rent": 2.364553165882743,
+   "reserve": 25267699.83197489,
    "reserves": [
     {
      "until": "2026-12-12T21:24Z",
@@ -1836,7 +1836,7 @@
     "bid": 1170011.0,
     "win": 0.9974779789219618,
     "gain": 0.32101284342343206,
-    "net": -56.083409751090834,
+    "net": -56.085406722507564,
     "delta": {
      "points": -52.57651884598158,
      "window": {
@@ -1867,7 +1867,7 @@
      ],
      [
       "net points",
-      -56.083409751090834,
+      -56.085406722507564,
       "points"
      ]
     ],
@@ -1882,7 +1882,7 @@
       }
      ],
      "raises": 22107625.0,
-     "margin": 66962684.2,
+     "margin": 64662684.2,
      "lock_margin": 27890127.796099897,
      "lock_margin_low": 26838549.994726416,
      "if_won": [],
@@ -1907,7 +1907,7 @@
      "gain": 0.32101284342343206,
      "points_lost_if_won": 52.897531689405014,
      "points_lost_if_lost": 1333.5557941454522,
-     "net": -56.083409751090834,
+     "net": -56.085406722507564,
      "base": -0.0
     }
    },
@@ -1919,7 +1919,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 12.918077003013263,
+   "rent": 13.011465269649241,
    "reserve": null,
    "reserves": [
     {
@@ -2065,7 +2065,7 @@
     "bid": 1170011.0,
     "win": 0.9974779789219618,
     "gain": 0.32101284342343206,
-    "net": -61.007550451576634,
+    "net": -61.01611368481531,
     "delta": {
      "points": -56.602524855359206,
      "window": {
@@ -2096,7 +2096,7 @@
      ],
      [
       "net points",
-      -61.007550451576634,
+      -61.01611368481531,
       "points"
      ]
     ],
@@ -2111,7 +2111,7 @@
       }
      ],
      "raises": 51252980.0,
-     "margin": 89949609.19999999,
+     "margin": 87649609.19999999,
      "lock_margin": 57035482.796099894,
      "lock_margin_low": 55983904.99472642,
      "if_won": [],
@@ -2136,7 +2136,7 @@
      "gain": 0.32101284342343206,
      "points_lost_if_won": 56.92353769878264,
      "points_lost_if_lost": 1333.5557941454522,
-     "net": -61.007550451576634,
+     "net": -61.01611368481531,
      "base": -0.0
     }
    },
@@ -2148,7 +2148,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 29.94848801143943,
+   "rent": 30.164993717598662,
    "reserve": null,
    "reserves": [
     {
@@ -2294,7 +2294,7 @@
     "bid": 1170011.0,
     "win": 0.9974779789219618,
     "gain": 0.32101284342343206,
-    "net": -77.54377273177168,
+    "net": -77.57046913626209,
     "delta": {
      "points": -70.66591623303952,
      "window": {
@@ -2325,7 +2325,7 @@
      ],
      [
       "net points",
-      -77.54377273177168,
+      -77.57046913626209,
       "points"
      ]
     ],
@@ -2340,7 +2340,7 @@
       }
      ],
      "raises": 77499189.0,
-     "margin": 110069671.80000001,
+     "margin": 107769671.80000001,
      "lock_margin": 83281691.7960999,
      "lock_margin_low": 82230113.99472642,
      "if_won": [],
@@ -2365,7 +2365,7 @@
      "gain": 0.32101284342343206,
      "points_lost_if_won": 70.98692907646296,
      "points_lost_if_lost": 1333.5557941454522,
-     "net": -77.54377273177168,
+     "net": -77.57046913626209,
      "base": -0.0
     }
    },
@@ -2377,7 +2377,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 45.28485041577639,
+   "rent": 45.612226826693615,
    "reserve": null,
    "reserves": [
     {
@@ -2523,7 +2523,7 @@
     "bid": 754011.0,
     "win": 0.9970422289523739,
     "gain": 0.0,
-    "net": -92.60871390894799,
+    "net": -92.59701037452554,
     "delta": {
      "points": -90.55110018623895,
      "window": {
@@ -2554,7 +2554,7 @@
      ],
      [
       "net points",
-      -92.60871390894799,
+      -92.59701037452554,
       "points"
      ]
     ],
@@ -2569,7 +2569,7 @@
       }
      ],
      "raises": 44732503.0,
-     "margin": 86102394.19999999,
+     "margin": 83802394.19999999,
      "lock_margin": 50931005.796099894,
      "lock_margin_low": 49879427.99472642,
      "if_won": [],
@@ -2594,7 +2594,7 @@
      "gain": 0.0,
      "points_lost_if_won": 90.55110018623895,
      "points_lost_if_lost": 1333.5557941454522,
-     "net": -92.60871390894799,
+     "net": -92.59701037452554,
      "base": -0.0
     }
    },
@@ -2606,7 +2606,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 26.13839877831842,
+   "rent": 26.32736032065771,
    "reserve": null,
    "reserves": [
     {
