@@ -1,6 +1,7 @@
 """The game's rules: positions, the formations the app allows, and what a
 line-up role is worth in minutes. No data, no model: everything else may
-import this."""
+import this. PRIORS: the sd of offer.exists is binomial, sqrt(p(1-p)/716) from 669 of 716 offers listed at a close; the sd, n_min and
+max_age_days of every other entry, and offer.exists's n_min and max_age_days, are placeholders until their writers exist."""
 from __future__ import annotations
 
 import math
@@ -8,7 +9,7 @@ import random
 from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple
 
-__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "RELIABILITY", "MODES", "Measurement", "Name", "OFF_SE", "PRIORS", "Prior", "STATES", "blended", "evidence", "priors", "shrunk", "state_of", "weight", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
+__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "RELIABILITY", "MODES", "SOURCES", "Measurement", "Name", "OFF_SE", "PRIORS", "Prior", "STATES", "blended", "evidence", "priors", "shrunk", "state_of", "weight", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
 
 POSITIONS = ("POR", "DEF", "MED", "DEL")
 
@@ -61,6 +62,7 @@ RELIABILITY = 1.0      # the chance a covering move the advice relies on happens
 Name = tuple[str, str]
 
 MODES = ("streaming", "blessed")
+SOURCES = ("store", "world")
 STATES = ("fitted", "shadow", "prior-absent", "prior-thin", "prior-stale", "prior-off")
 OFF_SE = 2.0
 
@@ -78,8 +80,9 @@ class Prior(NamedTuple):
     """The estimate a name has before, or instead of, a measurement, and the rule for when a measurement overrides it.
     value: the default, inside [lo, hi]. sd: how far the prior may be off (0 to inf). n_min: the evidence below which a
     measurement is ignored. max_age_days: the age beyond which a measurement is ignored. rev: the one version of a
-    measurement that counts. live: False reads the prior and only reports the measurement. writer: the one stage that
-    measures it. mode: "streaming" reads the measurements of runs before the cut, so the value is a function of
+    measurement that counts. live: False reads the prior and only reports the measurement. writer: the one stage or World fold
+    that measures it. source: "store" when the measurement is a params row of an earlier run (read by ffcore.fitted), "world" when
+    it is a function of the facts at the cut (never in a params row). mode: "streaming" reads the measurements of runs before the cut, so the value is a function of
     (store, cut) and a replay at a pinned cut reproduces it; "blessed" reads the prior always, changed only by editing
     it in a commit, the measurements being audit only (never live)."""
     value: float
@@ -92,6 +95,7 @@ class Prior(NamedTuple):
     live: bool
     writer: str
     mode: str = "streaming"
+    source: str = "store"
 
 
 def priors(entries: Iterable[tuple[Name, Prior]]) -> dict[Name, Prior]:
@@ -108,6 +112,8 @@ def priors(entries: Iterable[tuple[Name, Prior]]) -> dict[Name, Prior]:
             raise ValueError("%s.%s: value %r outside [%r, %r]" % (*name, p.value, p.lo, p.hi))
         if not p.sd >= 0 or p.n_min < 0 or not p.max_age_days >= 0:
             raise ValueError("%s.%s: sd, n_min and max_age_days must be 0 or more" % name)
+        if p.source not in SOURCES:
+            raise ValueError("%s.%s: source %r" % (*name, p.source))
         if p.mode not in MODES or (p.mode == "blessed" and p.live):
             raise ValueError("%s.%s: mode %r live %r" % (*name, p.mode, p.live))
         out[name] = p
@@ -161,8 +167,8 @@ def state_of(prior: Prior, m: Measurement | None) -> str:
 
 PRIORS: Mapping[Name, Prior] = priors([
     (("offer", "exists"), Prior(OFFER_EXISTS, math.sqrt(OFFER_EXISTS * (1 - OFFER_EXISTS) / 716), 0.0, 1.0, 30, 60.0, 1, False, "grading.offer_existence")),
-    (("sale", "estimate"), Prior(SALE_ESTIMATE, 0.01, 0.5, 1.5, 30, 14.0, 1, False, "current.offer_ratios")),
-    (("sale", "sd"), Prior(SALE_SD, 0.01, 0.0, 1.0, 30, 14.0, 1, False, "current.offer_ratios")),
+    (("sale", "estimate"), Prior(SALE_ESTIMATE, 0.01, 0.5, 1.5, 30, 14.0, 1, False, "current.offer_ratios", "streaming", "world")),
+    (("sale", "sd"), Prior(SALE_SD, 0.01, 0.0, 1.0, 30, 14.0, 1, False, "current.offer_ratios", "streaming", "world")),
     (("recourse", "reliability"), Prior(RELIABILITY, 0.05, 0.0, 1.0, 10, 120.0, 1, False, "conduct.reliability"))])
 
 
@@ -310,7 +316,8 @@ def _selftest_priors() -> None:
     assert refused((("a", "x"), ok), (("a", "x"), ok._replace(writer="other"))), "a second writer for a name raises"
     assert refused((("a", "x"), ok._replace(writer=""))) and refused((("a", "x"), ok._replace(value=5.0))) and refused((("a", "x"), ok._replace(sd=-1.0)))
     assert refused((("a", "x"), ok._replace(mode="live"))) and refused((("a", "x"), ok._replace(mode="blessed", live=True))), "a blessed Prior is never live"
-    assert not refused((("a", "x"), ok._replace(mode="blessed", live=False)))
+    assert not refused((("a", "x"), ok._replace(mode="blessed", live=False))) and refused((("a", "x"), ok._replace(source="disk")))
+    assert {n: p.source for n, p in PRIORS.items() if p.source == "world"} == {("sale", "estimate"): "world", ("sale", "sd"): "world"}
     assert PRIORS[("offer", "exists")].value == OFFER_EXISTS and PRIORS[("sale", "estimate")].value == SALE_ESTIMATE
     assert PRIORS[("sale", "sd")].value == SALE_SD and PRIORS[("recourse", "reliability")].value == RELIABILITY
     assert all(not p.live and p.writer and p.mode == "streaming" for p in PRIORS.values()), "no name is live: the old constants still decide"

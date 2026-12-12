@@ -1,9 +1,13 @@
 """The one reader of measured parameters (ingest): fitted_before turns the params rows of the runs before a cut into
 what each named estimate reads. Contract: a pure function of (rows, runs, cut, table), no store, no clock; the result
-has one Read for every name of the table (rules.PRIORS by default) and none for any other name. The evidence of a name
+has one Read for every name of the table whose source is "store" (rules.PRIORS by default) and none for any other name,
+a "world" name being a function of the facts at the cut and never a params row. The evidence of a name
 is its newest row among those with kind "measured", the table's rev for that name, an se that is stated, finite and 0
-or more, of a run whose as_of is strictly before the cut (newest by as_of, then run_id, then the row's numbers, so
-the result is the same in any order of rows and runs, duplicates included). A row measured at or after the cut, of a
+or more, of a run in runs whose as_of is strictly before the cut, whatever its ok (a failed run's published rows count, as in
+loader.daily_opportunities) (newest by as_of, then run_id, then the row's numbers, so
+the result is the same in any order of rows and runs, duplicates included). as_of is the run's pinned clock, not the order of publication, so a run published later with an earlier as_of (a backfill)
+is evidence for every cut after that as_of. The newest row of the accepted rev is the evidence even when it is thin or stale:
+it does not give way to an older usable one. A row measured at or after the cut, of a
 run not in runs, of another kind or rev, or of a name with no Prior is never read. Read.value is rules.shrunk of that
 evidence (the Prior's value exactly unless the name is live and streaming and the evidence counts), Read.state is
 rules.state_of, Read.measured/se/n/age the evidence whatever its state (None with none; age in days from its as_of to
@@ -26,7 +30,8 @@ __all__ = ["Read", "fitted_before"]
 
 
 class Read(NamedTuple):
-    """What one name reads (value, with its state from rules.STATES) beside its prior and the evidence behind it."""
+    """What one name reads (value, with its state from rules.STATES) beside its prior, the evidence behind it (the run it came
+    from, None with none) and how it was read: w the weight of the measurement in value, live and mode the Prior's."""
     value: float
     state: str
     prior: float
@@ -34,6 +39,10 @@ class Read(NamedTuple):
     se: float | None
     n: int | None
     age: float | None
+    run_id: int | None
+    w: float
+    live: bool
+    mode: str
 
 
 def fitted_before(rows: Iterable[Param], runs: Iterable[Run], cut: str, *, table: Mapping[Name, Prior] = PRIORS) -> dict[Name, Read]:
@@ -42,7 +51,7 @@ def fitted_before(rows: Iterable[Param], runs: Iterable[Run], cut: str, *, table
     if cut_at is None:
         raise ValueError("cut %r is not a stamp" % cut)
     before = {r.run_id: at for r in runs if (at := snapshot_stamp(r.as_of)) is not None and at < cut_at}
-    newest: dict[Name, tuple[tuple[float, int, float, float, int], Param, float]] = {}
+    newest: dict[Name, tuple[tuple[float, int, float, float, int], Param]] = {}
     for p in rows:
         name = (p.component, p.term)
         prior = table.get(name)
@@ -51,17 +60,16 @@ def fitted_before(rows: Iterable[Param], runs: Iterable[Run], cut: str, *, table
             continue
         key = (before[p.run_id].timestamp(), p.run_id, p.value, p.se, -1 if p.n is None else p.n)
         if name not in newest or key > newest[name][0]:
-            newest[name] = (key, p, p.se)
-    out: dict[Name, Read] = {}
-    for name, prior in table.items():
-        got = newest.get(name)
-        if got is None:
-            out[name] = Read(rules.shrunk(prior, None), rules.state_of(prior, None), prior.value, None, None, None, None)
-            continue
-        key, p, se = got
-        m = Measurement(p.value, se, p.n, (cut_at.timestamp() - key[0]) / 86400.0)
-        out[name] = Read(rules.shrunk(prior, m), rules.state_of(prior, m), prior.value, p.value, se, p.n, m.age_days)
-    return out
+            newest[name] = (key, p)
+    def read(prior: Prior, p: Param | None, at: float) -> Read:
+        m = None if p is None or p.se is None else Measurement(p.value, p.se, p.n, (cut_at.timestamp() - at) / 86400.0)
+        value, state = rules.shrunk(prior, m), rules.state_of(prior, m)
+        w = rules.weight(prior, m) if prior.live and prior.mode == "streaming" else 0.0
+        return Read(value, state, prior.value, None if m is None else m.value, None if m is None else m.se, None if m is None else m.n,
+                    None if m is None else m.age_days, None if p is None else p.run_id, w, prior.live, prior.mode)
+
+    return {name: read(prior, *(newest[name][1], newest[name][0][0]) if name in newest else (None, 0.0))
+            for name, prior in table.items() if prior.source == "store"}
 
 
 def _selftest() -> None:
@@ -124,8 +132,23 @@ def _selftest() -> None:
     assert fitted_before(only, runs, cut, table=live | {exists: live[exists]._replace(rev=2)})[exists].state == "prior-absent", "bumping the rev returns the prior"
     assert fitted_before(only, runs, cut, table=live | {exists: live[exists]._replace(live=False)})[exists].value == 0.93, "shadow: the prior exactly"
 
+    assert all(("sale", t) not in fitted_before([], [], cut) for t in ("estimate", "sd")), "a world name has no Read: it is no params row"
+    assert fitted_before([row(1, sale, 1.0)], runs, cut, table=live | {sale: live[sale]._replace(source="world")}).keys() == {exists, ("slow", "w")}
+    r = fitted_before(base, runs + later, cut, table=live)
+    assert r[exists].run_id == 28 and r[exists].live and r[exists].mode == "streaming" and 0 < r[exists].w < 1, "the run, the weight and the flags are in the Read"
+    assert r[sale].w == 0.0 and not r[sale].live and r[("slow", "w")].mode == "blessed" and r[("slow", "w")].w == 0.0
+    assert fitted_before([], [], cut, table=live)[exists].run_id is None and fitted_before([], [], cut, table=live)[exists].w == 0.0
+    failed = [Run(i, days[i], days[i], "service", "x", None, 0, 1.0) for i in (3, 4)]
+    assert fitted_before([row(4, exists, 0.5)], failed, cut, table=live)[exists].measured == 0.5, "a run with ok 0 still published its rows: they are read"
+    backfill = [Run(500, days[3], days[3], "backfill", "x", None, 1, 1.0)]
+    assert fitted_before([row(500, exists, 0.5)], backfill, cut, table=live)[exists].measured == 0.5, "a high run_id with an early as_of is evidence for a later cut"
+    assert fitted_before([row(500, exists, 0.5)], backfill, days[3], table=live)[exists].state == "prior-absent", "but not for a cut at or before its as_of"
+    assert fitted_before([row(500, exists, 0.5), row(5, exists, 0.6)], backfill + runs, cut, table=live)[exists].run_id == 5, "the newer as_of wins over the higher run_id"
+    assert fitted_before([row(2, exists, 0.5), row(28, exists, 0.6, n=3)], runs, cut, table=live)[exists].state == "prior-thin", \
+        "a newest row that is thin is the evidence: it does not give way to an older usable one"
+
     empty = fitted_before([], [], cut)
-    assert set(empty) == set(PRIORS) and all(r.value == PRIORS[n].value and r.state == "prior-absent" and r.measured is None for n, r in empty.items()), \
+    assert set(empty) == {n for n, p in PRIORS.items() if p.source == "store"} and all(r.value == PRIORS[n].value and r.state == "prior-absent" and r.measured is None for n, r in empty.items()), \
         "with no rows every name reads its prior bit for bit"
     assert all(r.value == PRIORS[n].value for n, r in fitted_before([row(1, n, 0.123) for n in PRIORS], runs, cut).items()), "none of today's names is live"
     ins = (copy.deepcopy(base), copy.deepcopy(runs))
