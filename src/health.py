@@ -239,6 +239,16 @@ def odds_line(records: RunRecords | None, obs: ob.Observations | None) -> str:
         return "title odds: unavailable (%s)" % type(e).__name__
 
 
+def availability_line(records: RunRecords | None, obs: ob.Observations | None) -> str:
+    """The standing line of the availability belief (availgrade.health), or `availability: unavailable (<error class>)` when it cannot be made: no
+    decision reads it and a failure computing it stops no other health line and no notice."""
+    try:
+        import availgrade
+        return availgrade.health(records, obs)
+    except Exception as e:
+        return "availability: unavailable (%s)" % type(e).__name__
+
+
 def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observations | None = None) -> dict[str, int]:
     """The health stage: tell said(records, obs) if it is new (sent holds what was told last), forget it when there is
     nothing to say."""
@@ -260,6 +270,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
             sent.parent.mkdir(parents=True, exist_ok=True)
             sent.write_text(told, encoding="utf-8")
     print("health: %s" % odds_line(records, obs))
+    print("health: %s" % availability_line(records, obs))
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
 
 
@@ -413,12 +424,13 @@ def _selftest() -> None:
     import io
     from unittest import mock
 
+    import availgrade
     import odds
 
     def raising(records: RunRecords | None = None, obs: ob.Observations | None = None) -> str:
         raise KeyError("the odds could not be read")
     with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"FF_ROOT": str(Path(tmp) / "data")}), \
-            mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: "told once"), mock.patch.object(odds, "health", raising), \
+            mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: "told once"), mock.patch.object(odds, "health", raising), mock.patch.object(availgrade, "health", raising), \
             mock.patch.object(sys.modules[__name__], "notify", lambda text: True):
         sent_file = Path(tmp) / "sent"
         printed = io.StringIO()
@@ -427,6 +439,7 @@ def _selftest() -> None:
         assert result == {"trouble": 1, "offers_excluded": 0} and sent_file.read_text(encoding="utf-8") == "told once", \
             "an odds line that raises changes neither what the health stage returns nor the notice it sent"
         assert "health: title odds: unavailable (KeyError)" in printed.getvalue() and "dec_offer rows excluded" in printed.getvalue(), "the other lines are there, the odds line says why it is not"
+        assert "health: availability: unavailable (KeyError)" in printed.getvalue(), "an availability line that raises says why and stops no other line, nor the notice"
     print("health self-test OK")
 
 
