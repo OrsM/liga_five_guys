@@ -28,12 +28,13 @@ from ffcore.clock import cut
 from ffcore.records import GRADE_CELL_DTYPE, GradeCell, grade_cell_array, grade_cell_rows
 from ffcore.store import RunRecords
 
-__all__ = ["Grade", "Scored", "at_lock", "bins", "brier", "grade", "health", "line", "scored_cells"]
+__all__ = ["Bin", "Cells", "Grade", "Outcomes", "Scored", "Standing", "at_lock", "base_rate", "bins", "brier", "grade", "health", "in_contention", "line", "outcomes",
+           "recent", "scored_cells", "standing"]
 
 EDGES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
 RECENT_JORNADAS = 3
 MIN_JORNADAS = 3
-OUTCOME_FOLDS = ("kickoffs", "first_results", "points_changes", "latest_market", "latest_matches", "latest_starters")
+CONTENTION = 0.05
 
 
 class Scored(NamedTuple):
@@ -97,12 +98,15 @@ def base_rate(scored: Sequence[Scored]) -> float:
 
 
 def bins(scored: Sequence[Scored], edges: Sequence[float] = EDGES) -> tuple[Bin, ...]:
-    """One Bin per interval of edges, partitioning the scored by p (p at the top edge in the last bin)."""
-    held: list[list[Scored]] = [[] for _ in edges[1:]]
+    """The first Bin holds the cells of p == 0 exactly (lo == hi == 0); then one Bin per interval of edges [lo, hi) (the last closed) over the rest,
+    so the bins partition the scored; a p outside [0, 1], or NaN, raises ValueError."""
+    held: list[list[Scored]] = [[] for _ in range(len(edges))]
     for s in scored:
-        held[min(bisect_right(edges, s.p) - 1, len(held) - 1)].append(s)
+        if not 0.0 <= s.p <= 1.0:
+            raise ValueError("p outside [0, 1]: %r" % s.p)
+        held[0 if s.p == 0.0 else min(bisect_right(edges, s.p) - 1, len(edges) - 2) + 1].append(s)
     return tuple(Bin(lo, hi, len(h), math.fsum(s.p for s in h) / len(h) if h else None, base_rate(h) if h else None)
-                 for lo, hi, h in zip(edges, edges[1:], held))
+                 for lo, hi, h in zip((0.0, *edges), (0.0, *edges[1:]), held))
 
 
 def grade(scored: Sequence[Scored]) -> Grade | None:
@@ -119,26 +123,53 @@ def recent(scored: Sequence[Scored], last: int = RECENT_JORNADAS) -> tuple[Score
     return tuple(s for s in scored if s.jornada in keep)
 
 
-def line(season: Grade | None, latest: Grade | None, unscored: int) -> str:
-    """The standing line: the season's Brier with its n, jornadas, base rate and constant forecast, the latest jornadas', the reliability bins (mean p
-    -> share appeared, n) and the cells left unscored; "too few jornadas yet" under MIN_JORNADAS, none graded when there is no season."""
+def in_contention(scored: Sequence[Scored]) -> tuple[Scored, ...]:
+    """The scored cells with p >= CONTENTION: the players the forecast gives a real chance."""
+    return tuple(s for s in scored if s.p >= CONTENTION)
+
+
+class Standing(NamedTuple):
+    """The grade over the whole season of the scored cells and over their last RECENT_JORNADAS jornadas; None when there is no cell."""
+    season: Grade | None
+    latest: Grade | None
+
+
+def standing(scored: Sequence[Scored]) -> Standing:
+    """The Standing of scored."""
+    return Standing(grade(scored), grade(recent(scored)))
+
+
+def line(everyone: Standing, contention: Standing, unscored: int) -> str:
+    """The standing line: for all players' cells and for those in contention (p >= CONTENTION), the season's Brier with its n, jornadas, base rate and
+    constant forecast and the last jornadas'; the reliability bins of all cells (mean p -> share appeared, n; p = 0 apart); the cells left unscored;
+    "too few jornadas yet" under MIN_JORNADAS; no cell graded when there is none."""
+    season = everyone.season
     if season is None:
         return "availability: no cell graded yet (%d without p or outcome)" % unscored
 
-    def head(g: Grade) -> str:
-        return "Brier %.3f over %d cells of %d jornada%s, base rate %.0f%% (constant forecast %.3f)" % (
+    def head(g: Grade | None) -> str:
+        return "none" if g is None else "Brier %.3f over %d cells of %d jornada%s, base rate %.0f%% (constant forecast %.3f)" % (
             g.brier, g.n, g.jornadas, "" if g.jornadas == 1 else "s", 100 * g.base_rate, g.constant)
-    shown = ", ".join("%.1f-%.1f %.2f->%.0f%% (n=%d)" % (b.lo, b.hi, b.forecast, 100 * b.rate, b.n) for b in season.bins
-                      if b.forecast is not None and b.rate is not None)
+
+    def scope(label: str, s: Standing) -> str:
+        return "%s: %s; last %d jornadas %s" % (label, head(s.season), RECENT_JORNADAS, head(s.latest))
+    shown = ", ".join("%s %.2f->%.0f%% (n=%d)" % ("p=0" if b.lo == b.hi else "%.1f-%.1f" % (b.lo, b.hi), b.forecast, 100 * b.rate, b.n)
+                      for b in season.bins if b.forecast is not None and b.rate is not None)
     thin = "; too few jornadas yet (%d needed)" % MIN_JORNADAS if season.jornadas < MIN_JORNADAS else ""
-    return "availability: %s; last %d jornadas %s; by p (mean p -> appeared): %s; %d unscored%s" % (
-        head(season), RECENT_JORNADAS, head(latest) if latest else "none", shown, unscored, thin)
+    return "availability: %s; %s; by p (mean p -> appeared): %s; %d unscored%s" % (
+        scope("all players' cells", everyone), scope("in contention (p>=%s)" % CONTENTION, contention), shown, unscored, thin)
 
 
-def outcomes(world: state.World, identity: current.Identity) -> tuple[frozenset[tuple[str, int]], frozenset[int]]:
-    """Who appeared (player, jornada) and the jornadas done, of the world."""
-    return (frozenset((a.player, a.jornada) for a in season_facts.appearances(world, identity)),
-            frozenset(season_facts.jornadas_done(world)))
+class Outcomes(NamedTuple):
+    """What happened: who appeared, as (player, jornada), and the jornadas done."""
+    appeared: frozenset[tuple[str, int]]
+    done: frozenset[int]
+
+
+def outcomes(world: state.World, identity: current.Identity) -> Outcomes:
+    """The Outcomes of the world: season_facts.appearances and jornadas_done."""
+    return Outcomes(frozenset((a.player, a.jornada) for a in season_facts.appearances(world, identity)),
+                    frozenset(season_facts.jornadas_done(world)))
 
 
 def health(records: RunRecords | None, obs: ob.Observations | None) -> str:
@@ -151,9 +182,9 @@ def health(records: RunRecords | None, obs: ob.Observations | None) -> str:
         obs = parsed.read(parsed.paths_in())
     identity = loader.identity_in(obs)
     cells = odds.latest_grades(records) if records is not None else np.empty(0, dtype=GRADE_CELL_DTYPE)
-    appeared, done = state.sweep(obs, [cut()], lambda w: outcomes(w, identity), grading.folds_of(OUTCOME_FOLDS))[0]
-    got = scored_cells(at_lock(cells), appeared, done)
-    return line(grade(got.scored), grade(recent(got.scored)), got.unscored)
+    seen = state.sweep(obs, [cut()], lambda w: outcomes(w, identity), grading.OUTCOME_FOLDS)[0]
+    got = scored_cells(at_lock(cells), seen.appeared, seen.done)
+    return line(standing(got.scored), standing(in_contention(got.scored)), got.unscored)
 
 
 def _selftest() -> None:
@@ -181,10 +212,17 @@ def _selftest() -> None:
     for edges in (EDGES, (0.0, 0.5, 1.0), (0.0, 0.1, 0.3, 0.9, 1.0)):
         sample = [Scored(1, p, rng.random() < p) for p in [0.0, 1.0, *edges, *(rng.random() for _ in range(200))]]
         made = bins(sample, edges)
-        assert len(made) == len(edges) - 1 and sum(b.n for b in made) == len(sample), "bins_partition_the_scored"
+        assert len(made) == len(edges) and sum(b.n for b in made) == len(sample), "bins_partition_the_scored"
+        assert made[0].n == sum(s.p == 0.0 for s in sample) and made[0].rate == base_rate([s for s in sample if s.p == 0.0]), "p == 0 is a bin of its own"
         assert all((b.n == 0) == (b.forecast is None and b.rate is None) for b in made)
         assert all(b.lo <= b.forecast <= b.hi for b in made if b.forecast is not None), "a bin holds the p of its interval"  # type: ignore[operator]
-        assert made[-1].n >= 2 and made[0].n >= 2, "p of 0 and of 1 are in the first and the last bin"
+        assert made[-1].n >= 2 and made[0].n >= 1 and made[1].lo == 0.0 and made[1].hi == edges[1], "p of 1 is in the last bin, p of 0 in the first"
+    for bad in (-0.1, 1.1, math.nan):
+        try:
+            bins([Scored(1, 0.5, True), Scored(1, bad, True)])
+        except ValueError:
+            continue
+        raise AssertionError("a p outside [0, 1] or NaN is refused: %r" % bad)
 
     mixed = [cell("a", 2, 0.5), cell("b", 2, None), cell("c", 9, 0.5), cell("e", 2, 0.8)]
     got = scored_cells(mixed, {("a", 2)}, {2, 3})
@@ -197,12 +235,33 @@ def _selftest() -> None:
     assert {s.jornada for s in recent(many)} == {6, 7, 8} and set(recent(many)) <= set(many) and recent((), 3) == ()
     assert {s.jornada for s in recent(many, 20)} == set(range(1, 9)), "a window larger than the season is the season"
 
-    assert grade(()) is None and "no cell graded yet" in line(None, None, 4) and "4 without" in line(None, None, 4)
-    thin, wide = grade(many[:2]), grade(many)
-    assert thin is not None and wide is not None
-    assert "too few jornadas yet (%d needed)" % MIN_JORNADAS in line(thin, thin, 0)
-    assert "too few" not in line(wide, grade(recent(many)), 0) and "base rate 50%" in line(wide, None, 0) and "0.250" in line(wide, None, 0)
-    assert "Brier %.3f" % wide.brier in line(wide, None, 3) and "3 unscored" in line(wide, None, 3) and "last 3 jornadas none" in line(wide, None, 0)
+    assert grade(()) is None and standing(()) == Standing(None, None) and in_contention(()) == ()
+    assert "no cell graded yet" in line(standing(()), standing(()), 4) and "4 without" in line(standing(()), standing(()), 4)
+    sample = tuple(Scored(1 + i % 8, p, rng.random() < p) for i in range(400) for p in [0.0 if i % 3 == 0 else rng.random()])
+    wide = standing(sample)
+    cont = standing(in_contention(sample))
+    assert wide.season is not None and cont.season is not None and all(s.p >= CONTENTION for s in in_contention(sample))
+    assert set(in_contention(sample)) <= set(sample) and cont.season.n < wide.season.n and cont.season.base_rate > wide.season.base_rate, "contention drops the p of 0"
+    said = line(wide, cont, 3)
+    assert "all players' cells: Brier %.3f" % wide.season.brier in said and "in contention (p>=0.05): Brier %.3f" % cont.season.brier in said
+    assert "p=0 0.00->" in said and "3 unscored" in said and "too few" not in said and said.count("constant forecast") == 4
+    few = standing(sample[:2])
+    assert "too few jornadas yet (%d needed)" % MIN_JORNADAS in line(few, few, 0) and "last 3 jornadas none" in line(Standing(wide.season, None), cont, 0)
+
+    import grading
+    from ffcore import season_facts as sf
+    world_obs = sf.scratch()
+    ids = current.Identity(ff=sf.SCRATCH_IDENTITY_FF, app={})
+    end = state.world_at(world_obs, "2026-08-30T1000Z")
+    seen = outcomes(end, ids)
+    assert seen == outcomes(state.world_at(world_obs, "2026-08-30T1000Z", grading.OUTCOME_FOLDS), ids) and seen.appeared and seen.done, "the outcome folds are enough"
+    players = sorted({p for p, _ in seen.appeared} | {"idz"})
+    every = grade_cell_array([cell(p, j, 0.5) for p in players for j in sorted(seen.done)])
+    assert any(x[1] in seen.done for x in seen.appeared), "the world has appearances in a done jornada"
+    got = scored_cells(at_lock(every), seen.appeared, seen.done)
+    assert got.unscored == 0 and len(got.scored) == len(players) * len(seen.done)
+    assert {(p, s.jornada) for p, s in zip((p for p in players for _ in seen.done), got.scored) if s.appeared} == {a for a in seen.appeared if a[1] in seen.done}, \
+        "every appeared (player, jornada) with a cell is scored appeared, and no other is"
     print("availgrade self-test OK")
 
 

@@ -662,7 +662,7 @@ def _st(at: str, mid: str, team: str, slug: str, role: str, minute: float | None
 SCRATCH_IDENTITY_FF = {("pa", "PA", "A"): "ida", ("pb", "PB", "B"): "idb", ("pc", "PC", "C"): "idc"}
 
 
-def _scratch() -> ob.Observations:
+def scratch() -> ob.Observations:
     d1, d2, d3, d4 = "2026-08-14T1000Z", "2026-08-16T1000Z", "2026-08-20T1000Z", "2026-08-23T1000Z"
     matches = [
         _m(d1, "m1", 1, "A", "B", "", "2026-08-15T20:00:00+02:00"),
@@ -848,7 +848,7 @@ def _selftest() -> None:
     assert julian_day("1970-01-01T00:00:00Z") == 2440587.5 and julian_day("x") is None
     assert julian_day("2026-01-01T00:00:00.0006Z") == julian_day("2026-01-01T00:00:00.001Z") != julian_day("2026-01-01T00:00:00Z")
     _selftest_instants()
-    obs = _scratch()
+    obs = scratch()
     cuts = ["2026-08-13T0000Z", "2026-08-14T1000Z", "2026-08-15T1000Z", "2026-08-16T1000Z", "2026-08-20T1000Z", "2026-08-23T1000Z"]
     worlds = {c: st.world_at(obs, c) for c in cuts}
     views = {c: _view(w) for c, w in worlds.items()}

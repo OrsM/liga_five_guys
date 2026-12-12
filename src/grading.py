@@ -50,8 +50,8 @@ RESULT_FOLDS = folds_of((auction_facts.MARKET_ENDS, auction_facts.BUYS, auction_
 AUCTION_FOLDS = folds_of(("price", *auction_facts.AUCTION_FACTS))
 CONDUCT_FOLDS = folds_of(conduct.FOLDS)
 PRICE_FOLDS = folds_of(("price",))
-SEASON_FOLDS = folds_of((*ledger.LEDGER_FACTS, "kickoffs", "first_results", "points_changes", "latest_market",
-                         "latest_matches", "latest_starters"))
+OUTCOME_FOLDS = folds_of(("kickoffs", "first_results", "points_changes", "latest_market", "latest_matches", "latest_starters"))
+SEASON_FOLDS = {**folds_of(ledger.LEDGER_FACTS), **OUTCOME_FOLDS}
 LOCK_FOLDS = folds_of(("kickoffs", "first_results", "points_changes", "season_last", "latest_market", "latest_matches",
                        "latest_starters", "latest_api_market", "latest_api_players_all", "latest_api_teams",
                        "latest_lineups", "latest_results_history"))
