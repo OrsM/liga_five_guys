@@ -239,14 +239,14 @@ def odds_line(records: RunRecords | None, obs: ob.Observations | None) -> str:
         return "title odds: unavailable (%s)" % type(e).__name__
 
 
-def availability_line(records: RunRecords | None, obs: ob.Observations | None) -> str:
-    """The standing line of the availability belief (availgrade.health), or `availability: unavailable (<error class>)` when it cannot be made: no
-    decision reads it and a failure computing it stops no other health line and no notice."""
+def availability_lines(records: RunRecords | None, obs: ob.Observations | None) -> tuple[str, ...]:
+    """The standing lines of the availability belief (availcal.health), or the one line `availability: unavailable (<error class>)` when they cannot be
+    made: no decision reads them and a failure computing them stops no other health line and no notice."""
     try:
-        import availgrade
-        return availgrade.health(records, obs)
+        import availcal
+        return availcal.health(records, obs)
     except Exception as e:
-        return "availability: unavailable (%s)" % type(e).__name__
+        return ("availability: unavailable (%s)" % type(e).__name__,)
 
 
 def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observations | None = None) -> dict[str, int]:
@@ -270,7 +270,8 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
             sent.parent.mkdir(parents=True, exist_ok=True)
             sent.write_text(told, encoding="utf-8")
     print("health: %s" % odds_line(records, obs))
-    print("health: %s" % availability_line(records, obs))
+    for said_line in availability_lines(records, obs):
+        print("health: %s" % said_line)
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
 
 
@@ -430,7 +431,7 @@ def _selftest() -> None:
     def raising(records: RunRecords | None = None, obs: ob.Observations | None = None) -> str:
         raise KeyError("the odds could not be read")
     with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"FF_ROOT": str(Path(tmp) / "data")}), \
-            mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: "told once"), mock.patch.object(odds, "health", raising), mock.patch.object(availgrade, "health", raising), \
+            mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: "told once"), mock.patch.object(odds, "health", raising), mock.patch.object(availgrade, "graded", raising), \
             mock.patch.object(sys.modules[__name__], "notify", lambda text: True):
         sent_file = Path(tmp) / "sent"
         printed = io.StringIO()
