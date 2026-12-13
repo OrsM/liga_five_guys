@@ -1,5 +1,5 @@
 {
- "cut": "2026-12-13T2045Z",
+ "cut": "2026-12-13T2051Z",
  "me": "miguel_autentico",
  "draws": 20000,
  "seed": 164,
@@ -28,29 +28,29 @@
   "source": "odds analysis 2026-12-06 (#164), ~/.cache/odds/report.md section 4",
   "line": "pairwise Brier 0.071 against 0.136 for points so far, over 7 overlapping cuts (thin)"
  },
- "mc_se_max": 0.0029353561112750873,
+ "mc_se_max": 0.0029405632113593478,
  "coaches": [
   {
    "coach": "Albert Laporta",
-   "points": 745.0,
-   "win": 0.0853,
-   "win_se": 0.0019751444250990864,
-   "mean_final": 2339.2772837934936,
+   "points": 746.0,
+   "win": 0.0866,
+   "win_se": 0.001988723711328449,
+   "mean_final": 2340.2772837934936,
    "sd_final": 100.37306786034232,
    "rival": "BurtonGM89",
    "gap": {
-    "q05": -395.7311303070248,
-    "q25": -261.4205249094439,
-    "q50": -166.69075467633434,
-    "q75": -73.25654348077501,
-    "q95": 61.55703649368407
+    "q05": -394.7311303070248,
+    "q25": -260.4205249094439,
+    "q50": -165.69075467633434,
+    "q75": -72.25654348077501,
+    "q95": 62.55703649368407
    }
   },
   {
    "coach": "BurtonGM89",
    "points": 873.0,
-   "win": 0.7787,
-   "win_se": 0.0029353561112750873,
+   "win": 0.7776,
+   "win_se": 0.0029405632113593478,
    "mean_final": 2506.3044256456783,
    "sd_final": 100.1045986089285,
    "rival": "miguel_autentico",
@@ -97,8 +97,8 @@
   {
    "coach": "miguel_autentico",
    "points": 860.0,
-   "win": 0.1346,
-   "win_se": 0.0024133259207989293,
+   "win": 0.1344,
+   "win_se": 0.0024118109378639114,
    "mean_final": 2372.0953500016885,
    "sd_final": 90.26238598175891,
    "rival": "BurtonGM89",
@@ -303,13 +303,13 @@
    }
   },
   {
-   "cut": "2026-12-13T2045Z",
+   "cut": "2026-12-13T2051Z",
    "win": {
-    "Albert Laporta": 0.0853,
-    "BurtonGM89": 0.7787,
+    "Albert Laporta": 0.0866,
+    "BurtonGM89": 0.7776,
     "Magic Mike 333": 0.0,
     "SusoGattuso": 0.0014,
-    "miguel_autentico": 0.1346
+    "miguel_autentico": 0.1344
    }
   }
  ]
