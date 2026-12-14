@@ -154,7 +154,7 @@ class Reserve(NamedTuple):
 
     @property
     def kept(self) -> bool:
-        """No offer is ever accepted: he is kept, whatever the search counted for him."""
+        """No offer is ever accepted at any close: he is kept, whatever the search counted for him."""
         return all(x == math.inf for x in self.least)
 
 
@@ -181,7 +181,8 @@ class Option(NamedTuple):
 
     @property
     def waiting(self) -> tuple[Reserve, ...]:
-        """The players the owner waits for: `wait` less those kept (Reserve.kept), who are neither sold nor named."""
+        """The players the owner waits for: `wait` less those kept (Reserve.kept), who are neither sold nor named. `wait` itself stays what the
+        money maths and the grading's follow() draw."""
         return tuple(r for r in self.wait if not r.kept)
 
 

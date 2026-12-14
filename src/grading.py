@@ -2734,7 +2734,7 @@ def _selftest_cover_grades() -> None:
     got = secure(club, found, side, ratios, 3)
     assert got.options
     best = got.options[0]
-    waiting = frozenset(r.player for r in best.wait)
+    waiting = frozenset(r.player for r in best.waiting)
     for ratio in (0.7, 0.9, 1.0, 1.2):
         seen = [Closing({k: ratio * v for k, v in values.items()}, club.squad)] * 3
         done = follow(day, side, best, seen)
