@@ -20,7 +20,8 @@ from ffcore.auction import Curve
 from ffcore.rules import DEBT_SHARE, RELIABILITY, SALE_ESTIMATE, SALE_SD, SQUAD_MAX, bid_margin, cash_at_lock
 from fixtures import random_cells, total_points
 from inflow import NONE, Inflow
-from recourse import COVERS, Recourse, Side, cover, per_unit, recourse
+from recourse import COVERS, Recourse, Side, per_unit, recourse
+from recourse import cover as recourse_cover
 from worth import NO_OFFERS, offer_ratio_distribution
 
 __all__ = ["Club", "Rounds", "Approach", "Plan", "Option", "Cover", "Role", "Reserve", "Atom", "Closer", "gains", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "prices", "won_club", "cover_cost", "pricing_of", "ratios_of", "sold_at"]
@@ -170,21 +171,25 @@ class Role(enum.Enum):
 
 class Cover(NamedTuple):
     """Who is sold, waited for, protected and sold in an emergency: each player of a squad has one Role.
-    `now` are sold at their standing offers; `waiting` the Reserves of the players waited for, each finite at some close; `protected` are never sold
-    and not in the emergency pool; `emergency` the order the pool is sold in when cash is still below 0 after the last close.
-    Holds: now, the players of `waiting` and `protected` are pairwise disjoint; `emergency` is disjoint from all three; no Reserve of `waiting` is
-    infinite at every close."""
+    `now` are sold at their standing offers; `waiting` the Reserves of the players waited for, each finite at some close; `guarded` the Reserves
+    of the protected players, each infinite at every close (`protected` their players: never sold, not in the emergency pool); `emergency` the order
+    the pool is sold in when cash is still below 0 after the last close.
+    Holds: now, the players of `waiting` and of `guarded` are pairwise disjoint; `emergency` is disjoint from all three."""
     now: frozenset[str]
     waiting: tuple[Reserve, ...]
-    protected: frozenset[str]
+    guarded: tuple[Reserve, ...]
     emergency: tuple[str, ...]
 
     @classmethod
     def of(cls, now: Iterable[str], reserves: Iterable[Reserve], emergency: Iterable[str] = ()) -> "Cover":
-        """The Cover that sells `now` and waits for `reserves`, those infinite at every close being protected: the one place a Reserve is
-        classified."""
+        """The Cover that sells `now` and waits for `reserves`, those infinite at every close being guarded (protected); `emergency` is the sale
+        order of the rest. The caller guarantees the roles are disjoint (Closer.outcome does)."""
         reserves = tuple(reserves)
-        return cls(frozenset(now), tuple(r for r in reserves if not r.kept), frozenset(r.player for r in reserves if r.kept), tuple(emergency))
+        return cls(frozenset(now), tuple(r for r in reserves if not r.kept), tuple(r for r in reserves if r.kept), tuple(emergency))
+
+    @property
+    def protected(self) -> frozenset[str]:
+        return frozenset(r.player for r in self.guarded)
 
     @property
     def waiting_players(self) -> frozenset[str]:
@@ -200,10 +205,8 @@ class Cover(NamedTuple):
         return squad - self.now - self.waiting_players - self.protected
 
     def reserve_of(self, player: str) -> Reserve | None:
-        """The Reserve of a waiting or protected player (a protected one never accepts: one close, infinite), None for any other."""
-        if player in self.protected:
-            return Reserve(player, (math.inf,))
-        return next((r for r in self.waiting if r.player == player), None)
+        """The Reserve (one entry per close) of a waiting or protected player, None for any other."""
+        return next((r for r in (*self.waiting, *self.guarded) if r.player == player), None)
 
     def role_of(self, player: str) -> Role:
         return Role.NOW if player in self.now else Role.WAIT if player in self.waiting_players else Role.PROTECT if player in self.protected else Role.POOL
@@ -244,9 +247,8 @@ class Option(NamedTuple):
     @classmethod
     def of(cls, cover: Cover, points: float, cash: float, worst: float, p_worst: float, gain: float = 0.0) -> "Option":
         """The Option of `cover` with its expectations; `wait` holds the reserves of waiting and protected players by player, so
-        `Option.of(c, ...).cover == c` when the waiting are in player order."""
-        kept = sorted((*cover.waiting_players, *cover.protected))
-        return cls(cover.now, tuple(r for k in kept if (r := cover.reserve_of(k)) is not None), cover.emergency, points, cash, worst, p_worst, gain)
+        `Option.of(o.cover, ...) == o` for an option whose `wait` is in player order (Closer.outcome's)."""
+        return cls(cover.now, tuple(sorted((*cover.waiting, *cover.guarded), key=lambda r: r.player)), cover.emergency, points, cash, worst, p_worst, gain)
 
 
 class Plan(NamedTuple):
@@ -270,7 +272,7 @@ class Plan(NamedTuple):
 
     def best(self, club: Club) -> Option:
         """The recommended option, or with none the Option that sells `now` at the club's prices: `cost` points lost, the cash at the lock from
-        `raised`."""
+        `raised`. With none its `cover.sold` is `now`, which may be narrower than `sells`: read `sold` for who is sold."""
         return self.options[0] if self.options else Option.of(self.cover, self.cost, club.lock_cash(self.raised), self.cost, 1.0)
 
     @property
@@ -535,7 +537,7 @@ def secure(club: Club, found: Plan, side: Side, offers: worth.OfferDistribution,
     expected = {k: max(0.0, g) for k, g in gains(club, judge.rated, judge.price).items()}
 
     def net_bound(chosen: frozenset[str], members: Mapping[str, float]) -> float:
-        got = cover(side, chosen, club.squad - chosen, top, max(0.0, need - sum(top.get(k, 0.0) for k in chosen)), members)
+        got = recourse_cover(side, chosen, club.squad - chosen, top, max(0.0, need - sum(top.get(k, 0.0) for k in chosen)), members)
         return math.inf if got is None else got.net - sum(top_gain[k] for k in chosen)
     queue = [Node(b, (i,)) for i, k in enumerate(squad) if (b := net_bound(frozenset({k}), expected)) < math.inf]
     heapq.heapify(queue)
@@ -1498,8 +1500,9 @@ def _selftest() -> None:
                                        "rest": _selftest_rest})
 
 
-def _check_cover(club: Club, secured: Plan) -> None:
-    """The roles of every option of a secured plan: one each, protected exactly the reserves infinite at every close, the pool what Closer.fill uses."""
+def _check_cover(club: Club, secured: Plan, closes: int) -> None:
+    """The roles of every option of a secured plan: one each, protected exactly the reserves infinite at every close, the pool what Closer.fill uses.
+    The infinity tests here are an oracle independent of Reserve.kept and Cover.of."""
     for option in secured.options:
         c = option.cover
         waiting, protected = c.waiting_players, c.protected
@@ -1509,7 +1512,9 @@ def _check_cover(club: Club, secured: Plan) -> None:
         assert set(c.emergency) <= club.squad and c.pool(club.squad) == club.squad - (option.now | {r.player for r in option.wait}), \
             "the pool is the squad less the players sold, waited for or protected: what Closer.fill sells from"
         assert all((c.role_of(k) is Role.POOL) == (k in c.pool(club.squad)) for k in club.squad)
-        assert Option.of(c, option.points, option.cash, option.worst, option.p_worst, option.gain).cover == c, "Option.of and Option.cover are inverse"
+        assert Option.of(c, option.points, option.cash, option.worst, option.p_worst, option.gain) == option and c.emergency == option.fallback, \
+            "Option.of and Option.cover are inverse, whatever the roles"
+        assert all(len(r.least) == closes for k in protected | waiting if (r := c.reserve_of(k)) is not None) and all(c.reserve_of(k) for k in protected | waiting), "a protected player keeps his reserve, one entry per close"
     best = secured.options[0]
     assert secured.cover == best.cover and secured.sold == best.cover.sold == secured.sells and secured.waiting_players == best.cover.waiting_players
     assert secured.best(club) is best and secured.secured(club) and secured.cover.sold == secured.now | secured.waiting_players
@@ -1521,7 +1526,9 @@ def _selftest_cover() -> None:
     for _ in range(60):
         names = rng.sample(["a", "b", "c", "d", "e", "f"], 5)
         reserves = [Reserve(k, tuple(rng.choice([0.0, 3.0, math.inf]) for _ in range(3)) if rng.random() < 0.6 else (math.inf,) * 3) for k in names[:3]]
-        c = Cover.of(names[3:], reserves, names[:0])
+        extra = rng.sample(sorted(set("abcdefghij") - set(names)), rng.randint(0, 3))
+        c = Cover.of(names[3:], reserves, extra)
+        assert c.emergency == tuple(extra) and not set(extra) & (c.sold | c.protected) and c.pool(frozenset(names) | set(extra)) >= set(extra)
         assert {r.player for r in c.waiting} | c.protected == {r.player for r in reserves} and not {r.player for r in c.waiting} & c.protected
         assert c.protected == {r.player for r in reserves if all(x == math.inf for x in r.least)}, "protected: the reserves infinite at every close"
         assert all(c.reserve_of(r.player) in (r, Reserve(r.player, (math.inf,))) for r in reserves) and c.reserve_of(names[3]) is None
@@ -1537,11 +1544,15 @@ def _selftest_cover() -> None:
     assert declined is not None and sold_off is not None
     c = declined.cover
     assert c.protected == {"m07"} and not c.waiting and c.role_of("m07") is Role.PROTECT and "m07" not in c.pool(club.squad), "a player no offer reaches is protected"
+    assert Option.of(c, declined.points, declined.cash, declined.worst, declined.p_worst, declined.gain) == declined and [len(r.least) for r in c.guarded] == [3] \
+        and c.emergency == declined.fallback, "a protected player's reserve is kept whole: one entry per close"
     assert "m07" not in c.emergency and declined.points > sold_off.points + 1.0, "protecting him costs the points of an eleven without him: the emergency sale would have sold him"
     assert sold_off.cover.protected == frozenset() and "m07" in sold_off.cover.emergency
     free = Plan(True, frozenset({"m07"}), 3e7, 5.0, 0.0, frozenset({"m07"}))
     assert free.best(club).cover == free.cover == Cover.of({"m07"}, ()) and free.sold == free.sells and free.waiting_players == frozenset()
     assert free.best(club).points == 5.0 and free.best(club).cash == club.lock_cash(3e7) and not free.secured(club)
+    owed = Plan(True, frozenset({"m07", "m08"}), 3e7, 5.0, 0.0, frozenset({"m07"}))
+    assert owed.sold == owed.sells != owed.cover.sold, "with no options the plan sells its candidate set, wider than the cover"
     kept = found._replace(options=(declined,))
     assert kept.secured(club) and not kept.secured(club._replace(cash=0.0)) and not kept._replace(feasible=False).secured(club)
     assert kept.waiting_players == frozenset() and kept.sold == frozenset() and kept.cover.protected == {"m07"}
@@ -1680,7 +1691,7 @@ def _selftest_rest() -> None:
                 "the reserve never rises as the lock nears"
             seen_wait += 1
         assert len(set(secured.options)) == len(secured.options)
-        _check_cover(tclub, secured)
+        _check_cover(tclub, secured, n)
         judge = Closer(tclub, tside, dist, n)
         everything = judge.outcome(tfound.sells & frozenset(toffers), tfound.sells - frozenset(toffers)) if len(tfound.sells - frozenset(toffers)) <= WAITERS else None
         if everything is not None:
