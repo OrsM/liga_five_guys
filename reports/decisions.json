@@ -1,53 +1,53 @@
 {
- "generated_at": "2026-12-14T20:49Z",
- "market_at": "2026-12-14T20:45Z",
+ "generated_at": "2026-12-14T20:52Z",
+ "market_at": "2026-12-14T20:52Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-14T20:45Z",
-   "hours": 0.1,
+   "at": "2026-12-14T20:52Z",
+   "hours": 0.0,
    "status": "ok"
   }
  ],
@@ -91,7 +91,7 @@
       },
       {
        "until": "2026-12-19T13:00Z",
-       "least": 63746007.889450744
+       "least": 63646007.87583768
       }
      ],
      "until": "2026-12-19T13:00Z"
@@ -129,7 +129,7 @@
         },
         {
          "until": "2026-12-19T13:00Z",
-         "least": 63746007.889450744
+         "least": 63646007.87583768
         }
        ],
        "until": "2026-12-19T13:00Z"
@@ -140,7 +140,7 @@
       "Andres Castrin"
      ],
      "points_lost": 16.773709262342837,
-     "cash_at_lock": 7612549.474518617,
+     "cash_at_lock": 7712549.474518615,
      "worst": {
       "points": 51.9408415067694,
       "p": 0.00043144463950936046
@@ -166,7 +166,7 @@
      "wait": [],
      "fallback": [],
      "points_lost": 20.742527144681162,
-     "cash_at_lock": 5078922.0,
+     "cash_at_lock": 5178922.0,
      "worst": {
       "points": 20.742527144681162,
       "p": 1.0
@@ -175,13 +175,13 @@
    ],
    "points_lost": 16.773709262342837,
    "cash": -88311564.0,
-   "cash_after": 7612549.474518617,
+   "cash_after": 7712549.474518615,
    "worst": {
     "points": 51.9408415067694,
     "p": 0.00043144463950936046
    },
    "lock": "2026-12-19T13:00Z",
-   "why": "Cash -88.3M; lock Sat 19 Dec 14:00. 1) Do NOT take Pepelu's offer of 80.70M today. on 15 Dec accept his new offer if it is 89.96M or more; on 16 Dec accept his new offer if it is 89.04M or more; on 17 Dec accept his new offer if it is 87.30M or more; on 18 Dec accept his new offer if it is 82.68M or more; on 19 Dec, before 14:00, accept an offer of 63.75M or more. 2) If cash is still below 0 after that, sell Dean Huijsen (offer 70.62M), then, if still short, the cheapest other player. Expected: 16.8 points lost (selling Pepelu and Victor Chust today instead: 20.7). Worst case 51.9 points, chance 0.0%.",
+   "why": "Cash -88.3M; lock Sat 19 Dec 14:00. 1) Do NOT take Pepelu's offer of 80.70M today. on 15 Dec accept his new offer if it is 89.96M or more; on 16 Dec accept his new offer if it is 89.04M or more; on 17 Dec accept his new offer if it is 87.30M or more; on 18 Dec accept his new offer if it is 82.68M or more; on 19 Dec, before 14:00, accept an offer of 63.65M or more. 2) If cash is still below 0 after that, sell Dean Huijsen (offer 70.62M), then, if still short, the cheapest other player. Expected: 16.8 points lost (selling Pepelu and Victor Chust today instead: 20.7). Worst case 51.9 points, chance 0.0%.",
    "accepts": [],
    "act": []
   },
@@ -195,10 +195,10 @@
     "Pepelu"
    ],
    "until": "2026-12-19T13:00Z",
-   "need": 83311564.0,
+   "need": 83211564.0,
    "cost_points": 16.773709262342837,
    "risk": {
-    "low_inflow": 5000000.0,
+    "low_inflow": 5100000.0,
     "p_short": 0.0,
     "shortfall_if_low": 0.0,
     "below_points": 25.595830330000073
@@ -265,11 +265,11 @@
    null
   ],
   "binding": true,
-  "capacity": 7.612549474518617,
+  "capacity": 7.712549474518615,
   "used": 0.0,
-  "to_zero": 73.08513252548138,
+  "to_zero": 72.98513252548139,
   "slots": 8,
-  "cash_all_won": 7.612549474518617,
+  "cash_all_won": 7.712549474518615,
   "all_won_short": false,
   "exact": true,
   "break": [
@@ -282,30 +282,30 @@
     "name": "Jonathan David",
     "kind": "buy",
     "net": -1.9805799014132273,
-    "need": -3.624423556362684,
-    "per_million": 0.546453765850935,
-    "net_at_s": -1.1033545703730097,
+    "need": -3.624423556362686,
+    "per_million": 0.5464537658509347,
+    "net_at_s": -1.1033545703730092,
     "bid": 32100011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 8,
     "walk_away": 4290849.062458724,
-    "walk_away_at_s": 14432533.008688347
+    "walk_away_at_s": 14432533.008688351
    },
    {
     "key": "16863",
     "name": "Bil Nsongo",
     "kind": "buy",
     "net": -1.77526294637455,
-    "need": 4.321652230784925,
-    "per_million": -0.41078338829038913,
-    "net_at_s": -2.821239706495696,
+    "need": 4.321652230784923,
+    "per_million": -0.4107833882903893,
+    "net_at_s": -2.821239706495695,
     "bid": 12800011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
     "walk_away": 8506846.310305897,
-    "walk_away_at_s": 7984569.5103662545
+    "walk_away_at_s": 7984569.510366256
    }
   ],
   "sales": [
@@ -326,7 +326,7 @@
    "Pepelu"
   ],
   "lambda": 0.02639290495195536,
-  "line": "cash at the lock is worth 0.242 points per M (up to no more): 7.6M of capacity is used; Pepelu is refused; 73.1M more would stop it mattering"
+  "line": "cash at the lock is worth 0.242 points per M (up to no more): 7.7M of capacity is used; Pepelu is refused; 73.0M more would stop it mattering"
  },
  "base": {
   "feasible": true,
@@ -334,8 +334,8 @@
   "tonight": [],
   "raises": 0,
   "margin": 28915946.0,
-  "lock_margin": 7612549.474518617,
-  "lock_margin_low": 40664.29799999297,
+  "lock_margin": 7712549.474518615,
+  "lock_margin_low": 140664.29799999297,
   "if_won": [
    "Pepelu"
   ],
@@ -358,7 +358,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 7612549.474518617,
+  "cash_if_lost": 7712549.474518615,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 16.773709262342837,
@@ -368,7 +368,7 @@
   "cost": 16.773709262342837,
   "cash": -88311564.0,
   "risk": {
-   "low_inflow": 5000000.0,
+   "low_inflow": 5100000.0,
    "p_short": 0.0,
    "shortfall_if_low": 0.0,
    "below_points": 25.595830330000073
@@ -614,7 +614,7 @@
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 63746007.889450744
+     "least": 63646007.87583768
     }
    ],
    "facts": [
@@ -665,7 +665,7 @@
    "action": {
     "kind": "wait",
     "until": "2026-12-19T13:00Z",
-    "why": "accept an offer of 89.96M or more on 15 Dec or 16 Dec or 17 Dec or 18 Dec, an offer of 63.75M or more on 19 Dec before the lock"
+    "why": "accept an offer of 89.96M or more on 15 Dec or 16 Dec or 17 Dec or 18 Dec, an offer of 63.65M or more on 19 Dec before the lock"
    }
   },
   {
