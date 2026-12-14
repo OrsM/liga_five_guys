@@ -96,8 +96,9 @@ def lock_moments(now: Season) -> dict[int, dt.datetime]:
 
 def lock_cells(i: int, ahead: int, done: set[int], fc: LockForecast) -> list[GradeCell]:
     """The GradeCells of the forecast at the lock of jornada i: a row for each player and jornada from i to i + ahead
-    that is done; flagged is 1 for a player in fc.flagged."""
-    return [GradeCell(i, c.jornada, c.player, c.e, c.p, int(c.player in fc.flagged))
+    that is done; plays is the model's chance of playing (Cell.plays, not the p that counts for an owner), flagged is 1
+    for a player in fc.flagged."""
+    return [GradeCell(i, c.jornada, c.player, c.e, c.plays, int(c.player in fc.flagged))
             for c in fc.cells if i <= c.jornada <= i + ahead and c.jornada in done]
 
 
@@ -2454,6 +2455,10 @@ def _selftest_lock_forecast() -> None:
     assert any(x.status is None for x in inp.status.values()), "a player with no status is in the status rows and not flagged"
     assert all(c.flagged == int(c.player in fc.flagged) for c in got if c.from_j == 1)
     assert {c.jornada for c in lock_cells(1, 1, {2}, fc)} <= {2}, "a jornada not done is not graded"
+    mixed = LockForecast((forecast_facts.Cell(1, "late", 0.0, 0.0, None, 0.6), forecast_facts.Cell(1, "open", 0.4, 2.0, None, 0.4)), frozenset())
+    by_player = {c.player: c for c in lock_cells(1, 0, {1}, mixed)}
+    assert by_player["late"].plays == 0.6 and by_player["late"].predicted == 0.0, "a late cell is graded on the model's chance, its e stays 0"
+    assert by_player["open"].plays == 0.4 and by_player["open"].predicted == 2.0, "a cell that is not late is graded as before"
 
 
 def _selftest_fold_sets() -> None:

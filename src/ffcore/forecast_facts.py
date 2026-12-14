@@ -55,7 +55,8 @@ Named rules, each tested:
                                       the jornada's calendar state is "under way" or "ahead" and his club has a fixture in it;
                                       a player with no club, or a jornada with no deadline, is never late; one Late per pair.
   late_zeroes_p_and_e_not_pts         every Used row of a late pair (all its fixtures) has p 0.0 and e 0.0, pts unchanged;
-                                      every other row has p as in NowRow and e = pts * p.
+                                      every other row has p as in NowRow and e = pts * p;
+                                      plays is NowRow.p always, late or not.
   pool_is_seed_until_enough           fewer than knobs.min_pool played rows (a row whose sum is None counts toward the size)
                                       -> the pool is forecast.SEED_POOL; otherwise the played sums; a None sum is not averaged.
   m2_zero_mean_guard                  m2 = mean(x*x) / (mean(x)*mean(x) if abs(mean(x)) > 1e-9 else 1.0), means over non-None
@@ -108,17 +109,19 @@ class PoolCell(NamedTuple):
     jornada: int
     player: str | None
     pos: str | None
-    p: float
+    p: float  # counts for an owner at this lock: 0.0 for a late pair
     e: float
     v: float | None
+    plays: float  # the model's chance of playing, zeroed by nothing
 
 
 class Cell(NamedTuple):
     jornada: int
     player: str
-    p: float
+    p: float  # counts for an owner at this lock: 0.0 for a late pair
     e: float
     v: float | None
+    plays: float  # the model's chance of playing, zeroed by nothing
 
 
 class Total(NamedTuple):
@@ -408,8 +411,9 @@ class Used(NamedTuple):
     player: str
     jornada: int
     pts: float
-    p: float
+    p: float  # counts for an owner at this lock: 0.0 for a late pair
     e: float
+    plays: float  # the model's chance of playing, zeroed by nothing
 
 
 def _late(clubs: tuple[PlayerClub, ...], close: tuple[ListingClose, ...], games: tuple[Game, ...],
@@ -425,11 +429,11 @@ def _late(clubs: tuple[PlayerClub, ...], close: tuple[ListingClose, ...], games:
 
 
 def _used(now: tuple[NowRow, ...], late: frozenset[Late]) -> tuple[Used, ...]:
-    """forecast_now with the late pairs zeroed in p and e (rule late_zeroes_p_and_e_not_pts)."""
+    """forecast_now with the late pairs zeroed in p and e, and plays the unzeroed chance of playing (rule late_zeroes_p_and_e_not_pts)."""
     out = []
     for n in now:
         p = 0.0 if Late(n.player, n.jornada) in late else n.p
-        out.append(Used(n.player, n.jornada, n.pts, p, n.pts * p))
+        out.append(Used(n.player, n.jornada, n.pts, p, n.pts * p, n.p))
     return tuple(out)
 
 
@@ -471,7 +475,7 @@ def _pool(used: tuple[Used, ...], held: frozenset[str], clubs: tuple[PlayerClub,
     def variance(p: float, pts: float, e: float) -> float | None:
         return None if m2 is None else p * pts * pts * m2 - e * e
 
-    out = [PoolCell(u.jornada, u.player, None, u.p, u.e, variance(u.p, u.pts, u.e)) for u in used]
+    out = [PoolCell(u.jornada, u.player, None, u.p, u.e, variance(u.p, u.pts, u.e), u.plays) for u in used]
     by_position: dict[tuple[int, str], list[Used]] = defaultdict(list)
     for u in used:
         if u.player in held and pos.get(u.player, "") != "":
@@ -480,13 +484,13 @@ def _pool(used: tuple[Used, ...], held: frozenset[str], clubs: tuple[PlayerClub,
         pts = sum(u.pts for u in rows) / len(rows)
         p = sum(u.p for u in rows) / len(rows)
         e = pts * p
-        out.append(PoolCell(jornada, None, position, p, e, variance(p, pts, e)))
+        out.append(PoolCell(jornada, None, position, p, e, variance(p, pts, e), sum(u.plays for u in rows) / len(rows)))
     return tuple(out)
 
 
 def _player_cells(pool: tuple[PoolCell, ...]) -> tuple[Cell, ...]:
     """The player rows of a pool as Cells (rule cell_pool reads player rows only)."""
-    return tuple(Cell(r.jornada, r.player, r.p, r.e, r.v) for r in pool if r.player is not None)
+    return tuple(Cell(r.jornada, r.player, r.p, r.e, r.v, r.plays) for r in pool if r.player is not None)
 
 
 def score_spread(inp: Inputs) -> Spread:
@@ -927,12 +931,19 @@ def _selftest() -> None:
         held_rows = [u for u in inp1.used if u.jornada == j and u.player in inp1.held and pos.get(u.player, "") == ps]
         pts_m = sum(u.pts for u in held_rows) / len(held_rows)
         p_m = sum(u.p for u in held_rows) / len(held_rows)
+        plays_m = sum(u.plays for u in held_rows) / len(held_rows)
+        assert abs(r.plays - plays_m) < 1e-12, "standin: plays is the mean of the held rows' plays"
         assert abs(r.p - p_m) < 1e-12 and abs(r.e - pts_m * p_m) < 1e-12, "standin: means of pts and p; e the product"
         assert near(r.v, p_m * pts_m * pts_m * m2 - (pts_m * p_m) ** 2, 1e-9), "variance_formula: stand-in rows"
 
     cells1 = cell(inp1)
     assert sorted((c.player, c.jornada) for c in cells1) == sorted((u.player, u.jornada) for u in inp1.used), \
         "cell: used's (player, jornada) keys with multiplicity"
+    now_p = {(n.player, n.jornada): n.p for n in now}
+    assert all(c.plays == now_p[(c.player, c.jornada)] for c in cells1), "plays is the model's p, late or not"
+    assert any(c.p == 0.0 and c.plays > 0.0 for c in cells1 if (c.player, c.jornada) in late1), "a late cell: p zeroed, plays the model's"
+    assert all(c.p == c.plays for c in cells1 if (c.player, c.jornada) not in late1), "a cell that is not late: plays equals p"
+    assert all(c.e == 0.0 for c in cells1 if (c.player, c.jornada) in late1), "late_zeroes_p_and_e_not_pts: plays leaves e at 0"
     totals1 = cell_total(inp1)
     assert {t.player for t in totals1} == {c.player for c in cells1}, "cell_total: one row per player with a cell"
     for t in totals1:
