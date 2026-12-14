@@ -25,7 +25,7 @@ import shadow
 import worth
 from shadow import Ladder
 from cashaudit import Held, audit_cash, cash_audit, lost_of
-from approach import Approach, Bidding, Club, Cover, Money, Offer, Option, Plan, Reserve, Rounds, Spend, Stand, approach, bidding, cover_cost, funded_room, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
+from approach import Approach, Bidding, Club, Cover, Money, Offer, Option, Plan, Reserve, Role, Rounds, Spend, Stand, approach, bidding, cover_cost, funded_room, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
 from recourse import Side, cover
 from ffcore import current, league, loader, price_fold, state
 from ffcore import forecast as model, pricing, rules, tidy
@@ -339,7 +339,7 @@ def base_doc(club: Club, names: dict[str, str], base: Approach | None, found: Pl
                             for k in sorted(found.now, key=lambda k: (-club.offers[k], k))],
                 "raises": sum(club.offers[k] for k in found.now), "if_won": waiting, "if_lost": waiting, "cash_if_lost": found.best(club).cash,
                 "not_listed": not_listed_doc(club, names, found.waiting_players),
-                "held": [names.get(k, k) for k in sorted((frozenset(club.offers) & club.squad) - found.now)],
+                "held": [names.get(k, k) for k in sorted(found.cover.held(frozenset(club.offers) & club.squad))],
                 "lock_margin": found.best(club).cash, "points_lost_if_won": found.cost, "points_lost_if_lost": found.cost, "net": -found.cost}
     return doc
 
@@ -2096,7 +2096,11 @@ def _selftest_cover_roles() -> None:
     assert base is not None and base.feasible, "the fixture has a base plan"
     funding = base_doc(club, names, base, secured)
     assert funding["if_won"] == funding["if_lost"] == ["M01"] and set(funding["if_won"]) <= {names[k] for k in secured.waiting_players}
-    assert "M02" not in funding["if_won"] + funding["not_listed"] + [t["name"] for t in funding["tonight"]], "a protected player is neither sold nor waited for in the funding (held, the offers not taken tonight, still lists him)"
+    listed = [funding[key] for key in ("if_won", "if_lost", "not_listed", "held")]
+    assert all(names[k] not in [*itertools.chain.from_iterable(listed), *(t["name"] for t in funding["tonight"])] for k in secured.cover.protected) and secured.cover.protected, \
+        "a protected player is in no list of the funding: not sold, not waited for, not held, not unlisted"
+    assert set(funding["held"]) == {names[k] for k in club.offers if secured.cover.role_of(k) in (Role.WAIT, Role.POOL)} == {"M01", "M03", "M04"}, \
+        "held: the standing offers the cover does not take tonight and does not protect"
     assert funding["not_listed"] == ["M01"] and funding["raises"] == club.offers["m00"]
     rows.append({"what": "sell", "key": "m05", "name": "M05", "offer": 1e6, "verdict": "sell", "points_lost": 0.0, "for": []})
     act_rows(club, secured, rows, names, clock)

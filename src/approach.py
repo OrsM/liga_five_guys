@@ -201,6 +201,10 @@ class Cover(NamedTuple):
         """The players of `squad` the emergency sale may sell: those with no other role."""
         return squad - self.now - self.waiting_players - self.protected
 
+    def held(self, offered: frozenset[str]) -> frozenset[str]:
+        """The players of `offered` (those with a standing offer) this cover does not sell today and does not protect."""
+        return offered - self.now - self.protected
+
     def reserve_of(self, player: str) -> Reserve | None:
         """The Reserve (one entry per close) of a waiting or protected player, None for any other."""
         return next((r for r in (*self.waiting, *self.guarded) if r.player == player), None)
@@ -1585,6 +1589,7 @@ def _selftest_cover() -> None:
         assert all(c.reserve_of(r.player) in (r, Reserve(r.player, (math.inf,))) for r in reserves) and c.reserve_of(names[3]) is None
         squad = frozenset(names)
         assert c.pool(squad) | c.sold | c.protected == squad and not c.pool(squad) & (c.sold | c.protected)
+        assert c.held(squad) == {k for k in squad if c.role_of(k) in (Role.WAIT, Role.POOL)} and not c.held(squad) & (c.now | c.protected), "held: neither sold today nor protected"
         assert [c.role_of(k) for k in c.now] == [Role.NOW] * len(c.now) and all(c.role_of(k) is Role.PROTECT for k in c.protected)
         assert all(c.role_of(k) is Role.WAIT for k in c.waiting_players) and c.role_of("zz") is Role.POOL
     club, side, found = _star()
