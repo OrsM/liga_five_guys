@@ -23,7 +23,7 @@ import salegrade
 import swapgrade
 import valuation
 import worth
-from approach import Closer, Club, Money, Option, Plan, Reserve, Rounds, approach, gains, plan, ratios_of, secure
+from approach import Closer, Club, Cover, Money, Option, Plan, Reserve, Rounds, approach, gains, plan, ratios_of, secure
 from recourse import Side, recourse
 from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
 from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, price_fold, season_facts, state, store
@@ -1075,16 +1075,14 @@ def follow(day: CoverDay, side: Side, option: Option, closings: Sequence[Closing
     return Realised(covered.points, cash + sum(price[k] for k in covered.sells), filled + sum(slots[k].drawn for k in covered.sells), gained(day, side, sales, scored))
 
 
-def follow_plan(day: CoverDay, side: Side, found: Plan, closings: Sequence[Closing], rate: float = hurdle.FALLBACK_LAMBDA, label: str = "") -> Realised:
-    """The Realised of the plan taking its sales at their standing offers now and the rest at the first offer drawn (the player stays when
-    none is): no recourse, so cash at the lock may stay below 0 and then the first jornada is lost (Side.lapse). Its gain is read at `rate`."""
+def follow_plan(day: CoverDay, side: Side, cover: Cover, closings: Sequence[Closing], rate: float = hurdle.FALLBACK_LAMBDA, label: str = "") -> Realised:
+    """The Realised of `cover` taking its `now` sales at their standing offers and each waiting player at the first offer drawn, whatever its
+    reserve (the player stays when none is): no recourse, so cash at the lock may stay below 0 and then the first jornada is lost (Side.lapse).
+    Its gain is read at `rate`."""
     club = day.club
-    sales: dict[str, float] = {}
+    sales: dict[str, float] = {k: club.offers[k] for k in sorted(cover.now)}
     filled = 0
-    for k in found.sells:
-        if k in club.offers:
-            sales[k] = club.offers[k]
-            continue
+    for k in sorted(cover.waiting_players):
         for j, closing in enumerate(list(closings) or [NOT_SEEN]):
             slot = slot_of(day, closing, k, j, label)
             filled += slot.drawn
@@ -1096,17 +1094,17 @@ def follow_plan(day: CoverDay, side: Side, found: Plan, closings: Sequence[Closi
     return Realised(math.inf if cost is None else cost + (side.lapse(frozenset(sales)) if cash < 0 else 0.0), cash, filled, gained(day, side, sales, rate))
 
 
-def cover_advice(day: CoverDay, rate: float) -> tuple[Side, Plan, Plan] | None:
-    """The Side, the plan and its secure (at `rate`, the points a million is worth per jornada) at a cut with cash below 0, a close left and a
+def cover_advice(day: CoverDay, rate: float) -> tuple[Side, Plan] | None:
+    """The Side and the secured Plan (at `rate`, the points a million is worth per jornada) at a cut with cash below 0, a close left and a
     feasible plan with options; None at any other."""
     if day.club.cash >= 0 or day.clock.n_closes < 1:
         return None
     side = Side(day.club.squad, day.club.pos, day.rounds.cells, day.rounds.arrives)
     base = plan(day.club, approach(day.club, None, 0.0, 1.0, day.rounds), day.rounds, day.clock.n_closes, side, rate=hurdle.FALLBACK_LAMBDA)
-    if base is None or not base.feasible:
+    if base is None:
         return None
     secured = secure(day.club, base, side, day.offers, day.clock.n_closes, rate)
-    return (side, base, secured) if secured.options else None
+    return (side, secured) if secured.options else None
 
 
 LABELS = tuple("abcdefgh")
@@ -1127,10 +1125,10 @@ def cover_grades(days: Sequence[CoverDay], rate: float = hurdle.FALLBACK_LAMBDA,
     for d in days:
         if (advice := cover_advice(d, rate)) is None:
             continue
-        side, base, secured = advice
+        side, secured = advice
         seen = closing_offers(d, later)
         out.append(CoverGrade(d.cut, -d.club.cash, secured.options[0].points, averaged_realised([follow(d, side, secured.options[0], seen, rate, x, graded) for x in labels]),
-                              averaged_realised([follow_plan(d, side, base, seen, graded, x) for x in labels])))
+                              averaged_realised([follow_plan(d, side, secured.plain, seen, graded, x) for x in labels])))
     return out
 
 
@@ -1159,7 +1157,7 @@ def cover_calibration(days: Sequence[CoverDay], rate: float = hurdle.FALLBACK_LA
     for d in days:
         if (advice := cover_advice(d, rate)) is None:
             continue
-        side, _, secured = advice
+        side, secured = advice
         best = secured.options[0]
         done = [r for i in range(runs) if (r := follow(d, side, best, [NOT_SEEN] * d.clock.n_closes, rate, "run%d" % i)).points < math.inf]
         nets = [r.points - r.gain for r in done]
@@ -2743,7 +2741,7 @@ def _selftest_cover_grades() -> None:
         done = follow(day, side, best, seen)
         sold = side.cost(best.now | waiting)
         assert sold is not None and done.held and done.points >= sold - 1e-9 and done.filled == 0, "every slot seen: none drawn"
-        assert follow_plan(day, side, found, seen).points >= 0.0
+        assert follow_plan(day, side, got.plain, seen).points >= 0.0
     rich = [Closing({k: 1.5 * v for k, v in values.items()}, club.squad)] * 3
     sold = side.cost(best.now | waiting)
     assert sold is not None and follow(day, side, best, rich).points <= sold + 1e-9, "offers above every reserve: no recourse"

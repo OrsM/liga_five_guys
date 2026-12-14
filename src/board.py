@@ -334,11 +334,11 @@ def base_doc(club: Club, names: dict[str, str], base: Approach | None, found: Pl
         club.cash if base is None or not base.feasible else base.cash_if_lost - club.inflow.expected
     doc = {**funding_doc(club, names, base, 0.0), "cost": plan_points(base, found, club), "cash": club.cash, **risk_doc(club, before)}
     if secured and found is not None and base is not None and base.feasible:
-        waiting = [names.get(k, k) for k in sorted(found.owed)]
+        waiting = [names.get(k, k) for k in sorted(found.waiting_players)]
         doc |= {"tonight": [{"name": names.get(k, k), "offer": club.offers[k], "ratio": club.offers[k] / club.worth[k] if club.worth[k] else None}
                             for k in sorted(found.now, key=lambda k: (-club.offers[k], k))],
                 "raises": sum(club.offers[k] for k in found.now), "if_won": waiting, "if_lost": waiting, "cash_if_lost": found.best(club).cash,
-                "not_listed": not_listed_doc(club, names, found.owed),
+                "not_listed": not_listed_doc(club, names, found.waiting_players),
                 "held": [names.get(k, k) for k in sorted((frozenset(club.offers) & club.squad) - found.now)],
                 "lock_margin": found.best(club).cash, "points_lost_if_won": found.cost, "points_lost_if_lost": found.cost, "net": -found.cost}
     return doc
@@ -1060,7 +1060,7 @@ def offer_text(least: float) -> str:
 
 def new_offer_text(least: float) -> str:
     """What a reserve before the last close does with that day's new offer, in words (offer_text decides how a reserve reads)."""
-    return "accept his new offer if it is %s or more" % price_text(least) if math.isfinite(least) else "refuse his new offer, whatever it is"
+    return "accept any new offer" if least < 1.0 else "accept his new offer if it is %s or more" % price_text(least) if math.isfinite(least) else "refuse his new offer, whatever it is"
 
 
 def waiting_text(name: str, standing: float | None, least: Sequence[float], closes: Sequence[str], lock: str) -> str:
@@ -1169,7 +1169,7 @@ def cover_lines(names: dict[str, str], club: Club, plan: Plan | None, clock: Clo
     best = plan.best(club)
     second = plan.options[1] if len(plan.options) > 1 else None
     before = club.lock_cash(plan.raised, credit=0.0)
-    now_names, later_names = [names.get(k, k) for k in sorted(plan.now)], [names.get(k, k) for k in sorted(plan.owed)]
+    now_names, later_names = [names.get(k, k) for k in sorted(plan.now)], [names.get(k, k) for k in sorted(plan.waiting_players)]
     why = "cash %.1fM; sells %s; expects %+.2fM at the lock%s" % (
         club.cash / 1e6, ", ".join([*("%s now" % n for n in now_names), *("%s later" % n for n in later_names)]), best.cash / 1e6, risk_clause(club, before))
     moves = terms(club, best, names, untils)
@@ -1178,7 +1178,7 @@ def cover_lines(names: dict[str, str], club: Club, plan: Plan | None, clock: Clo
             "cash_after": best.cash, "worst": {"points": best.worst, "p": best.p_worst}, "lock": clock.lock,
             "why": advice_text(club, names, best, second, clock, at), "accepts": [], "act": []}
     out = [head] + [{**r, "needed": True, "why": why, "set_points_lost": plan.cost, "set_cash_after": best.cash, **risk_doc(club, before)} for r in taken]
-    waiting = sorted(plan.owed)
+    waiting = sorted(plan.waiting_players)
     if waiting and clock.lock:
         names_waiting = [names.get(k, k) for k in waiting]
         out.append({
@@ -1240,9 +1240,7 @@ def cover_of(inp: decision.Inputs, extras: decision.Extras, offers: worth.OfferD
     clock = decision.clock_of(inp, at)
     side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
     found = plan(club, base, rounds, clock.n_closes, side, rate=rate)
-    if found is not None and club.cash < 0:
-        found = secure(club, found, side, offers, clock.n_closes, rate)
-    return club, rounds._replace(closes=max(1, clock.n_closes)), base, found, clock
+    return club, rounds._replace(closes=max(1, clock.n_closes)), base, None if found is None else secure(club, found, side, offers, clock.n_closes, rate), clock
 
 
 def alerts_of(names: dict[str, str], got: Sequence[decision.Prospect], previous: Sequence[rec.DecOpportunity]) -> list[Doc]:
@@ -1985,7 +1983,7 @@ def _selftest_cover() -> None:
         assert base_plan is not None
         sells = [{"what": "sell", "key": k, "name": k, "offer": offers[k], "verdict": "sell", "points_lost": 0.0,
                   "for": [k] if rng.random() < 0.15 else []} for k in sorted(offers)]
-        found = secure(club, base_plan, Side(club.squad, own, {1: points}, (1,)), dist, n_closes) if cash < 0 else base_plan
+        found = secure(club, base_plan, Side(club.squad, own, {1: points}, (1,)), dist, n_closes)
         listed = frozenset(offers) | frozenset(rng.sample(sorted(own), rng.randint(0, len(own))))
         club = club._replace(unlisted=frozenset(own) - listed)
         at = dt.datetime(2026, 11, 26 - n_closes, 9, 0, tzinfo=dt.timezone.utc)
@@ -2035,7 +2033,7 @@ def _selftest_cover() -> None:
         for w in waits:
             assert n_closes >= 1 and w["n_closes"] == n_closes and w["until"] == "2026-11-27T20:00Z"
             assert w["cost_points"] == found.cost and w["need"] >= 0
-            assert set(w["expected_cover"]) == found.owed
+            assert set(w["expected_cover"]) == found.waiting_players
             seen_wait += 1
         seen_take += len(takes_)
     assert seen_take >= 5 and seen_wait >= 3 and seen_empty >= 5 and seen_credit >= 3, (seen_take, seen_wait, seen_empty, seen_credit)
@@ -2082,7 +2080,8 @@ def _selftest_cover_roles() -> None:
     cover = Cover.of(["m00"], [Reserve("m01", (1e6, 2e6)), Reserve("m02", (math.inf, math.inf))], ["m03"])
     option = Option(cover, 1.0, 1e6, 2.0, 0.1)
     stale = frozenset({"m00", "m04", "m05"})
-    secured = Plan(True, stale, 4e6, 1.0, 0.0, frozenset({"m00"}), (option,))
+    plain = Cover.of({"m00"}, [Reserve(k, (0.0, 0.0)) for k in sorted(stale - {"m00"})])
+    secured = Plan(True, 0.0, 1.0, 4e6, plain, (option,))
     rows: list[Doc] = [{"what": "sell", "key": k, "name": names[k], "offer": club.offers[k], "verdict": "keep", "points_lost": 1.0, "for": []} for k in sorted(club.offers)]
     head, *rest = cover_lines(names, club, secured, clock, rows, at)
     sold = {t["key"] for t in head["sells"]}
@@ -2104,10 +2103,21 @@ def _selftest_cover_roles() -> None:
     kinds = {r["key"]: r["action"]["kind"] for r in rows}
     assert kinds == {"m00": "accept", "m01": "wait", "m02": "keep", "m03": "fallback", "m04": "keep", "m05": "accept"}, "one action for each role"
     assert [t["key"] for t in terms(club, option, names, untils)] == ["m00", "m01"], "a protected player asks nothing"
-    bare = Plan(True, stale, 4e6, 1.5, 0.0, frozenset({"m00"}))
+    bare = Plan(True, 0.0, 1.5, 4e6, plain)
     head, *rest = cover_lines(names, club, bare, clock, rows, at)
     assert head["sells"] == terms(club, bare.best(club), names, untils) and [w["expected_cover"] for w in rest if w["what"] == "wait"] == [["M04", "M05"]], \
         "an unsecured plan owes its sells less its now: the Plan's sold"
+    owed = [w for w in rest if w["what"] == "wait"]
+    assert head["label"] == "cover the cash: M00, M04, M05" and [(t["key"], t["kind"], t["least"]) for t in head["sells"]] == [("m00", "accept", 4e6), ("m04", "wait", 0.0), ("m05", "wait", 0.0)]
+    assert all([r["least"] for r in t["reserves"]] == [None, 0.0, 0.0] for t in head["sells"] if t["kind"] == "wait"), "the owed are waited for at any offer at every close"
+    owing = "On 27 Nov accept any new offer; on 28 Nov, before 21:00, accept any offer."
+    assert head["why"] == ("Cash -5.0M; lock Fri 27 Nov 21:00. 1) Accept M00's offer of 4.00M before 22:24 tonight. 2) Do NOT take M04's offer of 4.00M today. %s "
+                           "3) Wait for the offers of M05. %s Expected: 1.5 points lost. Worst case 1.5 points, chance 100.0%%." % (owing, owing)), "the owed are named, any offer"
+    assert [w["expected_cover"] for w in owed] == [["M04", "M05"]] and bare.best(club).points == bare.cost == 1.5 and bare.raised == 4e6 and bare.best(club).cash == club.lock_cash(4e6), \
+        "the numbers are the plan's: its cost, what it raises and the cash that leaves"
+    for x in (0.0, 0.5, 3e6, math.inf):
+        said = new_offer_text(x) + " | " + offer_text(x)
+        assert ("0.00M" not in said) and (("any" in said) == (x < 1.0)) and ((price_text(x) in said) == (1.0 <= x < math.inf)) and (("refuse" in said and "no offer" in said) == (x == math.inf)), said
     assert not bare.secured(club) and secured.secured(club) and not secured.secured(club._replace(cash=0.0))
 
 

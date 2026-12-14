@@ -26,6 +26,7 @@ import hurdle
 import valuation
 from approach import Approach, Bidding, Club, Money, Offer, Plan
 from recourse import Side
+from worth import NO_OFFERS
 
 __all__ = ["Move", "Limits", "Shadow", "Ladder", "Base", "solve", "base_of", "buy_rungs", "toggles", "report", "walk_away_at", "BINDING", "DISPLACED"]
 
@@ -463,6 +464,11 @@ def _ladders(club: Club, rounds: approach.Rounds, base: Approach, money: Money, 
     return out
 
 
+def _secured(club: Club, base: Approach | None, rounds: approach.Rounds, side: Side, rate: float) -> Plan | None:
+    draft = approach.plan(club, base, rounds, 1, side, rate=rate)
+    return None if draft is None else approach.secure(club, draft, side, NO_OFFERS, 1, rate)
+
+
 def _selftest_report() -> None:
     rng = random.Random(7)
     rate = 0.045
@@ -472,7 +478,7 @@ def _selftest_report() -> None:
         club, rounds, side = _club(rng, cash)
         money = Money(rate, len(rounds.arrives))
         base = approach.approach(club, None, 0.0, 1.0, rounds, money=money)
-        found = approach.plan(club, base, rounds, 1, side, rate=rate)
+        found = _secured(club, base, rounds, side, rate)
         floor = base_of(club, base, found)
         assert floor is None or found is None or floor.sells == found.sold, "the base sells what the plan sells"
         ladders = _ladders(club, rounds, base, money, rng) if base is not None else []
@@ -509,7 +515,7 @@ def _selftest_report() -> None:
     club, rounds, side = _club(random.Random(3), -6e6)
     money = Money(rate, len(rounds.arrives))
     base = approach.approach(club, None, 0.0, 1.0, rounds, money=money)
-    floor = base_of(club, base, approach.plan(club, base, rounds, 1, side, rate=rate))
+    floor = base_of(club, base, _secured(club, base, rounds, side, rate))
     assert floor is not None
     alone = report(club, side, floor, money, [], {k: k for k in club.squad})
     assert alone["funded"] == [] and alone["candidates"] == [], "no listing: no buy"
@@ -535,7 +541,8 @@ def _selftest_base() -> None:
     cover = approach.Cover.of({now}, [approach.Reserve(wait, (5e6, 0.0)), approach.Reserve(kept, (math.inf, math.inf))])
     option = approach.Option(cover, 3.0, 2e6, 6.0, 0.1)
     seed = frozenset({now, wait, kept})
-    secured = Plan(True, seed, 1e7, 3.0, 0.0, frozenset({now}), (option,))
+    plain = approach.Cover.of({now}, [approach.Reserve(k, (0.0, 0.0)) for k in sorted(seed - {now})])
+    secured = Plan(True, 0.0, 3.0, 1e7, plain, (option,))
     assert secured.secured(club)
     got = base_of(club, base, secured)
     assert got is not None

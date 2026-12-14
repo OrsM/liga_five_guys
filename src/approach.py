@@ -24,7 +24,7 @@ from recourse import COVERS, Recourse, Side, per_unit, recourse
 from recourse import cover as recourse_cover
 from worth import NO_OFFERS, offer_ratio_distribution
 
-__all__ = ["Club", "Rounds", "Approach", "Plan", "Option", "Cover", "Role", "Reserve", "Atom", "Closer", "gains", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "prices", "won_club", "cover_cost", "pricing_of", "ratios_of", "sold_at"]
+__all__ = ["Club", "Rounds", "Approach", "Draft", "Plan", "Option", "Cover", "Role", "Reserve", "Atom", "Closer", "gains", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "prices", "won_club", "cover_cost", "pricing_of", "ratios_of", "sold_at"]
 
 
 class Club(NamedTuple):
@@ -244,52 +244,61 @@ class Option(NamedTuple):
         return self.cover.emergency
 
 
-class Plan(NamedTuple):
-    """The sales that bring cash to 0 or more at the lock with no buy: `sells` the players, `raised` what they
-    raise at `prices`, `cost` the points the eleven loses. Infeasible (`short` the money the pool lacks, 0 when it suffices but
-    would leave no eleven) when no set does it. Cash is counted at the lock with the Club's inflow at its expected. `secure` fills the
-    rest: `now` the sales taken at their standing offer (the others wait for the offers still to come), `options` the ways to cover
-    the cash, the recommended first (`secure`), with `sells`, `cost` and `raised` those of it before any fallback."""
+class Draft(NamedTuple):
+    """The sale set that brings cash to 0 or more at the lock with no buy, as a candidate and nothing else: `feasible`, the players `sells` (no
+    roles: those with a standing offer are the Club's offers, the others are waited for), `raised` what they raise at `prices`, `cost` the points the
+    eleven loses, `short` the money the pool lacks when infeasible (0 when it suffices but would leave no eleven). Cash is counted at the lock with the
+    Club's inflow at its expected. A seed for `secure`, the only reader: never read by the board, grading or shadow."""
     feasible: bool
     sells: frozenset[str]
     raised: float
     cost: float
     short: float
-    now: frozenset[str] = frozenset()
+
+
+class Plan(NamedTuple):
+    """The cover of cash below 0 at the lock with no buy, as `secure` makes it (its only producer): `feasible`, `short` (the Draft's), `options`
+    (the ways to cover the cash, the recommended first; empty when no close is left, the cash needs no cover or none could be judged), `cost` the
+    points lost and `raised` the money raised by the recommended option's sales before any fallback (the Draft's with no option) and `plain` the
+    cover with no option judged: the Draft's players with a standing offer sold now, the others waited for at any offer (Reserve 0 at every close).
+    Who is sold is the recommended Cover's (`cover`), never stored twice."""
+    feasible: bool
+    short: float
+    cost: float
+    raised: float
+    plain: Cover
     options: tuple[Option, ...] = ()
 
     @property
     def cover(self) -> Cover:
-        """The Cover of the recommended option; with none, the one that sells `now` and nothing else."""
-        return self.options[0].cover if self.options else Cover.of(self.now, ())
+        """The Cover of the recommended option; with none, `plain`."""
+        return self.options[0].cover if self.options else self.plain
 
     def best(self, club: Club) -> Option:
-        """The recommended option, or with none the Option that sells `now` at the club's prices: `cost` points lost, the cash at the lock from
-        `raised`. With none its `cover.sold` is `now`, which may be narrower than `sells`: read `sold` for who is sold."""
-        return self.options[0] if self.options else Option(self.cover, self.cost, club.lock_cash(self.raised), self.cost, 1.0)
+        """The recommended option, or with none the Option of `plain` at the club's prices: `cost` points lost, the cash at the lock from `raised`."""
+        return self.options[0] if self.options else Option(self.plain, self.cost, club.lock_cash(self.raised), self.cost, 1.0)
+
+    @property
+    def now(self) -> frozenset[str]:
+        return self.cover.now
 
     @property
     def sold(self) -> frozenset[str]:
-        """The players sold, now or when a wait ends: the recommended cover's, `sells` when nothing was secured."""
-        return self.cover.sold if self.options else self.sells
+        """The players sold, now or when a wait ends: the recommended cover's."""
+        return self.cover.sold
 
     @property
     def waiting_players(self) -> frozenset[str]:
-        """The players the recommended cover waits for: empty when `secure` judged no option (read `owed` for who is still to be sold)."""
+        """The players the recommended cover waits for: sold after today."""
         return self.cover.waiting_players
-
-    @property
-    def owed(self) -> frozenset[str]:
-        """The players sold after today: `sold` less `now`. A secured plan's `waiting_players`; with no options, its `sells` less its `now`."""
-        return self.sold - self.now
 
     def secured(self, club: Club) -> bool:
         """Cash is below 0, a plan exists and `secure` judged options for it."""
         return club.cash < 0 and self.feasible and bool(self.options)
 
 
-def plan(club: Club, found: Approach | None, rounds: Rounds, n_closes: int, side: Side | None = None, *, rate: float) -> Plan | None:
-    """The cheapest Plan with no buy, by `cover`. With closes still to come (`n_closes` 1 or more) it is `found`, the Approach with
+def plan(club: Club, found: Approach | None, rounds: Rounds, n_closes: int, side: Side | None = None, *, rate: float) -> Draft | None:
+    """The cheapest Draft with no buy, by `cover`. With closes still to come (`n_closes` 1 or more) it is `found`, the Approach with
     no player, whose sales are every player of the squad at his standing offer or the expected draw; with none to come (0) only
     the players with a standing offer are sold, at it, by the recourse the last close takes (`cover` proper, by points less the gains of the sales
     at `rate`, as Closer.fill and grading.follow choose it). Empty and free when cash is 0 or more. None when the squad fields no eleven.
@@ -300,12 +309,12 @@ def plan(club: Club, found: Approach | None, rounds: Rounds, n_closes: int, side
     price = prices(club, False)
     if n_closes > 0 and found.feasible:
         sells = found.tonight | found.if_lost
-        return Plan(True, sells, sum(price[k] for k in sells), found.cost_lost, 0.0)
+        return Draft(True, sells, sum(price[k] for k in sells), found.cost_lost, 0.0)
     pool = club.squad if n_closes > 0 else frozenset(club.offers) & club.squad
     got = None if n_closes > 0 else recourse(side, frozenset(), pool, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), lapses=False)
     if got is None:
-        return Plan(False, frozenset(), 0.0, 0.0, max(0.0, -club.lock_cash() - sum(price[k] for k in pool)))
-    return Plan(True, got.sells, sum(price[k] for k in got.sells), got.points, 0.0)
+        return Draft(False, frozenset(), 0.0, 0.0, max(0.0, -club.lock_cash() - sum(price[k] for k in pool)))
+    return Draft(True, got.sells, sum(price[k] for k in got.sells), got.points, 0.0)
 
 
 def won_club(club: Club, won: Mapping[str, tuple[float, float]]) -> Club:
@@ -509,23 +518,23 @@ class Node(NamedTuple):
     members: tuple[int, ...]
 
 
-def secure(club: Club, found: Plan, side: Side, offers: worth.OfferDistribution, n_closes: int, rate: float = hurdle.FALLBACK_LAMBDA) -> Plan:
-    """`found` with `options` for covering cash below 0 at the lock when `n_closes` (1 or more) closes are left, the recommended first
+def secure(club: Club, found: Draft, side: Side, offers: worth.OfferDistribution, n_closes: int, rate: float = hurdle.FALLBACK_LAMBDA) -> Plan:
+    """The Plan of `found`: `options` for covering cash below 0 at the lock when `n_closes` (1 or more) closes are left, the recommended first
     (the least net, Option.net: the fewest expected points lost less the gain of selling at the prices fetched against the players' expected
-    offers, at `rate`, Closer.outcome), then the plan taking its sales with standing offers now; `sells`, `now`, `cost` (the expected points) and
-    `raised` are the recommended's, before any fallback. The sets of players are searched in the order of the net a cover with them is expected
-    to have at the highest prices, a set being left out (with every set that contains it) when no cover with it can net less than the best found, or after
-    EVALUATIONS options judged, at most WAITERS players waiting. Only sets none of whose players is superfluous (the others raise the need at
-    their standing offers or expected prices) are searched: selling for the money alone is the sale rule's (worth.rent). The recommended never
-    has a greater net than the second. `found` unchanged when infeasible or when it sells nothing; with no close left (`n_closes` 0), or when
-    no option can be judged, `now` is its sales with a standing offer and `options` stays empty."""
-    if not found.feasible or not found.sells:
-        return found
-    if n_closes < 1:
-        return found._replace(now=found.sells)
+    offers, at `rate`, Closer.outcome); `cost` (the expected points) and `raised` are the recommended's, before any fallback. The sets of players are
+    searched in the order of the net a cover with them is expected to have at the highest prices, a set being left out (with every set that contains
+    it) when no cover with it can net less than the best found, or after EVALUATIONS options judged, at most WAITERS players waiting. Only sets none
+    of whose players is superfluous (the others raise the need at their standing offers or expected prices) are searched: selling for the money alone
+    is the sale rule's (worth.rent). The recommended never has a greater net than the second. `feasible` and `short` are `found`'s. With no option
+    (cash 0 or more, infeasible, nothing to sell, no close left, or none could be judged) `options` is empty and the cover is `plain`."""
+    own = frozenset(club.offers)
+    owed = sorted(found.sells - own)
+    plain = Cover.of(found.sells & own, [Reserve(k, (0.0,) * max(n_closes, 1)) for k in owed])
+    unjudged = Plan(found.feasible, found.short, found.cost, found.raised, plain)
+    if club.cash >= 0 or not found.feasible or not found.sells or n_closes < 1:
+        return unjudged
     judge = Closer(club, side, offers, n_closes, rate)
     need = -club.lock_cash()
-    own = frozenset(club.offers)
     seed = judge.outcome(found.sells & own, found.sells - own) if len(found.sells - own) <= WAITERS else None
     best = seed
     squad = sorted(k for k in club.squad if judge.pricing[k].best > 0)
@@ -559,11 +568,9 @@ def secure(club: Club, found: Plan, side: Side, offers: worth.OfferDistribution,
                 if tried is not None and (best is None or tried.net < best.net - 1e-9):
                     best = tried
     if best is None:
-        return found._replace(now=found.sells & own)
-    sells = best.cover.sold
-    raised = sum(club.offers[k] if k in best.now else judge.pricing[k].expected for k in sells)
-    return found._replace(sells=sells, now=best.now, cost=best.points, raised=raised,
-                          options=tuple(dict.fromkeys(x for x in (best, seed) if x is not None)))
+        return unjudged
+    raised = sum(club.offers[k] if k in best.now else judge.pricing[k].expected for k in best.cover.sold)
+    return unjudged._replace(cost=best.points, raised=raised, options=tuple(dict.fromkeys(x for x in (best, seed) if x is not None)))
 
 
 class Pick(NamedTuple):
@@ -1252,7 +1259,7 @@ def _unfundable() -> Approach:
     return _stub(0.0)._replace(feasible=False)
 
 
-def _star() -> tuple[Club, Side, Plan]:
+def _star() -> tuple[Club, Side, Draft]:
     """A squad of 16 in which one player (m07, 32.47M) is the only cover of a 31M deficit, the rest worth 1M, over a season of 25 jornadas."""
     star = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 6 + ["MED"] * 5 + ["DEL"] * 3)}
     season = tuple(range(1, 26))
@@ -1427,7 +1434,7 @@ class _Scenario(NamedTuple):
     drawn to, and the offers, the closes and the money rate secure is asked under."""
     crowd: Club
     wing: Side
-    first: Plan
+    first: Draft
     closes: int
     seen: worth.OfferDistribution
     rate: float
@@ -1516,9 +1523,52 @@ def _check_cover(club: Club, secured: Plan, closes: int) -> None:
             "an Option's selectors are its Cover's, and the Cover is what Cover.of builds from its reserves"
         assert all(len(r.least) == closes for k in protected | waiting if (r := c.reserve_of(k)) is not None) and all(c.reserve_of(k) for k in protected | waiting), "a protected player keeps his reserve, one entry per close"
     best = secured.options[0]
-    assert secured.cover == best.cover and secured.sold == best.cover.sold == secured.sells and secured.waiting_players == best.cover.waiting_players
-    assert secured.best(club) is best and secured.secured(club) and secured.cover.sold == secured.now | secured.waiting_players
-    assert secured.owed == secured.waiting_players, "a secured plan owes its waiting players"
+    assert secured.cover == best.cover and secured.sold == best.cover.sold and secured.waiting_players == best.cover.waiting_players
+    assert secured.best(club) is best and secured.secured(club) and secured.sold == secured.now | secured.waiting_players
+    assert secured.plain.now <= frozenset(club.offers) and not secured.plain.protected and not secured.plain.emergency, "the plain cover sells offers now and protects no one"
+
+
+def _check_plain(club: Club, draft: Draft, made: Plan, closes: int) -> None:
+    """The cover of a Plan made from `draft` with no option judged, and the plain one of every Plan: the draft's players with a standing offer are
+    sold now, the others waited for at any offer at every close, no one protected, no emergency order; and `sold` is the cover's, never a second set."""
+    plain = made.plain
+    assert plain.now == draft.sells & frozenset(club.offers) and plain.waiting_players == draft.sells - frozenset(club.offers) and plain.sold == draft.sells
+    assert all(r.least == (0.0,) * max(closes, 1) for r in plain.waiting) and not plain.guarded and not plain.emergency
+    assert made.sold == made.cover.sold and (made.cover is made.plain or made.options)
+    if not made.options:
+        assert made.cover == plain and made.now == plain.now and made.waiting_players == plain.waiting_players and made.sold == draft.sells
+        assert made.best(club).cover == plain and made.best(club).points == made.cost == draft.cost and made.best(club).cash == club.lock_cash(draft.raised)
+
+
+def _selftest_unjudged() -> None:
+    """With no option judged (the search finds none, no close is left, cash needs no cover) secure's Plan is the Draft read as a cover: those with an
+    offer sold now, the rest owed at any offer."""
+    global WAITERS, EVALUATIONS
+    club, side, found = _star()
+    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    rich = club._replace(cash=0.0)
+    for case, closes in ((rich, 3), (club, 0)):
+        made = secure(case, found, side, study, closes)
+        assert not made.options and not made.secured(case) and (made.feasible, made.short) == (found.feasible, found.short)
+        _check_plain(case, found, made, closes)
+    both = found._replace(sells=found.sells | {"m08"})
+    own = frozenset(club.offers)
+    assert both.sells - own, "the draft has a player with no standing offer"
+    kept = (WAITERS, EVALUATIONS)
+    WAITERS = EVALUATIONS = 0
+    try:
+        made = secure(club, both, side, study, 3)
+    finally:
+        WAITERS, EVALUATIONS = kept
+    assert not made.options and made.sold == both.sells and made.waiting_players == both.sells - own, "no option judged: the players with no offer are owed"
+    _check_plain(club, both, made, 3)
+    assert made.best(club).waiting == made.cover.waiting and made.best(club).now == made.now
+    broke = club._replace(cash=-1e12)
+    flat = Rounds({1: {k: 1.0 for k in club.squad}}, valuation.Window((1,)), valuation.Window((1,)))
+    lacking = plan(broke, approach(broke, None, 0.0, 1.0, flat), flat, 3, rate=hurdle.FALLBACK_LAMBDA)
+    assert lacking is not None and not lacking.feasible
+    nothing = secure(broke, lacking, side, study, 3)
+    assert not nothing.feasible and not nothing.sold and nothing.short == lacking.short and not nothing.options
 
 
 def _selftest_cover() -> None:
@@ -1548,16 +1598,9 @@ def _selftest_cover() -> None:
     assert [len(r.least) for r in c.guarded] == [3] and c.emergency == declined.fallback and declined.waiting == () and declined.protected == {"m07"}, "a protected player's reserve is kept whole: one entry per close"
     assert "m07" not in c.emergency and declined.points > sold_off.points + 1.0, "protecting him costs the points of an eleven without him: the emergency sale would have sold him"
     assert sold_off.cover.protected == frozenset() and "m07" in sold_off.cover.emergency
-    free = Plan(True, frozenset({"m07"}), 3e7, 5.0, 0.0, frozenset({"m07"}))
-    assert free.best(club).cover == free.cover == Cover.of({"m07"}, ()) and free.sold == free.sells and free.waiting_players == frozenset()
-    assert free.best(club).points == 5.0 and free.best(club).cash == club.lock_cash(3e7) and not free.secured(club)
-    owed = Plan(True, frozenset({"m07", "m08"}), 3e7, 5.0, 0.0, frozenset({"m07"}))
-    assert owed.sold == owed.sells != owed.cover.sold, "with no options the plan sells its candidate set, wider than the cover"
-    assert owed.owed == frozenset({"m08"}) and free.owed == frozenset(), "an unsecured plan owes its sells less its now"
-    kept = found._replace(options=(declined,))
+    kept = secure(club, found, side, poor, 3)._replace(options=(declined,))
     assert kept.secured(club) and not kept.secured(club._replace(cash=0.0)) and not kept._replace(feasible=False).secured(club)
     assert kept.waiting_players == frozenset() and kept.sold == frozenset() and kept.cover.protected == {"m07"}
-    assert kept.owed == frozenset(), "a secured plan owes its waiting players"
 
 
 def _selftest_rest() -> None:
@@ -1643,7 +1686,7 @@ def _selftest_rest() -> None:
         planned = plan(club, found, flat, 0, rate=0.0)
         assert planned is not None and found is not None
         if cash >= 0:
-            assert planned == Plan(True, frozenset(), 0.0, 0.0, 0.0), "cash 0 or more: nothing to sell"
+            assert planned == Draft(True, frozenset(), 0.0, 0.0, 0.0), "cash 0 or more: nothing to sell"
             assert plan(club, found, flat, 3, rate=hurdle.FALLBACK_LAMBDA) == planned
             continue
         rest = sorted(offers)
@@ -1677,14 +1720,15 @@ def _selftest_rest() -> None:
         tside = Side(tclub.squad, town, tcells, tflat.arrives)
         dist = rng.choice([NO_OFFERS, offer_ratio_distribution([0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1])])
         secured = secure(tclub, tfound, tside, dist, n)
-        if tcash >= 0 or not tfound.feasible:
-            assert secured == tfound, "no deficit, or no plan: nothing to secure"
-            continue
+        assert (secured.feasible, secured.short) == (tfound.feasible, tfound.short), "secure never changes what is feasible"
         if not secured.options:
+            _check_plain(tclub, tfound, secured, n)
+            assert secured.cost == tfound.cost and secured.raised == tfound.raised, "no option: the draft's cost and what it raises"
             continue
         seen_options += 1
         best = secured.options[0]
-        assert secured.now == best.now and secured.sells == best.now | {r.player for r in best.waiting} and abs(secured.cost - best.points) < 1e-9
+        assert secured.now == best.now and secured.sold == best.now | {r.player for r in best.waiting} and abs(secured.cost - best.points) < 1e-9
+        _check_plain(tclub, tfound, secured, n)
         assert best.now <= frozenset(toffers) and not best.now & {r.player for r in (*best.waiting, *best.cover.guarded)}
         assert best.cash >= -1e-6, "the expected cash at the lock is 0 or more"
         assert best.worst >= best.points - 1e-9 and 0.0 < best.p_worst <= 1.0 + 1e-9
@@ -1728,7 +1772,7 @@ def _selftest_rest() -> None:
     cheapest = plan(tclub, approach(tclub, None, 0.0, 1.0, tflat), tflat, 3, rate=hurdle.FALLBACK_LAMBDA)
     assert cheapest is not None
     bench = secure(tclub, cheapest, Side(tclub.squad, own, cells, tflat.arrives), NO_OFFERS, 3)
-    assert bench.feasible and bench.cost < 1e-6 and sum(worth_of[k] for k in bench.sells) >= 3e6, "players who cost no points are sold, not a starter"
+    assert bench.feasible and bench.cost < 1e-6 and sum(worth_of[k] for k in bench.sold) >= 3e6, "players who cost no points are sold, not a starter"
     broke = Club(frozenset(own), own, worth_of, {}, -3e8, 5e7)
     lacking = plan(broke, approach(broke, None, 0.0, 1.0, tflat), tflat, 3, rate=hurdle.FALLBACK_LAMBDA)
     assert lacking is not None and not lacking.feasible and cheapest.feasible, "a plan exists exactly when what can be sold covers the deficit"
@@ -1868,7 +1912,7 @@ def _selftest_rest() -> None:
         assert before.feasible <= planned.feasible and (not (before.feasible and planned.feasible) or planned.cost <= before.cost + 1e-9), \
             "no closes left: the plan costs no more as the credit grows"
         if cash >= 0:
-            assert planned == before == Plan(True, frozenset(), 0.0, 0.0, 0.0), "cash 0 or more: the credit changes no plan"
+            assert planned == before == Draft(True, frozenset(), 0.0, 0.0, 0.0), "cash 0 or more: the credit changes no plan"
         bid, win = rng.choice([8e6, 12e6, 16e6]), rng.choice([0.3, 0.7, 0.95])
         flatten = approach(club, "star", bid, win, rounds, 0.0)
         credited = approach(club._replace(inflow=credit), "star", bid, win, rounds, 0.0)
@@ -1888,6 +1932,7 @@ def _selftest_rest() -> None:
     day = {1: {"a": 1.0, "s": 5.0}}
     assert approach(nothing, "s", 1e6, 0.5, Rounds(day, valuation.Window((1,)), valuation.Window((1,)))) is None, "no eleven: nothing to say"
     _selftest_cover()
+    _selftest_unjudged()
     _selftest_money()
     _selftest_after_result()
     _selftest_bidding()

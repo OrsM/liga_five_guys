@@ -232,10 +232,10 @@ Protect is not the sale rule's reserve (`worth.waiting_reserve`, one ordinary sa
 worth taking.
 
 Who produces it: `Closer.outcome` builds the Cover from the reserves `Closer.money` found, and `Option` stores it; `Cover.of` is the one place waiting is told
-from protected (a reserve infinite at every close is protected). `approach.secure` is the one producer of a `Plan`'s
-options. Readers (board, grading, shadow) read a `Plan` through `Plan.best(club)`, `cover`, `sold`, `waiting_players` and `secured(club)`, and never
-re-derive roles from `Plan.sells`. `Plan.sells` is `approach.plan`'s candidate set, which `secure` replaces by the recommended cover's sales; `Plan.sold` is
-who the plan sells (the cover's when it has options, `sells` otherwise).
+from protected (a reserve infinite at every close is protected). `approach.plan` returns a `Draft` (a candidate sale set: feasible, sells, raised, cost, short), read only by `approach.secure`, which is the one producer of a `Plan`.
+A `Plan` has no sales of its own: `Plan.cover` is the recommended option's Cover, or with no option judged `Plan.plain`, the Draft read as a cover (the players
+with a standing offer sold now, the others owed at any offer: Reserve 0 at every close). `Plan.sold` is always `cover.sold`. Readers (board, grading, shadow) read a
+`Plan` through `Plan.best(club)`, `cover`, `now`, `sold`, `waiting_players` and `secured(club)`, and never re-derive roles; none reads a Draft.
 
 ## 4. The board: cash, offers, funding a buy (2026-11-08)
 
