@@ -106,22 +106,24 @@ class Spread(NamedTuple):
 
 
 class PoolCell(NamedTuple):
+    """`p` counts for an owner at this lock (0.0 for a late pair); `plays` is the model's chance of playing, zeroed by nothing."""
     jornada: int
     player: str | None
     pos: str | None
-    p: float  # counts for an owner at this lock: 0.0 for a late pair
+    p: float
     e: float
     v: float | None
-    plays: float  # the model's chance of playing, zeroed by nothing
+    plays: float
 
 
 class Cell(NamedTuple):
+    """`p` counts for an owner at this lock (0.0 for a late pair); `plays` is the model's chance of playing, zeroed by nothing."""
     jornada: int
     player: str
-    p: float  # counts for an owner at this lock: 0.0 for a late pair
+    p: float
     e: float
     v: float | None
-    plays: float  # the model's chance of playing, zeroed by nothing
+    plays: float
 
 
 class Total(NamedTuple):
@@ -408,12 +410,13 @@ class Late(NamedTuple):
 
 
 class Used(NamedTuple):
+    """`p` counts for an owner at this lock (0.0 for a late pair); `plays` is the model's chance of playing, zeroed by nothing."""
     player: str
     jornada: int
     pts: float
-    p: float  # counts for an owner at this lock: 0.0 for a late pair
+    p: float
     e: float
-    plays: float  # the model's chance of playing, zeroed by nothing
+    plays: float
 
 
 def _late(clubs: tuple[PlayerClub, ...], close: tuple[ListingClose, ...], games: tuple[Game, ...],
