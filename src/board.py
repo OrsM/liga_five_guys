@@ -2041,7 +2041,7 @@ def _selftest_cover() -> None:
     assert seen_take >= 5 and seen_wait >= 3 and seen_empty >= 5 and seen_credit >= 3, (seen_take, seen_wait, seen_empty, seen_credit)
     never, late = Reserve("a", (math.inf, math.inf)), Reserve("b", (math.inf, 5e6))
     untils = ["2026-11-26T20:00Z", "2026-11-27T20:00Z", "2026-11-28T20:00Z"]
-    option = Option.of(Cover.of((), (never, late)), 0.0, 0.0, 0.0, 0.0)
+    option = Option(Cover.of((), (never, late)), 0.0, 0.0, 0.0, 0.0)
     row = terms(types.SimpleNamespace(offers={}), option, {}, untils)  # type: ignore[arg-type]
     assert [t["key"] for t in row] == ["b"], "a player no offer reaches is kept: no row asks anything of him"
     strict = json.loads(json.dumps(row, allow_nan=False), parse_constant=lambda c: 1 / 0)
@@ -2080,7 +2080,7 @@ def _selftest_cover_roles() -> None:
     untils = untils_of(clock)
     at = dt.datetime(2026, 11, 26, 9, 0, tzinfo=dt.timezone.utc)
     cover = Cover.of(["m00"], [Reserve("m01", (1e6, 2e6)), Reserve("m02", (math.inf, math.inf))], ["m03"])
-    option = Option.of(cover, 1.0, 1e6, 2.0, 0.1)
+    option = Option(cover, 1.0, 1e6, 2.0, 0.1)
     stale = frozenset({"m00", "m04", "m05"})
     secured = Plan(True, stale, 4e6, 1.0, 0.0, frozenset({"m00"}), (option,))
     rows: list[Doc] = [{"what": "sell", "key": k, "name": names[k], "offer": club.offers[k], "verdict": "keep", "points_lost": 1.0, "for": []} for k in sorted(club.offers)]

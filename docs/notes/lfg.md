@@ -231,8 +231,8 @@ waiting (who the cover sells), `Cover.pool(squad)` the players with no other rol
 Protect is not the sale rule's reserve (`worth.waiting_reserve`, one ordinary sale's price to wait for): it is a verdict of this search that no offer is
 worth taking.
 
-Who produces it: `Option.cover` derives the Cover from the reserves `Closer.money` found, and `Cover.of` is meant to be the one place that tells waiting
-from protected (#170 U5 completes this: `Option.waiting` still filters on `Reserve.kept` until then). `approach.secure` is the one producer of a `Plan`'s
+Who produces it: `Closer.outcome` builds the Cover from the reserves `Closer.money` found, and `Option` stores it; `Cover.of` is the one place waiting is told
+from protected (a reserve infinite at every close is protected). `approach.secure` is the one producer of a `Plan`'s
 options. Readers (board, grading, shadow) read a `Plan` through `Plan.best(club)`, `cover`, `sold`, `waiting_players` and `secured(club)`, and never
 re-derive roles from `Plan.sells`. `Plan.sells` is `approach.plan`'s candidate set, which `secure` replaces by the recommended cover's sales; `Plan.sold` is
 who the plan sells (the cover's when it has options, `sells` otherwise).

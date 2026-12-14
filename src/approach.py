@@ -150,14 +150,9 @@ class Gap(NamedTuple):
 
 class Reserve(NamedTuple):
     """What a waiting player is to be sold for: at the j-th of the closes left an offer of `least[j]` or more is accepted (the last is
-    the lowest: 0 when any offer is, infinite when none is, he is then kept)."""
+    the lowest: 0 when any offer is, infinite when none is, he is then protected by the Cover)."""
     player: str
     least: tuple[float, ...]
-
-    @property
-    def kept(self) -> bool:
-        """No offer is ever accepted at any close: he is kept, whatever the search counted for him."""
-        return all(x == math.inf for x in self.least)
 
 
 class Role(enum.Enum):
@@ -182,10 +177,12 @@ class Cover(NamedTuple):
 
     @classmethod
     def of(cls, now: Iterable[str], reserves: Iterable[Reserve], emergency: Iterable[str] = ()) -> "Cover":
-        """The Cover that sells `now` and waits for `reserves`, those infinite at every close being guarded (protected); `emergency` is the sale
-        order of the rest. The caller guarantees the roles are disjoint (Closer.outcome does)."""
+        """The Cover that sells `now` and waits for `reserves`, those infinite at every close (no offer is ever accepted) being guarded (protected);
+        `emergency` is the sale order of the rest. The only place waiting is told from protected. The caller guarantees the roles are disjoint
+        (Closer.outcome does)."""
         reserves = tuple(reserves)
-        return cls(frozenset(now), tuple(r for r in reserves if not r.kept), tuple(r for r in reserves if r.kept), tuple(emergency))
+        never = [all(x == math.inf for x in r.least) for r in reserves]
+        return cls(frozenset(now), tuple(r for r, n in zip(reserves, never) if not n), tuple(r for r, n in zip(reserves, never) if n), tuple(emergency))
 
     @property
     def protected(self) -> frozenset[str]:
@@ -213,16 +210,13 @@ class Cover(NamedTuple):
 
 
 class Option(NamedTuple):
-    """A way to bring cash to 0 or more at the lock: sell `now` at their standing offers, wait for the offers of `wait` (each
-    sold at the first close whose offer is at or above its Reserve, at the last close one that beats keeping him) and, when cash would still be
-    below 0, sell the cheapest of the `fallback` players (cheapest per money first) after seeing the last close's offers. `points`
-    and `cash` the expectations (points lost; cash at the lock, the credit at its expected), `worst` the most points it can lose and
-    `p_worst` the chance of that; `gain` the expected points the prices fetched above the players' worth are worth (kappa x (price less the
-    expected offer), summed over the players sold, at the rate), 0 when not read: `net`, the points lost less that, is what options are
-    ranked by."""
-    now: frozenset[str]
-    wait: tuple[Reserve, ...]
-    fallback: tuple[str, ...]
+    """A Cover and what it is expected to give: `points` lost and `cash` at the lock (the credit at its expected), `worst` the most points it can
+    lose and `p_worst` the chance of that, `gain` the expected points the prices fetched above the players' worth are worth (kappa x (price less
+    the expected offer), summed over the players sold, at the rate), 0 when not read: `net`, the points lost less that, is what options are
+    ranked by. Who is sold is the Cover's: `now` sold at their standing offers, `waiting` the Reserves waited for (each sold at the first close
+    whose offer reaches it), `protected` never sold, and when cash would still be below 0 the `fallback` players sold cheapest per money first
+    after the last close's offers."""
+    cover: Cover
     points: float
     cash: float
     worst: float
@@ -234,21 +228,20 @@ class Option(NamedTuple):
         return self.points - self.gain
 
     @property
-    def waiting(self) -> tuple[Reserve, ...]:
-        """The players the owner waits for: `wait` less those kept (Reserve.kept), who are neither sold nor named. `wait` itself stays what the
-        money maths and the grading's follow() draw."""
-        return tuple(r for r in self.wait if not r.kept)
+    def now(self) -> frozenset[str]:
+        return self.cover.now
 
     @property
-    def cover(self) -> Cover:
-        """The Cover this option is: who is sold now, waited for, protected and sold in an emergency."""
-        return Cover.of(self.now, self.wait, self.fallback)
+    def waiting(self) -> tuple[Reserve, ...]:
+        return self.cover.waiting
 
-    @classmethod
-    def of(cls, cover: Cover, points: float, cash: float, worst: float, p_worst: float, gain: float = 0.0) -> "Option":
-        """The Option of `cover` with its expectations; `wait` holds the reserves of waiting and protected players by player, so
-        `Option.of(o.cover, ...) == o` for an option whose `wait` is in player order (Closer.outcome's)."""
-        return cls(cover.now, tuple(sorted((*cover.waiting, *cover.guarded), key=lambda r: r.player)), cover.emergency, points, cash, worst, p_worst, gain)
+    @property
+    def protected(self) -> frozenset[str]:
+        return self.cover.protected
+
+    @property
+    def fallback(self) -> tuple[str, ...]:
+        return self.cover.emergency
 
 
 class Plan(NamedTuple):
@@ -273,7 +266,7 @@ class Plan(NamedTuple):
     def best(self, club: Club) -> Option:
         """The recommended option, or with none the Option that sells `now` at the club's prices: `cost` points lost, the cash at the lock from
         `raised`. With none its `cover.sold` is `now`, which may be narrower than `sells`: read `sold` for who is sold."""
-        return self.options[0] if self.options else Option.of(self.cover, self.cost, club.lock_cash(self.raised), self.cost, 1.0)
+        return self.options[0] if self.options else Option(self.cover, self.cost, club.lock_cash(self.raised), self.cost, 1.0)
 
     @property
     def sold(self) -> frozenset[str]:
@@ -506,7 +499,7 @@ class Closer:
         lack = sum(s.p * key.lack for key, s in short.items()) / sum(s.p for s in short.values()) if short else 0.0
         likely = self.fill(plan, plan, max(1, round(lack))) if short else None
         order = tuple(sorted(likely.sells, key=lambda k: (per_unit(self.side.cost(plan | {k}), self.price[k]), k))) if likely else ()
-        return Option(now, reserves, order, points, cash, worst, p_worst, gain)
+        return Option(Cover.of(now, reserves, order), points, cash, worst, p_worst, gain)
 
 
 class Node(NamedTuple):
@@ -567,7 +560,7 @@ def secure(club: Club, found: Plan, side: Side, offers: worth.OfferDistribution,
                     best = tried
     if best is None:
         return found._replace(now=found.sells & own)
-    sells = best.now | frozenset(r.player for r in best.waiting)
+    sells = best.cover.sold
     raised = sum(club.offers[k] if k in best.now else judge.pricing[k].expected for k in sells)
     return found._replace(sells=sells, now=best.now, cost=best.points, raised=raised,
                           options=tuple(dict.fromkeys(x for x in (best, seed) if x is not None)))
@@ -1345,8 +1338,8 @@ def _selftest_unsold(club: Club, side: Side, study: worth.OfferDistribution) -> 
     missing = none.outcome(frozenset(), frozenset({"m07"}))
     assert declined is not None and missing is not None and abs(declined.net - missing.net) < 1e-6 and abs(declined.points - missing.points) < 1e-6 and \
         abs(declined.cash - missing.cash) < 1e-6, "an offer declined, no offer and a lapsed listing all give the unsold payoff"
-    assert all(r.least[-1] == math.inf for r in declined.wait), "no offer reaches the unsold payoff: the last close declines whatever comes"
-    assert declined.waiting == () and all(r.kept for r in declined.wait), "a player no offer reaches is kept: waited for by nobody"
+    assert all(r.least[-1] == math.inf for r in declined.cover.guarded), "no offer reaches the unsold payoff: the last close declines whatever comes"
+    assert declined.waiting == () and declined.protected == {"m07"}, "a player no offer reaches is protected: waited for by nobody"
     for d in (-0.02, 0.0, 0.02):
         sure = Closer(club._replace(drift={"m07": d}), side, study._replace(exists=1.0), 3, hurdle.FALLBACK_LAMBDA)
         (reserve,), (ends,) = sure.money(frozenset(), frozenset({"m07"}))
@@ -1508,18 +1501,19 @@ def _selftest() -> None:
 
 def _check_cover(club: Club, secured: Plan, closes: int) -> None:
     """The roles of every option of a secured plan: one each, protected exactly the reserves infinite at every close, the pool what Closer.fill uses.
-    The infinity tests here are an oracle independent of Reserve.kept and Cover.of."""
+    The infinity tests here are an oracle independent of Cover.of."""
     for option in secured.options:
         c = option.cover
         waiting, protected = c.waiting_players, c.protected
         assert not (c.now & waiting or c.now & protected or waiting & protected or set(c.emergency) & (c.now | waiting | protected)), "one role each"
-        assert protected == {r.player for r in option.wait if all(x == math.inf for x in r.least)} and not any(all(x == math.inf for x in r.least) for r in c.waiting), \
+        reserves = (*c.waiting, *c.guarded)
+        assert protected == {r.player for r in reserves if all(x == math.inf for x in r.least)} and not any(all(x == math.inf for x in r.least) for r in c.waiting), \
             "protected are exactly the reserves no offer reaches at any close, and no waiting reserve is one of them"
-        assert set(c.emergency) <= club.squad and c.pool(club.squad) == club.squad - (option.now | {r.player for r in option.wait}), \
+        assert set(c.emergency) <= club.squad and c.pool(club.squad) == club.squad - (option.now | {r.player for r in reserves}), \
             "the pool is the squad less the players sold, waited for or protected: what Closer.fill sells from"
         assert all((c.role_of(k) is Role.POOL) == (k in c.pool(club.squad)) for k in club.squad)
-        assert Option.of(c, option.points, option.cash, option.worst, option.p_worst, option.gain) == option and c.emergency == option.fallback, \
-            "Option.of and Option.cover are inverse, whatever the roles"
+        assert Cover.of(c.now, reserves, c.emergency) == c and (option.now, option.waiting, option.protected, option.fallback) == (c.now, c.waiting, c.protected, c.emergency), \
+            "an Option's selectors are its Cover's, and the Cover is what Cover.of builds from its reserves"
         assert all(len(r.least) == closes for k in protected | waiting if (r := c.reserve_of(k)) is not None) and all(c.reserve_of(k) for k in protected | waiting), "a protected player keeps his reserve, one entry per close"
     best = secured.options[0]
     assert secured.cover == best.cover and secured.sold == best.cover.sold == secured.sells and secured.waiting_players == best.cover.waiting_players
@@ -1551,8 +1545,7 @@ def _selftest_cover() -> None:
     assert declined is not None and sold_off is not None
     c = declined.cover
     assert c.protected == {"m07"} and not c.waiting and c.role_of("m07") is Role.PROTECT and "m07" not in c.pool(club.squad), "a player no offer reaches is protected"
-    assert Option.of(c, declined.points, declined.cash, declined.worst, declined.p_worst, declined.gain) == declined and [len(r.least) for r in c.guarded] == [3] \
-        and c.emergency == declined.fallback, "a protected player's reserve is kept whole: one entry per close"
+    assert [len(r.least) for r in c.guarded] == [3] and c.emergency == declined.fallback and declined.waiting == () and declined.protected == {"m07"}, "a protected player's reserve is kept whole: one entry per close"
     assert "m07" not in c.emergency and declined.points > sold_off.points + 1.0, "protecting him costs the points of an eleven without him: the emergency sale would have sold him"
     assert sold_off.cover.protected == frozenset() and "m07" in sold_off.cover.emergency
     free = Plan(True, frozenset({"m07"}), 3e7, 5.0, 0.0, frozenset({"m07"}))
@@ -1692,10 +1685,10 @@ def _selftest_rest() -> None:
         seen_options += 1
         best = secured.options[0]
         assert secured.now == best.now and secured.sells == best.now | {r.player for r in best.waiting} and abs(secured.cost - best.points) < 1e-9
-        assert best.now <= frozenset(toffers) and not best.now & {r.player for r in best.wait}
+        assert best.now <= frozenset(toffers) and not best.now & {r.player for r in (*best.waiting, *best.cover.guarded)}
         assert best.cash >= -1e-6, "the expected cash at the lock is 0 or more"
         assert best.worst >= best.points - 1e-9 and 0.0 < best.p_worst <= 1.0 + 1e-9
-        for r in best.wait:
+        for r in (*best.waiting, *best.cover.guarded):
             assert len(r.least) == n and all(a >= b - 1e-9 for a, b in zip(r.least, r.least[1:])), \
                 "the reserve never rises as the lock nears"
             seen_wait += 1
@@ -1715,7 +1708,7 @@ def _selftest_rest() -> None:
     taken, waited = fjudge.outcome(frozenset({"m13"}), frozenset()), fjudge.outcome(frozenset(), frozenset({"m13"}))
     assert taken is not None and waited is not None and waited.points <= taken.points + 1e-9, "with a fallback that costs nothing and money worth nothing, waiting is never worse than taking now"
     assert taken.gain == 0.0 and taken.net == taken.points, "at rate 0 money is worth nothing: the net is the points lost"
-    assert waited.wait[0].least[0] >= waited.wait[0].least[-1], "a reserve for a player who is not needed is any offer"
+    assert waited.waiting[0].least[0] >= waited.waiting[0].least[-1], "a reserve for a player who is not needed is any offer"
     lumpy = Club(frozenset(free), free, {**{k: 4e6 for k in free}, "m00": 40e6}, {}, -5e6, 5e7)
     lside = Side(lumpy.squad, free, fcells, fflat.arrives)
     for rate in (0.0, 0.2):
@@ -1755,9 +1748,9 @@ def _selftest_rest() -> None:
     for level, closer in by_rate.items():
         now_option, wait_option = closer.outcome(frozenset({"m07"}), frozenset()), closer.outcome(frozenset(), frozenset({"m07"}))
         assert now_option is not None and wait_option is not None
-        leasts[level] = wait_option.wait[0].least
+        leasts[level] = wait_option.waiting[0].least
         assert abs((wait_option.net - now_option.net) - ((wait_option.points - now_option.points) - (wait_option.gain - now_option.gain))) < 1e-9
-        assert wait_option.wait[0].least[-1] <= wait_option.wait[0].least[0], "the last close's reserve is the lowest"
+        assert wait_option.waiting[0].least[-1] <= wait_option.waiting[0].least[0], "the last close's reserve is the lowest"
     assert all(a <= b + 1.0 for a, b in zip(leasts[0.0], leasts[hurdle.FALLBACK_LAMBDA])) and all(a <= b + 1.0 for a, b in zip(leasts[hurdle.FALLBACK_LAMBDA], leasts[0.2])), \
         "the dearer the money, the higher the reserve: waiting is for the money above the deficit, at the one exchange rate"
     assert leasts[hurdle.FALLBACK_LAMBDA][0] > 0.982 * dear["m07"], "the standing offer, under the mean draw, is not enough to stop waiting"
@@ -1766,12 +1759,12 @@ def _selftest_rest() -> None:
     assert wait_now is not None and wait_later is not None and wait_later.net < wait_now.net, "waiting for a better offer beats taking the standing one when its mean is better"
     assert wait_later.gain > wait_now.gain, "the price above the expected offer is what the wait gains"
     recommended = secure(club, flat_found, flat_side, seen_offers, 3).options[0]
-    assert "m07" not in recommended.now and "m07" in {r.player for r in recommended.wait}, "secure advises waiting for the better offer, with a reserve per close"
+    assert "m07" not in recommended.now and "m07" in {r.player for r in recommended.waiting}, "secure advises waiting for the better offer, with a reserve per close"
     only = Club(frozenset(star), star, {k: (32.47e6 if k == "m07" else 0.0) for k in star}, {"m07": 0.982 * 32.47e6}, -31.07e6, 5e7)
     only_found = plan(only, approach(only, None, 0.0, 1.0, flat_rounds), flat_rounds, 3, flat_side, rate=hurdle.FALLBACK_LAMBDA)
     assert only_found is not None and only_found.feasible
     alone = secure(only, only_found, flat_side, seen_offers, 3).options[0]
-    assert (alone.now | {r.player for r in alone.wait}) == frozenset({"m07"}) and all(r.least[-1] <= only.worth[r.player] for r in alone.wait), \
+    assert alone.cover.sold == frozenset({"m07"}) and all(r.least[-1] <= only.worth[r.player] for r in alone.waiting), \
         "when one sale alone covers the deficit it is still sold, and the last close declines only an offer that leaves the gap uncovered at a loss"
     rng = random.Random(21)
     for case in range(30):

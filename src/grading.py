@@ -2751,7 +2751,7 @@ def _selftest_cover_grades() -> None:
     once = follow(day, side, best, bare, label="a")
     assert once == follow(day, side, best, bare, label="a") and once.filled >= len(best.cover.waiting) + len(best.cover.guarded), "no cut shows the offers: drawn, the same each time for one label"
     spare = sorted(club.squad - best.now - best.cover.waiting_players)[0]
-    guarded = Option.of(best.cover._replace(guarded=(Reserve(spare, (math.inf,) * 3),)), best.points, best.cash, best.worst, best.p_worst, best.gain)
+    guarded = Option(best.cover._replace(guarded=(Reserve(spare, (math.inf,) * 3),)), best.points, best.cash, best.worst, best.p_worst, best.gain)
     assert guarded.cover.protected == {spare} and spare not in guarded.cover.pool(club.squad)
     def offering(worth_of_spare: float) -> Realised:
         return follow(day, side, guarded, [Closing({k: (worth_of_spare if k == spare else 0.9) * v for k, v in values.items()}, club.squad)] * 3)

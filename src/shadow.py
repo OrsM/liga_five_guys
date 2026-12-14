@@ -533,7 +533,7 @@ def _selftest_base() -> None:
     assert base is not None and base.feasible
     now, wait, kept = "m00", "m01", "m02"
     cover = approach.Cover.of({now}, [approach.Reserve(wait, (5e6, 0.0)), approach.Reserve(kept, (math.inf, math.inf))])
-    option = approach.Option.of(cover, 3.0, 2e6, 6.0, 0.1)
+    option = approach.Option(cover, 3.0, 2e6, 6.0, 0.1)
     seed = frozenset({now, wait, kept})
     secured = Plan(True, seed, 1e7, 3.0, 0.0, frozenset({now}), (option,))
     assert secured.secured(club)
