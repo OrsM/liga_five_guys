@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-14T21:37Z",
- "market_at": "2026-12-14T21:37Z",
+ "generated_at": "2026-12-14T21:55Z",
+ "market_at": "2026-12-14T21:55Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-14T21:37Z",
+   "at": "2026-12-14T21:55Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -55,7 +55,7 @@
  "cash": -88311564.0,
  "cash_locked": 0,
  "can_bid": 28915946.0,
- "ping": "on the market: Pape Gueye (+15 points), Marcos Alonso (+12 points), Javi Rodriguez (+1 points), Orel Mangala (+0 points)",
+ "ping": "",
  "do": [
   {
    "what": "cover",
@@ -1031,40 +1031,7 @@
   }
  ],
  "lambda": 0.02639290495195536,
- "alerts": [
-  {
-   "name": "Pape Gueye",
-   "gain": 15.329238066948264,
-   "asking": 21093376.0,
-   "bid": 23500011.0,
-   "win": 0.9272039269227781,
-   "placed": null
-  },
-  {
-   "name": "Marcos Alonso",
-   "gain": 12.260571990736786,
-   "asking": 16531381.0,
-   "bid": 17100011.0,
-   "win": 0.9259283325007593,
-   "placed": null
-  },
-  {
-   "name": "Javi Rodriguez",
-   "gain": 0.661237493037973,
-   "asking": 5358680.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  },
-  {
-   "name": "Orel Mangala",
-   "gain": 0.08333535723747332,
-   "asking": 3098959.0,
-   "bid": null,
-   "win": null,
-   "placed": null
-  }
- ],
+ "alerts": [],
  "sells": [
   {
    "name": "Martim Neto",
