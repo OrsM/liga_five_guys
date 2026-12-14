@@ -282,7 +282,13 @@ class Plan(NamedTuple):
 
     @property
     def waiting_players(self) -> frozenset[str]:
+        """The players the recommended cover waits for: empty when `secure` judged no option (read `owed` for who is still to be sold)."""
         return self.cover.waiting_players
+
+    @property
+    def owed(self) -> frozenset[str]:
+        """The players sold after today: `sold` less `now`. A secured plan's `waiting_players`; with no options, its `sells` less its `now`."""
+        return self.sold - self.now
 
     def secured(self, club: Club) -> bool:
         """Cash is below 0, a plan exists and `secure` judged options for it."""
@@ -1518,6 +1524,7 @@ def _check_cover(club: Club, secured: Plan, closes: int) -> None:
     best = secured.options[0]
     assert secured.cover == best.cover and secured.sold == best.cover.sold == secured.sells and secured.waiting_players == best.cover.waiting_players
     assert secured.best(club) is best and secured.secured(club) and secured.cover.sold == secured.now | secured.waiting_players
+    assert secured.owed == secured.waiting_players, "a secured plan owes its waiting players"
 
 
 def _selftest_cover() -> None:
@@ -1553,9 +1560,11 @@ def _selftest_cover() -> None:
     assert free.best(club).points == 5.0 and free.best(club).cash == club.lock_cash(3e7) and not free.secured(club)
     owed = Plan(True, frozenset({"m07", "m08"}), 3e7, 5.0, 0.0, frozenset({"m07"}))
     assert owed.sold == owed.sells != owed.cover.sold, "with no options the plan sells its candidate set, wider than the cover"
+    assert owed.owed == frozenset({"m08"}) and free.owed == frozenset(), "an unsecured plan owes its sells less its now"
     kept = found._replace(options=(declined,))
     assert kept.secured(club) and not kept.secured(club._replace(cash=0.0)) and not kept._replace(feasible=False).secured(club)
     assert kept.waiting_players == frozenset() and kept.sold == frozenset() and kept.cover.protected == {"m07"}
+    assert kept.owed == frozenset(), "a secured plan owes its waiting players"
 
 
 def _selftest_rest() -> None:
