@@ -1,5 +1,5 @@
 {
- "cut": "2026-12-14T0908Z",
+ "cut": "2026-12-14T1230Z",
  "me": "miguel_autentico",
  "draws": 20000,
  "seed": 164,
@@ -324,6 +324,16 @@
   },
   {
    "cut": "2026-12-14T0908Z",
+   "win": {
+    "Albert Laporta": 0.16975,
+    "BurtonGM89": 0.63215,
+    "Magic Mike 333": 0.0,
+    "SusoGattuso": 0.0014,
+    "miguel_autentico": 0.1967
+   }
+  },
+  {
+   "cut": "2026-12-14T1230Z",
    "win": {
     "Albert Laporta": 0.16975,
     "BurtonGM89": 0.63215,
