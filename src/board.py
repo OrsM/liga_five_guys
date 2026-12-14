@@ -1029,7 +1029,7 @@ def terms(club: Club, option: Option, names: dict[str, str], untils: Sequence[st
     out = [{"name": names.get(k, k), "key": k, "kind": "accept", "least": club.offers[k], "until": untils[0] if untils else None}
            for k in sorted(option.now, key=lambda k: (-club.offers[k], k))]
     return out + [{"name": names.get(r.player, r.player), "key": r.player, "kind": "wait", "least": r.least[0] if math.isfinite(r.least[0]) else None,
-                   "reserves": reserves_doc(untils, [None, *r.least]), "until": untils[-1] if untils else None} for r in option.wait]
+                   "reserves": reserves_doc(untils, [None, *r.least]), "until": untils[-1] if untils else None} for r in option.waiting]
 
 
 def option_doc(club: Club, option: Option, names: dict[str, str], untils: Sequence[str]) -> Doc:
@@ -1097,10 +1097,10 @@ def advice_text(club: Club, names: dict[str, str], best: Option, second: Option 
         close = local(clock.closes[0]) if clock.closes else None
         when = "tonight" if close is None or close.date() == today else "on " + day_text(close)
         out.append("%d) Accept %s's offer of %s before %s %s." % (step, names.get(k, k), price_text(club.offers[k]), clock_text(close) if close else "the close", when))
-    for r in best.wait:
+    for r in best.waiting:
         step += 1
         out.append("%d) %s" % (step, waiting_text(names.get(r.player, r.player), club.offers.get(r.player), r.least, clock.closes, clock.lock or "")))
-    if best.wait and best.fallback:
+    if best.waiting and best.fallback:
         step += 1
         first = best.fallback[0]
         out.append("%d) If cash is still below 0 after that, sell %s (offer %s), then, if still short, the cheapest other player." % (
@@ -1109,7 +1109,7 @@ def advice_text(club: Club, names: dict[str, str], best: Option, second: Option 
     if second is not None and second.now - best.now:
         instead = " (selling %s today instead: %.1f)" % (" and ".join(names.get(k, k) for k in sorted(second.now - best.now)), second.points)
     out.append("Expected: %.1f points lost%s. Worst case %.1f points, chance %.1f%%." % (best.points, instead, best.worst, 100.0 * best.p_worst))
-    unlisted = sorted(club.unlisted & (frozenset(r.player for r in best.wait) | frozenset(best.fallback)))
+    unlisted = sorted(club.unlisted & (frozenset(r.player for r in best.waiting) | frozenset(best.fallback)))
     if unlisted:
         out.append("Not listed, so no offer is drawn at the close for: %s." % ", ".join(names.get(k, k) for k in unlisted))
     return " ".join(out)
@@ -1128,7 +1128,7 @@ def act_rows(club: Club, plan: Plan, sells: Sequence[Doc], names: dict[str, str]
             r["reserves"] = t["reserves"] if t["kind"] == "wait" else reserves_doc(untils[:1], [t["least"]])
             r["action"] = {"kind": t["kind"], "until": t["until"],
                            "why": "in the cover of the cash at the lock: accept the offer of %s before the close" % price_text(t["least"]) if t["kind"] == "accept"
-                           else waiting_why(next(w.least for w in (best.wait if best else ()) if w.player == r["key"]), clock_closes)}
+                           else waiting_why(next(w.least for w in (best.waiting if best else ()) if w.player == r["key"]), clock_closes)}
         elif r["verdict"] == "sell":
             r["action"] = {"kind": "accept", "until": untils[0] if untils else None, "why": "loses no points; his sale is not needed for cash"}
         elif best is not None and r["key"] in best.fallback:
@@ -2015,7 +2015,7 @@ def _selftest_cover() -> None:
                    for o in head["options"] for w in o["wait"]), "a reserve for each offer still to come, none for today's, the last until the lock"
         assert head["why"].startswith("Cash ") and "Expected: " in head["why"], "the advice in words"
         if found.options:
-            unlisted = (frozenset(r.player for r in found.options[0].wait) | frozenset(found.options[0].fallback)) - listed
+            unlisted = (frozenset(r.player for r in found.options[0].waiting) | frozenset(found.options[0].fallback)) - listed
             assert ("Not listed" in head["why"]) == bool(unlisted), "the advice names what is not listed"
         assert {r["key"] for r in takes_} == found.now and all(r["set_points_lost"] == found.cost for r in takes_)
         assert [r["offer"] for r in takes_] == sorted((r["offer"] for r in takes_), reverse=True), "the largest offer first"
@@ -2035,10 +2035,13 @@ def _selftest_cover() -> None:
             seen_wait += 1
         seen_take += len(takes_)
     assert seen_take >= 5 and seen_wait >= 3 and seen_empty >= 5 and seen_credit >= 3, (seen_take, seen_wait, seen_empty, seen_credit)
-    never = Reserve("a", (math.inf, math.inf))
-    row = terms(types.SimpleNamespace(offers={}), types.SimpleNamespace(now=frozenset(), wait=(never,)), {}, ["2026-11-26T20:00Z", "2026-11-27T20:00Z"])  # type: ignore[arg-type]
+    never, late = Reserve("a", (math.inf, math.inf)), Reserve("b", (math.inf, 5e6))
+    untils = ["2026-11-26T20:00Z", "2026-11-27T20:00Z", "2026-11-28T20:00Z"]
+    option = Option(frozenset(), (never, late), (), 0.0, 0.0, 0.0, 0.0)
+    row = terms(types.SimpleNamespace(offers={}), option, {}, untils)  # type: ignore[arg-type]
+    assert [t["key"] for t in row] == ["b"], "a player no offer reaches is kept: no row asks anything of him"
     strict = json.loads(json.dumps(row, allow_nan=False), parse_constant=lambda c: 1 / 0)
-    assert strict[0]["least"] is None and [r["least"] for r in strict[0]["reserves"]] == [None, None], "a reserve no offer reaches is None in the document, never Infinity"
+    assert strict[0]["least"] is None and [r["least"] for r in strict[0]["reserves"]] == [None, None, 5e6], "a reserve no offer reaches is None in the document, never Infinity"
     closes = ["2026-11-25T21:24Z", "2026-11-26T21:24Z", "2026-11-27T19:00Z"]
     for reserves in itertools.product((0.0, 5e6, math.inf), repeat=3):
         for text in (waiting_text("A", 4e6, reserves, closes, "2026-11-27T20:00Z"), waiting_text("A", None, reserves, closes, "2026-11-27T20:00Z"), waiting_why(reserves, closes)):

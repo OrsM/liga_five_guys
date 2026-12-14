@@ -152,6 +152,11 @@ class Reserve(NamedTuple):
     player: str
     least: tuple[float, ...]
 
+    @property
+    def kept(self) -> bool:
+        """No offer is ever accepted: he is kept, whatever the search counted for him."""
+        return all(x == math.inf for x in self.least)
+
 
 class Option(NamedTuple):
     """A way to bring cash to 0 or more at the lock: sell `now` at their standing offers, wait for the offers of `wait` (each
@@ -173,6 +178,11 @@ class Option(NamedTuple):
     @property
     def net(self) -> float:
         return self.points - self.gain
+
+    @property
+    def waiting(self) -> tuple[Reserve, ...]:
+        """The players the owner waits for: `wait` less those kept (Reserve.kept), who are neither sold nor named."""
+        return tuple(r for r in self.wait if not r.kept)
 
 
 class Plan(NamedTuple):
@@ -462,7 +472,7 @@ def secure(club: Club, found: Plan, side: Side, offers: worth.OfferDistribution,
                     best = tried
     if best is None:
         return found._replace(now=found.sells & own)
-    sells = best.now | frozenset(r.player for r in best.wait)
+    sells = best.now | frozenset(r.player for r in best.waiting)
     raised = sum(club.offers[k] if k in best.now else judge.pricing[k].expected for k in sells)
     return found._replace(sells=sells, now=best.now, cost=best.points, raised=raised,
                           options=tuple(dict.fromkeys(x for x in (best, seed) if x is not None)))
@@ -1241,6 +1251,7 @@ def _selftest_unsold(club: Club, side: Side, study: worth.OfferDistribution) -> 
     assert declined is not None and missing is not None and abs(declined.net - missing.net) < 1e-6 and abs(declined.points - missing.points) < 1e-6 and \
         abs(declined.cash - missing.cash) < 1e-6, "an offer declined, no offer and a lapsed listing all give the unsold payoff"
     assert all(r.least[-1] == math.inf for r in declined.wait), "no offer reaches the unsold payoff: the last close declines whatever comes"
+    assert declined.waiting == () and all(r.kept for r in declined.wait), "a player no offer reaches is kept: waited for by nobody"
     for d in (-0.02, 0.0, 0.02):
         sure = Closer(club._replace(drift={"m07": d}), side, study._replace(exists=1.0), 3, hurdle.FALLBACK_LAMBDA)
         (reserve,), (ends,) = sure.money(frozenset(), frozenset({"m07"}))
@@ -1524,7 +1535,7 @@ def _selftest_rest() -> None:
             continue
         seen_options += 1
         best = secured.options[0]
-        assert secured.now == best.now and secured.sells == best.now | {r.player for r in best.wait} and abs(secured.cost - best.points) < 1e-9
+        assert secured.now == best.now and secured.sells == best.now | {r.player for r in best.waiting} and abs(secured.cost - best.points) < 1e-9
         assert best.now <= frozenset(toffers) and not best.now & {r.player for r in best.wait}
         assert best.cash >= -1e-6, "the expected cash at the lock is 0 or more"
         assert best.worst >= best.points - 1e-9 and 0.0 < best.p_worst <= 1.0 + 1e-9
