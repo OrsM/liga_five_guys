@@ -23,7 +23,7 @@ import salegrade
 import swapgrade
 import valuation
 import worth
-from approach import Closer, Club, Money, Option, Plan, Rounds, approach, gains, plan, ratios_of, secure
+from approach import Closer, Club, Money, Option, Plan, Reserve, Rounds, approach, gains, plan, ratios_of, secure
 from recourse import Side, recourse
 from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
 from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, price_fold, season_facts, state, store
@@ -1046,23 +1046,26 @@ def follow(day: CoverDay, side: Side, option: Option, closings: Sequence[Closing
            graded: float | None = None) -> Realised:
     """The Realised of `option` over the offers drawn at each close (closing_offers, or NOT_SEEN for every one: all drawn): the players of `now`
     sold at the day's standing offers, each waiting player at the first offer at or above his reserve (at the last, one that beats keeping him; none if he has
-    none that does at the last close: he stays), then for cash still below 0 the recourse of the last close: recourse.recourse at its offers (a player with none
+    none that does at the last close: he stays; a protected player is never sold and not in the recourse pool, but draws his slot at every close),
+    then for cash still below 0 the recourse of the last close: recourse.recourse at its offers (a player with none
     cannot be sold) by points less the gain of the sales at `rate`, as Closer.fill chooses (when none closes the gap the first jornada is lost, Side.lapse). Its gain is read at `graded` (`rate` by default)."""
     club = day.club
-    sales = {k: club.offers[k] for k in option.now}
+    cover = option.cover
+    sales = {k: club.offers[k] for k in cover.now}
     filled = 0
     closings = list(closings) or [NOT_SEEN]
-    for r in option.wait:
+    for r in cover.waiting:
         for j, closing in enumerate(closings):
             slot = slot_of(day, closing, r.player, j, label)
             filled += slot.drawn
             if slot.offer is not None and slot.offer >= r.least[j] - 1e-9:
                 sales[r.player] = slot.offer
                 break
+    filled += sum(slot_of(day, closing, k, j, label).drawn for k in sorted(cover.protected) for j, closing in enumerate(closings))
     fixed = frozenset(sales)
     cash = club.lock_cash(sum(sales.values()))
     last = len(closings) - 1
-    slots = {k: slot_of(day, closings[last], k, last, label) for k in club.squad - fixed - frozenset(r.player for r in option.wait)}
+    slots = {k: slot_of(day, closings[last], k, last, label) for k in cover.pool(club.squad)}
     price = {k: slot.offer or 0.0 for k, slot in slots.items()}
     covered = recourse(side, fixed, frozenset(slots), price, -cash if cash < 0 else 0.0, gains(club, Money(rate, len(side.rounds)), price))
     scored = rate if graded is None else graded
@@ -2734,7 +2737,7 @@ def _selftest_cover_grades() -> None:
     got = secure(club, found, side, ratios, 3)
     assert got.options
     best = got.options[0]
-    waiting = frozenset(r.player for r in best.waiting)
+    waiting = best.cover.waiting_players
     for ratio in (0.7, 0.9, 1.0, 1.2):
         seen = [Closing({k: ratio * v for k, v in values.items()}, club.squad)] * 3
         done = follow(day, side, best, seen)
@@ -2746,7 +2749,14 @@ def _selftest_cover_grades() -> None:
     assert sold is not None and follow(day, side, best, rich).points <= sold + 1e-9, "offers above every reserve: no recourse"
     bare = [NOT_SEEN] * 3
     once = follow(day, side, best, bare, label="a")
-    assert once == follow(day, side, best, bare, label="a") and once.filled >= len(best.wait), "no cut shows the offers: drawn, the same each time for one label"
+    assert once == follow(day, side, best, bare, label="a") and once.filled >= len(best.cover.waiting) + len(best.cover.guarded), "no cut shows the offers: drawn, the same each time for one label"
+    spare = sorted(club.squad - best.now - best.cover.waiting_players)[0]
+    guarded = Option.of(best.cover._replace(guarded=(Reserve(spare, (math.inf,) * 3),)), best.points, best.cash, best.worst, best.p_worst, best.gain)
+    assert guarded.cover.protected == {spare} and spare not in guarded.cover.pool(club.squad)
+    def offering(worth_of_spare: float) -> Realised:
+        return follow(day, side, guarded, [Closing({k: (worth_of_spare if k == spare else 0.9) * v for k, v in values.items()}, club.squad)] * 3)
+    assert offering(10.0) == offering(0.1), "a protected player is never sold, whatever he is offered, and never in the recourse"
+    assert follow(day, side, guarded, bare, label="a").filled == once.filled + len(bare), "a protected player draws his slot at every close, and only his"
     assert follow(day, side, best, [Closing({}, club.squad)] * 3).filled == 0, "a cut that speaks for the squad and shows no offer: no offer, nothing drawn"
     cuts = {dt.date(2026, 11, d): day._replace(cut="2026-11-%02dT2045Z" % d, club=club._replace(offers={big: 1e6 * d})) for d in (24, 25, 26, 27)}
     arrived = closing_offers(day, cuts)
