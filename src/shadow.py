@@ -13,6 +13,7 @@ fill one place of the eleven are not summed, because they claim it together.
 Everything else reads `Shadow`; nothing here changes a bid, a ranking, a walk-away or an advice."""
 from __future__ import annotations
 
+import math
 import random
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -227,8 +228,8 @@ def base_of(club: Club, base: Approach | None, found: Plan | None) -> Base | Non
     approach with no buy's. None when there is no such plan or it leaves cash below 0 at the lock."""
     if base is None or not base.feasible or found is None or not found.feasible:
         return None
-    cash = found.options[0].cash if club.cash < 0 and found.options else base.cash_if_lost
-    return Base(found.sells, cash, club.squad_max - len(club.squad - found.sells)) if cash >= 0 else None
+    cash = found.best(club).cash if found.secured(club) else base.cash_if_lost
+    return Base(found.sold, cash, club.squad_max - len(club.squad - found.sold)) if cash >= 0 else None
 
 
 def need_of(offer: Offer, base: Base) -> float:
@@ -473,6 +474,7 @@ def _selftest_report() -> None:
         base = approach.approach(club, None, 0.0, 1.0, rounds, money=money)
         found = approach.plan(club, base, rounds, 1, side, rate=rate)
         floor = base_of(club, base, found)
+        assert floor is None or found is None or floor.sells == found.sold, "the base sells what the plan sells"
         ladders = _ladders(club, rounds, base, money, rng) if base is not None else []
         names = {k: k for k in club.squad | {"a", "b", "c"}}
         doc = report(club, side, floor, money, ladders, names)
@@ -523,8 +525,34 @@ def _selftest_report() -> None:
     assert not big.exact and feasible(list(big.funded), big.limits, 5), "a search that cannot finish says so and still returns a feasible set"
 
 
+def _selftest_base() -> None:
+    rng = random.Random(5)
+    rate = 0.045
+    club, rounds, side = _club(rng, -6e6)
+    base = approach.approach(club, None, 0.0, 1.0, rounds, money=Money(rate, len(rounds.arrives)))
+    assert base is not None and base.feasible
+    now, wait, kept = "m00", "m01", "m02"
+    cover = approach.Cover.of({now}, [approach.Reserve(wait, (5e6, 0.0)), approach.Reserve(kept, (math.inf, math.inf))])
+    option = approach.Option.of(cover, 3.0, 2e6, 6.0, 0.1)
+    seed = frozenset({now, wait, kept})
+    secured = Plan(True, seed, 1e7, 3.0, 0.0, frozenset({now}), (option,))
+    assert secured.secured(club)
+    got = base_of(club, base, secured)
+    assert got is not None
+    assert got.sells == secured.sold == {now, wait} and kept not in got.sells, "the base sells what the cover sells, never a protected player"
+    assert got.cash == option.cash and got.slots == club.squad_max - len(club.squad - secured.sold)
+    rich, _, _ = _club(random.Random(5), 2e6)
+    rich_base = approach.approach(rich, None, 0.0, 1.0, rounds, money=Money(rate, len(rounds.arrives)))
+    assert rich_base is not None and rich_base.feasible
+    unsecured = secured._replace(options=())
+    assert not unsecured.secured(rich)
+    got = base_of(rich, rich_base, unsecured)
+    assert got is not None and got.sells == unsecured.sold == seed and got.cash == rich_base.cash_if_lost
+
+
 def _selftest() -> None:
     _selftest_solver()
+    _selftest_base()
     _selftest_report()
     print("shadow self-test OK")
 
