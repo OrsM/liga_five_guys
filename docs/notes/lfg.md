@@ -216,6 +216,27 @@ simulation, one branch realised) 379.4 against 394.7 and 526.7. On the 8 cuts no
 waits for better offers only where waiting is worth its risk (at 2026-11-25T2045Z, Laporte the only cover of 31M, a 7% chance of no offer at the last
 close costs more than the 0.5M of waiting gains: it says accept tonight, as the rate-0 cover does).
 
+### The cover and its roles (#170)
+
+A `Cover` (`approach.Cover`) says what the owner does with each player of the squad to cover cash at the lock; each player has exactly ONE `Role`
+(`Cover.role_of`):
+
+- NOW: sold at his standing offer today (`Cover.now`).
+- WAIT: sold at the first close whose offer reaches his `Reserve` (`Cover.waiting`); the Reserve is finite at some close.
+- PROTECT: never sold by the cover and not in the emergency pool; his Reserve is infinite at every close (`Cover.protected`, the Reserves in `guarded`).
+- POOL: every other player; the emergency recourse may sell him after the last close, in the order of `Cover.emergency`.
+
+Contract: now, waiting and protected are pairwise disjoint, and the emergency order is drawn from the pool (`Cover.pool`). `Cover.sold` is now plus
+waiting (who the cover sells), `Cover.pool(squad)` the players with no other role, `Cover.reserve_of(k)` the one Reserve of a waiting or protected player.
+Protect is not the sale rule's reserve (`worth.waiting_reserve`, one ordinary sale's price to wait for): it is a verdict of this search that no offer is
+worth taking.
+
+Who produces it: `Option.cover` derives the Cover from the reserves `Closer.money` found, and `Cover.of` is meant to be the one place that tells waiting
+from protected (#170 U5 completes this: `Option.waiting` still filters on `Reserve.kept` until then). `approach.secure` is the one producer of a `Plan`'s
+options. Readers (board, grading, shadow) read a `Plan` through `Plan.best(club)`, `cover`, `sold`, `waiting_players` and `secured(club)`, and never
+re-derive roles from `Plan.sells`. `Plan.sells` is `approach.plan`'s candidate set, which `secure` replaces by the recommended cover's sales; `Plan.sold` is
+who the plan sells (the cover's when it has options, `sells` otherwise).
+
 ## 4. The board: cash, offers, funding a buy (2026-11-08)
 
 The long-horizon planner, the season simulation (`sim.py`, p_win, standings), the plan board and the line-up reminder
