@@ -303,6 +303,10 @@ def _selftest() -> None:
     assert {c.name.split(":")[0] for c in only if c.name not in own} == {s for s in every if s in wanted}, "--changed runs the dependents' suites"
     assert "src/eleven.py" in [a for c in only if c.name == "mypy" for a in c.argv], "mypy on the changed files"
     assert "src" not in [a for c in only for a in c.argv], "not the whole tree"
+    tool = plan(["tools/hygiene.py"])
+    mypy = {tuple(c.argv[len(RUN):]) for c in (*full, *tool) if c.name == "mypy"}
+    assert all(a[0] == "mypy" and not any(x.startswith("-") for x in a) for a in mypy), "every mypy run takes its roots and options from pyproject only"
+    assert "src" in tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]["mypy_path"], "src is a root of every mypy run, so a lone tools file resolves ffcore as under --full"
     assert plan(["pyproject.toml"]) == full, "an unmappable change falls back to --full"
     assert [c.name for c in plan(["docs/x.md"])] == ["frontiers"], "documentation only: nothing but frontiers"
     order = [c.name for c in priorities({"slow": 9.0, "fast": 0.1}, [Check("fast", []), Check("new", []), Check("slow", [])])]

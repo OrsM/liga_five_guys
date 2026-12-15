@@ -26,6 +26,8 @@ dependencies = [
 ]
 
 [tool.mypy]
+# src is a root of every mypy run, whichever files are named: ffcore resolves for a lone tools/*.py as under `mypy src tools`.
+mypy_path = "src"
 # Untyped code is unchecked code: an unannotated parameter or a bare dict
 # is Any, and Any turns checking off downstream (a .aid typo for .app_id
 # passed that way). So every function is annotated and every generic says
