@@ -10,6 +10,7 @@
 #     tools/lfg-dry-run board grade            just those, as run.py takes them
 #     tools/lfg-dry-run --compare CUT...       this tree against main on each pinned cut (tools/baseline.py)
 #
+# LFG_NO_PUBLISH=0 LFG_REPO=$SCRATCH LFG_PUBLISH_DEST=<dir> lets the publish stage copy the scratch reports to <dir> (never the real site).
 # LFG_SCRATCH: the scratch (default ~/.cache/lfg-dry-run; one each when several run at once).
 # LFG_CODE: the tree whose src/ runs (default this one), for the baseline of main. LFG_NOW pins the time: a pinned run
 # of a clean tree records its decisions.json and board time in the baseline cache (tools/baseline.py).
@@ -38,7 +39,7 @@ rsync -a --delete --chmod=u+w "$TREE/store/" "$SCRATCH/store/"
 rm -f "$SCRATCH/reports/decisions.json"
 
 trap 'chmod -R u+w "$SCRATCH" 2>/dev/null || true' EXIT
-export PYTHONPATH=src FF_ROOT="$SCRATCH/data" LFG_REPORTS="$SCRATCH/reports" LFG_NO_PUBLISH=1
+export PYTHONPATH=src FF_ROOT="$SCRATCH/data" LFG_REPORTS="$SCRATCH/reports" LFG_NO_PUBLISH="${LFG_NO_PUBLISH:-1}"
 echo "lfg-dry-run: scratch=$SCRATCH"
 cd "$CODE"
 "$REPO/tools/capped" "$HOME/.local/bin/uv" run --frozen python src/run.py "$@" | tee "$SCRATCH/last-run.log"

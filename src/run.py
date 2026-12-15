@@ -24,6 +24,7 @@ from ffcore.parse import stamp
 from ffcore.clock import set_now
 from ffcore.store import RunRecords
 from ffcore.records import Run
+from publish import PUBLISHED
 
 
 class Stage(NamedTuple):
@@ -34,17 +35,31 @@ class Stage(NamedTuple):
     makes: bool
 
 
+def with_publishes(stages: Sequence[Stage], published: Mapping[str, str] = PUBLISHED) -> list[Stage]:
+    """stages with a publish stage after each stage that writes a published file (published: file -> writer stage): named
+    "publish" after the first writer, "publish-<writer>" after any other. A later one repeats the earlier copy (idempotent)
+    and adds what its writer made."""
+    writers = set(published.values())
+    out: list[Stage] = []
+    for st in stages:
+        out.append(st)
+        if st.name in writers:
+            first = not any(o.spec == "publish:main" for o in out)
+            out.append(Stage("publish" if first else "publish-" + st.name, "publish:main", False))
+    return out
+
+
 # Every run, in order. A stage that makes the report stops the run when it fails; one after it (the report is out)
-# is noted and the run goes on.
-STAGES: list[Stage] = [
+# is noted and the run goes on. The board goes out right after it is made and again after each later stage that writes
+# a published file, so the site shows this run's files, none of them waiting on a slower stage.
+STAGES: list[Stage] = with_publishes([
     Stage("parse", "ffcore.parsed:parse", True),
     Stage("crosswalk", "crosswalk:main", True),
     Stage("board", "board:main", True),
-    Stage("publish", "publish:main", False),
     Stage("grade", "grading:record_grades", False),
     Stage("odds", "odds:main", False),
     Stage("health", "health:main", False),
-]
+])
 
 COLLECTING = frozenset({"board", "grade", "odds", "health"})  # the stages passed the run's RunRecords
 READING = frozenset({"crosswalk", "board", "grade", "odds", "health"})  # the stages passed the run's Observations (obs=)
@@ -272,6 +287,17 @@ if __name__ == "__main__":
             assert ("obs" in _params) == (_stage.name in READING), "%s takes obs= if it is a reading stage" % _stage.name
         assert not [st for st in STAGES if st.name == "odds"][0].makes and _names.index("odds") > _names.index("board"), \
             "the odds follow the board and do not make the report"
+        _pubs = [i for i, st in enumerate(STAGES) if st.spec == "publish:main"]
+        _writer = {st.name: i for i, st in enumerate(STAGES)}
+        for _file, _w in PUBLISHED.items():
+            assert any(_writer[_w] < i for i in _pubs), "%s: a publish stage runs after its writer %s" % (_file, _w)
+            assert _writer[_w] < _pubs[-1], "%s: its writer %s does not run after the last publish" % (_file, _w)
+        assert len({STAGES[i].name for i in _pubs}) == len(_pubs), "publish stages have distinct names"
+        assert [st.name for st in with_publishes(STAGES[:1] + [Stage("x", "m:f", False)], {"a": "x", "b": "parse"})] == [
+            "parse", "publish", "x", "publish-x"], "one publish stage after each writer, derived from the mapping"
+        _script = Path.home() / ".local/bin/lfg-publish"
+        assert not _script.is_file() or all(f in _script.read_text() for f in PUBLISHED), \
+            "lfg-publish copies every file in PUBLISHED"
         assert [st.makes for st in STAGES] == sorted((st.makes for st in STAGES), reverse=True), \
             "the stages that make the report come first"
         assert [st.spec for st in STAGES if st.name == __import__("grading").CAPTURE_STAGE] == ["grading:record_grades"], \
