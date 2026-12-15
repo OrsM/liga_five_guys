@@ -33,7 +33,7 @@ from ffcore import records as rec
 from ffcore.store import RunRecords
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.season_facts import lock_after
-from ffcore.rules import OFFER_EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
+from ffcore.rules import EXISTS, OFFER_EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
 from salegrade import HORIZONS
 
 __all__ = ["FABRICATED_FROM", "backtest", "fabricated", "graded", "latest_values", "record_grades", "scored_at", "sound_offers", "standing_grades"]
@@ -848,7 +848,7 @@ def replayed_cuts(loaded: loader.Loaded, cuts: Sequence[str]) -> list[Cut]:
         if isinstance(decided, decision.Stale):
             return
         _, cells = decision.cells_of(decided.inputs)
-        cut = replayed_cut(decided, offers_at(world), hurdle.lam(history, world.cut, max(cells, default=0)))
+        cut = replayed_cut(decided, offers_at(world, loader.PRIOR_READS[EXISTS].value), hurdle.lam(history, world.cut, max(cells, default=0)))
         if cut is not None:
             out.append(cut)
     state.sweep(loaded.obs, cuts, keep)
@@ -957,7 +957,7 @@ def cover_day(loaded: loader.Loaded, world: state.World) -> CoverDay | None:
     if isinstance(decided, decision.Stale):
         return None
     club, rounds = club_at(decided.inputs, decided.extras)
-    return CoverDay(world.cut, club, rounds, decision.clock_of(decided.inputs, decided.cut), offers_at(world))
+    return CoverDay(world.cut, club, rounds, decision.clock_of(decided.inputs, decided.cut), offers_at(world, loader.PRIOR_READS[EXISTS].value))
 
 
 class Realised(NamedTuple):
@@ -1636,7 +1636,7 @@ def decided_day(loaded: loader.Loaded, world: state.World, cash: float, history:
     rate = hurdle.lam(history, world.cut, max(cells, default=0))
     rows = decision.prospects(inp, rate)
     day = hold_day(loaded, world)
-    offers, closes, ahead = offers_at(world), decision.clock_of(inp, decided.cut).n_closes, decision.rises_of(inp)
+    offers, closes, ahead = offers_at(world, loader.PRIOR_READS[EXISTS].value), decision.clock_of(inp, decided.cut).n_closes, decision.rises_of(inp)
     reserves = {k: worth.sale_reserve(0.0, 1, rate, decision.exit_of(inp, k, v, ahead.get(k, {})), offers, closes) / v for k, v in day.values.items()}
     change = price_fold.price_change_at(price_fold.price_state(world))
 

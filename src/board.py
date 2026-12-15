@@ -159,9 +159,15 @@ def standing(inp: decision.Inputs, player: str, value: float, offer: float | Non
     return worth.Standing(player, decision.exit_of(inp, player, value), offer)
 
 
-def offers_at(world: state.World) -> worth.OfferDistribution:
-    """The distribution of offer over value (worth.offer_ratio_distribution) of the market offers the world has seen."""
-    return worth.offer_ratio_distribution(x.ratio for x in current.offer_ratios(world))
+def offers_at(world: state.World, exists: float) -> worth.OfferDistribution:
+    """The distribution of offer over value (worth.offer_ratio_distribution) of the market offers the world has seen, with
+    `exists` the chance one is on a listed player."""
+    return worth.offer_ratio_distribution((x.ratio for x in current.offer_ratios(world)), exists)
+
+
+def offers_of(loaded: loader.Loaded, world: state.World) -> worth.OfferDistribution:
+    """offers_at the world with the existence the Loaded reads (loader.estimate of rules.EXISTS)."""
+    return offers_at(world, loader.estimate(loaded, rules.EXISTS))
 
 
 def delta_doc(sale: valuation.Reading) -> Doc:
@@ -1408,7 +1414,7 @@ def main(records: RunRecords | None = None, obs: ob.Observations | None = None) 
         raise SystemExit("board: the board is the run's: run it as run.py board")
     loaded = loader.load(league.load_config(), cut(), previous=loader.previous_opportunities(), obs=obs)
     [((d, rows), offers, standing)] = state.sweep(
-        loaded.obs, [cut()], lambda world: (moment_at(loaded, world), offers_at(world), current.offers(world)))
+        loaded.obs, [cut()], lambda world: (moment_at(loaded, world), offers_of(loaded, world), current.offers(world)))
     if isinstance(d, decision.Stale):
         raise SystemExit(d.reason)
     managers = len(d.seen.cash)
@@ -1477,6 +1483,33 @@ def _selftest_world() -> None:
     listed_all = hand._replace(listed=frozenset(mine))
     assert list_line(d.inputs, names, listed_all) == [], "every player of yours listed: nothing to list"
     assert market_at(None) is None and market_at("2026-10-30T1809Z") == "2026-10-30T18:09Z"
+
+
+def _selftest_offer_exists() -> None:
+    """The board's offer existence is what loader.estimate reads: the prior for a shadow or absent read, the measured value for a
+    live one, the ratios the same either way."""
+    from ffcore import fitted, forecast_facts
+    from ffcore.decision_facts import _ST, _scratch
+    from ffcore.records import Param, Run
+    obs, ident, lg = _scratch()
+    world = state.world_at(obs, _ST)
+    prior = rules.PRIORS[rules.EXISTS]
+    base = offers_at(world, prior.value)
+    stamp = "2026-12-01T0900Z"
+    runs = [Run(1, stamp, stamp, "service", "c", None, 1, 1.0)]
+    measured = 0.5 * (prior.lo + prior.hi) if prior.value < 0.5 * (prior.lo + prior.hi) else 0.5 * prior.lo + 0.5 * prior.value
+    rows = [Param(1, "offer", "exists", measured, "measured", prior.n_min * 10, 0.01, prior.rev)]
+    tables = {"shadow": rules.PRIORS, "live": {**rules.PRIORS, rules.EXISTS: prior._replace(live=True)}}
+    for kind, table in tables.items():
+        reads = fitted.fitted_before(rows, runs, "2026-12-06T0904Z", table=table)
+        loaded = loader.Loaded(obs, ident, lg, forecast_facts.knobs(), (), fitted=reads)
+        got = offers_of(loaded, world)
+        assert got.ratios == base.ratios, "only exists differs"
+        assert prior.lo <= got.exists <= prior.hi, "exists inside the Prior's bounds"
+        assert reads[rules.EXISTS].measured == measured, "the row is read in both tables"
+        assert got.exists == (rules.OFFER_EXISTS if kind == "shadow" else reads[rules.EXISTS].value), kind
+        assert (got.exists != rules.OFFER_EXISTS) == (kind == "live"), kind
+    assert offers_of(loader.Loaded(obs, ident, lg, forecast_facts.knobs(), ()), world) == base, "a Loaded with no fitted reads the prior"
 
 
 def _row(k: str, pos: str = "MED", gain: float = 0.0, asking: float = 10e6, stake: hurdle.Stake | None = None, rate: float = 0.045, n: int = 26,
@@ -2410,6 +2443,7 @@ def _selftest() -> None:
     _selftest_publish()
     _selftest_one_meaning()
     _selftest_world()
+    _selftest_offer_exists()
     assert stamped("2026-10-30T1809Z") == "2026-10-30T18:09Z"
     told = sources([Health("b", "2026-11-01T0900Z", 5, 10.0, 2.5, 1.0, "ok", "2026-11-01T0900Z"),
                     Health("a", "2026-10-31T0900Z", 5, 10.0, 26.0, 1.0, "stale", "2026-10-31T0900Z")])

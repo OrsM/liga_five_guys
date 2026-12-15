@@ -224,7 +224,7 @@ def _selftest_option() -> None:
     flat = offer_ratio_distribution((0.9 + 0.2 * (i + 0.5) / 400 for i in range(400)), 1.0)
     mean = sum(study.ratios) / len(study.ratios)
     assert offer_ratio_distribution([1.1, 0.9, 1.0]).ratios == (0.9, 1.0, 1.1), "the distribution is sorted"
-    assert offer_ratio_distribution([1.0]).exists == OFFER_EXISTS and study.exists == 1.0, "the fitted existence is the default"
+    assert offer_ratio_distribution([1.0]).exists == OFFER_EXISTS and study.exists == 1.0, "the prior existence is the default"
     for d in (0.0, -0.0017, -0.007, 0.004):
         assert abs(offer_reserve_ratio(1, d, study, 0.0) - mean * (1 + d)) < 1e-12, "one night: the mean offer at tomorrow's value"
         rhos = [offer_reserve_ratio(m, d, study, 0.0) for m in range(0, 12)]
