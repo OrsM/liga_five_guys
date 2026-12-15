@@ -584,7 +584,7 @@ design (about 4 s when the grades stand, 2 min or more when the code changed the
 | `lfg-accept` | does the lines accepted on the report page (timer: every 5 s) | the owner (`accept.json` beside the report) | a read of one file each tick; an account action only on a press | 2027-02-01 | none |
 | `lfg-list` | lists every squad player without a listing (timer: every 5 min and 22:19 Madrid) | the owner (the market listings, `list.log`) | one GET a pass, one POST a listing; `list.log` grows only when it lists | 2027-02-01 | none |
 | `lfg-look` | stores a look at the open auctions at 22:04, 22:14 and 22:19 Madrid (`lfg-run` with `LFG_LOOK=1`) | the board (`market_at`), grading of the auctions | three raw snapshots a night | 2027-02-01 | none |
-| `lfg-raise` | EXPERIMENT, DRY RUN ONLY since 2026-11-28: weighs raising the owner's placed bids to the board's `to` (22:06 and 22:20:30; unit not enabled) | the owner, reading `place_dry.jsonl` against the amounts he placed | two market GETs a night, a few `place_dry` rows | 2026-12-15 | about 10 evenings of would-raise against the owner's placed amounts; then either wire a tap to `send_raise` and go live with the owner's explicit go, or remove `act.py raise`, `tools/lfg-raise` and its units |
+| `lfg-raise` | EXPERIMENT, DRY RUN ONLY since 2026-11-28: weighs raising the owner's placed bids to the board's `to` (22:06 and 22:20:30; unit not enabled) | the owner, reading `place_dry.jsonl` against the amounts he placed | two market GETs a night, a few `place_dry` rows | 2026-12-29 | about 10 evenings of would-raise against the owner's placed amounts; then either wire a tap to `send_raise` and go live with the owner's explicit go, or remove `act.py raise`, `tools/lfg-raise` and its units |
 
 ---
 

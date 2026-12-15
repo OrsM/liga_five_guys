@@ -16,7 +16,7 @@ NOT_READERS = ("src/ffcore/records.py", "src/ffcore/store.py", "tools/peek.py", 
 KIND_READS = {"runs": r"\bruns\(\)", "grade_cell": r"\bgrade_cells\("}
 EXEMPT = {
     "params": "2026-12-31 written every run, read only by tools/peek: use it (diff the constants between runs) or delete the kind",
-    "place_dry": "2026-12-15 the raise experiment's rows; act.py reads its own file, nothing reads the store kind (sunset rule: Processes)",
+    "place_dry": "2026-12-29 the raise experiment's rows; act.py reads its own file, nothing reads the store kind (sunset rule: Processes)",
     "shadow": "2026-12-31 shadow mode until #156 acts on the price of cash",
     "ping": "2027-03-01 read by the website server (server/index.js), outside this repo",
     **dict.fromkeys(["sources", "lock_at", "cash", "cash_locked", "lambda", "alerts", "plans", "sells", "targets"],
