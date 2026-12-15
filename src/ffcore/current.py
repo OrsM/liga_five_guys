@@ -134,6 +134,7 @@ class Standing(NamedTuple):
     fixture_points: float | None
     team_value: float | None
     team_money: float | None
+    observed_at: str
 
 
 class User(NamedTuple):
@@ -291,7 +292,7 @@ def squads(world: state.World, identity: Identity) -> tuple[Squad, ...]:
 def standings(world: state.World) -> tuple[Standing, ...]:
     """The league's standing rows at the cut."""
     return tuple(Standing(r.user_id, r.manager, r.position, r.team_points, r.fixture_points, r.team_value,
-                          r.team_money) for r in state.latest(world, "api_standings"))
+                          r.team_money, r.observed_at) for r in state.latest(world, "api_standings"))
 
 
 def users(world: state.World) -> tuple[User, ...]:

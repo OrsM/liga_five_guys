@@ -31,7 +31,7 @@ import numpy.typing as npt
 import decision
 import eleven
 import grading
-from ffcore import current, forecast_facts, league, loader, parsed, season_facts, state, store
+from ffcore import current, forecast_facts, league, loader, lockcheck, parsed, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.parse import snapshot_stamp, stamp
@@ -381,9 +381,10 @@ def realised(h: History, player: str, jornada: int) -> float:
 
 
 def jornada_points(h: History, coach: str, jornada: int) -> float | None:
-    """What a coach scored in a jornada: his known points at the next lock less those at its own; None without both."""
+    """What a coach scored in a jornada after its lock (lockcheck.points_between): his known points at the next lock, the one of jornada + 1 (the
+    chronological next while locks ascend with the jornada, as lockcheck.due takes it), less those at its own; None without both."""
     a, b = h.locks.get(jornada), h.locks.get(jornada + 1)
-    return None if a is None or b is None or coach not in a.points or coach not in b.points else b.points[coach] - a.points[coach]
+    return lockcheck.points_between(None if a is None else a.points.get(coach), None if b is None else b.points.get(coach))
 
 
 def graded_locks(h: History) -> list[int]:
@@ -1264,7 +1265,7 @@ def _selftest_read() -> None:
     assert got[At(2, 3)] == {"a": PlayerCell(0.0, 2.0)} and got[At(3, 3)] == {"b": PlayerCell(1.0, 1.0)}
     owners = [current.Owner("p1", "A"), current.Owner("p2", "A"), current.Owner("p3", "B"), current.Owner("p4", "Z")]
     assert squads_of(owners, ["A", "B", "C"]) == {"A": frozenset({"p1", "p2"}), "B": frozenset({"p3"}), "C": frozenset()}, "a coach with no player has an empty squad"
-    stand = [current.Standing("u1", "A", 1, 10.0, 1.0, None, None), current.Standing("u2", "B", 2, None, None, None, None), current.Standing("u3", "", 3, 5.0, 1.0, None, None)]
+    stand = [current.Standing("u1", "A", 1, 10.0, 1.0, None, None, ""), current.Standing("u2", "B", 2, None, None, None, None, ""), current.Standing("u3", "", 3, 5.0, 1.0, None, None, "")]
     assert known_points_of(stand) == {"A": 10.0}
     rounds = (Round(15, {}, 0, {}), Round(16, {}, 1, {}), Round(40, {}, 25, {}))
     assert check_of(rounds, 15) == 15 + CHECK_AHEAD and check_of(rounds[:2], 15) == 16 and check_of((), 15) == 15

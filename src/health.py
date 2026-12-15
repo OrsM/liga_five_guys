@@ -39,7 +39,7 @@ import pricegrade
 import swapgrade
 import salegrade
 from ffcore.fitted import Read
-from ffcore.records import AuctionCalibration, MeasureLog, PriceGrade, RunMeasure, SaleScore
+from ffcore.records import AuctionCalibration, LockCheck, MeasureLog, PriceGrade, RunMeasure, SaleScore
 from ffcore.source_health import HEALTH_SOURCES, Health, Snapshot, parser_health, snapshots_of, tenth
 from ffcore.rules import Name
 from ffcore.store import RunRecords
@@ -250,6 +250,18 @@ def fitted_line(reads: Mapping[Name, Read]) -> str:
     return "fitted: " + "; ".join(one(n, reads[n]) for n in sorted(reads))
 
 
+def lock_check_line(rows: Iterable[LockCheck]) -> str:
+    """The standing line of what the locks found (lockcheck, one row a jornada): `lock_check: N locks, V voided, tightest cash X M (jornada j)`, then how many voided
+    jornadas had cash of 0 or more (a cash fold or a lock that does not explain them). No decision reads it."""
+    each = list({r.jornada: r for r in rows}.values())
+    if not each:
+        return "lock_check: no lock checked yet"
+    tight = min(each, key=lambda r: r.cash)
+    unexplained = sum(1 for r in each if r.voided and r.cash >= 0)
+    return "lock_check: %d locks, %d voided, tightest cash %+.1fM (jornada %d)%s" % (
+        len(each), sum(r.voided for r in each), tight.cash / 1e6, tight.jornada, ", %d voided with cash >= 0" % unexplained if unexplained else "")
+
+
 def guarded(label: str, make: Callable[[], str]) -> str:
     """make(), or `<label>: unavailable (<error class>)` when it raises."""
     try:
@@ -294,6 +306,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
             sent.write_text(told, encoding="utf-8")
     print("health: %s" % odds_line(records, obs))
     print("health: %s" % guarded("fitted", lambda: fitted_line(loader.fitted_at(cut()))))
+    print("health: %s" % guarded("lock_check", lambda: lock_check_line([*store.records("lock_check"), *(records.rows("lock_check") if records is not None else ())])))
     for said_line in availability_lines(records, obs):
         print("health: %s" % said_line)
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
@@ -317,6 +330,12 @@ def _selftest() -> None:
     def unmatched(name: str, value: float, no_app: bool = True) -> Unmatched:
         return Unmatched("id", name, "x", value, no_app, not no_app)
 
+    def checked(lock: str, j: int, cash: float, voided: bool = False) -> LockCheck:
+        return LockCheck(lock, j, cash, 11, 40.0, 0.0 if voided else 41.0, voided)
+    assert lock_check_line([]) == "lock_check: no lock checked yet"
+    line = lock_check_line([checked("a", 3, 3e6), checked("b", 4, -1.5e6, True), checked("b2", 4, -1.5e6, True), checked("c", 5, 2e6, True)])
+    assert line.startswith("lock_check: 3 locks, 2 voided, tightest cash -1.5M (jornada 4)") and "1 voided with cash >= 0" in line, "one row a jornada, the tightest cash, the unexplained void"
+    assert "voided with" not in lock_check_line([checked("a", 3, 3e6), checked("b", 4, -1e6, True)]), "a void with cash below 0 is explained"
     assert text((), (), ()) == "", "nothing fetched yet: nothing to say"
     assert text((), (), (), unclear=[]) == "" and "jornada 23, 31" in text((), (), (), unclear=[23, 31]), \
         "a jornada whose lock is a guess is named"

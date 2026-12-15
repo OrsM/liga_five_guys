@@ -8,6 +8,7 @@ import os
 import random
 import statistics
 import sys
+import types
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
@@ -26,7 +27,7 @@ import worth
 from approach import Closer, Club, Cover, Money, Option, Plan, Reserve, Rounds, approach, gains, plan, ratios_of, secure
 from recourse import Side, recourse
 from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
-from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, price_fold, season_facts, state, store
+from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, lockcheck, price_fold, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import CLOSE, MADRID, Clock, run_now
 from ffcore import records as rec
@@ -50,6 +51,7 @@ def folds_of(names: Iterable[str]) -> dict[str, state.Fold]:
 RESULT_FOLDS = folds_of((auction_facts.MARKET_ENDS, auction_facts.BUYS, auction_facts.FEED_SEEN, auction_facts.USER_IDS))
 AUCTION_FOLDS = folds_of(("price", *auction_facts.AUCTION_FACTS))
 CONDUCT_FOLDS = folds_of(conduct.FOLDS)
+LOCK_CHECK_FOLDS = folds_of(lockcheck.FOLDS)
 PRICE_FOLDS = folds_of(("price",))
 OUTCOME_FOLDS = folds_of(("kickoffs", "first_results", "points_changes", "latest_market", "latest_matches", "latest_starters"))
 SEASON_FOLDS = {**folds_of(ledger.LEDGER_FACTS), **OUTCOME_FOLDS}
@@ -303,6 +305,30 @@ def record_conduct(loaded: loader.Loaded, records: RunRecords, now: Season, mome
     return {"conduct_written": float(len(written)), "conduct_pending": float(len(pending) - len(written))}
 
 
+def record_lock_checks(loaded: loader.Loaded, records: RunRecords, now: Season, moment: dt.datetime) -> dict[str, float]:
+    """The LockCheck (lockcheck.lock_check) of each lock that no run wrote (by jornada: the store's and this run's rows) and that lockcheck.due names at the moment, read in
+    one sweep a minute before it and before the lock after it, added to the run's records as lock_check. Returns the number written and left due."""
+    known = {c.jornada for c in (*store.records("lock_check"), *records.rows("lock_check"))}
+    stamps = ob.stamps_of(loaded.obs, "api_standings")
+    owed = lockcheck.due(now.locks, now.done, moment, known, snapshot_stamp(min(stamps)) if stamps else None)
+    if not owed:
+        return {"lock_checks_written": 0.0, "lock_checks_due": 0.0}
+    moments = {lockcheck.read_at(t) for j, nxt in owed.items() for t in (now.locks[j], nxt)}
+    reads = moments_facts(loaded, moments, lambda world: lockcheck.read(world, loaded.identity, loaded.league), LOCK_CHECK_FOLDS)
+    written = [c for j, nxt in owed.items() if (c := lockcheck.lock_check(j, now.locks[j], reads[lockcheck.read_at(now.locks[j])], reads[lockcheck.read_at(nxt)], now.scored)) is not None]
+    records.add("lock_check", written)
+    return {"lock_checks_written": float(len(written)), "lock_checks_due": float(len(owed) - len(written))}
+
+
+def recorded(label: str, make: Callable[[], dict[str, float]]) -> dict[str, float]:
+    """make(), or, when it raises, the failure printed and measured as `<label>_failed` 1.0: a record that cannot be made stops nothing after it."""
+    try:
+        return make()
+    except Exception as error:
+        print("  grade: %s not recorded (%s: %s)" % (label, type(error).__name__, error))
+        return {"%s_failed" % label: 1.0}
+
+
 def scored_at(sha: str) -> str | None:
     """When (as_of) the latest published run of the code sha that recorded the auction scores (an auction_brier row) was
     made (rule scored_at_is_the_latest_scoring_run); None if none was."""
@@ -384,11 +410,8 @@ def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> di
     scored |= capture_measures(record_capture(results, recent))
     record_sales(loaded, records)
     record_swaps(loaded, records, record_prices(loaded, records), results)
-    try:
-        scored |= record_conduct(loaded, records, now, moment, since, recent)
-    except Exception as error:
-        print("  grade: conduct not recorded (%s: %s)" % (type(error).__name__, error))
-        scored["conduct_failed"] = 1.0
+    scored |= recorded("conduct", lambda: record_conduct(loaded, records, now, moment, since, recent))
+    scored |= recorded("lock_check", lambda: record_lock_checks(loaded, records, now, moment))
     if standing:
         print("  grade: this code's grades stand (every jornada done graded)")
         return {"resolved": resolved, "forecasts": 0, **scored}
@@ -1956,6 +1979,38 @@ def _selftest_measure_log() -> None:
             "the newest value of each key, of the measure asked"
 
 
+def _selftest_lock_checks() -> None:
+    """Each lock is written once, when the lock after it has passed: a second call with the rows already written (the run's, or a published run's) writes
+    nothing, a lock whose cash is not known stays due and is written when it is, and a voided jornada is the one whose eleven scored and the team did not."""
+    at = [dt.datetime(2026, 12, d, 17, 0, tzinfo=dt.timezone.utc) for d in (1, 8, 15)]
+    now = _season(locks=dict(enumerate(at, 5)), done={5, 6}, scored={"a": {5: 4.0, 6: 4.0}})
+    cash = {lockcheck.read_at(at[0]): -2e6}
+    points = {lockcheck.read_at(at[0]): 10.0, lockcheck.read_at(at[1]): 10.0, lockcheck.read_at(at[2]): 30.0}
+
+    def facts(loaded: Any, moments: Iterable[dt.datetime], read: Any, folds: Any) -> dict[dt.datetime, lockcheck.Read]:
+        return {m: lockcheck.Read(cash.get(m), points[m], frozenset("a")) for m in moments}
+    loaded: Any = types.SimpleNamespace(obs=ob.of({"api_standings": [ob.ApiStandings("2026-11-01T1000Z", "laliga", 1, 0.0, 0.0, 0.0, 0.0, "t1", "u1", "me")]}))
+    nothing = {"lock_checks_written": 0.0, "lock_checks_due": 0.0}
+    kept = globals()["moments_facts"]
+    try:
+        globals()["moments_facts"] = facts
+        with _selftest_scratch_store():
+            first, later = RunRecords(1, "c"), RunRecords(2, "c")
+            assert record_lock_checks(loaded, first, now, at[1] - dt.timedelta(minutes=1)) == nothing, "no lock after the first has passed"
+            assert record_lock_checks(cast(Any, types.SimpleNamespace(obs=ob.of({}))), first, now, at[2]) == nothing, "no standing observed: nothing is due"
+            assert record_lock_checks(loaded, first, now, at[2]) == {"lock_checks_written": 1.0, "lock_checks_due": 1.0}, "the second lock has no cash: it stays due"
+            five = first.rows("lock_check")
+            assert [r.jornada for r in five] == [5] and five[0].voided and five[0].cash < 0, "zero points of a scoring eleven, cash below 0: voided"
+            cash[lockcheck.read_at(at[1])] = 1e6
+            assert record_lock_checks(loaded, first, now, at[2]) == {"lock_checks_written": 1.0, "lock_checks_due": 0.0} and record_lock_checks(loaded, first, now, at[2]) == nothing
+            both = first.rows("lock_check")
+            assert [r.jornada for r in both] == [5, 6] and both[0] == five[0] and not both[1].voided and both[1].points == 20.0, "a row written is not written again"
+            store.publish(rec.Run(1, "t", "a", "service", "c", "f", 1, 1.0), lock_check=both)
+            assert record_lock_checks(loaded, later, now, at[2]) == nothing and later.rows("lock_check") == [], "a published run's rows are known"
+    finally:
+        globals()["moments_facts"] = kept
+
+
 def _selftest_stand() -> None:
     """With nothing new (every jornada graded, every auction scored) the grade stage enters neither replay; with a
     jornada or an auction new it enters that one."""
@@ -1972,7 +2027,7 @@ def _selftest_stand() -> None:
     stub: dict[str, Any] = {
         "read_storage": lambda obs=None: (None, []), "season": lambda loaded: _season(done={1, 2}),
         "results_at": lambda loaded, moment: (), "record_capture": lambda results, rows: Capture(2, 5.0, 2.0), "recent_opportunities": lambda since: [], "first_run_since": lambda moment, days: 0,
-        "record_conduct": lambda *given: {},
+        "record_conduct": lambda *given: {}, "record_lock_checks": lambda *given: {},
         "graded": lambda sha, last: held["graded"], "auctions_scored": lambda sha, loaded, now: held["scored"],
         "record_auction": auction_scored, "backtest": regraded, "record_sales": lambda loaded, records: None,
         "record_prices": lambda loaded, records: entered.append("prices")}
@@ -1987,12 +2042,15 @@ def _selftest_stand() -> None:
             assert capture_read(rec.RunMeasure(5, CAPTURE_STAGE, k, float(v)) for k, v in measured.items()) == Capture(2, 5.0, 2.0), "the capture is measured whether or not the grades stand"
         def broken(*given: Any) -> dict[str, float]:
             raise ValueError("conduct broke")
-        globals()["record_conduct"] = broken
-        held.update(graded=False, scored=True)
-        entered.clear()
-        with contextlib.redirect_stdout(io.StringIO()):
-            measured = record_grades(RunRecords(5, "c"))
-        assert measured["conduct_failed"] == 1.0 and "grades" in entered, "a failing conduct is measured and does not stop the grades after it"
+        for broken_record in ("record_conduct", "record_lock_checks"):
+            globals()[broken_record] = broken
+            held.update(graded=False, scored=True)
+            entered.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                measured = record_grades(RunRecords(5, "c"))
+            label = broken_record.removeprefix("record_").removesuffix("s")
+            assert measured["%s_failed" % label] == 1.0 and "grades" in entered, "a failing %s is measured and does not stop the grades after it" % label
+            globals()[broken_record] = stub[broken_record]
     finally:
         globals().update(kept)
 
@@ -2820,6 +2878,7 @@ def _selftest() -> None:
     _selftest_opportunities()
     _selftest_auction_reads()
     _selftest_standing()
+    _selftest_lock_checks()
     _selftest_stand()
     _selftest_window()
     _selftest_prices()
