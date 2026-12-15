@@ -23,7 +23,7 @@ import numpy.typing as npt
 from ffcore.records import (GRADE_CELL_DTYPE, KINDS, LATEST, GradeCell, Run, StoreError, decode, encode, grade_cell_array,
                             grade_cell_rows, header, parse_header)
 
-__all__ = ["RunRecords", "clear", "grade_cells", "latest_run", "publish", "records", "runs", "stage", "commit", "store_root"]
+__all__ = ["RunRecords", "clear", "grade_cells", "latest_run", "publish", "records", "run_records", "runs", "stage", "commit", "store_root"]
 
 
 def store_root() -> Path:
@@ -186,11 +186,13 @@ def latest_run() -> Run | None:
     return seen[-1] if seen else None
 
 
-def _lines(path: Path, kind: str, expected: int) -> Iterator[Any]:
+def _lines(path: Path, kind: str, expected: int, containing: bytes = b"") -> Iterator[Any]:
     with open(path, "rb") as f:
         version = parse_header(f.readline(), kind)
         n = 0
         for n, line in enumerate(f, 1):
+            if containing not in line:
+                continue
             try:
                 yield decode(kind, version, line)
             except StoreError as e:
@@ -212,6 +214,17 @@ def grade_cells(run_id: int) -> npt.NDArray[Any]:
         raise StoreError("%s: dtype %s with %d rows, run.json says %d" % (
             path, array.dtype, len(array), meta["counts"]["grade_cell"]))
     return array
+
+
+def run_records(run_id: int, kind: str, containing: bytes = b"") -> Iterator[Any]:
+    """The rows of a kind of one published run, in written order, without listing the other runs; a run with no such file has
+    none. Only the rows whose written line contains `containing` are decoded (a line without it is counted, not decoded, so a
+    torn one is not noticed); a decoded row is exactly what records gives."""
+    meta = _meta(_runs_dir() / str(run_id))
+    if kind not in KINDS or kind in ("runs", "grade_cell"):
+        raise StoreError("no per-run line reader for kind %r" % kind)
+    if kind in meta["counts"]:
+        yield from _lines(_runs_dir() / str(run_id) / KINDS[kind].filename, kind, meta["counts"][kind], containing)
 
 
 def records(kind: str, run_id: int | None = None, since: int = 0) -> Iterator[Any]:
@@ -303,6 +316,13 @@ def _selftest() -> None:
             assert got == want and [[type(a) for a in r] for r in got] == [[type(a) for a in r] for r in want], kind
             assert list(records(kind, 2)) == sample(2)[kind], "one run's rows"
         assert list(records("params", 99)) == []
+        for kind in (k for k in KINDS if k not in ("runs", "grade_cell")):
+            for i in (1, 2, 3):
+                assert list(run_records(i, kind)) == list(records(kind, i)) == sample(i)[kind], "run_records is one run of records"
+                assert list(run_records(i, kind, b"\n")) == sample(i)[kind] and list(run_records(i, kind, b"\0")) == [], "the filter"
+        mine = [encode(r).encode() for r in sample(2)["params"]]
+        assert all(list(run_records(2, "params", line[:30])) == [r for r, other in zip(sample(2)["params"], mine) if line[:30] in other]
+                   for line in mine), "only rows whose line holds the needle are decoded, matches kept"
 
         try:
             publish(run_row(2), **sample(2))

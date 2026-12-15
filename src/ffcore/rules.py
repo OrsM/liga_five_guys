@@ -9,7 +9,7 @@ import random
 from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple
 
-__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "RELIABILITY", "MODES", "SOURCES", "Measurement", "Name", "OFF_SE", "PRIORS", "Prior", "STATES", "blended", "evidence", "priors", "shrunk", "state_of", "weight", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
+__all__ = ["XI_SIZE", "DEBT_SHARE", "SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS", "RELIABILITY", "EXISTS", "MODES", "SOURCES", "Measurement", "Name", "OFF_SE", "PRIORS", "Prior", "STATES", "blended", "evidence", "priors", "shrunk", "state_of", "weight", "bid_limit", "bid_margin", "cash_at_lock", "SQUAD_MAX", "Squad", "POSITIONS", "slot", "position", "FREE_FORMATIONS", "SHAPES", "MATCH_LEN", "BLOCK_GAP", "main_block", "block_is_clear"]
 
 POSITIONS = ("POR", "DEF", "MED", "DEL")
 
@@ -60,6 +60,7 @@ RELIABILITY = 1.0      # the chance a covering move the advice relies on happens
 
 
 Name = tuple[str, str]
+EXISTS: Name = ("offer", "exists")
 
 MODES = ("streaming", "blessed")
 SOURCES = ("store", "world")

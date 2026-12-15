@@ -15,7 +15,6 @@ ROOT = frontiers.ROOT
 NOT_READERS = ("src/ffcore/records.py", "src/ffcore/store.py", "tools/peek.py", "tools/hygiene.py")
 KIND_READS = {"runs": r"\bruns\(\)", "grade_cell": r"\bgrade_cells\("}
 EXEMPT = {
-    "params": "2026-12-31 written every run, read only by tools/peek: use it (diff the constants between runs) or delete the kind",
     "place_dry": "2026-12-29 the raise experiment's rows; act.py reads its own file, nothing reads the store kind (sunset rule: Processes)",
     "shadow": "2026-12-31 shadow mode until #156 acts on the price of cash",
     "ping": "2027-03-01 read by the website server (server/index.js), outside this repo",
@@ -43,7 +42,7 @@ def unread(kinds: list[str], keys: list[str], code: dict[str, str]) -> list[str]
     """The kinds and the doc keys (as `kind X` / `key X`) that no file of code reads."""
     every = "\n".join(code.values())
     boardless = "\n".join(t for f, t in code.items() if f != "src/board.py")
-    return ([f"kind {k}" for k in kinds if not re.search(KIND_READS.get(k, r'(?:records|rows)\(\s*"%s"' % k), every)]
+    return ([f"kind {k}" for k in kinds if not re.search(KIND_READS.get(k, r'(?:(?:records|rows)\(\s*|run_records\([^,()]*,\s*)"%s"' % k), every)]
             + [f"key {k}" for k in keys if not re.search(r'[\w\])]\["%s"\]|\.get\("%s"' % (k, k), boardless)])
 
 
@@ -72,6 +71,7 @@ def _selftest() -> None:
     assert due({"a": "2026-01-01 x", "b": "2999-01-01 x", "c": "no date"}, today) == ["a", "c"], "past and undated exemptions are due"
     code = {"src/a.py": 'store.records("seen")\nd["used"]', "src/board.py": 'doc["mine"]'}
     assert unread(["seen", "lost"], ["used", "mine"], code) == ["kind lost", "key mine"], "a reader is found, a board's own read does not count"
+    assert unread(["seen", "lost"], [], {"src/a.py": 'store.run_records(r.run_id, "seen", b"x")'}) == ["kind lost"], "a per-run reader counts"
     print("hygiene selftest ok")
 
 
