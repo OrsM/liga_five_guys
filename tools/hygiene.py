@@ -1,15 +1,19 @@
 """Process hygiene, read-only (docs/notes/lfg.md "Processes"): what runs or is written must have a consumer, and say when it is reviewed.
 Its selftest is the gate's check that (1) every unit file in tools/systemd names a row of the Processes table, and no review date in the
 table has passed; (2) every record kind (ffcore.records.KINDS) and every top-level key of the decisions document (the document `board.board_of` returns) has a reader in src/ or tools/ (outside records, store, peek, board for its own keys, and the selftests), or an entry in EXEMPT
-(name: 'YYYY-MM-DD reason'; one past its date fails: delete the thing, give it a reader, or renew the date with a reason)."""
+(name: 'YYYY-MM-DD reason'; one past its date fails: delete the thing, give it a reader, or renew the date with a reason);
+(3) every name of ffcore.rules.PRIORS has a writer that resolves: a world name's `module.function` is defined in src/, a store name has a Param row written by production code or an entry in PENDING_WRITERS (same dated reason;
+one written meanwhile, or past its date, fails); every numeric module-level constant of rules.py is named in its PRIORS assignment (measured) or is in RULES (a game rule): a new measured constant without a Prior fails."""
 import ast
 import re
 import sys
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import frontiers  # noqa: E402
+from ffcore.rules import Prior  # noqa: E402
 
 ROOT = frontiers.ROOT
 NOT_READERS = ("src/ffcore/records.py", "src/ffcore/store.py", "tools/peek.py", "tools/hygiene.py")
@@ -20,6 +24,11 @@ EXEMPT = {
     "ping": "2027-03-01 read by the website server (server/index.js), outside this repo",
     **dict.fromkeys(["sources", "lock_at", "cash", "cash_locked", "lambda", "alerts", "plans", "sells", "targets"],
                     "2027-03-01 read by the phone page (website Fantasy.jsx), outside this repo"),
+}
+RULES = {"MATCH_LEN", "XI_SIZE", "DEBT_SHARE", "OFF_SE", "BLOCK_GAP", "SQUAD_MAX"}  # the game's own numbers and the gate's thresholds: nothing measures them; declared here, not in rules.py, which U7 does not own
+PENDING_WRITERS = {
+    ("offer", "exists"): "2026-12-29 the params writer of grading.offer_existence is parked (#168 U5b)",
+    ("recourse", "reliability"): "2026-12-29 conduct.reliability does not exist yet (#165)",
 }
 
 
@@ -51,6 +60,53 @@ def due(exempt: dict[str, str], today: date) -> list[str]:
     return [n for n, why in exempt.items() if not re.match(r"\d{4}-\d\d-\d\d \S", why) or date.fromisoformat(why[:10]) <= today]
 
 
+def defined(code: dict[str, str]) -> set[str]:
+    """The `module.function` of every function (sync or async) defined at any depth in code (path -> text), module being the path without `src/` and `.py`, dots for slashes (`ffcore.current.offer_ratios`) and, for a file directly under src/, its stem."""
+    return {"%s.%s" % (".".join(Path(f).with_suffix("").parts[1:]), n.name) for f, t in code.items() for n in ast.walk(ast.parse(t)) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+
+def param_names(code: dict[str, str]) -> set[tuple[str, str]]:
+    """The (component, term) of every literal `Param(run, "component", "term", ...)` call of code. It proves a writer occurs in the code, not that it runs; a writer that builds the names
+    from variables or another constructor is not seen: write it as a literal Param call or extend this."""
+    calls = (c for t in code.values() for c in ast.walk(ast.parse(t)) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "Param" and len(c.args) > 2)
+    return {(c.args[1].value, c.args[2].value) for c in calls  # type: ignore[attr-defined]
+            if all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in c.args[1:3])}
+
+
+def writer_problems(priors: Mapping[tuple[str, str], Prior], code: dict[str, str], pending: dict[tuple[str, str], str], today: date) -> list[str]:
+    """What is wrong with the writers of priors (name -> Prior): a name with an empty writer; a world name whose `module.function` is not defined in code (a writer names its module by the trailing part of the dotted path); a store name that no Param row of code
+    writes and that is not in pending; a name in pending that is written, is not a store name of priors, or whose date is not after today."""
+    fns, written = defined(code), param_names(code)
+    out = []
+    for name, p in priors.items():
+        label = "%s.%s" % name
+        if not p.writer:
+            out.append("%s has no writer" % label)
+        elif p.source != "store" and not any(f == p.writer or f.endswith("." + p.writer) for f in fns):
+            out.append("%s: writer %s is not defined" % (label, p.writer))
+        elif p.source == "store" and name not in written and name not in pending:
+            out.append("%s: no Param row is written and it is not pending" % label)
+    for name, why in pending.items():
+        label = "%s.%s" % name
+        if name in written or name not in priors or priors[name].source != "store":
+            out.append("%s: pending but written, or not a store name" % label)
+        if due({label: why}, today):
+            out.append("%s: pending past its date" % label)
+    return out
+
+
+def unclassified(rules_text: str, game_rules: set[str]) -> list[str]:
+    """The module-level numeric constants of rules_text (Assign or AnnAssign of an int or float literal) that are neither named inside the `PRIORS = ...` assignment (a measured constant) nor in game_rules,
+    and the names of game_rules that are not such constants or are named in PRIORS (a stale declaration)."""
+    tree = ast.parse(rules_text)
+    consts = {t.id: v for n in tree.body if isinstance(n, (ast.Assign, ast.AnnAssign)) and (v := n.value) is not None
+              for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}
+    numeric = {k for k, v in consts.items() if isinstance(v, ast.Constant) and type(v.value) in (int, float)}
+    built = next((v for k, v in consts.items() if k == "PRIORS"), None)
+    measured = {n.id for n in ast.walk(built) if isinstance(n, ast.Name)} & numeric if built else set()
+    return sorted(numeric - measured - game_rules) + sorted(game_rules - (numeric - measured))
+
+
 def processes(doc: str) -> dict[str, str]:
     """The rows of the Processes table of the notes: process name -> its review date (the fifth column)."""
     cells = (line.split("|")[1:-1] for line in doc.splitlines() if line.startswith("| `"))
@@ -72,6 +128,31 @@ def _selftest() -> None:
     code = {"src/a.py": 'store.records("seen")\nd["used"]', "src/board.py": 'doc["mine"]'}
     assert unread(["seen", "lost"], ["used", "mine"], code) == ["kind lost", "key mine"], "a reader is found, a board's own read does not count"
     assert unread(["seen", "lost"], [], {"src/a.py": 'store.run_records(r.run_id, "seen", b"x")'}) == ["kind lost"], "a per-run reader counts"
+    from ffcore import fitted, rules
+    store_names = {n for n, p in rules.PRIORS.items() if p.source == "store"}
+    assert all(p.writer for p in rules.PRIORS.values()) and store_names, "every name has a writer"
+    assert set(fitted.fitted_before((), (), "2000-01-01T0000Z")) == store_names, "the names read from the store are the store names of PRIORS"
+    code = prod_sources()
+    assert not writer_problems(rules.PRIORS, code, PENDING_WRITERS, today), writer_problems(rules.PRIORS, code, PENDING_WRITERS, today)
+    assert not unclassified((ROOT / "src/ffcore/rules.py").read_text(), RULES), unclassified((ROOT / "src/ffcore/rules.py").read_text(), RULES)
+    mk = lambda writer, source="store": Prior(1.0, 0.1, 0.0, 2.0, 1, 1.0, 1, False, writer, "streaming", source)  # noqa: E731
+    wrote = {"src/m.py": 'def f():\n    return Param(1, "a", "x", 0.5, "measured", 3)\n'}
+    none = {"src/m.py": "def f():\n    pass\n"}
+    x, later, late = {("a", "x"): mk("m.f")}, {("a", "x"): "2999-01-01 later"}, {("a", "x"): "2026-01-01 late"}
+    assert not writer_problems(x, wrote, {}, today), "a written store name passes"
+    assert len(writer_problems(x, none, {}, today)) == 1, "a store name nothing writes fails"
+    assert not writer_problems(x, none, later, today), "a pending name passes"
+    assert len(writer_problems(x, wrote, later, today)) == 1, "a pending name that is written fails"
+    assert len(writer_problems(x, none, late, today)) == 1, "a pending name past its date fails"
+    assert len(writer_problems(x, none, {**later, ("b", "y"): "2999-01-01 later"}, today)) == 1, "a pending name that is not a name fails"
+    assert not writer_problems({("a", "w"): mk("m.f", "world")}, none, {}, today), "a world name whose writer is defined passes"
+    assert len(writer_problems({("a", "w"): mk("m.g", "world")}, none, {}, today)) == 1, "a dangling world writer fails"
+    assert len(writer_problems({("a", "w"): mk("")}, none, {}, today)) == 1, "an empty writer fails"
+    text = "A = 0.5\nB: int = 2\nC = 'x'\nPRIORS = priors([(('a', 'x'), Prior(A, 0.1))])\n"
+    assert unclassified(text, {"B"}) == [], "a measured constant and a declared rule pass, a string is no constant"
+    assert unclassified(text, set()) == ["B"], "a numeric constant that is neither measured nor declared fails"
+    assert unclassified(text + "D = 1.0\n", {"B"}) == ["D"], "a new measured-looking constant with no Prior fails, whatever its value"
+    assert unclassified(text, {"B", "A", "Z"}) == ["A", "Z"], "a declaration of a measured or missing constant is stale"
     print("hygiene selftest ok")
 
 
