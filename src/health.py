@@ -19,6 +19,7 @@ Named rules, each tested:
     price_grade cells, this run's when it graded the prices, and names the signs whose call moved since the run before it.
   sale_gate_is_the_latest_sale_score: the bench sales told are Miguel's n at the season horizon of the newest sale_score,
     this run's when it graded the sales, else the latest published run's that has any; told from SALE_GATE_N on.
+  fitted_line_is_read_at_the_cut: the `fitted:` line tells each store name of rules.PRIORS as loader.fitted_at(cut) reads it (state, value, n, age); standing, never a notice.
 
     python src/health.py text    # what to tell you, empty if every source is fine (reads the parse cache)
 """
@@ -26,19 +27,21 @@ from __future__ import annotations
 
 import statistics
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from ffcore import identity, parsed, season_facts, state, store
+from ffcore import identity, loader, parsed, rules, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.identity import Unmatched
 import pricegrade
 import swapgrade
 import salegrade
+from ffcore.fitted import Read
 from ffcore.records import AuctionCalibration, MeasureLog, PriceGrade, RunMeasure, SaleScore
 from ffcore.source_health import HEALTH_SOURCES, Health, Snapshot, parser_health, snapshots_of, tenth
+from ffcore.rules import Name
 from ffcore.store import RunRecords
 from publish import notify
 
@@ -239,6 +242,14 @@ def odds_line(records: RunRecords | None, obs: ob.Observations | None) -> str:
         return "title odds: unavailable (%s)" % type(e).__name__
 
 
+def fitted_line(reads: Mapping[Name, Read]) -> str:
+    """The standing line `fitted: ` then, for each name of reads in name order, `component.term state value (n, age in days)` with the
+    value the name reads and `-` for an n or an age that is not measured; the names are those of loader.fitted_at(cut). No decision reads it."""
+    def one(name: Name, r: Read) -> str:
+        return "%s.%s %s %.4g (n %s, age %s)" % (*name, r.state, r.value, "-" if r.n is None else r.n, "-" if r.age is None else "%.1fd" % r.age)
+    return "fitted: " + "; ".join(one(n, reads[n]) for n in sorted(reads))
+
+
 def guarded(label: str, make: Callable[[], str]) -> str:
     """make(), or `<label>: unavailable (<error class>)` when it raises."""
     try:
@@ -282,6 +293,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
             sent.parent.mkdir(parents=True, exist_ok=True)
             sent.write_text(told, encoding="utf-8")
     print("health: %s" % odds_line(records, obs))
+    print("health: %s" % guarded("fitted", lambda: fitted_line(loader.fitted_at(cut()))))
     for said_line in availability_lines(records, obs):
         print("health: %s" % said_line)
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
@@ -459,6 +471,33 @@ def _selftest() -> None:
         lines = availability_lines(None, None)
     assert len(lines) == 3 and lines[0].startswith("availability: no cell graded") and lines[2] == "availability calibration: unavailable (KeyError)", \
         "a failing calibration shadow does not remove the standing line"
+    import random
+
+    from ffcore.fitted import fitted_before
+    rng = random.Random(5)
+    quiet = fitted_before([], [], "2026-12-06T0904Z")
+    line = fitted_line(quiet)
+    assert line.startswith("fitted: ") and "\n" not in line and all("%s.%s" % n in line for n in rules.PRIORS if rules.PRIORS[n].source == "store"), "one line with every store name"
+    assert all("%s.%s prior-absent" % n in line for n in quiet) and line.count("(n -, age -)") == len(quiet), "no evidence: every name says so, with no n or age"
+    for _ in range(30):
+        pick = rng.choice(sorted(quiet))
+        n, age = rng.randint(0, 999), rng.uniform(0, 99)
+        reread = quiet[pick]._replace(state=rng.choice(rules.STATES), value=rng.random(), n=n, age=age)
+        told_as = fitted_line({**quiet, pick: reread})
+        assert "%s.%s %s %.4g (n %d, age %.1fd)" % (*pick, reread.state, reread.value, n, age) in told_as, "state, value, n and age of a name are told"
+        assert told_as == fitted_line(dict(reversed(list({**quiet, pick: reread}.items())))), "told in name order, whatever the order of reads"
+    assert fitted_line({}) == "fitted: ", "no names, no entries"
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"FF_ROOT": str(Path(tmp) / "data")}), mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: ""), \
+            mock.patch.object(loader, "fitted_at", raising):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            main(None, Path(tmp) / "sent")
+        assert "health: fitted: unavailable (KeyError)" in printed.getvalue() and "dec_offer rows excluded" in printed.getvalue(), "a fitted line that raises says why and stops no other line"
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"FF_ROOT": str(Path(tmp) / "data")}), mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: ""):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            main(None, Path(tmp) / "sent")
+        assert "health: fitted: " in printed.getvalue() and "unavailable" not in printed.getvalue().split("health: fitted: ")[1].split("\n")[0], "the stage prints the line"
     print("health self-test OK")
 
 

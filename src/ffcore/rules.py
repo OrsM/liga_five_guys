@@ -69,7 +69,7 @@ OFF_SE = 2.0
 
 
 class Measurement(NamedTuple):
-    """What grading measured of one name (a Name is (component, term); OFF_SE the standard errors a usable measurement may sit from its prior before state_of calls the prior off): the estimate, its standard error (0 or more), the evidence behind it (None: not
+    """What grading measured of one name (a Name is (component, term); OFF_SE the standard deviations of the gap between a usable measurement and its prior, sqrt(se^2 + prior sd^2), it may sit at before state_of calls the prior off): the estimate, its standard error (0 or more), the evidence behind it (None: not
     stated) and its age in days at the cut."""
     value: float
     se: float
@@ -157,13 +157,14 @@ def shrunk(prior: Prior, m: Measurement | None) -> float:
 
 def state_of(prior: Prior, m: Measurement | None) -> str:
     """One of STATES: prior-absent, prior-thin or prior-stale by evidence; for a usable measurement fitted when it is
-    read (live and streaming), else prior-off when it sits more than OFF_SE standard errors from the prior, else shadow."""
+    read (live and streaming), else prior-off when its gap from the prior exceeds OFF_SE times sqrt(se^2 + the prior's sd^2) (a prior that may be
+    off by sd is not off by that much), else shadow."""
     got = evidence(prior, m)
     if got != "usable" or m is None:
         return "prior-" + got
     if prior.live and prior.mode == "streaming":
         return "fitted"
-    return "prior-off" if abs(m.value - prior.value) > OFF_SE * m.se else "shadow"
+    return "prior-off" if abs(m.value - prior.value) > OFF_SE * math.hypot(m.se, prior.sd) else "shadow"
 
 
 PRIORS: Mapping[Name, Prior] = priors([
@@ -300,11 +301,17 @@ def _selftest_priors() -> None:
         assert all(a >= b - 1e-12 for a, b in zip(steps, steps[1:])), "the pull toward the measurement grows as se falls"
         ns = [weight(wide, m._replace(se=0.5 / math.sqrt(n), n=n)) for n in range(max(p.n_min, 1), max(p.n_min, 1) + 40, 7)]
         assert ns == sorted(ns), "and as n rises, se being 0.5 / sqrt(n)"
-        far = m._replace(value=p.value + 5 * m.se * (1 if m.value > p.value else -1))
+        far = m._replace(value=p.value + 1.5 * OFF_SE * math.hypot(m.se, p.sd) * (1 if m.value > p.value else -1))
+        near = m._replace(value=p.value + 0.5 * OFF_SE * math.hypot(m.se, p.sd) * (1 if m.value > p.value else -1))
+        assert state_of(p._replace(live=False), near) == "shadow", "a gap within the prior's own sd and the measurement's se is not off"
         assert state_of(p._replace(live=False), far) == "prior-off" and state_of(p, far) == "fitted"
         assert state_of(p, None) == "prior-absent" and state_of(p, m._replace(age_days=p.max_age_days + 1)) == "prior-stale"
         if p.n_min:
             assert state_of(p, m._replace(n=p.n_min - 1)) == "prior-thin"
+
+    sure = Prior(0.93, 0.02, 0.0, 1.0, 30, 60.0, 1, False, "w")
+    assert state_of(sure, Measurement(0.91, 0.01, 100, 1.0)) == "shadow", "0.93 against 0.91 (se 0.01) with a prior sd of 0.02 is not off"
+    assert state_of(sure, Measurement(0.80, 0.01, 100, 1.0)) == "prior-off" and state_of(sure._replace(sd=0.0), Measurement(0.91, 0.01, 100, 1.0)) == "prior-off"
 
     def refused(*entries: tuple[Name, Prior]) -> bool:
         try:
