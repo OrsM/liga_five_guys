@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-15T09:05Z",
- "market_at": "2026-12-15T09:00Z",
+ "generated_at": "2026-12-15T19:46Z",
+ "market_at": "2026-12-15T19:41Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-15T09:00Z",
+   "at": "2026-12-15T19:41Z",
    "hours": 0.1,
    "status": "ok"
   }
@@ -318,7 +318,7 @@
      "points"
     ]
    ],
-   "bids": 2,
+   "bids": 3,
    "auction": {
     "yours": true,
     "listings": 20,
@@ -380,22 +380,228 @@
    ],
    "gain_with_better": 15.537950433443406,
    "why_not_placed": null
+  },
+  {
+   "name": "Marcos Alonso",
+   "pos": "DEF",
+   "what": "buy",
+   "label": "buy Marcos Alonso",
+   "step": "bid",
+   "price": 16531381.0,
+   "asking": 16531381.0,
+   "amount": 17100011.0,
+   "win": 0.991797283130134,
+   "advised": 17100011.0,
+   "advised_win": 0.991797283130134,
+   "advised_net": 0.7260261756006684,
+   "move": "bid",
+   "to": null,
+   "to_win": null,
+   "closes": "2026-12-15T21:24Z",
+   "why": null,
+   "plan": false,
+   "done": false,
+   "key": "4397",
+   "gain": 10.426337125567478,
+   "net": 0.7260261756006684,
+   "net_alone": 0.7603641935755956,
+   "covered_by": null,
+   "net_label": null,
+   "per": "season",
+   "more": false,
+   "detail": null,
+   "trace": null,
+   "flip": null,
+   "replaces": "Pepelu",
+   "per_million": 0.6306997053402543,
+   "n": 22,
+   "yield": 0.028668168424557015,
+   "walk_away": 18375747.074338317,
+   "reason": null,
+   "if_won_points": 0.861414413,
+   "if_lost_points": -11.45770141,
+   "displaces": [
+    "Pepelu",
+    "Pepelu"
+   ],
+   "price_next": -0.018075261685291943,
+   "price_lock": -0.08424651687114082,
+   "facts": [
+    [
+     "asking",
+     16531381.0,
+     "money"
+    ],
+    [
+     "walk-away price",
+     18375747.074338317,
+     "money"
+    ],
+    [
+     "bid",
+     17100011.0,
+     "money"
+    ],
+    [
+     "chance to win",
+     0.991797283130134,
+     "chance"
+    ],
+    [
+     "points added",
+     10.426337125567478,
+     "points"
+    ],
+    [
+     "net if bought alone",
+     0.7603641935755956,
+     "points"
+    ],
+    [
+     "points added if the buys above are won too",
+     9.677410857689331,
+     "points"
+    ]
+   ],
+   "bids": 0,
+   "auction": {
+    "yours": false,
+    "listings": 110,
+    "thin": false,
+    "cell": "0/0/2"
+   },
+   "funding": {
+    "feasible": true,
+    "short": 0.0,
+    "tonight": [
+     {
+      "name": "Andres Castrin",
+      "offer": 11019397.0,
+      "ratio": 0.949833464050327
+     },
+     {
+      "name": "Martim Neto",
+      "offer": 783416.0,
+      "ratio": 1.0930648863216201
+     }
+    ],
+    "raises": 11802813.0,
+    "margin": 5824371.400000006,
+    "lock_margin": 41264.0978000015,
+    "lock_margin_low": -4954787.389774606,
+    "if_won": [
+     "Pepelu"
+    ],
+    "if_lost": [
+     "Pepelu"
+    ],
+    "held": [
+     "Dean Huijsen",
+     "Javier Hernandez",
+     "Ville Koski",
+     "Pablo Fornals",
+     "Mikel Oyarzabal",
+     "Pepelu",
+     "Rodri Hernandez",
+     "Alvaro Valles",
+     "Sergio Herrera",
+     "Aymeric Laporte",
+     "Eric Garcia",
+     "Aitor Paredes",
+     "Victor Chust",
+     "Martin Satriano",
+     "Ruben Vargas"
+    ],
+    "cash_if_lost": 17141275.0978,
+    "not_listed": [],
+    "gain": 10.426337125567443,
+    "points_lost_if_won": 22.891496237607953,
+    "points_lost_if_lost": 27.186255319978955,
+    "net": 0.7260261756006684,
+    "base": 15.113740385483567
+   },
+   "accepts": [],
+   "act": [],
+   "line": "buy Marcos Alonso at 17.1 million (99% to win), funded by selling tonight Andres Castrin, Martim Neto, then Pepelu if won; Pepelu if lost: +0.7 points expected (+0.9 if won, -11.5 if lost); displaces Pepelu, Pepelu. Cash at the lock 0.0 million if won, 17.1 million if lost; worst case -11.5 points.",
+   "gain_with_better": 9.677410857689331,
+   "why_not_placed": "bid_limit"
   }
  ],
- "plans": [],
- "rejected": [
+ "plans": [
   {
    "name": "Marcos Alonso",
    "key": "4397",
    "pos": "DEF",
    "asking": 16531381.0,
+   "bid": 17100011.0,
+   "win": 0.991797283130134,
+   "walk_away": 18375747.074338317,
+   "net": 0.7260261756006684,
+   "net_alone": 0.7603641935755956,
    "gain": 10.426337125567478,
-   "net": -0.05108303836216699,
-   "net_alone": -0.05108303836216699,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -0.1)"
-  },
+   "if_won_points": 0.861414413,
+   "if_lost_points": -11.45770141,
+   "worst": -11.45770141,
+   "displaces": [
+    "Pepelu",
+    "Pepelu"
+   ],
+   "cash_if_won": 41264.0978000015,
+   "cash_if_lost": 17141275.0978,
+   "funding": {
+    "feasible": true,
+    "short": 0.0,
+    "tonight": [
+     {
+      "name": "Andres Castrin",
+      "offer": 11019397.0,
+      "ratio": 0.949833464050327
+     },
+     {
+      "name": "Martim Neto",
+      "offer": 783416.0,
+      "ratio": 1.0930648863216201
+     }
+    ],
+    "raises": 11802813.0,
+    "margin": 5824371.400000006,
+    "lock_margin": 41264.0978000015,
+    "lock_margin_low": -4954787.389774606,
+    "if_won": [
+     "Pepelu"
+    ],
+    "if_lost": [
+     "Pepelu"
+    ],
+    "held": [
+     "Dean Huijsen",
+     "Javier Hernandez",
+     "Ville Koski",
+     "Pablo Fornals",
+     "Mikel Oyarzabal",
+     "Pepelu",
+     "Rodri Hernandez",
+     "Alvaro Valles",
+     "Sergio Herrera",
+     "Aymeric Laporte",
+     "Eric Garcia",
+     "Aitor Paredes",
+     "Victor Chust",
+     "Martin Satriano",
+     "Ruben Vargas"
+    ],
+    "cash_if_lost": 17141275.0978,
+    "not_listed": [],
+    "gain": 10.426337125567443,
+    "points_lost_if_won": 22.891496237607953,
+    "points_lost_if_lost": 27.186255319978955,
+    "net": 0.7260261756006684,
+    "base": 15.113740385483567
+   },
+   "line": "buy Marcos Alonso at 17.1 million (99% to win), funded by selling tonight Andres Castrin, Martim Neto, then Pepelu if won; Pepelu if lost: +0.7 points expected (+0.9 if won, -11.5 if lost); displaces Pepelu, Pepelu. Cash at the lock 0.0 million if won, 17.1 million if lost; worst case -11.5 points."
+  }
+ ],
+ "rejected": [
   {
    "name": "Orel Mangala",
    "key": "10463",
@@ -461,16 +667,16 @@
     "key": "4397",
     "name": "Marcos Alonso",
     "kind": "buy",
-    "net": -0.5587756937793706,
-    "need": 3.37840839139017,
-    "per_million": -0.16539613600398437,
-    "net_at_s": -1.0859776022231902,
-    "bid": 17700011.0,
+    "net": 0.737947908493723,
+    "need": 7.4088060235975535,
+    "per_million": 0.09960416106769546,
+    "net_at_s": -0.4181990762476493,
+    "bid": 16600011.0,
     "funded": false,
-    "reason": "net_not_positive",
-    "rungs": 5,
-    "walk_away": 11665245.351896213,
-    "walk_away_at_s": 10679461.261629118
+    "reason": "displaced",
+    "rungs": 2,
+    "walk_away": 18436084.08383477,
+    "walk_away_at_s": 16006406.623224681
    },
    {
     "key": "10463",
@@ -1869,7 +2075,9 @@
    ],
    "accepts": [],
    "act": [],
-   "for": [],
+   "for": [
+    "Marcos Alonso"
+   ],
    "action": {
     "kind": "keep",
     "until": null,
@@ -2329,7 +2537,9 @@
    ],
    "accepts": [],
    "act": [],
-   "for": [],
+   "for": [
+    "Marcos Alonso"
+   ],
    "action": {
     "kind": "keep",
     "until": null,
