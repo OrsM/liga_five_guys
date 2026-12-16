@@ -33,6 +33,7 @@ from ffcore import observations as ob
 from ffcore.clock import CLOSE, MADRID, Clock, run_now
 from ffcore import records as rec
 from ffcore.store import RunRecords
+from inflow import Inflow
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.season_facts import lock_after
 from ffcore.rules import EXISTS, OFFER_EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
@@ -2023,11 +2024,14 @@ def _selftest_cash_loss() -> None:
     rng = random.Random(11)
     seen = 0
     while seen < 6:
-        club, rounds, bids, locks = cashloss._club(rng)
-        if not bids:
-            continue
+        own = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
+        window = valuation.Window((1, 2))
+        credit = rng.choice([0.0, 1e6, 3e6])
+        club = Club(frozenset(own), own, {k: 4e6 for k in own}, {}, rng.choice([-2e7, 0.0, 6e6]), 5e6 * len(own), inflow=Inflow(credit, credit / 2, None, ()))
+        rounds = Rounds({j: {k: rng.choice([0.0, 2.0, 6.0]) for k in own} for j in (1, 2)}, window, window)
+        bids = {"b%d" % i: cashloss.Bid(rng.choice([0.2, 0.5, 1.0]), rng.uniform(1e6, 2.4e7), rng.uniform(1e6, 1e7)) for i in range(rng.randint(1, 3))}
         seen += 1
-        early = locks["early"]
+        early = frozenset(sorted(bids)[:1])
 
         def opportunity(k: str, win: float | None, placed: bool = False, bid: bool = True) -> rec.DecOpportunity:
             b = bids.get(k, cashloss.Bid(0.5, 1e6, 1e6))
