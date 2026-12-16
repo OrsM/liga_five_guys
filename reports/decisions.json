@@ -1,53 +1,53 @@
 {
- "generated_at": "2026-12-16T16:01Z",
- "market_at": "2026-12-16T16:01Z",
+ "generated_at": "2026-12-16T20:50Z",
+ "market_at": "2026-12-16T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-16T16:01Z",
-   "hours": 0.0,
+   "at": "2026-12-16T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   }
  ],
@@ -193,14 +193,14 @@
    "key": "6560",
    "pos": "DEF",
    "amount": 21700011.0,
-   "win": 0.9183573917755696,
+   "win": 0.8597430640661686,
    "gain": 13.828588463771048,
-   "net": 5.109466692972942,
+   "net": 4.712092494911115,
    "until": "2026-12-16T21:24Z",
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
+   "why": "buy Andrei Ratiu at 21.7 million (86% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +4.7 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
    "act": []
   }
  ],
@@ -235,10 +235,10 @@
    "price": 19887519.0,
    "asking": 19887519.0,
    "amount": 21700011.0,
-   "win": 0.9183573917755696,
+   "win": 0.8597430640661686,
    "advised": 21700011.0,
-   "advised_win": 0.9183573917755696,
-   "advised_net": 5.109466692972942,
+   "advised_win": 0.8597430640661686,
+   "advised_net": 4.712092494911115,
    "move": "bid",
    "to": null,
    "to_win": null,
@@ -248,8 +248,8 @@
    "done": false,
    "key": "6560",
    "gain": 13.828588463771048,
-   "net": 5.109466692972942,
-   "net_alone": 5.109466692972942,
+   "net": 4.712092494911115,
+   "net_alone": 4.712092494911115,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -261,7 +261,7 @@
    "per_million": 0.6953400503989988,
    "n": 22,
    "yield": 0.031606365927227216,
-   "walk_away": 30487053.887997918,
+   "walk_away": 25396710.888971645,
    "reason": null,
    "if_won_points": 5.662960476,
    "if_lost_points": -1.116511602,
@@ -280,7 +280,7 @@
     ],
     [
      "walk-away price",
-     30487053.887997918,
+     25396710.888971645,
      "money"
     ],
     [
@@ -290,7 +290,7 @@
     ],
     [
      "chance to win",
-     0.9183573917755696,
+     0.8597430640661686,
      "chance"
     ],
     [
@@ -299,12 +299,12 @@
      "points"
     ]
    ],
-   "bids": 0,
+   "bids": 1,
    "auction": {
     "yours": false,
-    "listings": 46,
+    "listings": 20,
     "thin": false,
-    "cell": "0/2/*"
+    "cell": "1/2/*"
    },
    "funding": {
     "feasible": true,
@@ -344,12 +344,12 @@
     "gain": 13.828588463771212,
     "points_lost_if_won": 24.2466871234285,
     "points_lost_if_lost": 18.385004225719058,
-    "net": 5.109466692972942,
+    "net": 4.712092494911115,
     "base": 17.063066431993537
    },
    "accepts": [],
    "act": [],
-   "line": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points.",
+   "line": "buy Andrei Ratiu at 21.7 million (86% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +4.7 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points.",
    "gain_with_better": 13.828588463771048,
    "why_not_placed": "person"
   }
@@ -361,10 +361,10 @@
    "pos": "DEF",
    "asking": 19887519.0,
    "bid": 21700011.0,
-   "win": 0.9183573917755696,
-   "walk_away": 30487053.887997918,
-   "net": 5.109466692972942,
-   "net_alone": 5.109466692972942,
+   "win": 0.8597430640661686,
+   "walk_away": 25396710.888971645,
+   "net": 4.712092494911115,
+   "net_alone": 4.712092494911115,
    "gain": 13.828588463771048,
    "if_won_points": 5.662960476,
    "if_lost_points": -1.116511602,
@@ -414,10 +414,10 @@
     "gain": 13.828588463771212,
     "points_lost_if_won": 24.2466871234285,
     "points_lost_if_lost": 18.385004225719058,
-    "net": 5.109466692972942,
+    "net": 4.712092494911115,
     "base": 17.063066431993537
    },
-   "line": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points."
+   "line": "buy Andrei Ratiu at 21.7 million (86% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +4.7 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points."
   }
  ],
  "rejected": [
@@ -451,23 +451,23 @@
    "pos": "DEL",
    "asking": 1012595.0,
    "gain": 0.024957335128426905,
-   "net": -0.9667816346802702,
-   "net_alone": -0.9667816346802702,
+   "net": -0.9928051372456821,
+   "net_alone": -0.9928051372456821,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -1.0)"
   }
  ],
  "shadow": {
-  "s": 0.2174080286854796,
-  "per_jornada": 0.009882183122067255,
+  "s": 0.2224440427847856,
+  "per_jornada": 0.01011109285385389,
   "bracket": [
-   0.2174080286854796,
-   0.7721013693424779
+   0.2224440427847856,
+   0.7146884868465605
   ],
   "binding": true,
   "capacity": 7.4604417543408115,
-  "used": 6.846686909128194,
+  "used": 6.5932117022094605,
   "to_zero": 73.41187724565918,
   "slots": 9,
   "cash_all_won": 0.2606948030387759,
@@ -481,10 +481,10 @@
     "key": "6560",
     "name": "Andrei Ratiu",
     "kind": "buy",
-    "net": 5.109466692972942,
-    "need": 6.846686909128194,
-    "per_million": 0.7462684888016216,
-    "net_at_s": 3.620941989032702,
+    "net": 4.712092494911115,
+    "need": 6.5932117022094605,
+    "per_million": 0.7146884868465605,
+    "net_at_s": 3.2454718289356848,
     "bid": 21700011.0,
     "funded": true,
     "reason": null
@@ -498,28 +498,28 @@
     "net": -10.539157749506575,
     "need": 1.0702188269085064,
     "per_million": -9.84766618239241,
-    "net_at_s": -10.77183191492684,
+    "net_at_s": -10.777221552028495,
     "bid": 49300011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 3,
     "walk_away": 27678007.413981773,
-    "walk_away_at_s": 33587392.97471985
+    "walk_away_at_s": 33685953.50382315
    },
    {
     "key": "6560",
     "name": "Andrei Ratiu",
     "kind": "buy",
-    "net": 5.109466692972942,
-    "need": 6.846686909128194,
-    "per_million": 0.7462684888016216,
-    "net_at_s": 3.620941989032702,
+    "net": 4.712092494911115,
+    "need": 6.5932117022094605,
+    "per_million": 0.7146884868465605,
+    "net_at_s": 3.2454718289356848,
     "bid": 21700011.0,
     "funded": true,
     "reason": null,
     "rungs": 10,
-    "walk_away": 30487053.887997918,
-    "walk_away_at_s": 26645890.02468614
+    "walk_away": 25396710.888971645,
+    "walk_away_at_s": 24878802.111959763
    },
    {
     "key": "3431",
@@ -528,26 +528,26 @@
     "net": -13.801991901893956,
     "need": 3.025708620682547,
     "per_million": -4.561573380711216,
-    "net_at_s": -14.45980524849321,
+    "net_at_s": -14.475042759767359,
     "bid": 24800011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
     "walk_away": null,
-    "walk_away_at_s": 5762204.441423327
+    "walk_away_at_s": 5862939.440209951
    },
    {
     "key": "10822",
     "name": "Pablo Duran",
     "kind": "buy",
-    "net": -0.9667816346802702,
-    "need": 3.8928942584862525,
-    "per_million": -0.24834520808592478,
-    "net_at_s": -1.8131281012987883,
+    "net": -1.0084726147105165,
+    "need": 3.6095510548131697,
+    "per_million": -0.2793900403114578,
+    "net_at_s": -1.8113957439812451,
     "bid": 1020011.0,
     "funded": false,
     "reason": "net_not_positive",
-    "rungs": 1,
+    "rungs": 4,
     "walk_away": null,
     "walk_away_at_s": null
    }
@@ -560,7 +560,7 @@
     "net": 21.235037416676516,
     "need": 80.872319,
     "per_million": 0.2625748547741844,
-    "net_at_s": 3.6527459676632574,
+    "net_at_s": 3.2454718289356848,
     "bid": null,
     "funded": false,
     "reason": "displaced"
@@ -570,7 +570,7 @@
    "Pepelu"
   ],
   "lambda": 0.026003554913473743,
-  "line": "cash at the lock is worth 0.217 points per M (up to 0.772): 7.5M of capacity is used; Pepelu is refused; 73.4M more would stop it mattering"
+  "line": "cash at the lock is worth 0.222 points per M (up to 0.715): 7.5M of capacity is used; Pepelu is refused; 73.4M more would stop it mattering"
  },
  "base": {
   "feasible": true,
