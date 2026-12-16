@@ -19,7 +19,7 @@ OWNS = {**dict.fromkeys(["rules", "pricing", "parse", "text", "names", "clock", 
                          "season_facts", "ledger", "store", "records", "auction_facts", "conduct", "lockcheck", "auth", "sources", "footballdata", "futbolfantasy",
                          "laliga_api", "source_health", "fitted", "signals"], "ingest"),
         **dict.fromkeys(["forecast", "forecast_facts", "price_fold", "eleven"], "forecast"),
-        **dict.fromkeys(["auction", "auction_table", "inflow", "decision", "hurdle", "valuation", "worth", "approach", "recourse", "fixtures", "cashaudit", "decision_facts",
+        **dict.fromkeys(["auction", "auction_table", "inflow", "decision", "hurdle", "valuation", "worth", "approach", "recourse", "fixtures", "cashaudit", "cashloss", "decision_facts",
                          "loader"], "decision"),
         **dict.fromkeys(["board", "shadow"], "board"),
         **dict.fromkeys(["grading", "salegrade", "pricegrade", "swapgrade", "availgrade", "availcal", "health", "odds", "reliagrade", "winprice"], "grading"),
@@ -155,6 +155,7 @@ def _selftest() -> None:
     assert dependents(graph, set()) == set()
     graph = import_graph({key: ROOT / key for key in ("tools/frontiers.py", "src/ffcore/rules.py", "src/eleven.py")})
     assert graph["src/eleven.py"] == {"src/ffcore/rules.py"} and graph["src/ffcore/rules.py"] == set(), "real imports, by file"
+    assert OWNS["cashloss"] == "decision" and "cashloss" in tree_sources(), "the cash-loss measure is a decision-layer module"
     assert main() == 0, "the tree has crossings (listed above)"
     print("frontiers selftest ok")
 
