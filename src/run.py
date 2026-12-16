@@ -132,8 +132,8 @@ def main(argv: list[str], every: Sequence[Stage] = STAGES, collecting: Collectio
             failed = _stages(argv, every, records, collecting, reading, live.stage)
     finally:
         row = _finished(begun, not failed)
-        records.publish(row)
         live.end(row)
+        records.publish(row)
     return 1 if any(made for _n, made in failed) else 0
 
 
@@ -274,6 +274,19 @@ def _selftest_runs() -> None:
             assert (ended_status.trigger, ended_status.outcome, [(s.name, s.state) for s in ended_status.stages]) == (
                 "button", "failed", [("boom", "failed"), ("quiet", "done")]), "the run's status says what failed, and it is the run's"
             assert main([], [Stage("killed", "fake_stages:killed", False)], {"killed"}) == 0
+            def publish_fails(self: RunRecords, run: Run) -> Path:
+                raise OSError("store full")
+            published = RunRecords.publish
+            RunRecords.publish = publish_fails  # type: ignore[method-assign]
+            try:
+                main([], ok_stages, {"quiet"})
+                raise AssertionError("the store's failure is the run's")
+            except OSError:
+                pass
+            finally:
+                RunRecords.publish = published  # type: ignore[method-assign]
+            assert last_status().outcome == "done" and last_status().finished is not None, \
+                "the run's status is ended before the store is written, so a store that fails leaves no run running for ever"
             assert main([], ok_stages, {"quiet"}) == 0
             button_run = last_status()
             assert button_run.trigger == "button" and timer_run.trigger == "service" and \
