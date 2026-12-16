@@ -15,7 +15,7 @@ from typing import Any, NamedTuple
 import numpy as np
 import numpy.typing as npt
 
-__all__ = ["AuctionBrier", "AuctionCalibration", "Conduct", "DEC_OFFER_V1", "DecOffer", "DecOpportunity", "DecSwap", "GRADE_CELL_DTYPE", "GradeCell", "KINDS", "KindSpec",
+__all__ = ["AuctionBrier", "AuctionCalibration", "CashLossRow", "Conduct", "DEC_OFFER_V1", "DecOffer", "DecOpportunity", "DecSwap", "GRADE_CELL_DTYPE", "GradeCell", "KINDS", "KindSpec",
            "LATEST", "Latest", "LockCheck", "MeasureLog", "PLAYER_BYTES", "Param", "PlaceDry", "PriceGrade", "READERS", "Run", "RunMeasure", "SaleScore", "StoreError",
            "TitleOddsRow", "change", "decode", "encode", "grade_cell_array", "grade_cell_rows", "header", "latest", "parse_header"]
 
@@ -313,6 +313,18 @@ class LockCheck(NamedTuple):
     voided: bool
 
 
+class CashLossRow(NamedTuple):
+    """What a run's cut estimates of the cash a lock holds (cashloss.cash_loss, log-only: no decision reads it): `lock` the stamp of the lock, `cash` the cash
+    planned for it before the bids that close ahead of it, `at` the points expected lost to a shortfall there (at that cash), `slope` the points the next euro
+    there saves and `p_short` the chance the bids won leave it below 0. One row a lock a run; `cut` the cut the run decided at."""
+    cut: str
+    lock: str
+    cash: float
+    at: float
+    slope: float
+    p_short: float
+
+
 class KindSpec(NamedTuple):
     """A kind's name, its row type and the file (inside a run directory) that holds it."""
     name: str
@@ -336,7 +348,8 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("dec_swap", DecSwap, "swap.jsonl"),
     KindSpec("title_odds", TitleOddsRow, "title_odds.jsonl"),
     KindSpec("conduct", Conduct, "conduct.jsonl"),
-    KindSpec("lock_check", LockCheck, "lock_check.jsonl"))}
+    KindSpec("lock_check", LockCheck, "lock_check.jsonl"),
+    KindSpec("cash_loss", CashLossRow, "cash_loss.jsonl"))}
 
 LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2, "params": 2}.get(name, 1) for name in KINDS}
 
@@ -474,7 +487,8 @@ def _selftest() -> None:
                                    "2026-12-01T1959Z", '{"Bo": 0.25}', 1.7, 6, 0.75, 13, 40000, 164),
         "conduct": Conduct("2026-11-01T1000Z", "raise", "Pedri ñ", 1 / 3, 0.1 + 0.2, None, "2026-11-01T2024Z", "2026-11-01T0900Z", 3, "placed", "2026-11-01T1100Z", "2026-11-01T1130Z", 1.5e7,
                         "2026-11-01T2019Z", True),
-        "lock_check": LockCheck("2026-11-01T1700Z", 9, -1 / 3, 11, 0.1 + 0.2, 0.0, True)}
+        "lock_check": LockCheck("2026-11-01T1700Z", 9, -1 / 3, 11, 0.1 + 0.2, 0.0, True),
+        "cash_loss": CashLossRow("2026-11-01T1000Z", "2026-11-01T1700Z", -1 / 3, 0.1 + 0.2, 0.0, 1.0)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():
         assert type(row) is KINDS[kind].row, kind

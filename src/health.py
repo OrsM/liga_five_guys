@@ -29,7 +29,7 @@ import statistics
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple, cast
 
 from ffcore import identity, loader, parsed, rules, season_facts, state, store
 from ffcore import observations as ob
@@ -39,7 +39,7 @@ import pricegrade
 import swapgrade
 import salegrade
 from ffcore.fitted import Read
-from ffcore.records import AuctionCalibration, LockCheck, MeasureLog, PriceGrade, RunMeasure, SaleScore
+from ffcore.records import AuctionCalibration, CashLossRow, LockCheck, MeasureLog, PriceGrade, RunMeasure, SaleScore
 from ffcore.source_health import HEALTH_SOURCES, Health, Snapshot, parser_health, snapshots_of, tenth
 from ffcore.rules import Name
 from ffcore.store import RunRecords
@@ -262,6 +262,19 @@ def lock_check_line(rows: Iterable[LockCheck]) -> str:
         len(each), sum(r.voided for r in each), tight.cash / 1e6, tight.jornada, ", %d voided with cash >= 0" % unexplained if unexplained else "")
 
 
+SHORT_SHARE = 0.05
+
+
+def cash_loss_line(rows: Iterable[CashLossRow]) -> str:
+    """The standing line of the cash a run's cut expects at its locks (cash_loss, one row a lock): `cash_loss: N rows, S locks with p_short > 0.05, worst loss
+    X points (lock)`; the line with no rows says so. No decision reads it."""
+    each = list(rows)
+    if not each:
+        return "cash_loss: no rows this run"
+    worst = max(each, key=lambda r: r.at)
+    return "cash_loss: %d rows, %d locks with p_short > %.2f, worst loss %.2f points (%s)" % (len(each), sum(r.p_short > SHORT_SHARE for r in each), SHORT_SHARE, worst.at, worst.lock)
+
+
 def guarded(label: str, make: Callable[[], str]) -> str:
     """make(), or `<label>: unavailable (<error class>)` when it raises."""
     try:
@@ -307,6 +320,7 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
     print("health: %s" % odds_line(records, obs))
     print("health: %s" % guarded("fitted", lambda: fitted_line(loader.fitted_at(cut()))))
     print("health: %s" % guarded("lock_check", lambda: lock_check_line([*store.records("lock_check"), *(records.rows("lock_check") if records is not None else ())])))
+    print("health: %s" % guarded("cash_loss", lambda: cash_loss_line(records.rows("cash_loss") if records is not None else ())))
     for said_line in availability_lines(records, obs):
         print("health: %s" % said_line)
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
@@ -336,6 +350,10 @@ def _selftest() -> None:
     line = lock_check_line([checked("a", 3, 3e6), checked("b", 4, -1.5e6, True), checked("b2", 4, -1.5e6, True), checked("c", 5, 2e6, True)])
     assert line.startswith("lock_check: 3 locks, 2 voided, tightest cash -1.5M (jornada 4)") and "1 voided with cash >= 0" in line, "one row a jornada, the tightest cash, the unexplained void"
     assert "voided with" not in lock_check_line([checked("a", 3, 3e6), checked("b", 4, -1e6, True)]), "a void with cash below 0 is explained"
+    assert cash_loss_line([]) == "cash_loss: no rows this run"
+    short = cash_loss_line([CashLossRow("c", "a", 2e6, 0.0, 0.0, 0.0), CashLossRow("c", "b", -1e6, 1.5, 1e-7, 0.4), CashLossRow("c", "d", 0.0, 0.5, 0.0, 0.05)])
+    assert short.startswith("cash_loss: 3 rows, 1 locks with p_short > 0.05, worst loss 1.50 points (b)"), "the locks over the share, the worst loss (0.05 is not over)"
+    assert guarded("cash_loss", lambda: cash_loss_line(cast(Any, [None]))) == "cash_loss: unavailable (AttributeError)", "a failure is a line"
     assert text((), (), ()) == "", "nothing fetched yet: nothing to say"
     assert text((), (), (), unclear=[]) == "" and "jornada 23, 31" in text((), (), (), unclear=[23, 31]), \
         "a jornada whose lock is a guess is named"
