@@ -314,7 +314,7 @@ def cash_loss_rows(cut: str, club: Club, rounds: Rounds, rate: float, opportunit
     bids = {o.player: cashloss.Bid(1.0 if o.placed is not None and o.win is None else o.win or 0.0, amount, o.asking or amount)
             for o in opportunities if (amount := o.placed if o.placed is not None else o.bid) is not None}
     closing = {o.player: o.close_at for o in opportunities}
-    ahead = {lock: frozenset(k for k in bids if closing[k] is None or closing[k] < lock) for lock in sorted(locks)}
+    ahead = {lock: frozenset(k for k in bids if (close := closing[k]) is None or close < lock) for lock in sorted(locks)}
     measure = cashloss.cash_loss(club, rounds, rate, bids, ahead)
     cash = club.lock_cash()
     return [rec.CashLossRow(cut, lock, cash, measure.at(lock, cash), measure.slope(lock, cash), measure.p_short(lock, cash)) for lock in ahead]
