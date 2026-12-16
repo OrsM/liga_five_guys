@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-16T05:14Z",
- "market_at": "2026-12-16T05:13Z",
+ "generated_at": "2026-12-16T09:04Z",
+ "market_at": "2026-12-16T09:04Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-16T05:13Z",
+   "at": "2026-12-16T09:04Z",
    "hours": 0.0,
    "status": "ok"
   }
@@ -67,7 +67,7 @@
      "name": "Pepelu",
      "key": "2715",
      "kind": "wait",
-     "least": 86344015.15334478,
+     "least": 86339955.76686525,
      "reserves": [
       {
        "until": "2026-12-16T21:24Z",
@@ -75,15 +75,15 @@
       },
       {
        "until": "2026-12-17T21:24Z",
-       "least": 86344015.15334478
+       "least": 86339955.76686525
       },
       {
        "until": "2026-12-18T21:24Z",
-       "least": 81823523.2455146
+       "least": 81809676.22719002
       },
       {
        "until": "2026-12-19T13:00Z",
-       "least": 64839960.75812991
+       "least": 64772129.53766444
       }
      ],
      "until": "2026-12-19T13:00Z"
@@ -97,7 +97,7 @@
        "name": "Pepelu",
        "key": "2715",
        "kind": "wait",
-       "least": 86344015.15334478,
+       "least": 86339955.76686525,
        "reserves": [
         {
          "until": "2026-12-16T21:24Z",
@@ -105,15 +105,15 @@
         },
         {
          "until": "2026-12-17T21:24Z",
-         "least": 86344015.15334478
+         "least": 86339955.76686525
         },
         {
          "until": "2026-12-18T21:24Z",
-         "least": 81823523.2455146
+         "least": 81809676.22719002
         },
         {
          "until": "2026-12-19T13:00Z",
-         "least": 64839960.75812991
+         "least": 64772129.53766444
         }
        ],
        "until": "2026-12-19T13:00Z"
@@ -165,7 +165,7 @@
     "p": 0.0007953460480000013
    },
    "lock": "2026-12-19T13:00Z",
-   "why": "Cash -81.5M; lock Sat 19 Dec 14:00. 1) Do NOT take Pepelu's offer of 80.87M today. on 17 Dec accept his new offer if it is 86.34M or more; on 18 Dec accept his new offer if it is 81.82M or more; on 19 Dec, before 14:00, accept an offer of 64.84M or more. 2) If cash is still below 0 after that, sell Aitor Paredes (offer 16.88M), then, if still short, the cheapest other player. Expected: 18.8 points lost (selling Pepelu and Victor Chust today instead: 22.9). Worst case 45.4 points, chance 0.1%.",
+   "why": "Cash -81.5M; lock Sat 19 Dec 14:00. 1) Do NOT take Pepelu's offer of 80.87M today. on 17 Dec accept his new offer if it is 86.34M or more; on 18 Dec accept his new offer if it is 81.81M or more; on 19 Dec, before 14:00, accept an offer of 64.77M or more. 2) If cash is still below 0 after that, sell Aitor Paredes (offer 16.88M), then, if still short, the cheapest other player. Expected: 18.8 points lost (selling Pepelu and Victor Chust today instead: 22.9). Worst case 45.4 points, chance 0.1%.",
    "accepts": [],
    "act": []
   },
@@ -195,7 +195,7 @@
    "amount": 21700011.0,
    "win": 0.9183573917755696,
    "gain": 13.828588463771048,
-   "net": 5.10149389745539,
+   "net": 5.109466692972942,
    "until": "2026-12-16T21:24Z",
    "done": false,
    "accepts": [],
@@ -238,7 +238,7 @@
    "win": 0.9183573917755696,
    "advised": 21700011.0,
    "advised_win": 0.9183573917755696,
-   "advised_net": 5.10149389745539,
+   "advised_net": 5.109466692972942,
    "move": "bid",
    "to": null,
    "to_win": null,
@@ -248,8 +248,8 @@
    "done": false,
    "key": "6560",
    "gain": 13.828588463771048,
-   "net": 5.10149389745539,
-   "net_alone": 5.10149389745539,
+   "net": 5.109466692972942,
+   "net_alone": 5.109466692972942,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -261,10 +261,10 @@
    "per_million": 0.6953400503989988,
    "n": 22,
    "yield": 0.031606365927227216,
-   "walk_away": 30448264.5958985,
+   "walk_away": 30487053.887997918,
    "reason": null,
-   "if_won_points": 5.654694115,
-   "if_lost_points": -1.121182231,
+   "if_won_points": 5.662960476,
+   "if_lost_points": -1.116511602,
    "displaces": [
     "Pepelu",
     "Aitor Paredes",
@@ -280,7 +280,7 @@
     ],
     [
      "walk-away price",
-     30448264.5958985,
+     30487053.887997918,
      "money"
     ],
     [
@@ -344,8 +344,8 @@
     "gain": 13.828588463771212,
     "points_lost_if_won": 24.2466871234285,
     "points_lost_if_lost": 18.385004225719058,
-    "net": 5.10149389745539,
-    "base": 17.057773740812593
+    "net": 5.109466692972942,
+    "base": 17.063066431993537
    },
    "accepts": [],
    "act": [],
@@ -362,13 +362,13 @@
    "asking": 19887519.0,
    "bid": 21700011.0,
    "win": 0.9183573917755696,
-   "walk_away": 30448264.5958985,
-   "net": 5.10149389745539,
-   "net_alone": 5.10149389745539,
+   "walk_away": 30487053.887997918,
+   "net": 5.109466692972942,
+   "net_alone": 5.109466692972942,
    "gain": 13.828588463771048,
-   "if_won_points": 5.654694115,
-   "if_lost_points": -1.121182231,
-   "worst": -1.121182231,
+   "if_won_points": 5.662960476,
+   "if_lost_points": -1.116511602,
+   "worst": -1.116511602,
    "displaces": [
     "Pepelu",
     "Aitor Paredes",
@@ -414,8 +414,8 @@
     "gain": 13.828588463771212,
     "points_lost_if_won": 24.2466871234285,
     "points_lost_if_lost": 18.385004225719058,
-    "net": 5.10149389745539,
-    "base": 17.057773740812593
+    "net": 5.109466692972942,
+    "base": 17.063066431993537
    },
    "line": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.4 million if won, 4.7 million if lost; worst case -1.1 points."
   }
@@ -427,8 +427,8 @@
    "pos": "POR",
    "asking": 48329567.0,
    "gain": 15.20315959674204,
-   "net": -10.543812089503241,
-   "net_alone": -10.543812089503241,
+   "net": -10.539157749506575,
+   "net_alone": -10.539157749506575,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -10.5)"
@@ -439,8 +439,8 @@
    "pos": "MED",
    "asking": 24765026.0,
    "gain": 1.4428340260724326,
-   "net": -13.809286567988895,
-   "net_alone": -13.809286567988895,
+   "net": -13.801991901893956,
+   "net_alone": -13.801991901893956,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -13.8)"
@@ -451,19 +451,19 @@
    "pos": "DEL",
    "asking": 1012595.0,
    "gain": 0.024957335128426905,
-   "net": -0.9716887396219711,
-   "net_alone": -0.9716887396219711,
+   "net": -0.9667816346802702,
+   "net_alone": -0.9667816346802702,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -1.0)"
   }
  ],
  "shadow": {
-  "s": 0.21762641933733817,
-  "per_jornada": 0.009892109969879008,
+  "s": 0.2174080286854796,
+  "per_jornada": 0.009882183122067255,
   "bracket": [
-   0.21762641933733817,
-   0.770948279958724
+   0.2174080286854796,
+   0.7721013693424779
   ],
   "binding": true,
   "capacity": 7.560441754340812,
@@ -481,10 +481,10 @@
     "key": "6560",
     "name": "Andrei Ratiu",
     "kind": "buy",
-    "net": 5.10149389745539,
+    "net": 5.109466692972942,
     "need": 6.846686909128194,
-    "per_million": 0.7451040138338932,
-    "net_at_s": 3.6114739410979935,
+    "per_million": 0.7462684888016216,
+    "net_at_s": 3.620941989032702,
     "bid": 21700011.0,
     "funded": true,
     "reason": null
@@ -495,55 +495,55 @@
     "key": "59",
     "name": "Thibaut Courtois",
     "kind": "buy",
-    "net": -10.543812089503241,
+    "net": -10.539157749506575,
     "need": 1.0702188269085073,
-    "per_million": -9.852015143445639,
-    "net_at_s": -10.776719980710746,
+    "per_million": -9.847666182392402,
+    "net_at_s": -10.77183191492684,
     "bid": 49300011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 3,
-    "walk_away": 27734917.75694211,
-    "walk_away_at_s": 33620010.34835236
+    "walk_away": 27678007.413981773,
+    "walk_away_at_s": 33587392.97471985
    },
    {
     "key": "6560",
     "name": "Andrei Ratiu",
     "kind": "buy",
-    "net": 5.10149389745539,
+    "net": 5.109466692972942,
     "need": 6.846686909128194,
-    "per_million": 0.7451040138338932,
-    "net_at_s": 3.6114739410979935,
+    "per_million": 0.7462684888016216,
+    "net_at_s": 3.620941989032702,
     "bid": 21700011.0,
     "funded": true,
     "reason": null,
     "rungs": 10,
-    "walk_away": 30448264.5958985,
-    "walk_away_at_s": 26623385.54411101
+    "walk_away": 30487053.887997918,
+    "walk_away_at_s": 26645890.02468614
    },
    {
     "key": "3431",
     "name": "Bernardo Silva",
     "kind": "buy",
-    "net": -13.809286567988895,
+    "net": -13.801991901893956,
     "need": 3.025708620682547,
-    "per_million": -4.563984275813631,
-    "net_at_s": -14.467760701066155,
+    "per_million": -4.561573380711216,
+    "net_at_s": -14.45980524849321,
     "bid": 24800011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
     "walk_away": null,
-    "walk_away_at_s": 5798680.423920289
+    "walk_away_at_s": 5762204.441423327
    },
    {
     "key": "10822",
     "name": "Pablo Duran",
     "kind": "buy",
-    "net": -0.9716887396219711,
+    "net": -0.9667816346802702,
     "need": 3.8928942584862525,
-    "per_million": -0.2496057367866476,
-    "net_at_s": -1.8188853779552163,
+    "per_million": -0.24834520808592478,
+    "net_at_s": -1.8131281012987883,
     "bid": 1020011.0,
     "funded": false,
     "reason": "net_not_positive",
@@ -557,10 +557,10 @@
     "key": "2715",
     "name": "Pepelu",
     "kind": "keep",
-    "net": 21.2436677557908,
+    "net": 21.235037416676516,
     "need": 80.872319,
-    "per_million": 0.2626815703874004,
-    "net_at_s": 3.6437145483138167,
+    "per_million": 0.2625748547741844,
+    "net_at_s": 3.6527459676632574,
     "bid": null,
     "funded": false,
     "reason": "displaced"
@@ -569,8 +569,8 @@
   "base_sells": [
    "Pepelu"
   ],
-  "lambda": 0.026082297679625444,
-  "line": "cash at the lock is worth 0.218 points per M (up to 0.771): 7.6M of capacity is used; Pepelu is refused; 73.3M more would stop it mattering"
+  "lambda": 0.026003554913473743,
+  "line": "cash at the lock is worth 0.217 points per M (up to 0.772): 7.6M of capacity is used; Pepelu is refused; 73.3M more would stop it mattering"
  },
  "base": {
   "feasible": true,
@@ -620,7 +620,7 @@
    "pos": "DEL",
    "status": "rival",
    "gain": 131.48443350808725,
-   "asking": null,
+   "asking": 189320491.0,
    "bid": null,
    "win": null,
    "placed": null,
@@ -671,7 +671,7 @@
    "pos": "DEL",
    "status": "rival",
    "gain": 98.4077642511896,
-   "asking": null,
+   "asking": 148631793.0,
    "bid": null,
    "win": null,
    "placed": null,
@@ -786,7 +786,7 @@
    "available": false
   }
  ],
- "lambda": 0.026082297679625444,
+ "lambda": 0.026003554913473743,
  "alerts": [],
  "sells": [
   {
@@ -829,8 +829,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 18.385004225719058,
-   "rent": 46.405389760391834,
-   "reserve": 32760535.29755447,
+   "rent": 46.265291338122246,
+   "reserve": 32857557.951281276,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -838,15 +838,15 @@
     },
     {
      "until": "2026-12-17T21:24Z",
-     "least": 86344015.15334478
+     "least": 86339955.76686525
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 81823523.2455146
+     "least": 81809676.22719002
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 64839960.75812991
+     "least": 64772129.53766444
     }
    ],
    "facts": [
@@ -897,7 +897,7 @@
    "action": {
     "kind": "wait",
     "until": "2026-12-19T13:00Z",
-    "why": "accept an offer of 86.34M or more on 17 Dec or 18 Dec, an offer of 64.84M or more on 19 Dec before the lock"
+    "why": "accept an offer of 86.34M or more on 17 Dec or 18 Dec, an offer of 64.77M or more on 19 Dec before the lock"
    }
   },
   {
@@ -940,8 +940,8 @@
    "your_call": true,
    "call": "your call: selling him loses 14.3 points over the season and raises 32.8M (101% of his value)",
    "points_lost": 14.302837376729258,
-   "rent": 18.822826216048206,
-   "reserve": 23951688.58986512,
+   "rent": 18.765999880376015,
+   "reserve": 24027168.54195411,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1051,8 +1051,8 @@
    "your_call": true,
    "call": "your call: selling him loses 40.3 points over the season and raises 80.0M (105% of his value)",
    "points_lost": 40.29173241498597,
-   "rent": 45.89989480015607,
-   "reserve": 72506801.72777143,
+   "rent": 45.76132247316895,
+   "reserve": 72719432.12775162,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1162,8 +1162,8 @@
    "your_call": true,
    "call": "your call: selling him loses 42.3 points over the season and raises 78.7M (97% of his value)",
    "points_lost": 42.286604894932225,
-   "rent": 45.153406868897704,
-   "reserve": 76129971.69810922,
+   "rent": 45.01708819783186,
+   "reserve": 76353129.5812205,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1273,8 +1273,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 9.135613075426818,
-   "rent": 9.685818206596345,
-   "reserve": 15512743.72573148,
+   "rent": 9.656576606511942,
+   "reserve": 15560954.83371476,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1384,8 +1384,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 4.204153897356036,
-   "rent": 4.220356504170979,
-   "reserve": 7189826.708497896,
+   "rent": 4.2076151978119025,
+   "reserve": 7212013.168875575,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1495,8 +1495,8 @@
    "your_call": true,
    "call": "your call: selling him loses 22.0 points over the season and raises 37.2M (104% of his value)",
    "points_lost": 22.03311686978259,
-   "rent": 21.369037653081925,
-   "reserve": 39468280.8196319,
+   "rent": 21.30452427487146,
+   "reserve": 39584555.553231835,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1606,8 +1606,8 @@
    "your_call": true,
    "call": "your call: selling him loses 34.1 points over the season and raises 53.6M (110% of his value)",
    "points_lost": 34.12320079934784,
-   "rent": 30.728994587034055,
-   "reserve": 58011324.3581049,
+   "rent": 30.636223387787528,
+   "reserve": 58191401.74370451,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1717,8 +1717,8 @@
    "your_call": true,
    "call": "your call: selling him loses 26.9 points over the season and raises 42.2M (92% of his value)",
    "points_lost": 26.87230585496127,
-   "rent": 24.191643876766374,
-   "reserve": 48118180.046734735,
+   "rent": 24.118609016877418,
+   "reserve": 48259992.493106626,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1828,8 +1828,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 7.219105001342314,
-   "rent": 6.172723944557385,
-   "reserve": 12936483.758779386,
+   "rent": 6.154088417731656,
+   "reserve": 12974580.93385552,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -1939,8 +1939,8 @@
    "your_call": true,
    "call": "your call: selling him loses 40.2 points over the season and raises 56.6M (103% of his value)",
    "points_lost": 40.218593628669396,
-   "rent": 32.46153635373814,
-   "reserve": 71744957.6802065,
+   "rent": 32.363534590341956,
+   "reserve": 71957202.10697442,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -2050,8 +2050,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 5.1481354032416675,
-   "rent": 3.9010969218924547,
-   "reserve": 8806393.88757775,
+   "rent": 3.8893194640001747,
+   "reserve": 8833561.994391056,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -2161,8 +2161,8 @@
    "your_call": true,
    "call": "your call: selling him loses 18.8 points over the season and raises 22.5M (96% of his value)",
    "points_lost": 18.753507282533974,
-   "rent": 12.92897362447083,
-   "reserve": 33385800.64542574,
+   "rent": 12.889940899701013,
+   "reserve": 33484767.989729695,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -2272,8 +2272,8 @@
    "your_call": true,
    "call": "your call: selling him loses 20.2 points over the season and raises 15.2M (102% of his value)",
    "points_lost": 20.158678308675235,
-   "rent": 8.740343105551394,
-   "reserve": 34683292.59213452,
+   "rent": 8.713955906014762,
+   "reserve": 34789675.40505749,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -2383,8 +2383,8 @@
    "your_call": true,
    "call": "your call: selling him loses 65.8 points over the season and raises 42.7M (105% of his value)",
    "points_lost": 65.75431194620865,
-   "rent": 24.5119701728554,
-   "reserve": 113585855.99930383,
+   "rent": 24.437968244077997,
+   "reserve": 113932859.33749598,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
@@ -2494,8 +2494,8 @@
    "your_call": true,
    "call": "your call: selling him loses 9.5 points over the season and raises 4.6M (101% of his value)",
    "points_lost": 9.477179704649416,
-   "rent": 2.620319069430837,
-   "reserve": 16652076.871056227,
+   "rent": 2.6124082950710985,
+   "reserve": 16702090.518782487,
    "reserves": [
     {
      "until": "2026-12-16T21:24Z",
