@@ -453,7 +453,7 @@ def _instance(rng: random.Random, conflicts: bool) -> tuple[list[list[Move]], Li
     return groups, limits(rng.uniform(0, 12) * 1e6, rng.randint(0, 3) if conflicts else 9)
 
 
-def _brute(groups: Sequence[Sequence[Move]], lim: Limits | None, slots: int, score: Callable[[Move], float]) -> float:
+def _brute(groups: Sequence[Sequence[Move]], lim: Limits | None, slots: float, score: Callable[[Move], float]) -> float:
     best = float("-inf")
     for choice in product(*[[None, *g] for g in groups]):
         made = [m for m in choice if m is not None]
