@@ -45,10 +45,13 @@ echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  starting" >> "$LOG"
 
 # LFG_TRIGGER is all this adds to the run: the run's status (run.json, src/runstatus.py) and its row in the
 # store are written by the run itself, the same for every run, and say the button asked for it.
+SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 if LFG_TRIGGER=button "$HOME/.local/bin/lfg-run" >> "$LOG" 2>&1; then
     echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  done" >> "$LOG"
 else
     echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  FAILED — see journalctl on the box" >> "$LOG"
+    # a run that failed before its own record (the fetch, the self-tests) is recorded failed, by the same writer
+    (cd "${LFG_REPO:-$HOME/claude_projects/liga_five_guys}" && PYTHONPATH=src "$HOME/.local/bin/uv" run --frozen python src/runstatus.py abandoned button "$SINCE") >> "$LOG" 2>&1 || true
 fi
 
 rm -f "$LOCK"

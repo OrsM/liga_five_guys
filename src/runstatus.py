@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 from ffcore.records import Run
 
-__all__ = ["Live", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "staged"]
+__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "staged"]
 
 STATES = ("pending", "running", "done", "failed")  # a stage's state
 
@@ -54,6 +54,11 @@ def finished(status: RunStatus, run: Run, at: str) -> RunStatus:
     return status._replace(finished=run.finished, outcome="done" if run.ok else "failed", at=at)
 
 
+def abandoned(trigger: str, since: str, at: str) -> RunStatus:
+    """The status of a run asked for at `since` that failed before its first stage (the fetch, the self-tests): failed at `at`, no stages."""
+    return RunStatus(trigger, since, at, "failed", "?", (), at)
+
+
 def encode(status: RunStatus) -> str:
     """status as the JSON text that is published."""
     return json.dumps({**status._asdict(), "stages": [s._asdict() for s in status.stages]}) + "\n"
@@ -92,16 +97,33 @@ class Live:
         self._write()
 
     def _write(self) -> None:
-        if os.environ.get("LFG_NO_PUBLISH") == "1":
-            return
-        path = destination() / "run.json"
-        tmp = path.with_name(".run.json.tmp")
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp.write_text(encode(self._status), encoding="utf-8")
-            os.replace(tmp, path)
-        except OSError as e:
-            print("  run status not written: %s" % e, file=sys.stderr)
+        _publish(self._status)
+
+
+def _publish(status: RunStatus) -> None:
+    """status written whole to destination()/run.json through a temporary name renamed over it; nothing under LFG_NO_PUBLISH=1."""
+    if os.environ.get("LFG_NO_PUBLISH") == "1":
+        return
+    path = destination() / "run.json"
+    tmp = path.with_name(".run.json.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(encode(status), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as e:
+        print("  run status not written: %s" % e, file=sys.stderr)
+
+
+def record_abandoned(trigger: str, since: str, now: Callable[[], str]) -> bool:
+    """For the caller of a run that exited with an error: publish abandoned(trigger, since, now()) unless the published record is of a
+    run started at or after `since` (the run got as far as its own record). True if it published."""
+    try:
+        if decode((destination() / "run.json").read_text(encoding="utf-8")).started >= since:
+            return False
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    _publish(abandoned(trigger, since, now()))
+    return True
 
 
 
@@ -146,6 +168,11 @@ def _selftest() -> None:
     assert timer != button and button.trigger == "button" and same_but(timer, button), \
         "a timer run and a button run differ only in trigger (and the times and commit)"
 
+    gone = abandoned("button", "2026-12-16T12:00:00Z", "2026-12-16T12:01:00Z")
+    assert (gone.outcome, gone.finished, gone.stages, gone.trigger) == ("failed", "2026-12-16T12:01:00Z", (), "button"), \
+        "a run that failed before its stages is the same record, failed, with no stages"
+    assert sorted(json.loads(encode(gone))) == sorted(shape), "one shape"
+
     saved = {k: os.environ.pop(k, None) for k in ("LFG_NO_PUBLISH", "LFG_PUBLISH_DEST", "LIST_DATA_DIR")}
     try:
         with tempfile.TemporaryDirectory() as tmp:
@@ -160,6 +187,12 @@ def _selftest() -> None:
             got = decode((dest / "run.json").read_text())
             assert got.outcome == "done" and got.stages[0] == StageStatus("parse", "done", 1.5) and got.at == "2026-12-16T10:00:09Z"
             assert sorted(p.name for p in dest.iterdir()) == ["run.json"], "written through a temporary name that is renamed away"
+            assert not record_abandoned("button", "2026-12-16T10:00:00Z", lambda: "x"), "a record of this run (started since) is kept"
+            assert decode((dest / "run.json").read_text()) == got
+            assert record_abandoned("button", "2026-12-16T10:30:00Z", lambda: "2026-12-16T10:31:00Z"), "none since: a failed one is written"
+            assert decode((dest / "run.json").read_text()).outcome == "failed"
+            (dest / "run.json").write_text("not json")
+            assert record_abandoned("button", "2026-12-16T10:30:00Z", lambda: "x"), "an unreadable record is none"
             os.environ["LFG_NO_PUBLISH"] = "1"
             (dest / "run.json").unlink()
             Live(row, names, now=lambda: "t").end(ended)
@@ -180,4 +213,8 @@ def _selftest() -> None:
 
 
 if __name__ == "__main__":
-    _selftest()
+    if sys.argv[1:2] == ["abandoned"]:
+        from datetime import datetime, timezone
+        record_abandoned(sys.argv[2], sys.argv[3], lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    else:
+        _selftest()
