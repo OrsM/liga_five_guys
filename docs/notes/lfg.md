@@ -588,7 +588,7 @@ design (about 4 s when the grades stand, 2 min or more when the code changed the
 | process | purpose | consumer | cost | review | sunset rule |
 |---|---|---|---|---|---|
 | `lfg-run` | the sweep: every stage of `run.py`, report committed (lfg.service, installed outside the repo); `run.py` publishes the run's status (`runstatus.py`: trigger, started, finished, outcome, commit, stages) as `run.json` beside the report for every run, whoever triggered it (#173) | the report page, the phone ping | one run: about 3 min (grade 4 s cached, 2 min not), one run directory of the store | 2027-02-01 | none: the product |
-| `lfg-watch` | runs the sweep when the report button leaves `rerun.json`, and is the only writer of the published `run.json` (button runs only; timer runs leave it) | the owner, via the report page | a poll each minute, nothing when idle | 2027-02-01 | none |
+| `lfg-watch` | runs the sweep when the report button leaves `rerun.json`, and sets its trigger (`LFG_TRIGGER=button`); nothing else | the owner, via the report page | a poll each minute, nothing when idle | 2027-02-01 | none |
 | `lfg-accept` | does the lines accepted on the report page (timer: every 5 s) | the owner (`accept.json` beside the report) | a read of one file each tick; an account action only on a press | 2027-02-01 | none |
 | `lfg-list` | lists every squad player without a listing (timer: every 5 min and 22:19 Madrid) | the owner (the market listings, `list.log`) | one GET a pass, one POST a listing; `list.log` grows only when it lists | 2027-02-01 | none |
 | `lfg-look` | stores a look at the open auctions at 22:04, 22:14 and 22:19 Madrid (`lfg-run` with `LFG_LOOK=1`) | the board (`market_at`), grading of the auctions | three raw snapshots a night | 2027-02-01 | none |

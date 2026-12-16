@@ -5,9 +5,7 @@
 # request file (rerun.json) in the fantasy data directory, and this picks it up
 # within the minute.
 #
-# It also streams the run back, because the chain takes about five minutes and
-# a spinner that long reads as broken. The tail of the real log lands in
-# run.json beside the report, and the page shows it.
+# It only starts the run; what the page shows of it (run.json) is written by the run, whatever started it.
 #
 #   systemctl --user start lfg-watch.service    # check once, now
 #   journalctl --user -u lfg-watch -n 30        # what it did
@@ -42,54 +40,15 @@ case "$REQ" in *'"quick"'*) export LFG_STAGES="board publish" ;; esac
 echo $$ > "$LOCK"
 trap 'rm -f "$LOCK"' EXIT
 
-# The API serves only *.json from the fantasy directory, so the log tail is
-# carried inside one. It is written to a temporary name and renamed in, so the
-# API never serves a half-written file.
-#
-# `at` IS NOT DECORATION. The page believes a "running" it reads on load, so
-# that a refresh mid-run does not lose the console; a run this unit was killed
-# for (TimeoutStartSec above) would otherwise leave a file saying "running"
-# for ever, and a disabled button with it. Stamped on every push so the reader
-# can age it and stop believing — the same rule the Elo rating and the cash
-# anchor are held to.
-push_state() {
-    local state="$1"
-    local tmp
-    tmp=$(mktemp "$DEST/.run.json.XXXXXX") || return 0
-    python3 - "$state" "$LOG" "$tmp" <<'PYEOF'
-import datetime, json, sys
-state, log, out = sys.argv[1], sys.argv[2], sys.argv[3]
-try:
-    lines = [l.rstrip() for l in open(log, encoding="utf-8") if l.strip()][-14:]
-except OSError:
-    lines = []
-stamp = datetime.datetime.now(datetime.timezone.utc).strftime(
-    "%Y-%m-%dT%H:%M:%SZ")
-json.dump({"state": state, "lines": lines, "at": stamp}, open(out, "w"))
-PYEOF
-    mv "$tmp" "$DEST/run.json"
-}
-
 : > "$LOG"
 echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  starting" >> "$LOG"
-push_state running
 
-# Stream: the run writes to the log, and a background loop writes the tail out
-# every few seconds so the page has something moving to show.
-( while [ -f "$LOCK" ]; do sleep 4; push_state running; done ) &
-PUSHER=$!
-
-# LFG_TRIGGER: the run row in the store says the button asked for it.
+# LFG_TRIGGER is all this adds to the run: the run's status (run.json, src/runstatus.py) and its row in the
+# store are written by the run itself, the same for every run, and say the button asked for it.
 if LFG_TRIGGER=button "$HOME/.local/bin/lfg-run" >> "$LOG" 2>&1; then
     echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  done" >> "$LOG"
-    FINAL=done
 else
     echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  FAILED — see journalctl on the box" >> "$LOG"
-    FINAL=failed
 fi
 
 rm -f "$LOCK"
-kill "$PUSHER" 2>/dev/null || true
-wait "$PUSHER" 2>/dev/null || true
-push_state "$FINAL"
-echo "$FINAL"
