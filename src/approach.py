@@ -154,6 +154,11 @@ class Reserve(NamedTuple):
     player: str
     least: tuple[float, ...]
 
+    @property
+    def never(self) -> bool:
+        """True when no offer is ever accepted: the reserve is infinite at every close."""
+        return all(x == math.inf for x in self.least)
+
 
 class Role(enum.Enum):
     """What a cover does with a player: sells him at his standing offer today (NOW), waits for an offer reaching his Reserve (WAIT), never sells
@@ -181,7 +186,7 @@ class Cover(NamedTuple):
         `emergency` is the sale order of the rest. The only place waiting is told from protected. The caller guarantees the roles are disjoint
         (Closer.outcome does)."""
         reserves = tuple(reserves)
-        never = [all(x == math.inf for x in r.least) for r in reserves]
+        never = [r.never for r in reserves]
         return cls(frozenset(now), tuple(r for r, n in zip(reserves, never) if not n), tuple(r for r, n in zip(reserves, never) if n), tuple(emergency))
 
     @property
@@ -445,15 +450,14 @@ class Closer:
         return high
 
     def money(self, now: frozenset[str], wait: frozenset[str], protected: frozenset[str] = frozenset()) -> tuple[tuple[Reserve, ...], list[tuple[End, ...]]]:
-        """With `protected` (players of `wait` whom no offer is taken for: never sold, never in the pool) a protected player is no income of another's
-        and is not sold in his payoff: the others see him kept; his own reserve is computed so too (the others protected, he himself the one waiting).
-        The Reserves of the waiting players and, for each, how it can end: sold (the Atoms of the money it raises, their probabilities
+        """The Reserves of the waiting players and, for each, how it can end: sold (the Atoms of the money it raises, their probabilities
         summing to the chance of a sale) or not sold (one Atom of no money: no offer was drawn at the last close). Each is sold by
         worth.waiting_values over the net the sale then leaves (the payoff of an offer: the gain of selling at it plus the recourse's less its
         points, for what cash would still lack, the others of the plan at their expected price) with no cost of waiting. Not sold is worth `unsold`:
         he is kept (no gain, no asset debit, not in the recourse's pool) and the recourse covers what cash lacks from the rest; no offer, an offer
         declined and a lapsed listing all give it, so the last close takes an offer iff selling at it is worth at least that (a reserve that
-        may exceed every offer: then he is not sold) and an offer, being an option, never hurts."""
+        may exceed every offer: then he is not sold) and an offer, being an option, never hurts. A player of `protected` (a subset of `wait`, no offer
+        taken for him) is no income of the others and is not sold in their payoffs: they see him kept, in the eleven and out of the pool."""
         club = self.club
         plan = now | wait
         base = club.lock_cash(sum(club.offers[k] for k in now))
@@ -481,25 +485,25 @@ class Closer:
         return tuple(reserves), ends
 
     def outcome(self, now: frozenset[str], wait: frozenset[str]) -> Option | None:
-        """The Option that sells `now` and waits for `wait`, with the stable set of protected players: those whose reserves, computed with the
-        protected others as no income and no sale, are infinite at every close (`money`); the set is among the subsets of those infinite with none
-        protected, the Option the least net of the stable ones, ties by the sorted players; with no reserve infinite, none is protected and the
-        numbers are the unprotected ones; with no stable set (the integer cover is not exactly antitone) the unprotected Option. None when some
-        outcome leaves no eleven."""
+        """The Option that sells `now` and waits for `wait`, with the stable set of protected players: P is stable when the players whose
+        reserves, computed with P protected (`money`), are infinite at every close are exactly P. Every stable set lies among the subsets of
+        those infinite with nobody protected, so those are tried in order of size then players; the Option is the least net of the stable
+        ones (the first of equals), with none protected when no reserve is infinite. None when no set is stable or every stable one leaves no
+        eleven (`option`)."""
         first = self.money(now, wait)
-        never = self.unreachable(first[0])
-        stable = [p for r in range(1, len(never) + 1) for p in map(frozenset, combinations(sorted(never), r)) if self.unreachable(self.money(now, wait, p)[0]) == p]
-        tried = [x for p in stable if (x := self.option(now, wait, p)) is not None]
-        return min(tried, key=lambda x: x.net) if tried else self.option(now, wait, frozenset(), first)
-
-    @staticmethod
-    def unreachable(reserves: Iterable[Reserve]) -> frozenset[str]:
-        """The players whose reserve is infinite at every close: no offer is ever taken."""
-        return frozenset(r.player for r in reserves if all(x == math.inf for x in r.least))
+        never = sorted(Cover.of(now, first[0]).protected)
+        tried = []
+        for size in range(len(never) + 1):
+            for chosen in map(frozenset, combinations(never, size)):
+                judged = self.money(now, wait, chosen) if chosen else first
+                if Cover.of(now, judged[0]).protected == chosen and (found := self.option(now, wait, chosen, judged)) is not None:
+                    tried.append(found)
+        return min(tried, key=lambda x: x.net) if tried else None
 
     def option(self, now: frozenset[str], wait: frozenset[str], protected: frozenset[str], judged: tuple[tuple[Reserve, ...], list[tuple[End, ...]]] | None = None) -> Option | None:
-        """The Option that sells `now`, waits for `wait` and keeps `protected` (money): None when some outcome leaves no eleven. An outcome no
-        recourse closes loses the first jornada of the window (Side.lapse): cash is below 0 at its lock."""
+        """The Option that sells `now`, waits for `wait` and keeps `protected`, a stable set (`outcome`), whose `judged` money it reads (computed
+        when None): its Cover protects exactly `protected`. None when some outcome leaves no eleven. An outcome no recourse closes loses the
+        first jornada of the window (Side.lapse): cash is below 0 at its lock."""
         club = self.club
         plan = now | wait
         reserves, ends = judged or self.money(now, wait, protected)
@@ -534,7 +538,9 @@ class Closer:
         sold_all = plan - protected
         likely = self.fill(sold_all, plan, max(1, round(lack))) if short else None
         order = tuple(sorted(likely.sells, key=lambda k: (per_unit(self.side.cost(sold_all | {k}), self.price[k]), k))) if likely else ()
-        return Option(Cover.of(now, reserves, order), points, cash, worst, p_worst, gain)
+        cover = Cover.of(now, reserves, order)
+        assert cover.protected == protected, "an Option's protected players are the stable set its numbers were computed with"
+        return Option(cover, points, cash, worst, p_worst, gain)
 
 
 class Node(NamedTuple):
@@ -1540,7 +1546,7 @@ def _check_cover(club: Club, secured: Plan, closes: int) -> None:
         waiting, protected = c.waiting_players, c.protected
         assert not (c.now & waiting or c.now & protected or waiting & protected or set(c.emergency) & (c.now | waiting | protected)), "one role each"
         reserves = (*c.waiting, *c.guarded)
-        assert protected == {r.player for r in reserves if all(x == math.inf for x in r.least)} and not any(all(x == math.inf for x in r.least) for r in c.waiting), \
+        assert protected == {r.player for r in reserves if r.never} and not any(r.never for r in c.waiting), \
             "protected are exactly the reserves no offer reaches at any close, and no waiting reserve is one of them"
         assert set(c.emergency) <= club.squad and c.pool(club.squad) == club.squad - (option.now | {r.player for r in reserves}), \
             "the pool is the squad less the players sold, waited for or protected: what Closer.fill sells from"
@@ -1597,29 +1603,64 @@ def _selftest_unjudged() -> None:
     assert not nothing.feasible and not nothing.sold and nothing.short == lacking.short and not nothing.options
 
 
+class _Logged(Closer):
+    """A Closer that records the `fixed` set of every fill it makes."""
+    def __init__(self, *args: Any, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        self.sold: list[frozenset[str]] = []
+
+    def fill(self, fixed: frozenset[str], plan: frozenset[str], step: int) -> Recourse | None:
+        self.sold.append(fixed)
+        return super().fill(fixed, plan, step)
+
+
+class _Cycle(Closer):
+    """A Closer whose reserves make no set stable: of three waiters in a ring each is never sold exactly when the one before him is not protected."""
+    def money(self, now: frozenset[str], wait: frozenset[str], protected: frozenset[str] = frozenset()) -> tuple[tuple[Reserve, ...], list[tuple[End, ...]]]:
+        ring = sorted(wait)
+        return tuple(Reserve(k, (math.inf if ring[i - 1] not in protected else 1.0,)) for i, k in enumerate(ring)), []
+
+
 def _selftest_protected() -> None:
-    """A protected player is not income: the others' reserves and the option's numbers read nothing of him (his price, his drift) beyond that he is
-    kept; the protected set of an option is a stable set (the players whose reserves, computed without his, are infinite at every close), the roles
-    do not depend on existence, closes or drift, the option is the least net of the stable sets, and protecting a player never lowers the net."""
+    """A protected player is not income: the others' reserves and the option's numbers read nothing of him beyond that he is kept, in the eleven,
+    out of the pool and sold in no recourse; the protected set of an option is stable (the players whose reserves, computed with it protected,
+    are infinite at every close), the roles do not depend on existence, closes or drift, the option is the least net of the stable sets (the
+    first of equals) and none is stable only where no Option is judged."""
     club, side, _ = _star()
     study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
     nobody: frozenset[str] = frozenset()
 
     def never(reserves: Iterable[Reserve]) -> frozenset[str]:
-        return frozenset(r.player for r in reserves if all(x == math.inf for x in r.least))
+        return Cover.of(nobody, reserves).protected
 
-    def closer(drift: Mapping[str, float] = {}, exists: float = 1.0, closes: int = 3, worth_of: float = 1.0) -> Closer:
+    def closer(drift: Mapping[str, float] = {}, exists: float = 1.0, closes: int = 3, worth_of: float = 1.0, kind: type[Closer] = Closer) -> Closer:
         grown = {k: v * worth_of if k == "m13" else v for k, v in club.worth.items()}
-        return Closer(club._replace(drift=drift, worth=grown), side, study._replace(exists=exists), closes, 0.3)
+        return kind(club._replace(drift=drift, worth=grown), side, study._replace(exists=exists), closes, 0.3)
     pair = frozenset({"m07", "m13"})
+    assert closer().price["m13"] > BUCKET
     base = closer().outcome(nobody, pair)
     assert base is not None
     assert base.protected == {"m13"} and base.cover.waiting_players == {"m07"} and never(closer().money(nobody, pair)[0]) == {"m13"}, "the pair has one player no offer reaches"
-    for drift, grown in ((-0.03, 1.0), (0.03, 1.0), (0.0, 1.2), (0.02, 0.9)):
-        moved = closer({"m13": drift}, worth_of=grown).outcome(nobody, pair)
-        assert moved is not None and moved.protected == {"m13"}, "his price moves, his role does not"
-        assert moved.cover.reserve_of("m07") == base.cover.reserve_of("m07") and (moved.points, moved.cash, moved.gain, moved.worst, moved.p_worst) == \
-            (base.points, base.cash, base.gain, base.worst, base.p_worst), "a protected player's expected sale is no inflow and no sold lineup of another's"
+    plain = closer().money(nobody, pair)[0][0]
+    kept = closer().money(nobody, pair, frozenset({"m13"}))[0][0]
+    assert plain.player == kept.player == "m07" and all(b < a - 1.0 for a, b in zip(plain.least, kept.least)), "his price (many BUCKETs) is no income of the other: he waits for less at every close"
+    for drift, grown in ((-0.03, 1.0), (0.03, 1.0), (0.0, 0.5), (0.0, 2.0), (0.0, 4.0)):
+        moved = closer({"m13": drift}, worth_of=grown)
+        got = moved.outcome(nobody, pair)
+        assert got is not None and got.protected == {"m13"}, "his price moves, his role does not"
+        assert got.cover.reserve_of("m07") == base.cover.reserve_of("m07") and (got.points, got.cash, got.gain, got.worst, got.p_worst) == \
+            (base.points, base.cash, base.gain, base.worst, base.p_worst), "a protected player's expected sale is no inflow of another's"
+    assert abs(closer(worth_of=4.0).price["m13"] - closer().price["m13"]) > 10 * BUCKET, "the price moved is many BUCKETs"
+    logged = closer(kind=_Logged)
+    assert isinstance(logged, _Logged)
+    assert logged.outcome(nobody, pair) is not None
+    logged.sold.clear()
+    judged = logged.money(nobody, pair, frozenset({"m13"}))
+    assert judged == closer().money(nobody, pair, frozenset({"m13"})) and frozenset({"m07"}) in logged.sold and frozenset({"m13"}) not in logged.sold, \
+        "the waiter's payoff sells him alone, the protected player in the eleven: only the protected player's own payoff sells him"
+    logged.sold.clear()
+    logged.option(nobody, pair, frozenset({"m13"}), judged)
+    assert logged.sold and all("m13" not in fixed for fixed in logged.sold), "nor in the recourse of any outcome nor the emergency"
     for exists in (0.0, 0.3, 0.93, 1.0):
         for closes in (1, 2, 3):
             for drift in (-0.02, 0.0, 0.02):
@@ -1628,21 +1669,48 @@ def _selftest_protected() -> None:
                 assert got is not None and got.protected == {"m13"}, "roles are constant in existence, closes and drift"
                 reserves = judge.money(nobody, pair, got.protected)[0]
                 assert never(reserves) == got.protected and Cover.of(nobody, reserves, got.fallback) == got.cover, "the protected set is stable and recomputing from it is idempotent"
-                assert judge.money(nobody, pair, got.protected) == judge.money(nobody, pair, got.protected)
                 lone = judge.outcome(nobody, frozenset({"m07"}))
-                assert lone is not None and got.net >= lone.net - 1e-6, "protecting a player never lowers the net"
+                assert lone is not None and got.net >= lone.net - 1e-6, "protecting him here is no worse than leaving him in the pool"
+    short = Closer(club._replace(cash=-46e6, worth={**club.worth, "m12": 4e6, "m14": 6e6, "m15": 9e6}), side, study, 3, 0.3)
+    emergency = short.outcome(nobody, pair)
+    assert emergency is not None and emergency.protected == {"m13"} and len(emergency.fallback) >= 3 and "m13" not in emergency.fallback
+    keys = [(per_unit(side.cost((pair - emergency.protected) | {k}), short.price[k]), k) for k in emergency.fallback]
+    assert keys == sorted(keys), "the emergency sale is in order of the cost per unit of the sale, the protected player in the eleven"
+    owed = secure(club._replace(offers={}), _star()[2]._replace(sells=pair), side, study, 3)
+    assert owed.options and owed.cover.protected == {"m13"} and owed.waiting_players == {"m07"} and owed.sold == {"m07"}, "a bought player no offer reaches is kept, the other waited for"
+    for option in owed.options:
+        reserves = Closer(club._replace(offers={}), side, study, 3, hurdle.FALLBACK_LAMBDA).money(option.now, option.cover.waiting_players | option.protected, option.protected)[0]
+        assert never(reserves) == option.protected and Cover.of(option.now, reserves, option.fallback) == option.cover, "a secured plan's options carry stable protected sets"
     mild = closer().money(nobody, frozenset({"m07", "m00"}))
     assert never(mild[0]) == nobody and mild == closer().money(nobody, frozenset({"m07", "m00"}), nobody), "no reserve infinite: the numbers are the unprotected ones"
-    rng = random.Random(17)
-    for _ in range(12):
-        other, exists = rng.choice(sorted(club.squad - {"m07"})), rng.choice([0.0, 0.5, 1.0])
-        judge = closer({"m07": rng.uniform(-0.02, 0.02)}, exists, rng.randint(1, 3))
-        wait = frozenset({"m07", other})
+    _selftest_substitutes()
+    ring = closer(kind=_Cycle)
+    assert ring.outcome(nobody, frozenset({"m00", "m01", "m02"})) is None, "no stable set: no Option, never one whose numbers and cover disagree"
+
+
+def _selftest_substitutes() -> None:
+    """Two waiters each of whom the other's sale would cover: both are never sold alone, one only is protected when each is the other's income;
+    the stable sets are exactly the singletons, the Option is the least net of them and equal nets take the first player."""
+    club, _, _ = _star()
+    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    season = tuple(range(1, 26))
+    cells = {j: {k: (0.04 if k in ("m14", "m15") else 3.9 if k in ("m07", "m08") else 2.0) for k in club.squad} for j in season}
+    rounds = Rounds(cells, valuation.Window(season), valuation.Window(season))
+    side = Side(club.squad, club.pos, cells, rounds.arrives)
+    nobody: frozenset[str] = frozenset()
+    wait = frozenset({"m07", "m08"})
+    for skew in (1.0, 1.02, 0.98):
+        worths = {**club.worth, "m08": club.worth["m07"] * skew}
+        judge = Closer(club._replace(worth=worths, offers={"m07": 0.982 * worths["m07"], "m08": 0.982 * worths["m08"]}), side, study, 3, 0.3)
+        assert Cover.of(nobody, judge.money(nobody, wait)[0]).protected == wait, "each is never sold when the other's sale covers"
+        stable = [p for p in map(frozenset, ({"m07"}, {"m08"}, {"m07", "m08"}, set())) if Cover.of(nobody, judge.money(nobody, wait, p)[0]).protected == p]
+        assert sorted(map(sorted, stable)) == [["m07"], ["m08"]], "protecting one makes the other sell: the stable sets are the singletons"
+        options = [judge.option(nobody, wait, p) for p in sorted(stable, key=sorted)]
         got = judge.outcome(nobody, wait)
-        assert got is not None
-        stable = [p for r in range(len(wait) + 1) for p in map(frozenset, combinations(sorted(wait), r)) if never(judge.money(nobody, wait, p)[0]) == p]
-        nets = [o.net for p in stable if (o := judge.option(nobody, wait, p)) is not None]
-        assert nets and abs(got.net - min(nets)) < 1e-9, "the option is the least net of the stable sets"
+        assert all(o is not None for o in options) and got is not None and len(got.protected) == 1
+        nets = [o.net for o in options if o is not None]
+        assert abs(got.net - min(nets)) < 1e-9 and got.protected == ({"m07"} if nets[0] <= nets[1] else {"m08"}), "the least net, the first player on a tie"
+        assert (nets[0] == nets[1]) == (skew == 1.0), "the players are the same only at one price"
 
 
 def _selftest_cover() -> None:
@@ -1655,7 +1723,7 @@ def _selftest_cover() -> None:
         c = Cover.of(names[3:], reserves, extra)
         assert c.emergency == tuple(extra) and not set(extra) & (c.sold | c.protected) and c.pool(frozenset(names) | set(extra)) >= set(extra)
         assert {r.player for r in c.waiting} | c.protected == {r.player for r in reserves} and not {r.player for r in c.waiting} & c.protected
-        assert c.protected == {r.player for r in reserves if all(x == math.inf for x in r.least)}, "protected: the reserves infinite at every close"
+        assert c.protected == {r.player for r in reserves if r.never}, "protected: the reserves infinite at every close"
         assert all(c.reserve_of(r.player) in (r, Reserve(r.player, (math.inf,))) for r in reserves) and c.reserve_of(names[3]) is None
         squad = frozenset(names)
         assert c.pool(squad) | c.sold | c.protected == squad and not c.pool(squad) & (c.sold | c.protected)

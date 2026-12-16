@@ -231,6 +231,13 @@ waiting (who the cover sells), `Cover.pool(squad)` the players with no other rol
 Protect is not the sale rule's reserve (`worth.waiting_reserve`, one ordinary sale's price to wait for): it is a verdict of this search that no offer is
 worth taking.
 
+A protected player is no income and no sale for the others: while another waiter's Reserve is computed (`Closer.money(now, wait, protected)`), the
+protected players are not in the expected inflow, stay in the eleven and out of the recourse pool. The protected set is the stable one: P is stable when
+the players whose Reserves, computed with P protected, are infinite at every close are exactly P. Every stable set lies inside those infinite with nobody
+protected; `Closer.outcome` tries their subsets by size, keeps the stable ones and takes the least net (the first of equals). With none infinite nobody is
+protected and the numbers are the unprotected ones; with no stable set there is no Option. Protecting is not always cheaper than leaving the player in the
+pool: the net of the stable set is what is compared, not a monotone pool.
+
 Who produces it: `Closer.outcome` builds the Cover from the reserves `Closer.money` found, and `Option` stores it; `Cover.of` is the one place waiting is told
 from protected (a reserve infinite at every close is protected). `approach.plan` returns a `Draft` (a candidate sale set: feasible, sells, raised, cost, short), read only by `approach.secure`, which is the one producer of a `Plan`.
 A `Plan` has no sales of its own: `Plan.cover` is the recommended option's Cover, or with no option judged `Plan.plain`, the Draft read as a cover (the players
