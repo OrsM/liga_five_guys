@@ -97,6 +97,46 @@ def _scaled(club: Club, rounds: Rounds, bids: Mapping[str, Bid], k: float) -> tu
             {p: Bid(b.chance, k * b.amount, k * b.value) for p, b in bids.items()})
 
 
+def _oracle(club: Club, rounds: Rounds, rate: float, bids: Mapping[str, Bid], closing: frozenset[str], c: float) -> float:
+    """The expected cover cost at a lock holding `c` by its definition: every subset of the `closing` bids, weighted by the chance it is exactly the set won."""
+    keys = sorted(closing)
+    base = club._replace(cash=c - club.inflow.expected)
+    total = 0.0
+    for mask in range(1 << len(keys)):
+        won = [k for i, k in enumerate(keys) if mask >> i & 1]
+        p = 1.0
+        for i, k in enumerate(keys):
+            p *= bids[k].chance if mask >> i & 1 else 1.0 - bids[k].chance
+        if p > 0.0:
+            total += p * cover_cost(won_club(base, {k: (bids[k].amount, bids[k].value) for k in won}), rounds, rate, AUDIT_STEPS)
+    return total
+
+
+def _selftest_locks() -> None:
+    """Locks are read by their own bid sets, and a bid won for certain counts while one never won does not."""
+    rng = random.Random(7)
+    seen = 0
+    while seen < 5:
+        club, rounds, _, _ = _club(rng)
+        sure, never, late = Bid(1.0, 2.4e7, 5e6), Bid(0.0, 2.4e7, 5e6), Bid(1.0, 2.4e7, 5e6)
+        bids = {"a": sure, "b": never, "c": late}
+        locks = {"early": frozenset({"a", "b"}), "late": frozenset({"a", "b", "c"}), "none": frozenset()}
+        loss = cash_loss(club, rounds, 0.03, bids, locks)
+        c = 2.5e7
+        only = cover_cost(won_club(club._replace(cash=c - club.inflow.expected), {"a": (sure.amount, sure.value)}), rounds, 0.03, AUDIT_STEPS)
+        assert abs(loss.at("early", c) - only) < 1e-9, "the bid won for certain is covered and the bid never won is not"
+        assert loss.at("none", c) == 0.0 and loss.p_short("none", c) == 0.0, "a lock no bid closes before has no loss at cash 0 or more"
+        both = _oracle(club, rounds, 0.03, bids, locks["late"], c)
+        assert abs(loss.at("late", c) - both) < 1e-9
+        if both > only + 1e-9:
+            seen += 1
+            assert loss.p_short("early", c) == 0.0 and loss.p_short("late", c) == 1.0, "one certain 24M bid leaves the lock whole, two leave it short"
+            assert loss.at("early", c) != loss.at("late", c), "locks with different bids lose differently"
+    falling = loss
+    falling.at = lambda lock, c: c  # type: ignore[method-assign]
+    assert falling.slope("late", 0.0) == 0.0, "a measure that rose with cash would still never report a negative slope"
+
+
 def _selftest() -> None:
     rng = random.Random(156)
     shorts = nonzero = 0
@@ -112,9 +152,8 @@ def _selftest() -> None:
             assert all(loss.slope(lock, c) >= 0.0 for c in cs), "a euro never costs points"
             c = cs[0]
             assert abs(loss.slope(lock, c) - max(0.0, (loss.at(lock, c - STEP) - loss.at(lock, c + STEP)) / (2 * STEP))) < 1e-15, "the slope is the finite difference of `at`"
-            club_c, chances, here = loss.held(lock, c)
-            assert abs(loss.at(lock, c) - expected_loss(chances, lambda won: cover_cost(won_club(club_c, {k: (here[k].amount, here[k].value) for k in won}), rounds, rate, AUDIT_STEPS))) < 1e-9, \
-                "one expectation and one cover: cashaudit.expected_loss over approach.cover_cost of the club that has won the set"
+            assert abs(loss.at(lock, c) - _oracle(club, rounds, rate, bids, locks[lock], c)) < 1e-9, \
+                "one expectation and one cover: the sets won of the bids closing before the lock, each priced by approach.cover_cost of the club that has won it"
             nonzero += loss.at(lock, c) > 0
             shorts += loss.p_short(lock, c) > 0
         flat = cash_loss(club, rounds, rate, {}, {"x": frozenset()})
@@ -131,6 +170,7 @@ def _selftest() -> None:
             for c in cs:
                 assert abs(scaled.at(lock, scale * c) - loss.at(lock, c)) < 1e-6, "euros in other units: the same points"
     assert nonzero >= 8 and shorts >= 8, "the cases lose points: %d %d" % (nonzero, shorts)
+    _selftest_locks()
     print("cashloss self-test OK")
 
 
