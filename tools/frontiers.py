@@ -1,9 +1,10 @@
 """Layer check (CLAUDE.md, principle 2: a layer reads only what an earlier layer exports), read-only.
 Parses every .py under src/ and src/ffcore with ast and maps each module to its layer through OWNS (layers in order:
-rules, ingest, forecast, decision, board, grading, run). An import of a module of a LATER layer, in production code (top-level
-_selftest functions excluded, lazy imports inside functions counted), is a crossing, printed grouped by the importing
+rules, ingest, forecast, decision, board, grading, run). An import of a module of a LATER layer, anywhere in the file (lazy imports inside
+functions and in self-tests counted: a self-test's import is hashed into the parse cache key like any other), is a crossing, printed grouped by the importing
 layer with file:line. Every module of src/ is assigned (a module in no layer is listed as unassigned and not checked: a new one must be added).
-A for statement or comprehension that unpacks an Inputs row by position is a crossing of its module as well.
+A for statement or comprehension that unpacks an Inputs row by position, in production code (top-level _selftest
+functions excluded), is a crossing of its module as well.
 Exit 1 if there is one. `--table` prints the layers and their modules as markdown."""
 import ast
 import re
@@ -87,7 +88,7 @@ def crossings(sources: Mapping[str, str]) -> list[Crossing]:
         layer = OWNS.get(stem)
         if layer is None:
             continue
-        for line, other in imported(ast.parse(prod(text)), stems):
+        for line, other in imported(ast.parse(text), stems):
             if ORDER.index(OWNS.get(other, layer)) > ORDER.index(layer):
                 found.append(Crossing(stem, line, layer, "imports %s, of the later layer %s" % (other, OWNS[other])))
         found += [Crossing(stem, line, layer, "unpacks an Inputs row by position") for line in positional_reads(text)]
@@ -142,7 +143,8 @@ def _selftest() -> None:
     assert got == {("state", "ingest"), ("forecast_facts", "forecast"), ("auction", "decision"), ("stats", "rules"),
                   ("hurdle", "decision"), ("grading", "grading")}, got
     assert {c.line for c in crossings(seeded) if c.file == "state"} == {2}, "a lazy import inside a function is found, at its line"
-    assert crossings({**clean, "state": "def _selftest():\n    import board\n\nX = 1\n"}) == [], "a self-test may import anything"
+    assert [(c.file, c.line) for c in crossings({**clean, "state": "def _selftest():\n    import board\n\nX = 1\n"})] == [("state", 2)], \
+        "a self-test's import of a later layer is a crossing, at its line"
     assert crossings({**clean, "state": "import mystery\n"}) == [], "a module in no layer is not a crossing"
     assert positional_reads("for a, b in inp.bids:\n    pass\n") == [1]
     assert positional_reads("ys = [a for a, b in inp.bids]\n") == [1]

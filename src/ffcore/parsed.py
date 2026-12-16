@@ -460,6 +460,8 @@ def _selftest() -> None:
         assert imported - {Path(str(sys.modules[__name__].__file__))} <= set(_modules()) and {
             here / "ffcore" / n for n in ("source.py", "futbolfantasy.py", "laliga_api.py", "tidy.py", "parse.py")} <= set(_modules()), \
             "every project module this one takes a name from, and what they import, is hashed into the code digest"
+        assert not {m.stem for m in _modules()} & {"run", "runstatus", "act", "bidlimit", "bidcall"}, \
+            "no module of the run layer is hashed into the code digest: editing one leaves the parse cache key alone"
         assert key_of(paths, walk[:-1]) != base and key_of(paths, [(walk[0][0], [])] + walk[1:]) != base, "the documents are in the key"
         start = good.index(b"\n") + 1
         ends = list(itertools.accumulate(size for _name, size, _sum in json.loads(good[:start])["tables"]))

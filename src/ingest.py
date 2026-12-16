@@ -728,7 +728,6 @@ def _selftest() -> None:
                           ("/jugadores/pedri", "/jugadores/pedri-gonzalez")]:
         assert page_sig(team, _FIXTURE.replace(before, after)) != base, after
 
-    import run
     from ffcore.laliga_api import _API_LEAGUES_FIXTURE, league_sources
     feeds = [*sources(), *league_sources(_API_LEAGUES_FIXTURE)]
     assert set(LOOK_KEYS) <= {s.key for s in feeds}, {s.key for s in feeds}
@@ -737,8 +736,6 @@ def _selftest() -> None:
             if s.key not in LOOK_KEYS:
                 assert not requested(s._replace(cadence=cadence), {},
                                      "2026-08-15T2219Z", LOOK_KEYS), s.key
-    names = {n for n, _spec, _makes in run.STAGES}
-    assert "parse" in names and {"board", "publish"} <= names, names
     _fetch_selftest()
     _selftest_parse()
 

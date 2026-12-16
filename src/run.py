@@ -328,6 +328,7 @@ if __name__ == "__main__":
             assert callable(call(_stage.spec)), _stage.name
         _names = [st.name for st in STAGES]
         assert len(_names) == len(set(_names)), "duplicate stage"
+        assert {"parse", "board", "publish"} <= set(_names), _names
         assert COLLECTING <= set(_names) and READING <= set(_names), "every collecting and reading stage is a stage"
         for _stage in STAGES:
             _params = inspect.signature(call(_stage.spec)).parameters
