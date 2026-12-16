@@ -25,6 +25,7 @@ from typing import Any, NamedTuple
 
 import approach
 import hurdle
+import selftest_units
 import valuation
 from approach import Approach, Bidding, Club, Money, Offer, Plan
 from recourse import Side
@@ -36,6 +37,7 @@ EPS = 1e-9
 STEPS = 200
 NODES = 100_000
 NEAR = 5
+UNITS: dict[str, tuple[int, dict[str, str]]] = {"solver": (150, {}), "report": (150, {}), "total": (150, {})}
 BINDING = "cash_binding"
 DISPLACED = "displaced"
 PER_M = 1e6
@@ -274,8 +276,9 @@ def solve(groups: Iterable[Sequence[Move]], lim: Limits) -> Shadow:
     """The Shadow of the moves over `lim` (cash 0 or more): s = 0 when the best set with cash free takes no more than the capacity, else the
     slope between the sets, best at one s, that take more and less than it (the Lagrangian cutting plane: each step adds a new set, so it ends),
     and the funded set the exact optimum within the limits. Cash is the one priced resource; every other cap (the squad places) is hard in every
-    search and has price 0. `exact` is False when a search stopped at NODES or the cutting plane at STEPS: the result is then the best found,
-    not proven."""
+    search and has price 0. `exact` is False when a search stopped at NODES or the cutting plane at STEPS or at a pair of sets that is no slope (the same
+    cash, or a lean set worth less: a node-capped search can return one): the result is then the best feasible set found, not proven. Total: it never
+    raises on a well-formed input."""
     assert lim.cash >= 0.0, "a base plan that leaves cash below 0 has no shadow price"
     pool = [list(g) for g in groups if g]
     places, none = hard(lim), Vector()
@@ -289,6 +292,8 @@ def solve(groups: Iterable[Sequence[Move]], lim: Limits) -> Shadow:
     rich, exact = top_found.picked, free.exact and top_found.exact
     converged = False
     for _ in range(STEPS):
+        if used(lean) - used(rich) <= EPS or total(lean) < total(rich):
+            break
         s = (total(lean) - total(rich)) / (used(lean) - used(rich))
         got = search(pool, partial(weight, prices=priced(s)), places, none)
         exact = exact and got.exact
@@ -296,7 +301,7 @@ def solve(groups: Iterable[Sequence[Move]], lim: Limits) -> Shadow:
             converged = True
             break
         lean, rich = (got.picked, rich) if used(got.picked) > lim.cash + EPS else (lean, got.picked)
-    funded = search(pool, net_of, lim.caps, priced(s), rich)
+    funded = search(pool, net_of, lim.caps, priced(s), rich if feasible(list(rich), lim, lim.slots) else ())
     above = [m.net / m.need for m in rich if m.need > EPS and m.net > 0 and weight(m, priced(s)) > EPS]
     return Shadow(s, min(above, default=None), funded.picked, lean, rich, free.picked, lim, exact and converged and funded.exact)
 
@@ -553,6 +558,70 @@ def _selftest_solver() -> None:
     assert {m.key for m in solve([*divisible, [dead]], room).funded} == {m.key for m in got.funded}, "divisible: a candidate that nets under s x its need is never funded"
 
 
+def _selftest_total() -> None:
+    global NODES
+    rng = random.Random(175)
+    kept = NODES
+    try:
+        for case in range(600):
+            NODES = rng.choice([1, 2, 3, 5, 8, 13, 40])
+            groups, lim = _instance(rng, case % 2 == 0)
+            found = solve(groups, lim)
+            assert feasible(list(found.funded), lim, lim.slots), "solve is total: a node-capped search still returns a feasible set"
+            assert not found.exact or abs(total(found.funded) - _brute(groups, lim, lim.slots, net_of)) < 1e-6, "and says exact only when it is the optimum"
+            assert found.s >= 0.0
+    finally:
+        NODES = kept
+    for case in range(200):
+        groups, lim = _instance(rng, True)
+        zero = [list(g) + [Move("z%d" % i, "sale", "gz%d" % i, 0.0, Vector({CASH: rng.choice([-2e6, 0.0, 1e6]), SLOTS: float(rng.choice([-1, 0, 1]))}), frozenset(rng.sample("abcd", rng.randint(0, 1))), 1.0)]
+                for i, g in enumerate(groups)]
+        found = solve(zero, lim)
+        assert abs(total(found.funded) - _brute(zero, lim, lim.slots, net_of)) < 1e-6, "moves of no net are made when (and only when) they free cash or places a buy needs"
+        bare = search(zero, net_of, lim.caps, Vector())
+        assert all(m.net > EPS or m.need < 0 or m.slots < 0 for m in bare.picked), "with no prices a move of no net that frees nothing is never made"
+        for prices in (Vector(), priced(0.0), priced(rng.uniform(0, 3) * 1e-6)):
+            got = search(zero, net_of, lim.caps, prices)
+            assert abs(got.value - _brute(zero, lim, lim.slots, net_of)) < 1e-6, "search is exact at any price: the prices only tighten its bound"
+    pruned = random.Random(3)
+    divisible = [[move("d%02d" % i, "buy", "d%02d" % i, pruned.uniform(0.2, 2.0) * 1e-1, 0.1e6, 0, frozenset(), 1.0)] for i in range(16)]
+    room = limits(16 * 0.1e6 / 3, 99)
+    s = solve(divisible, room).s
+    NODES = 3200
+    try:
+        assert search(divisible, net_of, room.caps, priced(s)).exact and not search(divisible, net_of, room.caps, Vector()).exact, \
+            "a price at the multiplier prunes the search that no price leaves unfinished"
+    finally:
+        NODES = kept
+    tie = [[move("x", "buy", "gb", 2.0, 1e6, 0, frozenset(), 1.0)], [move("x", "buy", "ga", 2.0, 1e6, 0, frozenset(), 1.0)]]
+    assert [m.group for m in solve(tie, limits(1e6, 9)).funded] == ["ga"], "a tie goes to the earlier group by name"
+    alt = [[move("k", "buy", "g", 2.0, 1e6, 0, frozenset(), 2.0), move("k", "buy", "g", 2.0, 1e6, 0, frozenset(), 1.0), move("j", "buy", "g", 2.0, 1e6, 0, frozenset(), 3.0)]]
+    wide = [[move("k", "buy", "g", 2.0, 2e6, 0, frozenset(), 1.0), move("k", "buy", "g", 2.0, 1e6, 0, frozenset(), 2.0)]]
+    assert [m.amount for m in solve(wide, limits(5e6, 9)).funded] == [2.0], "a tie within a group goes to the move that needs less cash"
+    assert [(m.key, m.amount) for m in solve(alt, limits(1e6, 9)).funded] == [("j", 3.0)], "a tie within a group goes to the lower need, then the key, then the amount"
+    assert [(m.key, m.amount) for m in solve([alt[0][:2]], limits(1e6, 9)).funded] == [("k", 1.0)]
+    flagged = 0
+    try:
+        for case in range(300):
+            groups, lim = _instance(rng, True)
+            roomy = limits(1e9, lim.slots)
+            for NODES in (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64):
+                first = search(groups, net_of, hard(roomy), Vector())
+                if first.exact:
+                    last = search(groups, net_of, roomy.caps, priced(0.0), first.picked)
+                    if not last.exact:
+                        flagged += 1
+                        assert not solve(groups, roomy).exact, "s = 0: a funded search that stopped at NODES makes the result not exact, whatever the search for the free set did"
+                    break
+    finally:
+        NODES = kept
+    assert flagged >= 3, flagged
+    a, b = Vector({CASH: 1.0}), Vector({CASH: 2.0})
+    assert a != b and a != Vector({SLOTS: 1.0}) and a != Vector({CASH: 1.0, SLOTS: 0.0}) and a == Vector({CASH: 1.0}) and a != {CASH: 1.0}, "Vector equality compares what is named"
+    assert len({hash(Vector({CASH: float(x)})) for x in range(20)}) > 10 and hash(Vector({CASH: 1.0, SLOTS: 2.0})) == hash(Vector({SLOTS: 2.0, CASH: 1.0})), "the hash follows the amounts"
+    assert len({Vector({CASH: float(x)}) for x in range(20)}) == 20, "a Vector is a distinct key"
+
+
 def _club(rng: random.Random, cash: float, offered: int = 4) -> tuple[Club, approach.Rounds, Side]:
     own = {"m%02d" % i: p for i, p in enumerate(["POR"] + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
     pos = own | {"a": "DEL", "b": "MED", "c": "DEF"}
@@ -673,12 +742,16 @@ def _selftest_base() -> None:
     assert got is not None and got.sells == unsecured.sold == seed and got.cash == rich_base.cash_if_lost
 
 
-def _selftest() -> None:
+def _unit_solver() -> None:
     _selftest_resources()
     _selftest_solver()
     _selftest_base()
-    _selftest_report()
-    print("shadow self-test OK")
+
+
+def _selftest() -> None:
+    selftest_units.dispatch(__file__, {"solver": _unit_solver, "report": _selftest_report, "total": _selftest_total})
+    if "--unit" not in sys.argv:
+        print("shadow self-test OK")
 
 
 if __name__ == "__main__":
