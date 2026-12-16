@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-16T09:04Z",
- "market_at": "2026-12-16T09:04Z",
+ "generated_at": "2026-12-16T16:01Z",
+ "market_at": "2026-12-16T16:01Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-16T09:04Z",
+   "at": "2026-12-16T16:01Z",
    "hours": 0.0,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-19T13:00:00+00:00",
- "cash": -81528148.0,
+ "cash": -81628148.0,
  "cash_locked": 0,
- "can_bid": 36191390.80000001,
+ "can_bid": 36091390.80000001,
  "ping": "",
  "do": [
   {
@@ -124,7 +124,7 @@
       "Sergio Herrera"
      ],
      "points_lost": 18.81089410544145,
-     "cash_at_lock": 7560441.754340812,
+     "cash_at_lock": 7460441.754340812,
      "worst": {
       "points": 45.43986781822764,
       "p": 0.0007953460480000013
@@ -150,7 +150,7 @@
      "wait": [],
      "fallback": [],
      "points_lost": 22.912826212458867,
-     "cash_at_lock": 6699136.0,
+     "cash_at_lock": 6599136.0,
      "worst": {
       "points": 22.912826212458867,
       "p": 1.0
@@ -158,14 +158,14 @@
     }
    ],
    "points_lost": 18.81089410544145,
-   "cash": -81528148.0,
-   "cash_after": 7560441.754340812,
+   "cash": -81628148.0,
+   "cash_after": 7460441.754340812,
    "worst": {
     "points": 45.43986781822764,
     "p": 0.0007953460480000013
    },
    "lock": "2026-12-19T13:00Z",
-   "why": "Cash -81.5M; lock Sat 19 Dec 14:00. 1) Do NOT take Pepelu's offer of 80.87M today. on 17 Dec accept his new offer if it is 86.34M or more; on 18 Dec accept his new offer if it is 81.81M or more; on 19 Dec, before 14:00, accept an offer of 64.77M or more. 2) If cash is still below 0 after that, sell Aitor Paredes (offer 16.88M), then, if still short, the cheapest other player. Expected: 18.8 points lost (selling Pepelu and Victor Chust today instead: 22.9). Worst case 45.4 points, chance 0.1%.",
+   "why": "Cash -81.6M; lock Sat 19 Dec 14:00. 1) Do NOT take Pepelu's offer of 80.87M today. on 17 Dec accept his new offer if it is 86.34M or more; on 18 Dec accept his new offer if it is 81.81M or more; on 19 Dec, before 14:00, accept an offer of 64.77M or more. 2) If cash is still below 0 after that, sell Aitor Paredes (offer 16.88M), then, if still short, the cheapest other player. Expected: 18.8 points lost (selling Pepelu and Victor Chust today instead: 22.9). Worst case 45.4 points, chance 0.1%.",
    "accepts": [],
    "act": []
   },
@@ -179,9 +179,9 @@
     "Pepelu"
    ],
    "until": "2026-12-19T13:00Z",
-   "need": 81528148.0,
+   "need": 81628148.0,
    "cost_points": 18.81089410544145,
-   "why": "cash -81.5M; Pepelu waits for the offers still to come (3 closes), each at its reserve or more, at the lock too",
+   "why": "cash -81.6M; Pepelu waits for the offers still to come (3 closes), each at its reserve or more, at the lock too",
    "accepts": [],
    "act": []
   },
@@ -200,7 +200,7 @@
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.4 million if won, 4.7 million if lost; worst case -1.1 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
+   "why": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
    "act": []
   }
  ],
@@ -311,9 +311,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 14491379.800000012,
-    "lock_margin": 360694.8030387759,
-    "lock_margin_low": -5543869.863734439,
+    "margin": 14391379.800000012,
+    "lock_margin": 260694.80303877592,
+    "lock_margin_low": -5643869.863734439,
     "if_won": [
      "Pepelu",
      "Aitor Paredes"
@@ -339,7 +339,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 4685152.948757276,
+    "cash_if_lost": 4585152.948757276,
     "not_listed": [],
     "gain": 13.828588463771212,
     "points_lost_if_won": 24.2466871234285,
@@ -349,7 +349,7 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.4 million if won, 4.7 million if lost; worst case -1.1 points.",
+   "line": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points.",
    "gain_with_better": 13.828588463771048,
    "why_not_placed": "person"
   }
@@ -374,16 +374,16 @@
     "Aitor Paredes",
     "Pepelu"
    ],
-   "cash_if_won": 360694.8030387759,
-   "cash_if_lost": 4685152.948757276,
+   "cash_if_won": 260694.80303877592,
+   "cash_if_lost": 4585152.948757276,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 14491379.800000012,
-    "lock_margin": 360694.8030387759,
-    "lock_margin_low": -5543869.863734439,
+    "margin": 14391379.800000012,
+    "lock_margin": 260694.80303877592,
+    "lock_margin_low": -5643869.863734439,
     "if_won": [
      "Pepelu",
      "Aitor Paredes"
@@ -409,7 +409,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 4685152.948757276,
+    "cash_if_lost": 4585152.948757276,
     "not_listed": [],
     "gain": 13.828588463771212,
     "points_lost_if_won": 24.2466871234285,
@@ -417,7 +417,7 @@
     "net": 5.109466692972942,
     "base": 17.063066431993537
    },
-   "line": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.4 million if won, 4.7 million if lost; worst case -1.1 points."
+   "line": "buy Andrei Ratiu at 21.7 million (92% to win), funded by selling Pepelu, Aitor Paredes if won; Pepelu if lost: +5.1 points expected (+5.7 if won, -1.1 if lost); displaces Pepelu, Aitor Paredes, Pepelu. Cash at the lock 0.3 million if won, 4.6 million if lost; worst case -1.1 points."
   }
  ],
  "rejected": [
@@ -466,11 +466,11 @@
    0.7721013693424779
   ],
   "binding": true,
-  "capacity": 7.560441754340812,
+  "capacity": 7.4604417543408115,
   "used": 6.846686909128194,
-  "to_zero": 73.31187724565919,
+  "to_zero": 73.41187724565918,
   "slots": 9,
-  "cash_all_won": 0.36069480303877594,
+  "cash_all_won": 0.2606948030387759,
   "all_won_short": false,
   "exact": true,
   "break": [
@@ -496,8 +496,8 @@
     "name": "Thibaut Courtois",
     "kind": "buy",
     "net": -10.539157749506575,
-    "need": 1.0702188269085073,
-    "per_million": -9.847666182392402,
+    "need": 1.0702188269085064,
+    "per_million": -9.84766618239241,
     "net_at_s": -10.77183191492684,
     "bid": 49300011.0,
     "funded": false,
@@ -570,16 +570,16 @@
    "Pepelu"
   ],
   "lambda": 0.026003554913473743,
-  "line": "cash at the lock is worth 0.217 points per M (up to 0.772): 7.6M of capacity is used; Pepelu is refused; 73.3M more would stop it mattering"
+  "line": "cash at the lock is worth 0.217 points per M (up to 0.772): 7.5M of capacity is used; Pepelu is refused; 73.4M more would stop it mattering"
  },
  "base": {
   "feasible": true,
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 36191390.80000001,
-  "lock_margin": 7560441.754340812,
-  "lock_margin_low": 1670180.8119999915,
+  "margin": 36091390.80000001,
+  "lock_margin": 7460441.754340812,
+  "lock_margin_low": 1570180.8119999915,
   "if_won": [
    "Pepelu"
   ],
@@ -604,7 +604,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 7560441.754340812,
+  "cash_if_lost": 7460441.754340812,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 18.81089410544145,
@@ -612,7 +612,7 @@
   "net": -18.81089410544145,
   "base": 0.0,
   "cost": 18.81089410544145,
-  "cash": -81528148.0
+  "cash": -81628148.0
  },
  "targets": [
   {
