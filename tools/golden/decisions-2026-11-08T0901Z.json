@@ -3,8 +3,8 @@
  "base": {
   "base": 0.0,
   "cash": -49572707.0,
-  "cash_if_lost": 3301814.9082327075,
-  "cost": 13.504923975835872,
+  "cash_if_lost": 3326025.113435281,
+  "cost": 12.70618165363816,
   "feasible": true,
   "gain": 0.0,
   "held": [
@@ -33,15 +33,15 @@
    "Ferran Jutgla",
    "Aitor Paredes"
   ],
-  "lock_margin": 3301814.9082327075,
+  "lock_margin": 3326025.113435281,
   "lock_margin_low": -3872381.2934194626,
   "margin": 43286574.2,
-  "net": -13.504923975835872,
+  "net": -12.70618165363816,
   "not_listed": [
    "Aitor Paredes"
   ],
-  "points_lost_if_lost": 13.504923975835872,
-  "points_lost_if_won": 13.504923975835872,
+  "points_lost_if_lost": 12.70618165363816,
+  "points_lost_if_won": 12.70618165363816,
   "raises": 1576701.0,
   "risk": {
    "below_points": 52.07497780000001,
@@ -63,7 +63,7 @@
    "accepts": [],
    "act": [],
    "advised": 175000011.0,
-   "advised_net": 12.239609822077796,
+   "advised_net": 10.394904368110042,
    "advised_win": 0.954509014482673,
    "amount": 175000011.0,
    "asking": 174406657.0,
@@ -90,7 +90,7 @@
     ],
     [
      "walk-away price",
-     181178176.00643307,
+     180128614.9840549,
      "money"
     ],
     [
@@ -111,7 +111,7 @@
    ],
    "flip": null,
    "funding": {
-    "base": 10.88898560538445,
+    "base": 9.044280151416697,
     "cash_if_lost": 121426747.41212054,
     "feasible": true,
     "gain": 124.94674226177608,
@@ -137,7 +137,7 @@
     "lock_margin": 28667.47288037371,
     "lock_margin_low": -4564562.597582941,
     "margin": 390991.1999999881,
-    "net": 12.239609822077796,
+    "net": 10.394904368110042,
     "not_listed": [],
     "points_lost_if_lost": 131.62190936482693,
     "points_lost_if_won": 125.2634692381564,
@@ -168,17 +168,17 @@
    },
    "gain": 124.946742261776,
    "gain_with_better": 124.946742261776,
-   "if_lost_points": -122.330987453,
-   "if_won_points": 18.653115613,
+   "if_lost_points": -124.175692907,
+   "if_won_points": 16.808410159,
    "key": "4288",
    "label": "buy Raphinha",
-   "line": "buy Raphinha at 175.0 million (95% to win), funded by selling tonight Natan, Georges Mikautadze, Fernando Niño, Iñigo Vicente, then Pepelu if won: +12.2 points expected (+18.7 if won, -122.3 if lost); displaces Pepelu, Martin Satriano. Cash at the lock 0.0 million if won, 121.4 million if lost; worst case -122.3 points.",
+   "line": "buy Raphinha at 175.0 million (95% to win), funded by selling tonight Natan, Georges Mikautadze, Fernando Niño, Iñigo Vicente, then Pepelu if won: +10.4 points expected (+16.8 if won, -124.2 if lost); displaces Pepelu, Martin Satriano. Cash at the lock 0.0 million if won, 121.4 million if lost; worst case -124.2 points.",
    "more": false,
    "move": "bid",
    "n": 26,
    "name": "Raphinha",
-   "net": 12.239609822077796,
-   "net_alone": 12.239609822077796,
+   "net": 10.394904368110042,
+   "net_alone": 10.394904368110042,
    "net_label": null,
    "per": "season",
    "per_million": 0.7164103963174754,
@@ -193,7 +193,7 @@
    "to": null,
    "to_win": null,
    "trace": null,
-   "walk_away": 181178176.00643307,
+   "walk_away": 180128614.9840549,
    "what": "buy",
    "why": null,
    "why_not_placed": "bid_limit",
@@ -204,7 +204,7 @@
    "accepts": [],
    "act": [],
    "advised": 22800011.0,
-   "advised_net": 7.603939331065547,
+   "advised_net": 6.3592119767839534,
    "advised_win": 0.9625099835593263,
    "amount": 22800011.0,
    "asking": 22759060.0,
@@ -234,7 +234,7 @@
     ],
     [
      "walk-away price",
-     29634192.232085235,
+     28551619.784545533,
      "money"
     ],
     [
@@ -254,7 +254,7 @@
     ],
     [
      "net if bought alone",
-     8.0713913356246,
+     6.826663981343007,
      "points"
     ],
     [
@@ -265,8 +265,8 @@
    ],
    "flip": null,
    "funding": {
-    "base": 10.88898560538445,
-    "cash_if_lost": 12327618.040375728,
+    "base": 9.044280151416697,
+    "cash_if_lost": 1093395.063600297,
     "feasible": true,
     "gain": 8.398932874368256,
     "held": [
@@ -290,7 +290,8 @@
     "if_lost": [
      "Arnau Ortiz",
      "Dani Martinez",
-     "Pepelu"
+     "Ferran Jutgla",
+     "Aitor Paredes"
     ],
     "if_won": [
      "Arnau Ortiz",
@@ -298,12 +299,14 @@
      "Pepelu",
      "Ferran Jutgla"
     ],
-    "lock_margin": 2559599.63334434,
-    "lock_margin_low": -2851684.8702654215,
+    "lock_margin": 3059827.380873489,
+    "lock_margin_low": -2379970.1043454306,
     "margin": 21752857.60000001,
-    "net": 7.603939331065547,
-    "not_listed": [],
-    "points_lost_if_lost": 25.277529663302857,
+    "net": 6.3592119767839534,
+    "not_listed": [
+     "Aitor Paredes"
+    ],
+    "points_lost_if_lost": 12.63441063859591,
     "points_lost_if_won": 20.744196600168834,
     "raises": 1576701.0,
     "short": 0.0,
@@ -317,17 +320,17 @@
    },
    "gain": 8.398932874368136,
    "gain_with_better": 7.8901274304842985,
-   "if_lost_points": -3.125104353,
-   "if_won_points": 8.507497781,
+   "if_lost_points": -3.992128602,
+   "if_won_points": 7.248058792,
    "key": "8413",
    "label": "buy Pape Gueye",
-   "line": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Pepelu if lost: +7.6 points expected (+8.5 if won, -3.1 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 2.6 million if won, 12.3 million if lost; worst case -3.1 points.",
+   "line": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Ferran Jutgla, Aitor Paredes if lost: +6.4 points expected (+7.2 if won, -4.0 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 3.1 million if won, 1.1 million if lost; worst case -4.0 points.",
    "more": false,
    "move": "bid",
    "n": 26,
    "name": "Pape Gueye",
-   "net": 7.603939331065547,
-   "net_alone": 8.0713913356246,
+   "net": 6.3592119767839534,
+   "net_alone": 6.826663981343007,
    "net_label": null,
    "per": "season",
    "per_million": 0.3690368967069877,
@@ -342,7 +345,7 @@
    "to": null,
    "to_win": null,
    "trace": null,
-   "walk_away": 29634192.232085235,
+   "walk_away": 28551619.784545533,
    "what": "buy",
    "why": null,
    "why_not_placed": "person",
@@ -358,17 +361,18 @@
    "accepts": [],
    "act": [],
    "cash": -49572707.0,
-   "cash_after": 3301814.9082327075,
+   "cash_after": 3326025.113435281,
    "label": "cover the cash: Roger Hinojo, Ferran Jutgla, Aitor Paredes",
    "lock": "2026-11-20T20:00Z",
    "needed": true,
    "options": [
     {
-     "cash_at_lock": 3301814.9082327075,
+     "cash_at_lock": 3326025.113435281,
      "fallback": [
-      "Iñigo Vicente"
+      "Iñigo Vicente",
+      "Robin Le Normand"
      ],
-     "points_lost": 13.504923975835872,
+     "points_lost": 12.70618165363816,
      "take_now": [
       {
        "key": "15316",
@@ -382,7 +386,7 @@
       {
        "key": "7842",
        "kind": "wait",
-       "least": 14276758.679329846,
+       "least": 14520180.169194942,
        "name": "Ferran Jutgla",
        "reserves": [
         {
@@ -390,51 +394,51 @@
          "until": "2026-11-08T21:24Z"
         },
         {
-         "least": 14276758.679329846,
+         "least": 14520180.169194942,
          "until": "2026-11-09T21:24Z"
         },
         {
-         "least": 14202737.143129835,
+         "least": 14478295.106368043,
          "until": "2026-11-10T21:24Z"
         },
         {
-         "least": 14124070.99101205,
+         "least": 14431373.813653883,
          "until": "2026-11-11T21:24Z"
         },
         {
-         "least": 14039321.830434527,
+         "least": 14378105.961846484,
          "until": "2026-11-12T21:24Z"
         },
         {
-         "least": 13946381.256329298,
+         "least": 14316527.913127271,
          "until": "2026-11-13T21:24Z"
         },
         {
-         "least": 13839431.666860495,
+         "least": 14243734.11456147,
          "until": "2026-11-14T21:24Z"
         },
         {
-         "least": 13717797.481530987,
+         "least": 14155003.854625855,
          "until": "2026-11-15T21:24Z"
         },
         {
-         "least": 13568867.245730884,
+         "least": 14042006.520514471,
          "until": "2026-11-16T21:24Z"
         },
         {
-         "least": 13370504.562236905,
+         "least": 13887927.767409312,
          "until": "2026-11-17T21:24Z"
         },
         {
-         "least": 13120512.866438178,
+         "least": 13613875.940361824,
          "until": "2026-11-18T21:24Z"
         },
         {
-         "least": 12578839.291003387,
+         "least": 13158665.532617465,
          "until": "2026-11-19T21:24Z"
         },
         {
-         "least": 11778839.694983164,
+         "least": 11498548.0282891,
          "until": "2026-11-20T20:00Z"
         }
        ],
@@ -443,7 +447,7 @@
       {
        "key": "7916",
        "kind": "wait",
-       "least": 29256008.576764703,
+       "least": 31172589.873860978,
        "name": "Aitor Paredes",
        "reserves": [
         {
@@ -451,51 +455,51 @@
          "until": "2026-11-08T21:24Z"
         },
         {
-         "least": 29256008.576764703,
+         "least": 31172589.873860978,
          "until": "2026-11-09T21:24Z"
         },
         {
-         "least": 28912160.214493938,
+         "least": 31074626.91641523,
          "until": "2026-11-10T21:24Z"
         },
         {
-         "least": 28362632.79795512,
+         "least": 30968221.494473815,
          "until": "2026-11-11T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 30851309.69469536,
          "until": "2026-11-12T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 30721086.353157964,
          "until": "2026-11-13T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 30573494.571468912,
          "until": "2026-11-14T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 30402385.566174075,
          "until": "2026-11-15T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 30197858.3473768,
          "until": "2026-11-16T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 29942453.56683539,
          "until": "2026-11-17T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 29600988.794706225,
          "until": "2026-11-18T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 29084718.75427974,
          "until": "2026-11-19T21:24Z"
         },
         {
-         "least": 28262160.37762769,
+         "least": 28226885.041714013,
          "until": "2026-11-20T20:00Z"
         }
        ],
@@ -503,12 +507,12 @@
       }
      ],
      "worst": {
-      "p": 1.5096622994360746e-06,
-      "points": 36.89718402030326
+      "p": 0.002326022479459617,
+      "points": 27.355537225903845
      }
     }
    ],
-   "points_lost": 13.504923975835872,
+   "points_lost": 12.70618165363816,
    "sells": [
     {
      "key": "15316",
@@ -520,7 +524,7 @@
     {
      "key": "7842",
      "kind": "wait",
-     "least": 14276758.679329846,
+     "least": 14520180.169194942,
      "name": "Ferran Jutgla",
      "reserves": [
       {
@@ -528,51 +532,51 @@
        "until": "2026-11-08T21:24Z"
       },
       {
-       "least": 14276758.679329846,
+       "least": 14520180.169194942,
        "until": "2026-11-09T21:24Z"
       },
       {
-       "least": 14202737.143129835,
+       "least": 14478295.106368043,
        "until": "2026-11-10T21:24Z"
       },
       {
-       "least": 14124070.99101205,
+       "least": 14431373.813653883,
        "until": "2026-11-11T21:24Z"
       },
       {
-       "least": 14039321.830434527,
+       "least": 14378105.961846484,
        "until": "2026-11-12T21:24Z"
       },
       {
-       "least": 13946381.256329298,
+       "least": 14316527.913127271,
        "until": "2026-11-13T21:24Z"
       },
       {
-       "least": 13839431.666860495,
+       "least": 14243734.11456147,
        "until": "2026-11-14T21:24Z"
       },
       {
-       "least": 13717797.481530987,
+       "least": 14155003.854625855,
        "until": "2026-11-15T21:24Z"
       },
       {
-       "least": 13568867.245730884,
+       "least": 14042006.520514471,
        "until": "2026-11-16T21:24Z"
       },
       {
-       "least": 13370504.562236905,
+       "least": 13887927.767409312,
        "until": "2026-11-17T21:24Z"
       },
       {
-       "least": 13120512.866438178,
+       "least": 13613875.940361824,
        "until": "2026-11-18T21:24Z"
       },
       {
-       "least": 12578839.291003387,
+       "least": 13158665.532617465,
        "until": "2026-11-19T21:24Z"
       },
       {
-       "least": 11778839.694983164,
+       "least": 11498548.0282891,
        "until": "2026-11-20T20:00Z"
       }
      ],
@@ -581,7 +585,7 @@
     {
      "key": "7916",
      "kind": "wait",
-     "least": 29256008.576764703,
+     "least": 31172589.873860978,
      "name": "Aitor Paredes",
      "reserves": [
       {
@@ -589,51 +593,51 @@
        "until": "2026-11-08T21:24Z"
       },
       {
-       "least": 29256008.576764703,
+       "least": 31172589.873860978,
        "until": "2026-11-09T21:24Z"
       },
       {
-       "least": 28912160.214493938,
+       "least": 31074626.91641523,
        "until": "2026-11-10T21:24Z"
       },
       {
-       "least": 28362632.79795512,
+       "least": 30968221.494473815,
        "until": "2026-11-11T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 30851309.69469536,
        "until": "2026-11-12T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 30721086.353157964,
        "until": "2026-11-13T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 30573494.571468912,
        "until": "2026-11-14T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 30402385.566174075,
        "until": "2026-11-15T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 30197858.3473768,
        "until": "2026-11-16T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 29942453.56683539,
        "until": "2026-11-17T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 29600988.794706225,
        "until": "2026-11-18T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 29084718.75427974,
        "until": "2026-11-19T21:24Z"
       },
       {
-       "least": 28262160.37762769,
+       "least": 28226885.041714013,
        "until": "2026-11-20T20:00Z"
       }
      ],
@@ -642,10 +646,10 @@
    ],
    "step": "plan",
    "what": "cover",
-   "why": "Cash -49.6M; lock Fri 20 Nov 21:00. 1) Accept Roger Hinojo's offer of 1.58M before 22:24 tonight. 2) Wait for the offers of Ferran Jutgla. on 9 Nov accept his new offer if it is 14.28M or more; on 10 Nov accept his new offer if it is 14.20M or more; on 11 Nov accept his new offer if it is 14.12M or more; on 12 Nov accept his new offer if it is 14.04M or more; on 13 Nov accept his new offer if it is 13.95M or more; on 14 Nov accept his new offer if it is 13.84M or more; on 15 Nov accept his new offer if it is 13.72M or more; on 16 Nov accept his new offer if it is 13.57M or more; on 17 Nov accept his new offer if it is 13.37M or more; on 18 Nov accept his new offer if it is 13.12M or more; on 19 Nov accept his new offer if it is 12.58M or more; on 20 Nov, before 21:00, accept an offer of 11.78M or more. 3) Wait for the offers of Aitor Paredes. on 9 Nov accept his new offer if it is 29.26M or more; on 10 Nov accept his new offer if it is 28.91M or more; on 11 Nov accept his new offer if it is 28.36M or more; on 12 Nov accept his new offer if it is 28.26M or more; on 13 Nov accept his new offer if it is 28.26M or more; on 14 Nov accept his new offer if it is 28.26M or more; on 15 Nov accept his new offer if it is 28.26M or more; on 16 Nov accept his new offer if it is 28.26M or more; on 17 Nov accept his new offer if it is 28.26M or more; on 18 Nov accept his new offer if it is 28.26M or more; on 19 Nov accept his new offer if it is 28.26M or more; on 20 Nov, before 21:00, accept an offer of 28.26M or more. 4) If cash is still below 0 after that, sell Iñigo Vicente (offer 22.80M), then, if still short, the cheapest other player. Expected: 13.5 points lost. Worst case 36.9 points, chance 0.0%. Not listed, so no offer is drawn at the close for: Aitor Paredes.",
+   "why": "Cash -49.6M; lock Fri 20 Nov 21:00. 1) Accept Roger Hinojo's offer of 1.58M before 22:24 tonight. 2) Wait for the offers of Ferran Jutgla. on 9 Nov accept his new offer if it is 14.52M or more; on 10 Nov accept his new offer if it is 14.48M or more; on 11 Nov accept his new offer if it is 14.43M or more; on 12 Nov accept his new offer if it is 14.38M or more; on 13 Nov accept his new offer if it is 14.32M or more; on 14 Nov accept his new offer if it is 14.24M or more; on 15 Nov accept his new offer if it is 14.16M or more; on 16 Nov accept his new offer if it is 14.04M or more; on 17 Nov accept his new offer if it is 13.89M or more; on 18 Nov accept his new offer if it is 13.61M or more; on 19 Nov accept his new offer if it is 13.16M or more; on 20 Nov, before 21:00, accept an offer of 11.50M or more. 3) Wait for the offers of Aitor Paredes. on 9 Nov accept his new offer if it is 31.17M or more; on 10 Nov accept his new offer if it is 31.07M or more; on 11 Nov accept his new offer if it is 30.97M or more; on 12 Nov accept his new offer if it is 30.85M or more; on 13 Nov accept his new offer if it is 30.72M or more; on 14 Nov accept his new offer if it is 30.57M or more; on 15 Nov accept his new offer if it is 30.40M or more; on 16 Nov accept his new offer if it is 30.20M or more; on 17 Nov accept his new offer if it is 29.94M or more; on 18 Nov accept his new offer if it is 29.60M or more; on 19 Nov accept his new offer if it is 29.08M or more; on 20 Nov, before 21:00, accept an offer of 28.23M or more. 4) If cash is still below 0 after that, sell Iñigo Vicente (offer 22.80M), then, if still short, the cheapest other player. Expected: 12.7 points lost. Worst case 27.4 points, chance 0.2%. Not listed, so no offer is drawn at the close for: Aitor Paredes.",
    "worst": {
-    "p": 1.5096622994360746e-06,
-    "points": 36.89718402030326
+    "p": 0.002326022479459617,
+    "points": 27.355537225903845
    }
   },
   {
@@ -790,22 +794,22 @@
     "p_short": 0.43566748487674994,
     "shortfall_if_low": 1343564.3678794624
    },
-   "set_cash_after": 3301814.9082327075,
-   "set_points_lost": 13.504923975835872,
+   "set_cash_after": 3326025.113435281,
+   "set_points_lost": 12.70618165363816,
    "step": "take offer",
    "trace": null,
    "trend": -2.0258667492653184,
    "verdict": "sell",
    "waiting": null,
    "what": "sell",
-   "why": "cash -49.6M; sells Roger Hinojo now, Ferran Jutgla later, Aitor Paredes later; expects +3.30M at the lock; if the eleven scores under 52 points the lock cash stays below 0; there is time to fix by hand",
+   "why": "cash -49.6M; sells Roger Hinojo now, Ferran Jutgla later, Aitor Paredes later; expects +3.33M at the lock; if the eleven scores under 52 points the lock cash stays below 0; there is time to fix by hand",
    "why_infeasible": null,
    "your_call": false
   },
   {
    "accepts": [],
    "act": [],
-   "cost_points": 13.504923975835872,
+   "cost_points": 12.70618165363816,
    "expected_cover": [
     "Ferran Jutgla",
     "Aitor Paredes"
@@ -881,12 +885,12 @@
    "label": "bid 22.8 million on Pape Gueye by 08 Nov 22:24 CET",
    "name": "Pape Gueye",
    "needed": false,
-   "net": 7.603939331065547,
+   "net": 6.3592119767839534,
    "pos": "MED",
    "step": "bid",
    "until": "2026-11-08T21:24Z",
    "what": "bid",
-   "why": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Pepelu if lost: +7.6 points expected (+8.5 if won, -3.1 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 2.6 million if won, 12.3 million if lost; worst case -3.1 points. Place it now and make the sales before the lock (2026-11-20 21:00 CET): the cash at the lock is 0 or more only if they are made.",
+   "why": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Ferran Jutgla, Aitor Paredes if lost: +6.4 points expected (+7.2 if won, -4.0 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 3.1 million if won, 1.1 million if lost; worst case -4.0 points. Place it now and make the sales before the lock (2026-11-20 21:00 CET): the cash at the lock is 0 or more only if they are made.",
    "win": 0.9625099835593263
   }
  ],
@@ -938,7 +942,7 @@
     "Martin Satriano"
    ],
    "funding": {
-    "base": 10.88898560538445,
+    "base": 9.044280151416697,
     "cash_if_lost": 121426747.41212054,
     "feasible": true,
     "gain": 124.94674226177608,
@@ -964,7 +968,7 @@
     "lock_margin": 28667.47288037371,
     "lock_margin_low": -4564562.597582941,
     "margin": 390991.1999999881,
-    "net": 12.239609822077796,
+    "net": 10.394904368110042,
     "not_listed": [],
     "points_lost_if_lost": 131.62190936482693,
     "points_lost_if_won": 125.2634692381564,
@@ -994,23 +998,23 @@
     ]
    },
    "gain": 124.946742261776,
-   "if_lost_points": -122.330987453,
-   "if_won_points": 18.653115613,
+   "if_lost_points": -124.175692907,
+   "if_won_points": 16.808410159,
    "key": "4288",
-   "line": "buy Raphinha at 175.0 million (95% to win), funded by selling tonight Natan, Georges Mikautadze, Fernando Niño, Iñigo Vicente, then Pepelu if won: +12.2 points expected (+18.7 if won, -122.3 if lost); displaces Pepelu, Martin Satriano. Cash at the lock 0.0 million if won, 121.4 million if lost; worst case -122.3 points.",
+   "line": "buy Raphinha at 175.0 million (95% to win), funded by selling tonight Natan, Georges Mikautadze, Fernando Niño, Iñigo Vicente, then Pepelu if won: +10.4 points expected (+16.8 if won, -124.2 if lost); displaces Pepelu, Martin Satriano. Cash at the lock 0.0 million if won, 121.4 million if lost; worst case -124.2 points.",
    "name": "Raphinha",
-   "net": 12.239609822077796,
-   "net_alone": 12.239609822077796,
+   "net": 10.394904368110042,
+   "net_alone": 10.394904368110042,
    "pos": "DEL",
-   "walk_away": 181178176.00643307,
+   "walk_away": 180128614.9840549,
    "win": 0.954509014482673,
-   "worst": -122.330987453
+   "worst": -124.175692907
   },
   {
    "asking": 22759060.0,
    "bid": 22800011.0,
-   "cash_if_lost": 12327618.040375728,
-   "cash_if_won": 2559599.63334434,
+   "cash_if_lost": 1093395.063600297,
+   "cash_if_won": 3059827.380873489,
    "displaces": [
     "Arnau Ortiz",
     "Dani Martinez",
@@ -1019,8 +1023,8 @@
     "Guido Rodriguez"
    ],
    "funding": {
-    "base": 10.88898560538445,
-    "cash_if_lost": 12327618.040375728,
+    "base": 9.044280151416697,
+    "cash_if_lost": 1093395.063600297,
     "feasible": true,
     "gain": 8.398932874368256,
     "held": [
@@ -1044,7 +1048,8 @@
     "if_lost": [
      "Arnau Ortiz",
      "Dani Martinez",
-     "Pepelu"
+     "Ferran Jutgla",
+     "Aitor Paredes"
     ],
     "if_won": [
      "Arnau Ortiz",
@@ -1052,12 +1057,14 @@
      "Pepelu",
      "Ferran Jutgla"
     ],
-    "lock_margin": 2559599.63334434,
-    "lock_margin_low": -2851684.8702654215,
+    "lock_margin": 3059827.380873489,
+    "lock_margin_low": -2379970.1043454306,
     "margin": 21752857.60000001,
-    "net": 7.603939331065547,
-    "not_listed": [],
-    "points_lost_if_lost": 25.277529663302857,
+    "net": 6.3592119767839534,
+    "not_listed": [
+     "Aitor Paredes"
+    ],
+    "points_lost_if_lost": 12.63441063859591,
     "points_lost_if_won": 20.744196600168834,
     "raises": 1576701.0,
     "short": 0.0,
@@ -1070,17 +1077,17 @@
     ]
    },
    "gain": 8.398932874368136,
-   "if_lost_points": -3.125104353,
-   "if_won_points": 8.507497781,
+   "if_lost_points": -3.992128602,
+   "if_won_points": 7.248058792,
    "key": "8413",
-   "line": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Pepelu if lost: +7.6 points expected (+8.5 if won, -3.1 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 2.6 million if won, 12.3 million if lost; worst case -3.1 points.",
+   "line": "buy Pape Gueye at 22.8 million (96% to win), funded by selling tonight Roger Hinojo, then Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla if won; Arnau Ortiz, Dani Martinez, Ferran Jutgla, Aitor Paredes if lost: +6.4 points expected (+7.2 if won, -4.0 if lost); displaces Arnau Ortiz, Dani Martinez, Pepelu, Ferran Jutgla, Guido Rodriguez. Cash at the lock 3.1 million if won, 1.1 million if lost; worst case -4.0 points.",
    "name": "Pape Gueye",
-   "net": 7.603939331065547,
-   "net_alone": 8.0713913356246,
+   "net": 6.3592119767839534,
+   "net_alone": 6.826663981343007,
    "pos": "MED",
-   "walk_away": 29634192.232085235,
+   "walk_away": 28551619.784545533,
    "win": 0.9625099835593263,
-   "worst": -3.125104353
+   "worst": -3.992128602
   }
  ],
  "rejected": [
@@ -1090,11 +1097,11 @@
    "gain": 13.09870740779649,
    "key": "9573",
    "name": "Jonathan David",
-   "net": -10.818801685783368,
-   "net_alone": -10.818801685783368,
+   "net": -11.19124309007238,
+   "net_alone": -11.19124309007238,
    "pos": "DEL",
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -10.8)"
+   "why": "its funded net is not above the floor of 0.5 points (net -11.2)"
   },
   {
    "asking": 5397438.0,
@@ -1102,11 +1109,11 @@
    "gain": 0.943155016950989,
    "key": "6563",
    "name": "Ivan Martin",
-   "net": -0.4949632377406328,
-   "net_alone": -0.4949632377406328,
+   "net": -2.2597533512109678,
+   "net_alone": -2.2597533512109678,
    "pos": "MED",
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -0.5)"
+   "why": "its funded net is not above the floor of 0.5 points (net -2.3)"
   },
   {
    "asking": 5877862.0,
@@ -1114,11 +1121,11 @@
    "gain": 0.8702902301502959,
    "key": "6957",
    "name": "Isi Palazon",
-   "net": -1.38920964065961,
-   "net_alone": -1.38920964065961,
+   "net": -3.2270844873947233,
+   "net_alone": -3.2270844873947233,
    "pos": "MED",
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -1.4)"
+   "why": "its funded net is not above the floor of 0.5 points (net -3.2)"
   }
  ],
  "sells": [
@@ -1672,9 +1679,9 @@
    "accepts": [],
    "act": [],
    "action": {
-    "kind": "keep",
-    "until": null,
-    "why": "keeping him protects 1.1 points and the cash at the lock is covered without him"
+    "kind": "fallback",
+    "until": "2026-11-20T20:00Z",
+    "why": "sell him if the offers fall short of the deficit: the cheapest next (1.1 points lost)"
    },
    "amount": 5337731.0,
    "call": null,
@@ -3593,12 +3600,12 @@
   ],
   "binding": true,
   "bracket": [
-   0.008765972656219315,
+   0.21209445215291312,
    null
   ],
   "break": [
-   "Aitor Paredes (keep)",
-   "Ferran Jutgla (keep)"
+   "Pape Gueye (buy)",
+   "Aitor Paredes (keep)"
   ],
   "candidates": [
    {
@@ -3607,14 +3614,14 @@
     "key": "4288",
     "kind": "buy",
     "name": "Raphinha",
-    "need": -2.2493708609949463,
-    "net": 12.239609822077796,
-    "net_at_s": 12.259327745538974,
-    "per_million": -5.4413480828430165,
+    "need": -2.2251606557923727,
+    "net": 10.394904368110042,
+    "net_at_s": 10.866848598352542,
+    "per_million": -4.671529824622236,
     "reason": null,
     "rungs": 3,
-    "walk_away": 181178176.00643307,
-    "walk_away_at_s": 181178888.75589582
+    "walk_away": 180128614.9840549,
+    "walk_away_at_s": 180139651.4028233
    },
    {
     "bid": 60000011.0,
@@ -3622,14 +3629,14 @@
     "key": "9573",
     "kind": "buy",
     "name": "Jonathan David",
-    "need": -6.016195148146311,
-    "net": -10.818801685783368,
-    "net_at_s": -10.76606388362024,
-    "per_million": 1.7982797132364996,
+    "need": 3.247905933382382,
+    "net": -11.19124309007238,
+    "net_at_s": -11.880105919657312,
+    "per_million": -3.445679560804822,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 50263436.64111704,
-    "walk_away_at_s": 50382952.70586738
+    "walk_away": 49928251.32831553,
+    "walk_away_at_s": 50949033.69982747
    },
    {
     "bid": 22800011.0,
@@ -3637,14 +3644,14 @@
     "key": "8413",
     "kind": "buy",
     "name": "Pape Gueye",
-    "need": 0.37601210421595677,
-    "net": 8.0713913356246,
-    "net_at_s": 8.068095223800636,
-    "per_million": 21.465775290544695,
+    "need": 0.33991931246583584,
+    "net": 6.826663981343007,
+    "net_at_s": 6.7545689809893705,
+    "per_million": 20.083189542309785,
     "reason": "displaced",
     "rungs": 2,
-    "walk_away": 30049285.721662138,
-    "walk_away_at_s": 29990411.59539155
+    "walk_away": 28966713.27412244,
+    "walk_away_at_s": 27976695.012354385
    },
    {
     "bid": 5510011.0,
@@ -3652,14 +3659,14 @@
     "key": "6563",
     "kind": "buy",
     "name": "Ivan Martin",
-    "need": -3.966178620968461,
-    "net": -0.4949632377406328,
-    "net_at_s": -0.4601958243995416,
-    "per_million": 0.12479600266207191,
+    "need": -3.0236867206491294,
+    "net": -2.2597533512109678,
+    "net_at_s": -1.618446172712852,
+    "per_million": 0.7473503573564131,
     "reason": "net_not_positive",
     "rungs": 4,
-    "walk_away": 4034601.5192234274,
-    "walk_away_at_s": 4086238.878357407
+    "walk_away": 2093839.5369245145,
+    "walk_away_at_s": 2991570.9484481458
    },
    {
     "bid": 5880011.0,
@@ -3667,18 +3674,18 @@
     "key": "6957",
     "kind": "buy",
     "name": "Isi Palazon",
-    "need": -3.1868730544827097,
-    "net": -1.38920964065961,
-    "net_at_s": -1.3612735986051723,
-    "per_million": 0.43591621533387537,
+    "need": -3.084174519639992,
+    "net": -3.2270844873947233,
+    "net_at_s": -2.572948182307705,
+    "per_million": 1.0463365373277946,
     "reason": "net_not_positive",
     "rungs": 1,
-    "walk_away": 4684298.441123477,
-    "walk_away_at_s": 4717056.576304858
+    "walk_away": 3102413.3378492063,
+    "walk_away_at_s": 4005283.3697359515
    }
   ],
-  "capacity": 3.3018149082327075,
-  "cash_all_won": 0.6401285698803738,
+  "capacity": 3.326025113435281,
+  "cash_all_won": 0.028667472880373707,
   "exact": true,
   "funded": [
    {
@@ -3687,42 +3694,18 @@
     "key": "4288",
     "kind": "buy",
     "name": "Raphinha",
-    "need": -2.2493708609949463,
-    "net": 12.239609822077796,
-    "net_at_s": 12.259327745538974,
-    "per_million": -5.4413480828430165,
-    "reason": null
-   },
-   {
-    "bid": null,
-    "funded": true,
-    "key": "11861",
-    "kind": "sale",
-    "name": "Dani Martinez",
-    "need": -0.611461097,
-    "net": 0.0,
-    "net_at_s": 0.005360051256643866,
-    "per_million": -0.0,
+    "need": -2.2251606557923727,
+    "net": 10.394904368110042,
+    "net_at_s": 10.866848598352542,
+    "per_million": -4.671529824622236,
     "reason": null
    }
   ],
   "lambda": 0.045,
-  "line": "cash at the lock is worth 0.009 points per M (up to no more): 3.3M of capacity is used; Aitor Paredes, Ferran Jutgla is refused; 39.5M more would stop it mattering",
-  "per_jornada": 0.00033715279446997365,
-  "s": 0.008765972656219315,
+  "line": "cash at the lock is worth 0.212 points per M (up to no more): 3.3M of capacity is used; Aitor Paredes, Pape Gueye is refused; 39.8M more would stop it mattering",
+  "per_jornada": 0.008157478928958196,
+  "s": 0.21209445215291312,
   "sales": [
-   {
-    "bid": null,
-    "funded": true,
-    "key": "11861",
-    "kind": "sale",
-    "name": "Dani Martinez",
-    "need": -0.611461097,
-    "net": 0.0,
-    "net_at_s": 0.005360051256643866,
-    "per_million": -0.0,
-    "reason": null
-   },
    {
     "bid": null,
     "funded": false,
@@ -3731,26 +3714,38 @@
     "name": "Aitor Paredes",
     "need": 29.217808822000002,
     "net": 10.556403075994695,
-    "net_at_s": 10.3002805627864,
+    "net_at_s": 4.359467920784052,
     "per_million": 0.3613002994271798,
     "reason": "displaced"
    },
    {
     "bid": null,
     "funded": false,
-    "key": "7842",
-    "kind": "keep",
-    "name": "Ferran Jutgla",
-    "need": 13.570699398,
-    "net": 2.078007562601215,
-    "net_at_s": 1.959047182752575,
-    "per_million": 0.15312457388212902,
-    "reason": "displaced"
+    "key": "11861",
+    "kind": "sale",
+    "name": "Dani Martinez",
+    "need": -0.611461097,
+    "net": 0.0,
+    "net_at_s": 0.12968750638103427,
+    "per_million": -0.0,
+    "reason": "costs_points"
+   },
+   {
+    "bid": null,
+    "funded": false,
+    "key": "11579",
+    "kind": "sale",
+    "name": "Arnau Ortiz",
+    "need": -0.644149,
+    "net": -0.019119632219999988,
+    "net_at_s": 0.11750079703984684,
+    "per_million": 0.029682002487002212,
+    "reason": "costs_points"
    }
   ],
   "slots": 5,
-  "to_zero": 39.4866933117673,
-  "used": -2.860831957994946
+  "to_zero": 39.80240241903056,
+  "used": -2.2251606557923727
  },
  "sources": [
   {
