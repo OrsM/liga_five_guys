@@ -857,6 +857,7 @@ def _selftest_solver() -> None:
             continue
         binding += 1
         assert used(found.rich) <= lim.cash + EPS < used(found.lean), "the break straddles the capacity"
+        assert found.s == (total(found.lean) - total(found.rich)) / (used(found.lean) - used(found.rich)), "s is the slope between the two sets that straddle the capacity"
 
         def dual(s: float, groups: list[list[Move]] = groups, lim: Limits = lim) -> float:
             return s * lim.cash + _brute(groups, None, lim.slots, lambda m: weight(m, priced(s)))
@@ -1424,13 +1425,23 @@ def _selftest_work() -> None:
         first = search(crowded, net_of, lim.caps, Vector(), work=work)
         left = work.left
         second = search(crowded, net_of, lim.caps, Vector(), work=work)
-        assert not first.exact and work.left <= 0 and left <= 0, "a search that spends the budget stops, and says so"
+        assert not first.exact and left == -1, "a search that spends the budget stops there, and says so"
         assert not second.exact and second.picked is not None, "and a search after it gets nothing more"
     easy = [[move("e%d" % i, "buy", "e%d" % i, 1.0 + i, 1e6, 0, frozenset(), 1.0)] for i in range(3)]
     work = Work(10_000)
     assert search(easy, net_of, limits(2e6, 9).caps, Vector(), work=work).exact and 0 < work.left < 10_000, "a small search spends a few steps and finishes"
     kept = PRICE_WORK
     try:
+        for case in range(12):
+            groups, lock = _locked(rng, 1 + case % 3)
+            full = price(groups, lock)
+            seen = False
+            for budget in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 4096):
+                globals()["PRICE_WORK"] = budget
+                got = price(groups, lock)
+                seen = seen or got.exact
+                assert not got.exact or {k: dict(v) for k, v in got.readings.items()} == {k: dict(v) for k, v in full.readings.items()}, "a price that says it is exact is the price with all the work it needs"
+            assert seen, "some budget is enough"
         for budget in (1, 30, 400):
             globals()["PRICE_WORK"] = budget
             for case in range(20):
