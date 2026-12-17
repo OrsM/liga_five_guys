@@ -41,12 +41,11 @@ from approach import Approach, Bidding, Club, Money, Offer, Plan
 from recourse import Side
 from worth import NO_OFFERS
 
-__all__ = ["Resource", "CASH", "SLOTS", "Vector", "Move", "move", "Limits", "limits", "Shadow", "Pricing", "price", "lock_cash", "lock_limits", "prices_doc", "guarded", "READINGS", "lp_min", "Ladder", "Base", "solve", "base_of", "buy_rungs", "toggles", "report", "walk_away_at", "BINDING", "DISPLACED"]
+__all__ = ["Resource", "CASH", "SLOTS", "Vector", "Move", "move", "Limits", "limits", "Shadow", "Pricing", "price", "lock_cash", "lock_limits", "twin_locks", "prices_doc", "guarded", "READINGS", "lp_min", "Ladder", "Base", "solve", "base_of", "buy_rungs", "toggles", "report", "walk_away_at", "BINDING", "DISPLACED"]
 
 EPS = 1e-9
 EURO = "euro"
 STEPS = 200
-SIDE = 1e-7
 NODES = 100_000
 PRICE_WORK = 100_000
 NEAR = 5
@@ -308,20 +307,24 @@ def search(groups: Sequence[Sequence[Move]], score: Callable[[Move], float], cap
 
 def solve(groups: Iterable[Sequence[Move]], lim: Limits) -> Shadow:
     """The Shadow of the moves over `lim` (cash 0 or more, the one cash resource CASH and the squad places): the reading of `dual` (the one cutting plane `price` also reads) at
-    that one lock. The funded set is the exact optimum; s is 0 when the best set with cash free takes no more than the capacity, else the break price: the slope between `lean`,
-    the Lagrangian's best set at a price a hair under it (the set that takes more than the capacity: its break is what `rich` has not), and `rich`, the best at a price a hair over
-    it (within the capacity), both with the places hard, which is the dual's exact price to the last bit. `exact` is the dual's. Total: it never raises on a well-formed input."""
+    that one lock. The funded set is the exact optimum. When the best set with cash free fits, s is 0; else `lean` and `rich` are the latest sets the plane met that are best at the
+    price (one over the capacity, its break is what `rich` has not; one within it; of several tied the latest), and s is the slope between them, the dual's price. With ties
+    the sets, and so the break and the bracket's high end, are one of several equally good pairs. `exact` is the dual's. Total: it never raises on a well-formed input."""
     assert locks_of(lim) == (CASH,), "solve prices one cash resource: the one lock; price takes several"
     pool = [list(g) for g in groups if g]
     got = dual(pool, lim)
     s = got.cash["break"][CASH]
-    if s <= 0.0:
+    if used(got.free) <= lim.cash + EPS:
         return Shadow(0.0, None, got.funded, (), got.free, got.free, lim, got.exact)
-    places, none = hard(lim), Vector()
-    lean = search(pool, partial(weight, prices=priced(s * (1.0 - SIDE))), places, none).picked
-    rich = search(pool, partial(weight, prices=priced(s * (1.0 + SIDE))), places, none).picked
+    here = [(), *got.sets]
+    value = {id(x): total(x) - s * used(x) for x in here}
+    best = max(value.values())
+    tied = [x for x in here if value[id(x)] >= best - EPS * (1.0 + abs(best))]
+    lean = next((x for x in reversed(tied) if used(x) > lim.cash + EPS), ())
+    rich = next((x for x in reversed(tied) if used(x) <= lim.cash + EPS), ())
     if used(lean) - used(rich) > EPS and total(lean) >= total(rich):
-        s = (total(lean) - total(rich)) / (used(lean) - used(rich))
+        slope = (total(lean) - total(rich)) / (used(lean) - used(rich))
+        s = slope if abs(slope - s) <= 1e-9 * (1.0 + s) else s
     above = [m.net / m.need for m in rich if m.need > EPS and m.net > 0 and weight(m, priced(s)) > EPS]
     return Shadow(s, min(above, default=None), got.funded, lean, rich, got.free, lim, got.exact)
 
@@ -545,6 +548,7 @@ class Dual(NamedTuple):
     bound: float
     free: tuple[Move, ...]
     exact: bool
+    sets: tuple[tuple[Move, ...], ...] = ()
 
 
 def dual(pool: list[list[Move]], lim: Limits, work: Work | None = None) -> Dual:
@@ -567,7 +571,7 @@ def dual(pool: list[list[Move]], lim: Limits, work: Work | None = None) -> Dual:
     held = [m for m in seen if feasible(list(m), lim, lim.slots)]
     funded = search(pool, net_of, lim.caps, cash["break"], max(held, key=total, default=()), work)
     faces = {r: (float(lo), None if hi is None else float(hi)) for r, (lo, hi) in zip(locks, spans)}
-    return Dual(funded.picked, cash, faces, float(bound), free.picked, free.exact and funded.exact and closed)
+    return Dual(funded.picked, cash, faces, float(bound), free.picked, free.exact and funded.exact and closed, tuple(seen))
 
 
 def price(groups: Iterable[Sequence[Move]], lim: Limits) -> Pricing:
@@ -713,22 +717,36 @@ def refusal(group: Sequence[Move], found: Shadow) -> str:
 READING_KEYS = {"ipdiff": "ipdiff_chord"}
 
 
-def lock_limits(base: Base) -> Limits:
-    """The Limits of the per-lock program of `base`: the cash it leaves at each of its locks (the next first) and the squad places."""
-    return Limits(Vector({**{lock_cash(i): base.cash for i in range(len(base.locks))}, SLOTS: float(base.slots)}))
+def twin_locks(groups: Iterable[Sequence[Move]], base: Base) -> list[list[int]]:
+    """The locks of `base` (by index) grouped by the constraint they are: those whose use of cash is the same for every move, in order of the first of each. Locks that hold
+    the same bids are one constraint, priced once."""
+    pool = [m for g in groups for m in g]
+    seen: dict[tuple[float, ...], list[int]] = {}
+    for i in range(len(base.locks)):
+        seen.setdefault(tuple(m.uses[lock_cash(i)] for m in pool), []).append(i)
+    return list(seen.values())
+
+
+def lock_limits(base: Base, twins: Sequence[Sequence[int]] | None = None) -> Limits:
+    """The Limits of the per-lock program of `base`: the cash it leaves at the first lock of each of its `twins` (each set of locks that are one constraint; all of them alone
+    when not given), the next first, and the squad places."""
+    kept = [[i] for i in range(len(base.locks))] if twins is None else twins
+    return Limits(Vector({**{lock_cash(t[0]): base.cash for t in kept}, SLOTS: float(base.slots)}))
 
 
 def prices_doc(groups: Iterable[Sequence[Move]], base: Base, n: int) -> dict[str, Any] | None:
-    """The prices of the per-lock program of `base` over `groups` (buy_rungs and toggles, whose uses name each lock), as the shadow document shows them, one entry per lock of
-    `base.locks` in each list: `capacity`, `used` (by the funded moves) and `to_zero` in M, `per_million` the price in points per M of cash at that lock for each reading
-    (`ipdiff_chord`: the optimum's average rise per euro over the whole shortfall, not the marginal price), `per_jornada` the break price per M and jornada of the `n` the money
-    is read over, `face` the (low, high) the price spans over the dual-optimal set, `place` the points a squad place is worth at each reading, `funded` the keys of the
-    program's funded set and `exact`. None when `base` has no lock."""
+    """The prices of the per-lock program of `base` over `groups` (buy_rungs and toggles, whose uses name each lock), as the shadow document shows them, one entry per constraint
+    in each list (locks that hold the same bids are one constraint, priced once: `locks` lists the stamps of each): `capacity`, `used` (by the funded moves) and `to_zero` in M,
+    `per_million` the price in points per M of cash for each reading (`ipdiff_chord`: the optimum's average rise per euro over the whole shortfall, not the marginal price),
+    `per_jornada` the break price per M and jornada of the `n` the money is read over, `face` the (low, high) the price spans over the dual-optimal set, `place` the points a
+    squad place is worth at each reading, `funded` the keys of the program's funded set and `exact`. None when `base` has no lock."""
     if not base.locks:
         return None
-    got = price(groups, lock_limits(base))
+    pool = [list(g) for g in groups]
+    twins = twin_locks(pool, base)
+    got = price(pool, lock_limits(base, twins))
     locks = locks_of(got.limits)
-    return {"locks": list(base.locks), "capacity": [got.limits.caps[r] / PER_M for r in locks], "used": [usage(got.funded, r) / PER_M for r in locks],
+    return {"locks": [[base.locks[i] for i in t] for t in twins], "capacity": [got.limits.caps[r] / PER_M for r in locks], "used": [usage(got.funded, r) / PER_M for r in locks],
             "to_zero": [got.to_zero(r) / PER_M for r in locks],
             "per_million": {READING_KEYS.get(k, k): [got.readings[k][r] * PER_M for r in locks] for k in READINGS},
             "per_jornada": [got.prices[r] * PER_M / n if n else None for r in locks],
@@ -1348,8 +1366,11 @@ def _selftest_prices() -> None:
         doc = report(club, side, locked, money, closed, names)
         assert {k: v for k, v in doc.items() if k != "prices"} == {k: v for k, v in plain.items() if k != "prices"}, "shadow only: every key but the new one is what it was with no locks"
         out = doc["prices"]
-        n = len(locked.locks)
-        assert out["locks"] == list(locked.locks) and out["capacity"] == [floor.cash / PER_M] * n, "the cash at every lock is the base plan's"
+        pool = [r for r in (buy_rungs(x, locked) for x in closed) if r] + toggles(club, side, locked, money)
+        twins = twin_locks(pool, locked)
+        n = len(twins)
+        assert sorted(i for t in twins for i in t) == list(range(len(locked.locks))) and [t[0] for t in twins] == sorted(t[0] for t in twins), "every lock is in one constraint, the next first"
+        assert out["locks"] == [[locked.locks[i] for i in t] for t in twins] and out["capacity"] == [floor.cash / PER_M] * n, "the cash at every lock is the base plan's"
         keys = ("none", "lambda", "break", "midpoint", "ipdiff_chord")
         assert tuple(out["per_million"]) == keys and tuple(out["place"]) == keys, "every reading, the chord named as one"
         assert all(len(v) == n and all(x >= 0.0 for x in v) for v in out["per_million"].values()) and all(x >= 0.0 for x in out["place"].values()), "a price is never negative"
@@ -1358,7 +1379,8 @@ def _selftest_prices() -> None:
         assert all(abs(j * money.n - b) < 1e-9 * (1 + b) for j, b in zip(out["per_jornada"], out["per_million"]["break"])), "per jornada is the break price over the n of the money"
         assert all(low <= b + 1e-9 and (high is None or b <= high + 1e-9) for (low, high), b in zip(out["face"], out["per_million"]["break"])), "the break is on its face"
         assert all(u <= c + 1e-6 for u, c in zip(out["used"], out["capacity"])), "the program's funded moves fit every lock"
-        read = price([r for r in (buy_rungs(x, locked) for x in closed) if r] + toggles(club, side, locked, money), lock_limits(locked))
+        read = price(pool, lock_limits(locked, twins))
+        assert out["used"] == [sum(m.uses[lock_cash(t[0])] for m in read.funded) / PER_M for t in twins], "what is used is the funded moves' use of that lock"
         assert out["place"] == {READING_KEYS.get(k, k): read.readings[k][SLOTS] for k in READINGS} and out["funded"] == sorted(m.key for m in read.funded) \
             and all(out["per_million"][READING_KEYS.get(k, k)] == [read.readings[k][r] * PER_M for r in locks_of(read.limits)] for k in READINGS), "the document is the Pricing's readings, lock by lock"
         seen["places"] += len({read.readings[k][SLOTS] for k in READINGS}) > 1
@@ -1367,11 +1389,11 @@ def _selftest_prices() -> None:
         seen["alone"] += all(x.close is None or x.close < locked.locks[0] for x in closed)
         seen["later"] += any(c is not None and c > locked.locks[0] for c in (x.close for x in closed))
         if all(x.close is None or x.close < locked.locks[0] for x in closed):
-            groups = [r for r in (buy_rungs(x, locked) for x in closed) if r] + toggles(club, side, locked, money)
-            lone = solve(groups, limits(floor.cash, floor.slots))
-            spread = sum(out["per_million"]["break"])
-            assert abs(spread - lone.s * PER_M) < 1e-9 * (1 + spread), "every bid closed before the first lock: the locks are one constraint, and their prices add to the single-price solve"
-            assert out["funded"] == sorted(m.key for m in lone.funded), "and the funded set is the same"
+            lone = solve(pool, limits(floor.cash, floor.slots))
+            single = prices_doc(pool, locked._replace(locks=locked.locks[:1]), money.n)
+            assert n == 1 and single is not None and {k: v for k, v in out.items() if k != "locks"} == {k: v for k, v in single.items() if k != "locks"}, \
+                "every bid closed before the first lock: the locks are one constraint, and it has the one lock's price in every reading"
+            assert abs(out["per_million"]["break"][0] - lone.s * PER_M) < 1e-9 * (1 + lone.s * PER_M) and out["funded"] == sorted(m.key for m in lone.funded), "which is the single-price solve"
     assert seen["binding"] >= 4 and seen["several"] >= 8 and seen["later"] >= 8 and seen["alone"] >= 8 and seen["places"] >= 1, seen
     first, second = lock_cash(0), lock_cash(1)
     pair = Base(frozenset(), 1e6, 9, stamps[:2])
@@ -1384,6 +1406,13 @@ def _selftest_prices() -> None:
         "the early bid fits the next lock alone (price 0) and takes the later lock's cash from the later bid, whose density sets that price"
     assert table["per_million"]["ipdiff_chord"] == [0.0, 3.0], "the chord over the shortfall: one more M funds the late bid"
     assert prices_doc([[early]], pair._replace(locks=()), 1) is None, "no lock, no per-lock prices"
+    assert table["locks"] == [[stamps[0]], [stamps[1]]]
+    twin = Base(frozenset(), 1e6, 9, stamps)
+    both = [[Move("e", "buy", "ge", 4.0, Vector({CASH: 1e6, **per_lock(twin, 1e6, None)}), frozenset(), 1.0)], [Move("l", "buy", "gl", 3.0, Vector({CASH: 1e6, **per_lock(twin, 1e6, None)}), frozenset(), 1.0)]]
+    merged, alone = prices_doc(both, twin, 1), prices_doc(both, twin._replace(locks=stamps[:1]), 1)
+    assert merged is not None and alone is not None and merged["locks"] == [list(stamps)] and {k: v for k, v in merged.items() if k != "locks"} == {k: v for k, v in alone.items() if k != "locks"}, \
+        "three locks that hold the same bids are one constraint: one price in every reading, the single lock's"
+    assert alone["per_million"]["midpoint"][0] > 0.0 and alone["per_million"]["ipdiff_chord"][0] > 0.0, "and it binds, so the readings are not trivially equal"
 
 
 def _selftest_failure() -> None:
@@ -1413,6 +1442,55 @@ def _selftest_failure() -> None:
             setattr(here, "price", kept)
         assert doc["prices"] == {"failed": type(broken).__name__} and "FAILED" in log.getvalue(), "a failing price is named and the report goes on"
         assert {k: v for k, v in doc.items() if k != "prices"} == {k: v for k, v in good.items() if k != "prices"}, "and nothing else in the shadow changes"
+
+
+def _selftest_ties() -> None:
+    """Instances full of ties (whole nets and needs): the break is still a pair of sets that straddle the capacity and are best at s, whenever the best set with cash free does not fit."""
+    rng = random.Random(8)
+    straddled = zero = 0
+    for case in range(400):
+        groups = [[move("p%d" % g, rng.choice(["buy", "sale"]), "g%d" % g, float(rng.randint(-2, 8)), float(rng.randint(-3, 6)) * 1e6, rng.choice([-1, 0, 1]),
+                        frozenset(rng.sample("abcd", rng.randint(0, 2))), 1e6 * (r + 1)) for r in range(rng.randint(1, 3))] for g in range(rng.randint(2, 6))]
+        lim = limits(float(rng.randint(0, 10)) * 1e6, rng.randint(0, 3))
+        found = solve(groups, lim)
+        assert abs(total(found.funded) - _brute(groups, lim, lim.slots, net_of)) < 1e-6 and found.exact, "the funded set is the optimum"
+        if used(found.free) <= lim.cash + EPS:
+            assert not found.lean and found.s == 0.0
+            continue
+        straddled += 1
+        zero += found.s == 0.0
+        assert found.lean and used(found.lean) > lim.cash + EPS >= used(found.rich) - 2 * EPS, "a free set that does not fit has a break that straddles the capacity, at s = 0 too"
+        best = _dual(groups, lim, priced(found.s), True) - found.s * lim.cash
+        assert all(abs(total(x) - found.s * used(x) - best) < 1e-6 for x in (found.lean, found.rich)), "both sets are best at s"
+    assert straddled >= 100 and zero >= 2, (straddled, zero)
+
+
+def _selftest_budget() -> None:
+    """Every search of one price takes its steps from the one budget the call made: none is run without it, and the call as a whole spends no more than that budget (and one step a search)."""
+    rng = random.Random(5)
+    here = sys.modules[__name__]
+    real = search
+    kept = PRICE_WORK
+    try:
+        for budget in (40, 3000, kept):
+            globals()["PRICE_WORK"] = budget
+            for case in range(30):
+                groups, lock = _locked(rng, 1 + case % 3)
+                spent: list[Work | None] = []
+
+                def spy(*args: Any, **kwargs: Any) -> Found:
+                    spent.append(kwargs["work"] if "work" in kwargs else args[5] if len(args) > 5 else None)
+                    return real(*args, **kwargs)
+                setattr(here, "search", spy)
+                try:
+                    price(groups, lock)
+                finally:
+                    setattr(here, "search", real)
+                assert spent and all(w is not None for w in spent) and len({id(w) for w in spent}) == 1, "every search of a price shares the one budget"
+                work = spent[0]
+                assert work is not None and work.left >= -len(spent), "and the call spends no more than it, a step a search past it"
+    finally:
+        globals()["PRICE_WORK"] = kept
 
 
 def _selftest_work() -> None:
@@ -1459,6 +1537,7 @@ def _selftest_work() -> None:
 def _unit_solver() -> None:
     _selftest_resources()
     _selftest_solver()
+    _selftest_ties()
     _selftest_base()
 
 
@@ -1479,6 +1558,7 @@ def _unit_prices() -> None:
     _selftest_prices()
     _selftest_failure()
     _selftest_work()
+    _selftest_budget()
 
 
 def _selftest() -> None:

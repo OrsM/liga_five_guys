@@ -24,7 +24,7 @@ import eleven
 import hurdle
 import shadow
 import worth
-from shadow import Ladder
+from shadow import Base, Ladder
 from cashaudit import Held, audit_cash, cash_audit, lost_of
 from approach import Approach, Bidding, Club, Cover, Money, Offer, Option, Plan, Reserve, Role, Rounds, Spend, Stand, approach, bidding, cover_cost, funded_room, given, given_at, plan, prices, pricing_of, replacement, secure, stand, won_club
 from recourse import Side, cover
@@ -1902,7 +1902,44 @@ def _selftest_shadow_base() -> None:
             got = shadow_base(club, base, found, order, ladders)
             assert got is not None and plain is not None and list(got.locks) == want and got[:3] == plain[:3], "the audit's locks, in order; the cash and sales are the base plan's"
     assert shadow_base(club, base, found, [], [ladder("2026-12-11T08:00Z", 1)]) == plain and plain is not None and plain.locks == (), "no deadline ahead: none"
+    for close in (None, "2026-12-09T08:00Z", locks[0], "2026-12-11T08:00Z", locks[1], "2026-12-14T08:00Z", locks[2], "2026-12-20T08:00Z"):
+        audit = cash_loss_rows("c", club, rounds, 0.045, [Held("k", 1e9, 1.0, 1.0, (1, 2), 4e6, True, close)], locks)
+        charged = shadow.per_lock(Base(frozenset(), 0.0, 0, tuple(locks)), 1.0, close)
+        assert [r.p_short == 1.0 for r in audit] == [charged[shadow.lock_cash(i)] != 0.0 for i in range(len(locks))], "a bid weighs on the locks after its close, for the cash audit and the shadow alike: one rule"
     assert shadow_base(club, None, found, locks, []) is None and shadow_base(club, base, None, locks, []) is None, "no base plan, or no cover, has no price"
+
+
+def _selftest_shadow_feed() -> None:
+    """The board hands the shadow its locks: a listing whose auction closes between two deadlines is charged to the later one alone, and the shadow's `prices` names the constraints
+    the cut can tell apart, whatever the close (none: the first lock only)."""
+    shape = {"POR": 2, "DEF": 5, "MED": 5, "DEL": 3}
+    squad = {"%s%d" % (p, i): p for p, n in shape.items() for i in range(n)}
+    market = {"MA0": "MED"}
+    set_now(snapshot_stamp("2026-11-20T0900Z"))
+    try:
+        rng = random.Random(3)
+        level = {k: rng.uniform(2.0, 9.0) for k in squad} | {"MA0": 11.0}
+        first, second, third = "2026-11-23T1900Z", "2026-11-30T1900Z", "2026-12-07T1900Z"
+        base = _inp_of(squad, market)
+        inp = base._replace(cells=[decision.Cell(k, j, level[k]) for k in level for j in range(1, 11)],
+                            locks=[decision.Lock(1, first), decision.Lock(2, second), decision.Lock(3, third)],
+                            curves=[decision.CurvePoint("MA0", r, 0.9 if r < 1.0 else 1.0) for r in (0.9, 1.0, 1.05, 1.1, 1.2)],
+                            money=decision.Money(30e6, 0.0, 0.0, 0, 0))
+        pos, cells = decision.cells_of(inp)
+        extras = decision.Extras({}, frozenset(), [], [decision.Held(k, "t", k, 4e6) for k in squad], frozenset(squad), None)
+        for close, locks, charged in (("2026-11-21T2124Z", [[first]], [True]), (None, [[first]], [True]), ("2026-11-25T1000Z", [[first], [second]], [False, True]),
+                                      (second, [[first, second]], [False]), ("2026-12-02T1000Z", [[first, second], [third]], [False, True]),
+                                      ("2026-12-20T1000Z", [[first, second, third]], [False])):
+            window = decision.window_of(decision.lock_times(inp), cells, close)
+            buyer = valuation.Buyer(frozenset(squad), window, pos, cells)
+            row = _row("MA0", "MED", buyer.gain("MA0"), close_at=close, replaces="MED0", window=window, n=hurdle.remaining(1, max(cells)), held=1)
+            made = board_of(inp, [row], [], extras, [])
+            got = made.doc["shadow"]["prices"]
+            assert got is not None and made.doc["shadow"]["funded"] and got["funded"] == ["MA0"], "the listing is funded"
+            assert got["locks"] == locks and [u > 0.0 for u in got["used"]] == charged, \
+                "the board's call reaches the shadow: the deadlines up to the first at or after the close (those the bid does not tell apart are one constraint), the bid charged to those after it (none at or past the last known one)"
+    finally:
+        set_now(None)
 
 
 def _selftest_publish() -> None:
@@ -2613,6 +2650,7 @@ def _selftest() -> None:
     _selftest_swaps()
     _selftest_publish()
     _selftest_shadow_base()
+    _selftest_shadow_feed()
     _selftest_cash_loss()
     _selftest_one_meaning()
     _selftest_world()

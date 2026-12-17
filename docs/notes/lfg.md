@@ -343,16 +343,21 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   per plan).
   **Per-lock prices and the squad place (#156 U4, shadow only).** `shadow` also carries `prices`, a block read by nothing: the same moves priced as a program with one
   cash constraint per deadline the cut can tell apart (`board.shadow_base`: the cash audit's locks, `board.locks_reached` by the closes of the ladders that have a bid; the
-  cash at every one is the base plan's one lock cash, the credits all land by the first) and the squad places. A bid is charged its need at every lock after its close
-  (`shadow.per_lock`: cumulative, the money stays spent; a close at a lock's own stamp is not before it; no close is by the first), a sale or keep at every lock. Lists are one
-  entry a lock, `locks` their stamps: `capacity`, `used`, `to_zero` (M), `per_million` the price in points per M in each reading (`none` and `lambda` 0: `net` already
-  values money at LAMBDA; `break` the multiplier the cutting plane lands on, the next lock's lowest; `midpoint` the middle of the dual-optimal `face`; `ipdiff_chord` the
-  exact optimum's AVERAGE rise per euro over the whole shortfall, a chord, not a marginal price), `per_jornada` the break per M and jornada, `place` the points a squad
-  place is worth in each reading, `funded` the keys of that program's funded set and `exact`; `prices` is None with no lock or no base plan and `{"failed": class}` when the
-  call raised (traceback on the log: a price never gates the board). Locks that hold the same bids are one constraint, so a duplicate shows the price on the later one in `break`
-  and spread over both in `midpoint`. `solve` is the same cutting plane (`shadow.dual`) read at one lock, so there is one solver; its keys are those of before, to the last bit.
-  Cost: `price` is exact in Fractions and shares `PRICE_WORK` search steps between its searches (past them it is not `exact`): 0.05 s a board on the pinned cuts, under 1 s on
-  a synthetic board of 20 listings and 4 locks. Not in: the yield bound, the cash-loss cross-check, any reader.
+  cash at every one is the base plan's one lock cash, the credits all land by the first) and the squad places. A bid is charged its need at every lock strictly after its close
+  (`shadow.per_lock`, the rule of `board.cash_loss_rows`, tested against it: cumulative, the money stays spent; no close is by the first lock); **a bid closing exactly at a lock's
+  stamp, or after the last lock the cut knows, is charged at no lock reached** (inherited from the cash audit and `locks_reached`); a sale or keep is charged at every lock.
+  Locks whose use of cash is the same for every move are ONE constraint (`shadow.twin_locks`) and are priced once: the lists have one entry per constraint and `locks` lists the
+  stamps of each (`[["2026-12-11T20:00Z"]]` for a single lock), so a duplicated lock gives the single lock's price in every reading. Per constraint: `capacity`, `used` (by the funded
+  moves), `to_zero` (M), `per_million` the price in points per M in each reading (`none` and `lambda` 0: `net` already values money at LAMBDA; `break` the multiplier the cutting
+  plane lands on, the next lock's lowest; `midpoint` the middle of the dual-optimal `face`; `ipdiff_chord` the exact optimum's AVERAGE rise per euro over the whole shortfall, a
+  chord, not a marginal price), `per_jornada` the break per M and jornada, `place` the points a squad place is worth in each reading, `funded` the keys of that program's funded set
+  and `exact`; `prices` is None with no lock or no base plan and `{"failed": class}` when the call raised (traceback on the log: a price never gates the board).
+  `solve` is the same cutting plane (`shadow.dual`) read at one lock, so there is one solver. Its keys against the solver it replaced (differential on 12000 random instances with
+  exact searches: none differs, `s` bit for bit): `lean` and `rich` are now the cutting plane's own sets that are best at `s`, the latest of each side, not the pair the old
+  bisection ended on, so on degenerate instances full of ties (whole nets and needs; 12000 tried) the break differs in 72, the bracket's high end in 19 and the funded set in 3
+  (the same total, a different tied set); with a node-capped search (`exact` False) the two explore differently and differ more. On the four pinned cuts nothing differs.
+  Cost: `price` is exact in Fractions and shares `PRICE_WORK` search steps between its searches (past them it is not `exact`): 0.05 s a board on the pinned cuts, under 1 s on a
+  synthetic board of 20 listings and 4 locks. Not in: the yield bound, the cash-loss cross-check, any reader.
 - **Title odds (#164, 2026-12-06; `odds.py`, grading layer).** The chance each coach finishes the league first, from the board's own forecast: V is
   `eleven.build`/`eleven.total` over `decision.cells_at`, squads are `current.owners`, the calendar `season_facts.jornada_calendar`, known points
   `api_standings` (`current.standings`); no second copy of any. `title_odds(inputs, seed, draws)` is pure: every round still to play (a jornada not done)
