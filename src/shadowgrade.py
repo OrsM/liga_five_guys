@@ -640,6 +640,9 @@ def report(result: Result) -> str:
     lines.append("  cross-check, short cuts with no funded buy and a slope above 0: %d cuts over %d locks; break price over slope: median %s; within a factor of %.0f: %d (%s)" % (
         len(checked), len({d.lock for d, _ in checked}), "%.2f" % statistics.median(ratios) if ratios else "-", AGREE, sum(bool(a) for _, a in checked),
         pct(sum(bool(a) for _, a in checked) / len(checked) if checked else None)))
+    every_ratio = [d.constraints[0].price["break"] / PER_M / (d.slope or math.nan) for d in sloped if d.constraints and d.constraints[0].price["break"] > EPS]
+    lines.append("  all short cuts with a slope and a break price above 0, funded buys included (the buy confounds the slope): %d; break price over slope median %s, within a factor of %.0f: %d" % (
+        len(every_ratio), "%.2f" % statistics.median(every_ratio) if every_ratio else "-", AGREE, sum(1.0 / AGREE <= r <= AGREE for r in every_ratio)))
     lines.append("  agree share by band: " + ", ".join("factor %.1f %s" % (b, pct(sum(bool(agrees(d, b)) for d, _ in checked) / len(checked) if checked else None)) for b in (1.5, AGREE, 3.0)))
     lines.append("  safety informative (decisions an arm changes / of them at a cut with a base slope above 0): " + ", ".join("%s %d / %d" % ((arm,) + informative(days, arm)) for arm in PRICED))
     lines.append("")
