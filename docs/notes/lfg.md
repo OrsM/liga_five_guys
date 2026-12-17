@@ -386,6 +386,19 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   renamed into place); `history_is_one_cut_a_slot`; `health_scores_the_logged_calls` (Brier equal-weighted by check jornada and told by lag, with the
   points-so-far call at the same cut and a coin beside it; a call settles a minute before the lock of the jornada after its check jornada, so one on the
   last jornada, or whose next lock is unknown, is never scored; "too few jornadas yet" under `MIN_SCORED`; STALE past `STALE_HOURS`);
+  Cash (#164 U1, 2026-12-17): a coach's money is worth the board's own rate. His expected final is known points + per round ahead (V + drift + R x cash
+  / 1e6), R the points a million is worth a round (`hurdle.lam`, 0.026 in run 717) read from the `params` row (component `hurdle`, term `lambda`) of the
+  run, else of the newest published run that has one, else 0 (no cash counted, said in `odds.json`); never recomputed here, no constant; the cash is
+  `ledger.cash` (mine the app's `team_money`, a rival's the ledger flow plus the untracked gap: bonuses untracked, so an estimate). A debt is linear
+  (points owed at the rate, not the lapse `p0`, which stays the fitted base rate). A round already locked for a coach earns him nothing, and the pairwise
+  "ahead at the check" calls take only the rounds up to the check. Summed over the rounds ahead it is the board's kappa x cash (`hurdle.in_points`), so
+  selling a player at his points-worth and holding the cash leaves the final unchanged and a sale at price p moves it by kappa (p - W), not by the player's
+  whole season. The odds before U1 counted no cash (a coach 80M in debt kept his whole squad, a sale lost the player and ignored the money); stored cuts
+  keep their old values, no rewrite. `odds.json` gains `cash` (the rule, `rate`, per coach `cash` and `points`; null for a cut made by an earlier run);
+  `TitleOddsRow` is unchanged. Bids are not counted (the drift already credits upgrades and rivals' pending bids are not observed: #164 U3 if ever).
+  Named rules: `cash_is_worth_the_rate`, `fair_sale_is_neutral`, `a_sale_moves_by_the_money_gap`, `a_locked_round_earns_nothing`,
+  `the_check_takes_the_yield_to_the_check`, `rate_0_or_no_cash_is_today's` (bit-identical), `odds_rise_with_cash`, `rate_is_the_boards`,
+  `cash_is_the_ledgers`.
   `the_stage_is_after_the_report` (run.py selftest) and the health stage's own line is guarded (`health.odds_line`: a failure there prints
   `title odds: unavailable (<error class>)` and stops nothing).
 - **Conduct (#165 S0; `ffcore/conduct.py`, ingest).** One `conduct` row per move the board advised at a cut (a bid or raise: `dec_opportunity` with a bid and a net above 0; a sale: `dec_offer` with verdict sell), joined to what the owner did: outcome none, placed (a bid seen in the window, possibly withdrawn since), accepted (a listing won above the held bid, or the player sold by the lock) or late (a sale within `LATE_DAYS` after the lock), with the stamps and amount seen, `lo` the lower bound of a placed bid's time, `net` the board's points for the move and `first_cut` / `n_cuts` (a move advised at several cuts counts once: rows with cut == first_cut, or weight 1 / n_cuts). The grade stage writes a row once its window is closed and observed (`grading.record_conduct`; a failure there is printed and measured as `conduct_failed`, nothing else is gated). `covered` says whether a none means not done: own bids are seen only at looks, so a bid placed and lost between the last look and the close is not observable, while a won bid and a sale always are. A fact only: no decision reads it.

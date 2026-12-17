@@ -7,7 +7,8 @@ sd tau held over every round, a league-wide round shock nu that moves only a pla
 round still to lock, with probability p0 the whole round is lost (cash below 0 at the lock). A round under way is frozen: the eleven built at its lock,
 only the e of the fixtures still to play counts (its played part is in the known points) and its lineup effect is scaled by the share still to play (the
 e still to play over the e the lock cells gave it, known points of an advanced match included). Squads of the rounds ahead are the squads as they stand,
-drifting at each coach's own gain rate: + g x min(lag, DRIFT_CAP) a round, lag in jornadas past the last lock. Every noise sd is multiplied by
+drifting at each coach's own gain rate: + g x min(lag, DRIFT_CAP) a round, lag in jornadas past the last lock. A coach's cash is worth the board's own rate: each round still to lock adds
+rate x cash / 1e6 to his points (a debt subtracts), so selling a player at his worth and holding the money leaves the expected final as it was. Every noise sd is multiplied by
 Noise.scale. The title is the greatest total of known points and drawn points; a tie shares it.
 
 The noise is fitted at every cut from the board's graded forecasts (the grade_cell records, with the points the players and the coaches then scored);
@@ -31,11 +32,11 @@ import numpy.typing as npt
 import decision
 import eleven
 import grading
-from ffcore import current, forecast_facts, league, loader, lockcheck, parsed, season_facts, state, store
+from ffcore import current, forecast_facts, ledger, league, loader, lockcheck, parsed, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import cut
 from ffcore.parse import snapshot_stamp, stamp
-from ffcore.records import GRADE_CELL_DTYPE, GradeCell, TitleOddsRow, grade_cell_array, grade_cell_rows
+from ffcore.records import GRADE_CELL_DTYPE, GradeCell, Run, TitleOddsRow, grade_cell_array, grade_cell_rows
 from ffcore.store import RunRecords
 from ffcore.tidy import REPORTS
 
@@ -100,7 +101,8 @@ class Round(NamedTuple):
 
 class Inputs(NamedTuple):
     """Everything the odds read: `points` each coach's known points, `squads` as they stand, `pos` and `club` of the players, the `rounds` to play in
-    order, the `noise`, `drift` each coach's gain in V per jornada of lag and `check` the jornada whose end the pairwise calls are about."""
+    order, the `noise`, `drift` each coach's gain in V per jornada of lag, `check` the jornada whose end the pairwise calls are about, `cash` each coach's
+    money (a coach not named has none) and `rate` the points a million is worth a round still to lock (0: cash counts nothing)."""
     points: Mapping[str, float]
     squads: Mapping[str, frozenset[str]]
     pos: Mapping[str, str]
@@ -109,6 +111,19 @@ class Inputs(NamedTuple):
     noise: Noise
     drift: Mapping[str, float]
     check: int
+    cash: Mapping[str, float] = {}
+    rate: float = 0.0
+
+
+def cash_yield(inp: Inputs, coach: str, r: Round) -> float:
+    """The points the coach's cash earns in round r: rate x cash / 1e6 while the round is still to lock for him, nothing once it has (a debt earns
+    negative points, linearly)."""
+    return 0.0 if coach in r.frozen else inp.rate * inp.cash.get(coach, 0.0) / 1e6
+
+
+def cash_points(inp: Inputs, coach: str) -> float:
+    """The points the coach's cash is worth over every round still to play: the sum of cash_yield."""
+    return sum(cash_yield(inp, coach, r) for r in inp.rounds)
 
 
 class CoachOdds(NamedTuple):
@@ -173,7 +188,7 @@ def elevens_of(inp: Inputs, names: Sequence[str]) -> list[dict[str, frozenset[st
 class Columns(NamedTuple):
     """The players that score in one round, a column each, the coaches' in name order: `e`, `sd` (before the noise scale), `club` the column of the club
     factor (`has`: 1 when the club is known), `player` the column of his persistent draw and `span` the columns of each coach; per coach: `live` whether he
-    has an eleven, `share` of the lineup effect that counts, `ahead` whether the round is still to lock for him and `gain` the drift added."""
+    has an eleven, `share` of the lineup effect that counts, `ahead` whether the round is still to lock for him and `gain` the drift and the cash yield added."""
     e: Floats
     sd: Floats
     club: npt.NDArray[np.intp]
@@ -209,7 +224,8 @@ def columns_of(inp: Inputs, names: Sequence[str], elevens: Sequence[Mapping[str,
             e=e, sd=np.sqrt(variance(inp.noise, e)), club=np.array([clubs.get(inp.club.get(p, ""), 0) for p in keys], dtype=np.intp),
             has=np.array([float(inp.club.get(p, "") in clubs) for p in keys]), player=np.array([players[p] for p in keys], dtype=np.intp), span=tuple(span),
             live=np.array([el[m] is not None for m in names]), share=np.array([r.frozen[m].share if m in r.frozen else 1.0 for m in names]),
-            ahead=np.array([m not in r.frozen for m in names]), gain=np.array([inp.drift.get(m, 0.0) for m in names]) * min(max(r.lag, 0), DRIFT_CAP)))
+            ahead=np.array([m not in r.frozen for m in names]), gain=np.array([inp.drift.get(m, 0.0) for m in names]) * min(max(r.lag, 0), DRIFT_CAP)
+            + np.array([cash_yield(inp, m, r) for m in names])))
     return out
 
 
@@ -695,6 +711,22 @@ def frozen_read(loaded: loader.Loaded, world: state.World, calendar: Sequence[se
     return out
 
 
+def cash_of(cash: Iterable[ledger.Cash], coaches: Iterable[str]) -> dict[str, float]:
+    """The ledger's cash of each of the coaches it has one for."""
+    wanted = set(coaches)
+    return {c.manager: c.cash for c in cash if c.manager in wanted}
+
+
+def rate_read(records: RunRecords) -> float:
+    """The board's rate of points per million per jornada: the hurdle lambda params row of this run, else of the newest published run that has one, else
+    0 (cash then counts nothing). Read, never recomputed."""
+    def row(rows: Iterable[Any]) -> float | None:
+        return next((float(p.value) for p in rows if p.component == "hurdle" and p.term == "lambda"), None)
+    if (own := row(records.rows("params"))) is not None:
+        return own
+    return next((v for run in reversed(store.runs()) if (v := row(store.records("params", run.run_id))) is not None), 0.0)
+
+
 def check_of(rounds: Sequence[Round], last_lock: int) -> int:
     """The jornada whose end the pairwise calls are about: CHECK_AHEAD past the last locked one, or the last round."""
     return min(last_lock + CHECK_AHEAD, max((r.jornada for r in rounds), default=last_lock))
@@ -708,7 +740,7 @@ def settle_of(calendar: Iterable[season_facts.Calendar], check: int) -> str | No
 
 
 class Read(NamedTuple):
-    """What the stage reads of the world: the odds' Inputs, the settle stamp of its calls, the jornadas their noise was fitted on and the lag of the
+    """What the stage reads of the world: the odds' Inputs (cash and the board's rate with them), the settle stamp of its calls, the jornadas their noise was fitted on and the lag of the
     check jornada (its jornadas past the last lock)."""
     inputs: Inputs
     settle: str | None
@@ -738,7 +770,8 @@ def read(loaded: loader.Loaded, world: state.World, records: RunRecords) -> Read
     last_lock = max(locked, default=0)
     frozen = frozen_read(loaded, world, calendar, history.locks, pos, now, loaded.league.me)
     rounds = tuple(Round(c.jornada, now.get(c.jornada, {}), c.jornada - last_lock, frozen.get(c.jornada, {})) for c in left)
-    inp = Inputs({m: points[m] for m in squads}, squads, pos, club, rounds, fitted.noise, fitted.drift, check_of(rounds, last_lock))
+    money = cash_of(ledger.cash(world, loaded.identity, loaded.league), squads)
+    inp = Inputs({m: points[m] for m in squads}, squads, pos, club, rounds, fitted.noise, fitted.drift, check_of(rounds, last_lock), money, rate_read(records))
     return Read(inp, settle_of(calendar, inp.check), fitted.jornadas, inp.check - last_lock)
 
 
@@ -814,9 +847,17 @@ def history_of(rows: Iterable[TitleOddsRow]) -> list[tuple[str, dict[str, float]
     return [(c, by_cut[c]) for c in sorted(by_cut)[-HISTORY_CUTS:]]
 
 
-def document(rows: Sequence[TitleOddsRow], me: str) -> dict[str, object]:
+def cash_document(inp: Inputs) -> dict[str, object]:
+    """The cash the odds counted: the rule, the board's `rate` (0: none counted) and per coach his `cash` and the `points` it is worth over the rounds
+    still to lock."""
+    return {"rule": "cash_is_worth_the_rate: each round still to lock adds rate x cash / 1e6 points to a coach, rate the board's lambda of the run",
+            "rate": inp.rate, "coaches": {m: {"cash": inp.cash.get(m, 0.0), "points": cash_points(inp, m)} for m in sorted(inp.points)}}
+
+
+def document(rows: Sequence[TitleOddsRow], me: str, counted: Inputs | None = None) -> dict[str, object]:
     """reports/odds.json: the newest cut's odds per coach with expected final, the gap quantiles, the MC error and the drift assumption, the backtest
-    line, and the history (history_of) of every coach's win chance; a function of the rows alone."""
+    line, the cash counted (cash_document of `counted`, the Inputs the newest cut was made from; null when the cut was made by an earlier run) and the
+    history (history_of) of every coach's win chance; the rows alone give the rest."""
     cut = max((r.cut for r in rows), default="")
     now = [r for r in rows if r.cut == cut]
     top = now[0] if now else None
@@ -829,19 +870,20 @@ def document(rows: Sequence[TitleOddsRow], me: str) -> dict[str, object]:
                   "rates": {r.coach: r.drift for r in now}},
         "backtest": {**BACKTEST._asdict(), "line": "pairwise Brier %.3f against %.3f for points so far, over %d overlapping cuts (thin)" % (
             BACKTEST.pair_brier, BACKTEST.points_so_far, BACKTEST.cuts)},
+        "cash": cash_document(counted) if counted is not None else None,
         "mc_se_max": max((r.win_se for r in now), default=0.0),
         "coaches": [{"coach": r.coach, "points": r.points, "win": r.win, "win_se": r.win_se, "mean_final": r.mean_final, "sd_final": r.sd_final,
                      "rival": r.rival, "gap": {"q05": r.gap_05, "q25": r.gap_25, "q50": r.gap_50, "q75": r.gap_75, "q95": r.gap_95}} for r in now],
         "history": [{"cut": c, "win": w} for c, w in history_of(rows)]}
 
 
-def write(rows: Sequence[TitleOddsRow], me: str) -> Path:
-    """document(rows) written to REPORTS/odds.json through a temporary file renamed over it, so a reader sees the old file or the new, never half of one
+def write(rows: Sequence[TitleOddsRow], me: str, counted: Inputs | None = None) -> Path:
+    """document(rows, me, counted) written to REPORTS/odds.json through a temporary file renamed over it, so a reader sees the old file or the new, never half of one
     (the board's decisions.json is not touched)."""
     REPORTS.mkdir(exist_ok=True)
     path = REPORTS / "odds.json"
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(document(rows, me), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp.write_text(json.dumps(document(rows, me, counted), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     os.replace(tmp, path)
     return path
 
@@ -856,7 +898,7 @@ def publish(records: RunRecords, at: str, me: str, got: Read | None, held: Seque
         records.add("title_odds", made)
         records.add("params", params_of(got.inputs.noise, got.inputs.drift, odds.prices, odds.draws))
     rows = sorted([*held, *made], key=lambda r: (r.cut, r.coach))
-    print("odds: wrote %s" % write(rows, me))
+    print("odds: wrote %s" % write(rows, me, got.inputs if got is not None and made else None))
     if made:
         print("odds: %d draws, win chance standard error at most %.2f points of a hundred" % (made[0].draws, 100 * max(r.win_se for r in made)))
     return {"made": float(bool(made)), "rows": float(len(rows)), "cuts": float(len({r.cut for r in rows}))}
@@ -1219,7 +1261,7 @@ def _selftest_stage() -> None:
 
     global REPORTS, DRAWS
     kept = (REPORTS, DRAWS, os.environ.get("FF_ROOT"))
-    inp = _league()
+    inp = _league()._replace(cash={"A": 10e6, "B": -4e6}, rate=0.02)
     got = Read(inp, "2026-12-20T1959Z", 13, 4)
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["FF_ROOT"] = str(Path(tmp) / "data")
@@ -1233,14 +1275,15 @@ def _selftest_stage() -> None:
                 assert {r.component for r in records.rows("params")} == {"odds"} and {r.term for r in records.rows("params")} >= {"a", "b", "kappa", "rho", "tau", "nu", "p0"}
                 assert {r.term for r in records.rows("params") if r.kind == "measured"} >= {"lambda_win:A", "theta:A", "lambda_win:C", "theta:C"}, "the prices are logged"
                 doc = json.loads((REPORTS / "odds.json").read_text())
-                assert doc == document(records.rows("title_odds"), "A") and doc["cut"] == "2026-12-06T0904Z" and doc["me"] == "A"
+                assert doc == document(records.rows("title_odds"), "A", inp) and doc["cut"] == "2026-12-06T0904Z" and doc["me"] == "A"
                 assert [c["coach"] for c in doc["coaches"]] == ["A", "B", "C"] and abs(sum(c["win"] for c in doc["coaches"]) - 1.0) < 1e-9
                 assert set(doc["coaches"][0]["gap"]) == {"q05", "q25", "q50", "q75", "q95"} and doc["mc_se_max"] > 0 and doc["backtest"]["pair_brier"] == BACKTEST.pair_brier
+                assert doc["cash"] == cash_document(inp) and doc["cash"]["rate"] == inp.rate and set(doc["cash"]["coaches"]) == {"A", "B", "C"} and abs(doc["cash"]["coaches"]["B"]["points"] + 0.02 * 4.0 * len(inp.rounds)) < 1e-9, "odds.json says the rate and each coach's cash counted"
                 assert doc["history"] == [{"cut": "2026-12-06T0904Z", "win": {c["coach"]: c["win"] for c in doc["coaches"]}}] and doc["drift"]["cap"] == DRIFT_CAP
                 assert doc["check"] == {"jornada": inp.check, "lag": 4, "settle": "2026-12-20T1959Z"} and doc["draws"] == CHUNK
                 again = publish(records, "2026-12-06T0904Z", "A", got, records.rows("title_odds"))
                 assert again["made"] == 0.0 and len(records.rows("title_odds")) == 3, "a cut already logged is not made again"
-                assert json.loads((REPORTS / "odds.json").read_text()) == doc, "odds.json is a function of the rows"
+                assert json.loads((REPORTS / "odds.json").read_text()) == {**doc, "cash": None}, "odds.json is a function of the rows and of the cash of the cut made now"
                 none = publish(RunRecords(2, "x"), "2026-12-07T0904Z", "A", None, [])
                 assert none["made"] == 0.0 and json.loads((REPORTS / "odds.json").read_text())["cut"] == "", "nothing to make: no rows, an empty document"
                 later = RunRecords(3, "x")
@@ -1330,8 +1373,107 @@ def _selftest_prices() -> None:
     assert [r for r in rows if r["kind"] != "measured"] == params_of(TRUTH, {}), "the_fitted_terms_are_unchanged"
 
 
+def _with_spare(inp: Inputs, coach: str, spare: str, e: float) -> Inputs:
+    """The league with one more player on the squad of `coach` (a DEF of the same club as his first, worth e every round)."""
+    rounds = tuple(r._replace(e={**r.e, spare: e}) for r in inp.rounds)
+    return inp._replace(squads={**inp.squads, coach: inp.squads[coach] | {spare}}, pos={**inp.pos, spare: "DEF"}, club={**inp.club, spare: "club0"}, rounds=rounds)
+
+
+def _final(inp: Inputs, coach: str, seed: int = 1, draws: int = CHUNK) -> float:
+    return next(c.mean_final for c in title_odds(inp, seed, draws).coaches if c.coach == coach)
+
+
+def _selftest_cash() -> None:
+    clear = _league(noise=QUIET)
+    n = len(clear.rounds)
+    for rate in (0.0126, 0.026, 0.1):
+        for m in "ABC":
+            for c in (-80e6, -3e6, 0.0, 7e6, 44e6):
+                held = clear._replace(cash={m: c}, rate=rate)
+                assert abs(_final(held, m) - _final(clear, m) - rate * c / 1e6 * n) < 1e-9, "cash_is_worth_the_rate: rate x c / 1e6 for each round ahead, a debt linearly"
+                assert all(_final(held, o) == _final(clear, o) for o in "ABC" if o != m), "a coach's cash moves no one else's expected final"
+
+    for price_fraction in (0.0, 0.5, 1.0, 1.7):
+        rate = 0.026
+        sold = _with_spare(clear, "A", "X", 9.0)
+        dv = _final(sold, "A") - _final(clear, "A")
+        assert dv > 1.0, "the spare is worth something to A"
+        kappa = rate * n
+        worth = dv / kappa * 1e6
+        price = price_fraction * worth
+        after = clear._replace(cash={"A": price}, rate=rate)
+        assert abs((_final(after, "A") - _final(sold, "A")) - kappa * (price - worth) / 1e6) < 1e-9, \
+            "a_sale_moves_by_the_money_gap: kappa (p - W), not the player's whole season; at W the final is unchanged (fair_sale_is_neutral)"
+        if price_fraction == 1.0:
+            assert abs(_final(after, "A") - _final(sold, "A")) < 1e-9
+
+    cold = clear
+    el_a = eleven.build(cold.squads["A"], cold.pos, cold.rounds[0].e)
+    assert el_a is not None
+    frozen = cold._replace(rounds=(cold.rounds[0]._replace(frozen={"A": Frozen(el_a, 1.0)}), *cold.rounds[1:]), cash={"A": 30e6, "B": 30e6}, rate=0.05)
+    free = frozen._replace(cash={}, rate=0.0)
+    assert abs(_final(frozen, "A") - _final(free, "A") - 0.05 * 30.0 * (n - 1)) < 1e-9 and abs(_final(frozen, "B") - _final(free, "B") - 0.05 * 30.0 * n) < 1e-9, \
+        "a_locked_round_earns_nothing: only the rounds still to lock yield"
+    assert abs(cash_points(frozen, "A") - 0.05 * 30.0 * (n - 1)) < 1e-9 and abs(cash_points(frozen, "B") - 0.05 * 30.0 * n) < 1e-9
+
+    noisy = _league()
+    base = title_odds(noisy, 7, CHUNK)
+    assert title_odds(noisy._replace(cash={"A": 50e6, "B": -20e6}), 7, CHUNK) == base and title_odds(noisy._replace(rate=0.05), 7, CHUNK) == base, \
+        "rate_0_or_no_cash_is_today's: bit-identical"
+    assert title_odds(noisy._replace(cash={"A": 0.0, "B": 0.0, "C": 0.0}, rate=0.05), 7, CHUNK) == base
+
+    wins = []
+    for c in (-100e6, -20e6, 0.0, 20e6, 100e6, 400e6):
+        got = title_odds(noisy._replace(cash={"A": c}, rate=0.026), 7, CHUNK)
+        assert abs(sum(x.win for x in got.coaches) - 1.0) < 1e-9
+        wins.append({x.coach: x.win for x in got.coaches})
+    assert all(a["A"] <= b["A"] and a["B"] >= b["B"] and a["C"] >= c["C"] for a, b, c in zip(wins, wins[1:], wins[1:])), "odds_rise_with_cash (common random numbers)"
+    assert wins[-1]["A"] > wins[0]["A"]
+    flipped = noisy._replace(cash={"C": 5e6, "B": -9e6, "A": 31e6}, rate=0.026)
+    ordered = noisy._replace(cash={"A": 31e6, "B": -9e6, "C": 5e6}, rate=0.026)
+    assert title_odds(flipped._replace(points=dict(reversed(list(noisy.points.items())))), 7, CHUNK) == title_odds(ordered, 7, CHUNK), "cash odds ignore the order given"
+
+    soon = _league(noise=QUIET, strength={"A": 1.0, "B": 1.0, "C": 1.0}, points={"A": 100.0, "B": 100.0, "C": 100.0}, check=2)
+    rate, c = 0.026, 400e6
+    gap = rate * c / 1e6
+    pre = soon._replace(points={"A": 100.0 - gap * 3.5, "B": 100.0, "C": 90.0}, cash={"A": c}, rate=rate)
+    at_check = {m: pre.points[m] + _v(pre, m, 2) + (gap * 2 if m == "A" else 0.0) for m in "ABC"}
+    to_end = {m: pre.points[m] + _v(pre, m) + (gap * len(pre.rounds) if m == "A" else 0.0) for m in "ABC"}
+    ahead = title_odds(pre, 1, CHUNK).ahead
+    assert all(ahead[Pair(a, b)] == (1.0 if at_check[a] > at_check[b] else 0.0) for a, b in ahead), "the_check_takes_the_yield_to_the_check"
+    assert (at_check["A"] > at_check["B"]) != (to_end["A"] > to_end["B"]), "the case separates the check from the end"
+
+
+def _selftest_rate() -> None:
+    import os
+    import tempfile
+
+    kept = os.environ.get("FF_ROOT")
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["FF_ROOT"] = str(Path(tmp) / "data")
+        try:
+            mine = RunRecords(5, "x")
+            assert rate_read(mine) == 0.0, "no row anywhere: rate 0"
+            old = RunRecords(1, "x")
+            old.add("params", [{"component": "odds", "term": "lambda", "value": 9.0, "kind": "fitted", "n": None}, {"component": "hurdle", "term": "lambda", "value": 0.02, "kind": "fitted", "n": None}])
+            old.publish(Run(1, "2026-12-01T0900Z", "a", "service", "abc", "f", 1, 1.0))
+            assert rate_read(mine) == 0.02, "rate_is_the_boards: the newest published run's when this run has none, the component hurdle's"
+            mine.add("params", [{"component": "hurdle", "term": "lambda", "value": 0.031, "kind": "fitted", "n": None}])
+            assert rate_read(mine) == 0.031, "this run's row first, read not recomputed"
+        finally:
+            store.clear()
+            if kept is None:
+                os.environ.pop("FF_ROOT")
+            else:
+                os.environ["FF_ROOT"] = kept
+    rows = [ledger.Cash("A", 5.0), ledger.Cash("B", -2.0), ledger.Cash("Z", 9.0)]
+    assert cash_of(rows, ["A", "B", "C"]) == {"A": 5.0, "B": -2.0}, "cash_is_the_ledgers: each coach's, none invented"
+
+
 def _selftest() -> None:
     _selftest_model()
+    _selftest_cash()
+    _selftest_rate()
     _selftest_prices()
     _selftest_fit()
     _selftest_records()
