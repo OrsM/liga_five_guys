@@ -865,7 +865,7 @@ def cash_document(inp: Inputs) -> dict[str, object]:
 
 def document(rows: Sequence[TitleOddsRow], me: str, cash: Mapping[str, object] | None = None) -> dict[str, object]:
     """reports/odds.json: the newest cut's odds per coach with expected final, the gap quantiles, the MC error and the drift assumption, the backtest
-    line, the `cash` block counted at that cut (null when not known) and the history (history_of) of every coach's win chance; the rows alone give the
+    line, the `cash_counted` block at that cut (null when not known) and the history (history_of) of every coach's win chance; the rows alone give the
     rest. The history and the backtest line keep the values of the model that made them (older cuts counted no cash)."""
     cut = max((r.cut for r in rows), default="")
     now = [r for r in rows if r.cut == cut]
@@ -879,7 +879,7 @@ def document(rows: Sequence[TitleOddsRow], me: str, cash: Mapping[str, object] |
                   "rates": {r.coach: r.drift for r in now}},
         "backtest": {**BACKTEST._asdict(), "line": "pairwise Brier %.3f against %.3f for points so far, over %d overlapping cuts (thin)" % (
             BACKTEST.pair_brier, BACKTEST.points_so_far, BACKTEST.cuts)},
-        "cash": cash,
+        "cash_counted": cash,
         "history_model": "stored cuts keep the values of the model that made them: cuts before 2026-12-17 counted no cash, and the backtest line describes that older model",
         "mc_se_max": max((r.win_se for r in now), default=0.0),
         "coaches": [{"coach": r.coach, "points": r.points, "win": r.win, "win_se": r.win_se, "mean_final": r.mean_final, "sd_final": r.sd_final,
@@ -893,7 +893,7 @@ def cash_kept(path: Path, cut: str) -> Mapping[str, object] | None:
         old = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return old.get("cash") if isinstance(old, dict) and old.get("cut") == cut else None
+    return old.get("cash_counted") if isinstance(old, dict) and old.get("cut") == cut else None
 
 
 def write(rows: Sequence[TitleOddsRow], me: str, counted: Inputs | None = None) -> Path:
@@ -1301,7 +1301,7 @@ def _selftest_stage() -> None:
                 assert doc == document(records.rows("title_odds"), "A", cash_document(inp)) and doc["cut"] == "2026-12-06T0904Z" and doc["me"] == "A"
                 assert [c["coach"] for c in doc["coaches"]] == ["A", "B", "C"] and abs(sum(c["win"] for c in doc["coaches"]) - 1.0) < 1e-9
                 assert set(doc["coaches"][0]["gap"]) == {"q05", "q25", "q50", "q75", "q95"} and doc["mc_se_max"] > 0 and doc["backtest"]["pair_brier"] == BACKTEST.pair_brier
-                assert doc["cash"] == cash_document(inp) and doc["cash"]["rate"] == inp.rate and set(doc["cash"]["coaches"]) == {"A", "B", "C"} and abs(doc["cash"]["coaches"]["B"]["points"] + 0.02 * 4.0 * len(inp.rounds)) < 1e-9, "odds.json says the rate and each coach's cash counted"
+                assert doc["cash_counted"] == cash_document(inp) and doc["cash_counted"]["rate"] == inp.rate and set(doc["cash_counted"]["coaches"]) == {"A", "B", "C"} and abs(doc["cash_counted"]["coaches"]["B"]["points"] + 0.02 * 4.0 * len(inp.rounds)) < 1e-9, "odds.json says the rate and each coach's cash counted"
                 assert doc["history"] == [{"cut": "2026-12-06T0904Z", "win": {c["coach"]: c["win"] for c in doc["coaches"]}}] and doc["drift"]["cap"] == DRIFT_CAP
                 assert doc["check"] == {"jornada": inp.check, "lag": 4, "settle": "2026-12-20T1959Z"} and doc["draws"] == CHUNK
                 again = publish(records, "2026-12-06T0904Z", "A", got, records.rows("title_odds"))

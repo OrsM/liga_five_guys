@@ -397,7 +397,7 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   never the money or the debt, so mean final = points + sum of (V + drift) + R x cash exactly. The rate is recorded with the cut (`params` row
   `odds`/`rate`) and a replay reads that row, else the board's lambda of the run, else of the newest run at or before the cut, never the newest overall.
   Drift is gross (the gain of V from upgrades, paid for with money), so cash and drift overlap partly: U2 measures how much. The odds before U1 counted no cash (a coach 80M in debt kept his whole squad, a sale lost the player and ignored the money); stored cuts
-  keep their old values, no rewrite. `odds.json` gains `cash` (the rule, `rate`, per coach `cash` and `points`; a cut re-written keeps the block the file holds for it, null only for a cut made before U1) and `history_model` (the stored history and the backtest line describe the older model, which counted no cash);
+  keep their old values, no rewrite. `odds.json` gains `cash_counted` (the rule, `rate`, per coach `cash` and `points`; a cut re-written keeps the block the file holds for it, null only for a cut made before U1) and `history_model` (the stored history and the backtest line describe the older model, which counted no cash);
   `TitleOddsRow` is unchanged. Bids are not counted (the drift already credits upgrades and rivals' pending bids are not observed: #164 U3 if ever).
   Named rules: `cash_is_worth_the_rate`, `fair_sale_is_neutral`, `a_sale_moves_by_the_money_gap`, `a_locked_round_earns_nothing`,
   `the_check_takes_the_yield_to_the_check`, `rate_0_or_no_cash_is_today's` (bit-identical), `odds_rise_with_cash`, `rate_is_the_boards` (a replay reads the rate of its time), `cash_is_held_not_lapsed`,
