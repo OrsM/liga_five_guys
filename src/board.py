@@ -200,6 +200,8 @@ def offer_lines(inp: decision.Inputs, names: dict[str, str], got: list[decision.
         share = None if ratio is None else worth.offer_percentile(offers, ratio)
         name = names.get(k, k)
         yours = k in xi and verdict.key is not None
+        rent = rate * n * money / 1e6
+        fall = hurdle.expected_fall(standing(inp, k, value, money).exit)
         out.append({
             "name": name, "pos": fact.pos or ctx.pos.get(k, ""), "what": "sell", "label": "sell " + name, "step": "take offer",
             "offer": money, "waiting": None, "trend": fact.trend, "plan": False, "amount": money, "done": False, "key": k,
@@ -210,8 +212,8 @@ def offer_lines(inp: decision.Inputs, names: dict[str, str], got: list[decision.
             "offer_percentile": share, "offers_seen": len(offers.ratios),
             "per_million": None if lost is None or not money else lost / (money / 1e6),
             "verdict": None if yours else "needs_replacement" if verdict.key is None else "sell" if verdict.key <= 0 else "hold",
-            "your_call": yours, "call": your_call_text(lost, money, ratio) if yours else None,
-            "points_lost": lost, "rent": rate * n * money / 1e6, "reserve": verdict.reserve,
+            "your_call": yours, "call": your_call_text(lost, money, ratio, rent, fall, value, verdict.reserve) if yours else None,
+            "points_lost": lost, "rent": rent, "reserve": verdict.reserve,
             "reserves": reserves_doc(at, [worth.waiting_reserve(standing(inp, k, value, money), offers, len(at) - 1 - j) for j in range(len(at))]),
             "facts": [["value", value, "money"], ["offer", money, "money"], ["offer over value", ratio, "ratio"],
                       ["offer percentile", share, "chance"], ["offers seen", len(offers.ratios), "count"],
@@ -220,10 +222,15 @@ def offer_lines(inp: decision.Inputs, names: dict[str, str], got: list[decision.
     return sorted(out, key=lambda d: (d["per_million"] is None, d["per_million"], d["key"]))
 
 
-def your_call_text(lost: float | None, money: float, ratio: float | None) -> str:
-    """The words of a sale of a player in the eleven: what it costs and raises, then that the choice is the owner's."""
-    return "your call: selling him loses %s points over the season and raises %.1fM%s" % (
-        "?" if lost is None else "%.1f" % lost, money / 1e6, "" if ratio is None else " (%.0f%% of his value)" % (100 * ratio))
+def your_call_text(lost: float | None, money: float, ratio: float | None, rent: float, fall: float, value: float, reserve: float | None) -> str:
+    """The words of a sale of a player in the eleven, the numbers the rule used and no advice: the points the sale loses over the season, the money
+    raised (over his value) and what it earns at the rate (rent, in points), the price fall the rule expects of him over hurdle.HOLD_NIGHTS
+    nights (hurdle.expected_fall, in % and euros; none when he has no fall), the rule's break-even offer (the row's reserve) and whether the
+    offer is above or below it; then that the choice is the owner's."""
+    verdict = "" if reserve is None else "; the rule's break-even offer is %.1fM, and this offer is %s it" % (reserve / 1e6, "above" if money >= reserve else "below")
+    return "your call: selling him loses %s points over the season; the %.1fM%s earns %.1f points at the rate; %s%s" % (
+        "?" if lost is None else "%.1f" % lost, money / 1e6, "" if ratio is None else " (%.0f%% of his value)" % (100 * ratio), rent,
+        "he is expected to fall %.1f%% (%.1fM) over %d nights" % (-100 * fall, -fall * value / 1e6, hurdle.HOLD_NIGHTS) if fall < 0 else "no fall is expected of him", verdict)
 
 
 class Shown(NamedTuple):
@@ -1649,9 +1656,19 @@ def _selftest_your_call() -> None:
                 assert not r["feasible"] and not r["your_call"]
             elif r["key"] in xi:
                 assert r["verdict"] is None and r["your_call"] and "your call" in r["call"], "an eleven sale: numbers and your call, no verdict"
+                assert all(x in r["call"] for x in ("%.1f points over the season" % r["points_lost"], "%.1f points at the rate" % r["rent"], "break-even offer is %.1fM" % (r["reserve"] / 1e6))) and \
+                    (("above" if r["offer"] >= r["reserve"] else "below") + " it") in r["call"], "the call states the row's own numbers: points lost, rent, break-even, which side the offer is"
+                assert ("expected to fall" in r["call"]) == (hurdle.expected_fall(standing(inp, r["key"], 5e6, r["offer"]).exit) < 0), "a fall is stated when the rule expects one"
                 assert r["delta"]["points"] is not None and r["points_lost"] is not None and r["offer"] and r["ratio"] is not None, "the numbers stay"
             else:
                 assert r["verdict"] in ("sell", "hold") and not r["your_call"] and r["call"] is None, "a bench sale keeps its verdict"
+        drop = rng.uniform(0.05, 0.4)
+        falling = offer_lines(inp._replace(prices=[decision.Price(k, h, 5e6 * (1 - drop * h / hurdle.HOLD_NIGHTS), 5e6) for k in squad for h in (1, hurdle.HOLD_NIGHTS)]),
+                              {k: k for k in squad}, [decision.Offer(k, 5e6, 5.1e6) for k in sorted(squad)], {})
+        for r, flat in zip(sorted(falling, key=lambda r: r["key"]), sorted(rows, key=lambda r: r["key"])):
+            if r["your_call"]:
+                assert "expected to fall %.1f%% (%.1fM) over %d nights" % (100 * drop, 5 * drop, hurdle.HOLD_NIGHTS) in r["call"], "the fall the rule expects, in % and euros"
+                assert r["reserve"] <= flat["reserve"] + 1e-6 and r["points_lost"] == flat["points_lost"], "a fall never raises the break-even offer and moves no points"
         for r in rows:
             r["for"] = []
         settle(rows, frozenset(r["key"] for r in rows), frozenset(r["key"] for r in rows))
