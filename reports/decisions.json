@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-17T09:09Z",
- "market_at": "2026-12-17T09:03Z",
+ "generated_at": "2026-12-17T20:08Z",
+ "market_at": "2026-12-17T20:01Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-17T09:03Z",
+   "at": "2026-12-17T20:01Z",
    "hours": 0.1,
    "status": "ok"
   }
@@ -491,12 +491,12 @@
    "key": "11172",
    "pos": "DEF",
    "asking": 9163302.0,
-   "gain": 2.7681041408545326,
-   "net": -1.076794208398697,
-   "net_alone": -1.076794208398697,
+   "gain": 4.6599113224927535,
+   "net": 0.05887778675994679,
+   "net_alone": 0.05887778675994679,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net -1.1)"
+   "why": "its funded net is not above the floor of 0.5 points (net +0.1)"
   },
   {
    "name": "Leo Roman",
@@ -615,16 +615,16 @@
     "key": "11172",
     "name": "Carlos Romero",
     "kind": "buy",
-    "net": -1.076794208398697,
-    "need": 0.8561163067365419,
-    "per_million": -1.257766263679014,
-    "net_at_s": -1.076794208398697,
+    "net": 0.05887778675994679,
+    "need": 1.0007885575809548,
+    "per_million": 0.05883139481756525,
+    "net_at_s": 0.05887778675994679,
     "bid": 9170011.0,
     "funded": false,
-    "reason": "net_not_positive",
-    "rungs": 2,
-    "walk_away": 4938422.78205317,
-    "walk_away_at_s": 4938422.78205317
+    "reason": "displaced",
+    "rungs": 3,
+    "walk_away": 9396646.14972384,
+    "walk_away_at_s": 9396646.14972384
    },
    {
     "key": "3427",
@@ -690,7 +690,60 @@
   "sales": [],
   "base_sells": [],
   "lambda": 0.026003147893819616,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 5.1M it leaves"
+  "line": "cash at the lock does not bind: every move that adds points fits in the 5.1M it leaves",
+  "prices": {
+   "locks": [
+    [
+     "2026-12-19T13:00Z"
+    ]
+   ],
+   "capacity": [
+    5.064091
+   ],
+   "used": [
+    0.5490027325414428
+   ],
+   "to_zero": [
+    0.0
+   ],
+   "per_million": {
+    "none": [
+     0.0
+    ],
+    "lambda": [
+     0.0
+    ],
+    "break": [
+     0.0
+    ],
+    "midpoint": [
+     0.0
+    ],
+    "ipdiff_chord": [
+     0.0
+    ]
+   },
+   "per_jornada": [
+    0.0
+   ],
+   "face": [
+    [
+     0.0,
+     0.0
+    ]
+   ],
+   "place": {
+    "none": 0.0,
+    "lambda": 0.0,
+    "break": 0.0,
+    "midpoint": 0.0,
+    "ipdiff_chord": 0.0
+   },
+   "funded": [
+    "6633"
+   ],
+   "exact": true
+  }
  },
  "base": {
   "feasible": true,
