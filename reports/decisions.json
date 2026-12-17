@@ -1,52 +1,52 @@
 {
- "generated_at": "2026-12-17T07:19Z",
- "market_at": "2026-12-17T07:12Z",
+ "generated_at": "2026-12-17T09:09Z",
+ "market_at": "2026-12-17T09:03Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-17T07:12Z",
+   "at": "2026-12-17T09:03Z",
    "hours": 0.1,
    "status": "ok"
   }
@@ -67,12 +67,12 @@
    "amount": 25200011.0,
    "win": 0.9291380305708726,
    "gain": 23.285870776283865,
-   "net": 7.636065596170917,
+   "net": 7.652015795026884,
    "until": "2026-12-17T21:24Z",
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "Your bid of 24.6 million has a 71% chance, against a zero-net price of 39.8 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +6.1 points against the plan with no buy. A bid of 25.2 million has a 93% chance and nets +7.6 points: raise it to 25.2 million.",
+   "why": "Your bid of 24.6 million has a 71% chance, against a zero-net price of 39.8 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +6.1 points against the plan with no buy. A bid of 25.2 million has a 93% chance and nets +7.7 points: raise it to 25.2 million.",
    "act": [
     {
      "player_team": null,
@@ -143,18 +143,18 @@
    "win": 0.7097258929389652,
    "advised": 25200011.0,
    "advised_win": 0.9291380305708726,
-   "advised_net": 7.636065596170917,
+   "advised_net": 7.652015795026884,
    "move": "raise",
    "to": 25200011.0,
    "to_win": 0.9291380305708726,
    "closes": "2026-12-17T21:24Z",
-   "why": "Your bid of 24.6 million has a 71% chance, against a zero-net price of 39.8 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +6.1 points against the plan with no buy. A bid of 25.2 million has a 93% chance and nets +7.6 points: raise it to 25.2 million.",
+   "why": "Your bid of 24.6 million has a 71% chance, against a zero-net price of 39.8 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +6.1 points against the plan with no buy. A bid of 25.2 million has a 93% chance and nets +7.7 points: raise it to 25.2 million.",
    "plan": false,
    "done": true,
    "key": "6633",
    "gain": 23.285870776283865,
-   "net": 6.062612955727586,
-   "net_alone": 6.062612955727586,
+   "net": 6.074796580499299,
+   "net_alone": 6.074796580499299,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -168,7 +168,7 @@
    "yield": 0.04296683524674315,
    "walk_away": 39844310.47134401,
    "reason": null,
-   "if_won_points": 8.542189338,
+   "if_won_points": 8.559356001,
    "if_lost_points": 0.0,
    "displaces": [
     "Sergio Herrera",
@@ -227,8 +227,8 @@
     "tonight": [],
     "raises": 0,
     "margin": 81189702.2,
-    "lock_margin": 5009135.816696197,
-    "lock_margin_low": 3608125.417144511,
+    "lock_margin": 5039143.831021942,
+    "lock_margin_low": 3636422.974653691,
     "if_won": [
      "Sergio Herrera",
      "Aitor Paredes"
@@ -256,7 +256,7 @@
     "gain": 23.2858707762839,
     "points_lost_if_won": 14.608327794160004,
     "points_lost_if_lost": 0.0,
-    "net": 6.062612955727586,
+    "net": 6.074796580499299,
     "base": -0.0
    },
    "accepts": [],
@@ -492,8 +492,8 @@
    "pos": "DEF",
    "asking": 9163302.0,
    "gain": 2.7681041408545326,
-   "net": -1.0791551835959183,
-   "net_alone": -1.0791551835959183,
+   "net": -1.076794208398697,
+   "net_alone": -1.076794208398697,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -1.1)"
@@ -516,8 +516,8 @@
    "pos": "DEL",
    "asking": 5691420.0,
    "gain": 1.0346463823606058,
-   "net": -4.674337983049097,
-   "net_alone": -4.674337983049097,
+   "net": -4.669066044974318,
+   "net_alone": -4.669066044974318,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -4.7)"
@@ -544,10 +544,10 @@
   ],
   "binding": false,
   "capacity": 5.064091,
-  "used": 0.5768843198734084,
+  "used": 0.5490027325414428,
   "to_zero": 0.0,
   "slots": 9,
-  "cash_all_won": 4.443209816696196,
+  "cash_all_won": 4.473217831021942,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -556,10 +556,10 @@
     "key": "6633",
     "name": "Jorge de Frutos",
     "kind": "buy",
-    "net": 7.636065596170917,
-    "need": 0.5768843198734084,
-    "per_million": 13.236736262560537,
-    "net_at_s": 7.636065596170917,
+    "net": 7.652015795026884,
+    "need": 0.5490027325414428,
+    "per_million": 13.938028613453671,
+    "net_at_s": 7.652015795026884,
     "bid": 25200011.0,
     "funded": true,
     "reason": null
@@ -570,10 +570,10 @@
     "key": "6633",
     "name": "Jorge de Frutos",
     "kind": "buy",
-    "net": 7.636065596170917,
-    "need": 0.5768843198734084,
-    "per_million": 13.236736262560537,
-    "net_at_s": 7.636065596170917,
+    "net": 7.652015795026884,
+    "need": 0.5490027325414428,
+    "per_million": 13.938028613453671,
+    "net_at_s": 7.652015795026884,
     "bid": 25200011.0,
     "funded": true,
     "reason": null,
@@ -615,16 +615,16 @@
     "key": "11172",
     "name": "Carlos Romero",
     "kind": "buy",
-    "net": -1.0791551835959183,
-    "need": 0.8602433860754501,
-    "per_million": -1.254476583097226,
-    "net_at_s": -1.0791551835959183,
+    "net": -1.076794208398697,
+    "need": 0.8561163067365419,
+    "per_million": -1.257766263679014,
+    "net_at_s": -1.076794208398697,
     "bid": 9170011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 4929144.616597317,
-    "walk_away_at_s": 4929144.616597317
+    "walk_away": 4938422.78205317,
+    "walk_away_at_s": 4938422.78205317
    },
    {
     "key": "3427",
@@ -660,10 +660,10 @@
     "key": "9763",
     "name": "Ilias Akhomach",
     "kind": "buy",
-    "net": -4.674337983049097,
-    "need": -1.5257055643049897,
-    "per_million": 3.0637221836301127,
-    "net_at_s": -4.674337983049097,
+    "net": -4.669066044974318,
+    "need": -1.5349211235069773,
+    "per_million": 3.0418931458226783,
+    "net_at_s": -4.669066044974318,
     "bid": 5700011.0,
     "funded": false,
     "reason": "net_not_positive",
@@ -942,7 +942,7 @@
    "per_million": 0.2615242893148986,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 21.7 points over the season and raises 82.8M (108% of his value)",
+   "call": "your call: selling him loses 21.7 points over the season; the 82.8M (108% of his value) earns 47.4 points at the rate; no fall is expected of him; the rule's break-even offer is 39.4M, and this offer is above it",
    "points_lost": 21.65289071913685,
    "rent": 47.36444582572006,
    "reserve": 39385668.5500524,
@@ -1044,22 +1044,22 @@
    "per_million": 0.5341710518639874,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 18.4 points over the season and raises 34.5M (108% of his value)",
+   "call": "your call: selling him loses 18.4 points over the season; the 34.5M (108% of his value) earns 19.7 points at the rate; he is expected to fall 14.9% (4.8M) over 14 nights; the rule's break-even offer is 27.4M, and this offer is above it",
    "points_lost": 18.4387984105565,
    "rent": 19.746988550540976,
-   "reserve": 31271020.686321765,
+   "reserve": 27447152.327665426,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
-     "least": 32508146.114392802
+     "least": 32567072.892601773
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 32054327.229887787
+     "least": 32340599.946335077
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 30970685.88744
+     "least": 31928542.152
     }
    ],
    "facts": [
@@ -1146,7 +1146,7 @@
    "per_million": 0.6347398105240893,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 31.7 points over the season and raises 49.9M (108% of his value)",
+   "call": "your call: selling him loses 31.7 points over the season; the 49.9M (108% of his value) earns 28.6 points at the rate; no fall is expected of him; the rule's break-even offer is 56.4M, and this offer is below it",
    "points_lost": 31.69612534246312,
    "rent": 28.566632292581435,
    "reserve": 56368521.14070261,
@@ -1248,7 +1248,7 @@
    "per_million": 0.6926638298701867,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 26.1 points over the season and raises 37.7M (104% of his value)",
+   "call": "your call: selling him loses 26.1 points over the season; the 37.7M (104% of his value) earns 21.6 points at the rate; no fall is expected of him; the rule's break-even offer is 46.7M, and this offer is below it",
    "points_lost": 26.111748061646267,
    "rent": 21.565624739332364,
    "reserve": 46729077.81364987,
@@ -1353,19 +1353,19 @@
    "call": null,
    "points_lost": 12.60184904388575,
    "rent": 9.901678983260007,
-   "reserve": 21690335.610609055,
+   "reserve": 20741352.936992828,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
-     "least": 17891593.12595677
+     "least": 17960838.039744303
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 17643988.765377562
+     "least": 17777585.934871968
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 17118256.74787984
+     "least": 17455444.096
     }
    ],
    "facts": [
@@ -1455,19 +1455,19 @@
    "call": null,
    "points_lost": 5.145831000559156,
    "rent": 4.029291414694854,
-   "reserve": 8843748.184168007,
+   "reserve": 8419007.110761767,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
-     "least": 7461872.820780439
+     "least": 7492761.211648265
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 7358453.822186405
+     "least": 7418028.665147711
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 7135470.382208738
+     "least": 7286387.064
     }
    ],
    "facts": [
@@ -1656,7 +1656,7 @@
    "per_million": 0.8726588959678615,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 45.5 points over the season and raises 52.1M (93% of his value)",
+   "call": "your call: selling him loses 45.5 points over the season; the 52.1M (93% of his value) earns 29.8 points at the rate; no fall is expected of him; the rule's break-even offer is 81.2M, and this offer is below it",
    "points_lost": 45.48908241618665,
    "rent": 29.820248837121692,
    "reserve": 81195138.96292342,
@@ -1761,19 +1761,19 @@
    "call": null,
    "points_lost": 6.617090264558783,
    "rent": 3.7780288733082994,
-   "reserve": 11462343.049792154,
+   "reserve": 11168850.019216511,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
-     "least": 7141553.839795523
+     "least": 7163203.069175794
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 7043243.47001783
+     "least": 7085037.208340768
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 6844186.525999529
+     "least": 6948468.869
     }
    ],
    "facts": [
@@ -1860,22 +1860,22 @@
    "per_million": 1.7828198865128428,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 65.8 points over the season and raises 36.9M (92% of his value)",
+   "call": "your call: selling him loses 65.8 points over the season; the 36.9M (92% of his value) earns 21.1 points at the rate; he is expected to fall 8.0% (3.2M) over 14 nights; the rule's break-even offer is 111.8M, and this offer is below it",
    "points_lost": 65.77897066891478,
    "rent": 21.10708262905796,
-   "reserve": 114140800.09438603,
+   "reserve": 111774028.24483362,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
-     "least": 41060514.36400663
+     "least": 41232518.585241534
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 40491279.89569025
+     "least": 40823013.88216241
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 39260446.35108653
+     "least": 40101394.817
     }
    ],
    "facts": [
@@ -1962,22 +1962,22 @@
    "per_million": 1.958198733439739,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 27.9 points over the season and raises 14.2M (97% of his value)",
+   "call": "your call: selling him loses 27.9 points over the season; the 14.2M (97% of his value) earns 8.1 points at the rate; he is expected to fall 15.6% (2.3M) over 14 nights; the rule's break-even offer is 46.5M, and this offer is below it",
    "points_lost": 27.887505149799836,
    "rent": 8.147071073615717,
-   "reserve": 48307029.765936874,
+   "reserve": 46457085.92542109,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
-     "least": 14937101.258679619
+     "least": 14953316.22556126
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 14728576.951968964
+     "least": 14853340.70624491
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 14230656.818249999
+     "least": 14670780.225
     }
    ],
    "facts": [
@@ -2064,7 +2064,7 @@
    "per_million": 3.7946402550208282,
    "verdict": null,
    "your_call": true,
-   "call": "your call: selling him loses 16.2 points over the season and raises 4.3M (92% of his value)",
+   "call": "your call: selling him loses 16.2 points over the season; the 4.3M (92% of his value) earns 2.4 points at the rate; no fall is expected of him; the rule's break-even offer is 28.5M, and this offer is below it",
    "points_lost": 16.215199818151177,
    "rent": 2.4445577537183345,
    "reserve": 28484725.542543035,
@@ -2491,15 +2491,15 @@
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
-     "least": 48114975.99799815
+     "least": 47755968.89796255
     },
     {
      "until": "2026-12-18T21:24Z",
-     "least": 47443283.28877505
+     "least": 47586400.68666864
     },
     {
      "until": "2026-12-19T13:00Z",
-     "least": 45839396.773719996
+     "least": 47257110.076
     }
    ],
    "facts": [
