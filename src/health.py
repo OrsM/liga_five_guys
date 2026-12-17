@@ -535,6 +535,19 @@ def _selftest() -> None:
         with contextlib.redirect_stdout(printed):
             main(None, Path(tmp) / "sent")
         assert "health: fitted: " in printed.getvalue() and "unavailable" not in printed.getvalue().split("health: fitted: ")[1].split("\n")[0], "the stage prints the line"
+    class Failing(RunRecords):
+        def rows(self, kind: str) -> list[Any]:
+            if kind == "cash_loss":
+                raise KeyError(kind)
+            return super().rows(kind)
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"FF_ROOT": str(Path(tmp) / "data")}), mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: ""):
+        mine = RunRecords(3, "x")
+        mine.add("cash_loss", [CashLossRow("c", "a", 1e6, 2.0, 0.0, 0.9)])
+        for given, wanted in ((mine, "health: cash_loss: 1 rows, 1 locks with p_short > 0.05, worst loss 2.00 points (a)"), (Failing(3, "x"), "health: cash_loss: unavailable (KeyError)")):
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                main(given, Path(tmp) / "sent")
+            assert wanted in printed.getvalue() and "dec_offer rows excluded" in printed.getvalue(), "the stage prints the cash_loss line of the run's rows; one that fails says why and stops no other line"
     print("health self-test OK")
 
 

@@ -606,7 +606,7 @@ def base_of(club: Club, base: Approach | None, found: Plan | None) -> Base | Non
     approach with no buy's. None when there is no such plan or it leaves cash below 0 at the lock."""
     if base is None or not base.feasible or found is None or not found.feasible:
         return None
-    cash = found.best(club).cash if found.secured(club) else base.cash_if_lost
+    cash = found.after(club).lock_cash() if found.secured(club) else base.cash_if_lost
     return Base(found.sold, cash, club.squad_max - len(club.squad - found.sold)) if cash >= 0 else None
 
 

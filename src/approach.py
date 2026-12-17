@@ -305,6 +305,14 @@ class Plan(NamedTuple):
         """Cash is below 0, a plan exists and `secure` judged options for it."""
         return club.cash < 0 and self.feasible and bool(self.options)
 
+    def after(self, club: Club) -> Club:
+        """The club the recommended cover leaves when the plan is secured: the players it sells gone from the squad and the standing offers, and the cash at the lock the
+        recommended option holds (`best(club).cash`, the credit counted in it: so `lock_cash()` is that cash exactly and no credit is due again). The club itself when
+        the plan is not secured."""
+        if not self.secured(club):
+            return club
+        return club._replace(squad=club.squad - self.sold, offers={k: v for k, v in club.offers.items() if k not in self.sold}, cash=self.best(club).cash, inflow=NONE)
+
 
 def plan(club: Club, found: Approach | None, rounds: Rounds, n_closes: int, side: Side | None = None, *, rate: float) -> Draft | None:
     """The cheapest Draft with no buy, by `cover`. With closes still to come (`n_closes` 1 or more) it is `found`, the Approach with
@@ -1557,6 +1565,11 @@ def _check_cover(club: Club, secured: Plan, closes: int) -> None:
     best = secured.options[0]
     assert secured.cover == best.cover and secured.sold == best.cover.sold and secured.waiting_players == best.cover.waiting_players
     assert secured.best(club) is best and secured.secured(club) and secured.sold == secured.now | secured.waiting_players
+    paid = club._replace(inflow=Inflow(3e6, 1e6, None, ()))
+    left = secured.after(paid)
+    assert left.lock_cash() == secured.best(paid).cash and left.squad == paid.squad - secured.sold and not set(left.offers) & secured.sold and left.inflow == NONE, \
+        "after a secured plan: the sold gone, the option's cash at the lock whatever credit was due (counted once)"
+    assert secured.after(club._replace(cash=0.0)) == club._replace(cash=0.0) and secured._replace(options=()).after(club) is club, "not secured: the club itself"
     assert secured.plain.now <= frozenset(club.offers) and not secured.plain.protected and not secured.plain.emergency, "the plain cover sells offers now and protects no one"
 
 

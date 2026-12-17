@@ -151,7 +151,7 @@ class RunRecords:
     def add(self, kind: str, rows: Iterable[Any]) -> None:
         row = KINDS[kind].row
         owned = {"run_id": self.run} if "run_id" in row._fields else {}
-        self._kinds.setdefault(kind, []).extend(r if isinstance(r, row) else row(**owned, **r) for r in rows)
+        self._kinds.setdefault(kind, []).extend([r if isinstance(r, row) else row(**owned, **r) for r in rows])
 
     def rows(self, kind: str) -> list[Any]:
         return list(self._kinds.get(kind, ()))
