@@ -267,12 +267,13 @@ SHORT_SHARE = 0.05
 
 def cash_loss_line(rows: Iterable[CashLossRow]) -> str:
     """The standing line of the cash a run's cut expects at its locks (cash_loss, one row a lock): `cash_loss: N rows, S locks with p_short > 0.05, worst loss
-    X points (lock)`; the line with no rows says so. No decision reads it."""
+    X points (lock), W before the cover`, W the worst loss of the club before the cover (`base_at`); the line with no rows says so. No decision reads it."""
     each = list(rows)
     if not each:
         return "cash_loss: no rows this run"
     worst = max(each, key=lambda r: r.at)
-    return "cash_loss: %d rows, %d locks with p_short > %.2f, worst loss %.2f points (%s)" % (len(each), sum(r.p_short > SHORT_SHARE for r in each), SHORT_SHARE, worst.at, worst.lock)
+    return "cash_loss: %d rows, %d locks with p_short > %.2f, worst loss %.2f points (%s), %.2f before the cover" % (
+        len(each), sum(r.p_short > SHORT_SHARE for r in each), SHORT_SHARE, worst.at, worst.lock, max(r.base_at for r in each))
 
 
 def guarded(label: str, make: Callable[[], str]) -> str:
@@ -351,8 +352,9 @@ def _selftest() -> None:
     assert line.startswith("lock_check: 3 locks, 2 voided, tightest cash -1.5M (jornada 4)") and "1 voided with cash >= 0" in line, "one row a jornada, the tightest cash, the unexplained void"
     assert "voided with" not in lock_check_line([checked("a", 3, 3e6), checked("b", 4, -1e6, True)]), "a void with cash below 0 is explained"
     assert cash_loss_line([]) == "cash_loss: no rows this run"
-    short = cash_loss_line([CashLossRow("c", "a", 2e6, 0.0, 0.0, 0.0), CashLossRow("c", "b", -1e6, 1.5, 1e-7, 0.4), CashLossRow("c", "d", 0.0, 0.5, 0.0, 0.05)])
+    short = cash_loss_line([CashLossRow("c", "a", 2e6, 0.0, 0.0, 0.0, 2e6, 0.0, 0.0), CashLossRow("c", "b", -1e6, 1.5, 1e-7, 0.4, -9e6, 4.0, 1e-7), CashLossRow("c", "d", 0.0, 0.5, 0.0, 0.05, 0.0, 0.5, 0.0)])
     assert short.startswith("cash_loss: 3 rows, 1 locks with p_short > 0.05, worst loss 1.50 points (b)"), "the locks over the share, the worst loss (0.05 is not over)"
+    assert short.endswith(", 4.00 before the cover"), "the worst loss of the club before the cover, over the rows"
     assert guarded("cash_loss", lambda: cash_loss_line(cast(Any, [None]))) == "cash_loss: unavailable (AttributeError)", "a failure is a line"
     assert text((), (), ()) == "", "nothing fetched yet: nothing to say"
     assert text((), (), (), unclear=[]) == "" and "jornada 23, 31" in text((), (), (), unclear=[23, 31]), \
@@ -542,7 +544,7 @@ def _selftest() -> None:
             return super().rows(kind)
     with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"FF_ROOT": str(Path(tmp) / "data")}), mock.patch.object(sys.modules[__name__], "said", lambda records=None, obs=None: ""):
         mine = RunRecords(3, "x")
-        mine.add("cash_loss", [CashLossRow("c", "a", 1e6, 2.0, 0.0, 0.9)])
+        mine.add("cash_loss", [CashLossRow("c", "a", 1e6, 2.0, 0.0, 0.9, -1e6, 3.0, 0.0)])
         for given, wanted in ((mine, "health: cash_loss: 1 rows, 1 locks with p_short > 0.05, worst loss 2.00 points (a)"), (Failing(3, "x"), "health: cash_loss: unavailable (KeyError)")):
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):

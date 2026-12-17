@@ -316,13 +316,17 @@ class LockCheck(NamedTuple):
 class CashLossRow(NamedTuple):
     """What a run's cut estimates of the cash a lock holds (cashloss.cash_loss, log-only: no decision reads it): `lock` the stamp of the lock, `cash` the cash
     planned for it before the bids that close ahead of it, `at` the points expected lost to a shortfall there (at that cash), `slope` the points the next euro
-    there saves and `p_short` the chance the bids won leave it below 0. One row a lock a run; `cut` the cut the run decided at."""
+    there saves and `p_short` the chance the bids won leave it below 0, all of the club the board's cover leaves. `base_cash`, `base_at` and `base_slope` are the same
+    three of the club before the cover (version 2; a version 1 row has the club's own: the cover was not told apart). One row a lock a run; `cut` the cut the run decided at."""
     cut: str
     lock: str
     cash: float
     at: float
     slope: float
     p_short: float
+    base_cash: float
+    base_at: float
+    base_slope: float
 
 
 class KindSpec(NamedTuple):
@@ -351,7 +355,7 @@ KINDS: Mapping[str, KindSpec] = {s.name: s for s in (
     KindSpec("lock_check", LockCheck, "lock_check.jsonl"),
     KindSpec("cash_loss", CashLossRow, "cash_loss.jsonl"))}
 
-LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2, "params": 2}.get(name, 1) for name in KINDS}
+LATEST: Mapping[str, int] = {name: {"dec_offer": 3, "place_dry": 3, "dec_opportunity": 2, "params": 2, "cash_loss": 2}.get(name, 1) for name in KINDS}
 
 PLAYER_BYTES = 24
 GRADE_CELL_DTYPE = np.dtype([("from_j", "<i4"), ("jornada", "<i4"), ("player", f"S{PLAYER_BYTES}"),
@@ -380,9 +384,18 @@ def _dec_offer_v1(obj: Mapping[str, Any]) -> DecOffer:
                     delta_next4=negated(obj["lost4"]), delta_season=negated(obj["lost_season"]), fields=None, gap=None)
 
 
+def _cash_loss_v1(obj: Mapping[str, Any]) -> CashLossRow:
+    """A version 1 cash_loss row as a CashLossRow: the base is the club's own (cash, at and slope repeated)."""
+    fields = CashLossRow._fields[:-3]
+    if set(obj) != set(fields):
+        raise StoreError("cash_loss row has fields %s, expected %s" % (sorted(obj), sorted(fields)))
+    return CashLossRow(**obj, base_cash=obj["cash"], base_at=obj["at"], base_slope=obj["slope"])
+
+
 READERS: Mapping[tuple[str, int], Callable[[Mapping[str, Any]], Any]] = {
     (name, v): _read_v1(name) for name, v in LATEST.items()} | {("dec_opportunity", 1): _read_v1("dec_opportunity", ("net",)), ("params", 1): _read_v1("params", ("se", "rev")), ("dec_offer", 1): _dec_offer_v1, ("dec_offer", 2): _read_v1("dec_offer", ("verdict", "reserve")),
-    ("place_dry", 1): _read_v1("place_dry", ("stale", "age_min", "would_have")), ("place_dry", 2): _read_v1("place_dry", ("would_have",))}
+    ("place_dry", 1): _read_v1("place_dry", ("stale", "age_min", "would_have")), ("place_dry", 2): _read_v1("place_dry", ("would_have",)),
+    ("cash_loss", 1): _cash_loss_v1}
 
 
 def header(kind: str) -> str:
@@ -488,7 +501,7 @@ def _selftest() -> None:
         "conduct": Conduct("2026-11-01T1000Z", "raise", "Pedri ñ", 1 / 3, 0.1 + 0.2, None, "2026-11-01T2024Z", "2026-11-01T0900Z", 3, "placed", "2026-11-01T1100Z", "2026-11-01T1130Z", 1.5e7,
                         "2026-11-01T2019Z", True),
         "lock_check": LockCheck("2026-11-01T1700Z", 9, -1 / 3, 11, 0.1 + 0.2, 0.0, True),
-        "cash_loss": CashLossRow("2026-11-01T1000Z", "2026-11-01T1700Z", -1 / 3, 0.1 + 0.2, 0.0, 1.0)}
+        "cash_loss": CashLossRow("2026-11-01T1000Z", "2026-11-01T1700Z", -1 / 3, 0.1 + 0.2, 0.0, 1.0, -2e7, 1 / 3, 1e-7)}
     assert set(sample) == set(KINDS) == set(LATEST), "every kind has a sample, a spec and a version"
     for kind, row in sample.items():
         assert type(row) is KINDS[kind].row, kind
@@ -534,6 +547,15 @@ def _selftest() -> None:
         pass
     else:
         raise AssertionError("a version 1 row with a version 2 field is refused")
+    c1 = {"cut": "c", "lock": "l", "cash": -1.5, "at": 0.25, "slope": 0.0, "p_short": 1.0}
+    assert decode("cash_loss", 1, (json.dumps(c1) + "\n").encode()) == CashLossRow("c", "l", -1.5, 0.25, 0.0, 1.0, -1.5, 0.25, 0.0), "a version 1 cash_loss row reads with the base as the club"
+    assert LATEST["cash_loss"] == 2 and parse_header(header("cash_loss").encode(), "cash_loss") == 2
+    try:
+        decode("cash_loss", 1, (json.dumps(c1 | {"base_at": 1.0}) + "\n").encode())
+    except StoreError:
+        pass
+    else:
+        raise AssertionError("a version 1 cash_loss row with a version 2 field is refused")
     for x in (0.1 + 0.2, float("nan"), -0.0, 1.7976931348623157e308):
         got = decode("run_measures", 1, encode(RunMeasure(1, "s", "m", x)).encode()).value
         assert np.float64(got).tobytes() == np.float64(x).tobytes(), "float bits survive the line format"

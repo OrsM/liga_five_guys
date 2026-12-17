@@ -83,6 +83,7 @@ SEED = 156
 SPAN = 4
 DECILES = 10
 EPS = 1e-9
+AGREE = 2.0
 PER_M = shadow.PER_M
 
 
@@ -114,8 +115,9 @@ class Bid(NamedTuple):
 
 class Day(NamedTuple):
     """What a replay cut gives: its `cut`, the next `lock` (stamp), the club's `cash`, `n` jornadas the money is read over, LAMBDA `lam`, the `constraints` of the shadow's
-    prices (none when it has no prices), the keys of that program's `funded` set, whether it was `exact`, the `bids` looked at, the cash-loss `slope` at the next lock (points
-    per euro; None when unavailable), the seconds the board took and those of the price alone."""
+    prices (none when it has no prices), the keys of that program's `funded` set, whether it was `exact`, the `bids` looked at, the cash-loss `slope` at the next lock of the
+    club BEFORE the cover (CashLossRow.base_slope, points per euro; None when unavailable), the expected cash loss there `base_at` (points, the same club), the seconds the
+    board took and those of the price alone."""
     cut: str
     lock: str
     cash: float
@@ -128,6 +130,7 @@ class Day(NamedTuple):
     slope: float | None
     seconds: float
     price_seconds: float
+    base_at: float | None = None
 
 
 class Interval(NamedTuple):
@@ -217,13 +220,13 @@ def bids_of(doc: Mapping[str, Any], got: Mapping[str, decision.Prospect]) -> tup
     return tuple(out)
 
 
-def day_of(cut: str, doc: Mapping[str, Any], cash: float, n: int, got: Mapping[str, decision.Prospect], slope: float | None, seconds: float, price_seconds: float) -> Day | None:
+def day_of(cut: str, doc: Mapping[str, Any], cash: float, n: int, got: Mapping[str, decision.Prospect], slope: float | None, seconds: float, price_seconds: float, base_at: float | None = None) -> Day | None:
     """The Day of a board document `doc` at `cut` (the club's `cash`, `n` the jornadas its money is read over), None when the cut has no lock ahead."""
     if not doc.get("lock_at"):
         return None
     prices = doc["shadow"].get("prices")
     return Day(cut, lock_stamp(doc["lock_at"]), cash, n, doc["lambda"], constraints_of(prices), frozenset(prices["funded"]) if prices and "failed" not in prices else frozenset(),
-               bool(prices["exact"]) if prices and "failed" not in prices else False, bids_of(doc, got), slope, seconds, price_seconds)
+               bool(prices["exact"]) if prices and "failed" not in prices else False, bids_of(doc, got), slope, seconds, price_seconds, base_at)
 
 
 def group_of(day: Day) -> str:
@@ -231,6 +234,22 @@ def group_of(day: Day) -> str:
     if day.cash < 0.0:
         return "short"
     return "binding" if day.constraints and day.constraints[0].price["break"] > EPS else "control"
+
+
+def agrees(day: Day) -> bool | None:
+    """The cross-check of the break price against the cash-loss slope of the club before the cover, on the cuts it applies to (`short`, no funded buy, a slope above 0): whether
+    the price per euro and the slope are within AGREE of each other (a move of the cover's marginal sale density, a factor of 2 either way). None on a cut it does not apply to."""
+    if group_of(day) != "short" or not day.constraints or not day.slope or day.slope <= EPS or any(b.kind == "buy" and b.funded for b in day.bids):
+        return None
+    ratio = day.constraints[0].price["break"] / PER_M / day.slope
+    return 1.0 / AGREE <= ratio <= AGREE
+
+
+def informative(days: Sequence[Day], arm: str) -> tuple[int, int]:
+    """The decisions `arm` changes at the cuts of `days` (its flips) and, of them, those at a cut whose base slope is above 0: the ones the expected-cash-loss part of
+    the safety rule (`safe`) can fail on. With none of the second the rule discriminates nothing."""
+    each = [d for d in days for _ in flips(d, arm)]
+    return len(each), sum(bool(d.slope and d.slope > EPS) for d in each)
 
 
 def charged(day: Day, bid: Bid) -> list[bool]:
@@ -527,11 +546,12 @@ def read_day(loaded: loader.Loaded, world: state.World, history: Sequence[rec.De
     seconds = time.perf_counter() - start
     try:
         rows = board.cash_loss_records(world.cut, inp, made, got, rate)
-        slope: float | None = rows[0].slope if rows else None
+        slope: float | None = rows[0].base_slope if rows else None
+        base_at: float | None = rows[0].base_at if rows else None
     except Exception as e:
         print("shadowgrade: %s cash loss unavailable (%s)" % (world.cut, type(e).__name__), file=sys.stderr, flush=True)
-        slope = None
-    return day_of(world.cut, made.doc, made.club.cash, len(made.rounds.arrives), {r.player: r for r in got}, slope, seconds, math.fsum(spent))
+        slope = base_at = None
+    return day_of(world.cut, made.doc, made.club.cash, len(made.rounds.arrives), {r.player: r for r in got}, slope, seconds, math.fsum(spent), base_at)
 
 
 def replay(loaded: loader.Loaded, cuts: Sequence[str], since: str = SINCE) -> Result:
@@ -598,15 +618,19 @@ def report(result: Result) -> str:
     lines.append("")
     lines.append("consistency: share of binding cuts whose price exceeds the yield bound (%.2f less the cut's LAMBDA per M and jornada), by arm; cash-loss slope against the break price in `short` cuts" % YIELD)
     for arm in PRICED:
-        lines.append("  %-9s above the bound on %s of %d binding cuts, %s of %d short cuts (explained there: the cover's marginal sale density)" % (
+        lines.append("  %-9s above the bound on %s of %d binding cuts, %s of %d short cuts" % (
             arm, pct(sum(above_bound(d, arm) for d in binding) / len(binding) if binding else None), len(binding),
             pct(sum(above_bound(d, arm) for d in by_group["short"]) / len(by_group["short"]) if by_group["short"] else None), len(by_group["short"])))
     for y in (YIELD, 0.08, 0.10):
         lines.append("  yield figure %.2f: share of binding cuts above the bound: %s" % (y, ", ".join("%s %s" % (arm, pct(sum(above_bound(d, arm, y) for d in binding) / len(binding) if binding else None)) for arm in PRICED)))
-    lines.append("  cash-loss slope: available on %d of %d cuts, above 0 on %d (the rows are of the club the cover leaves, whose cash is not short)" % (
-        sum(d.slope is not None for d in days), len(days), sum(bool(d.slope and d.slope > EPS) for d in days)))
-    ratios = [d.constraints[0].price["break"] / PER_M / d.slope for d in by_group["short"] if d.constraints and d.slope and d.slope > EPS and not any(b.kind == "buy" and b.funded for b in d.bids)]
-    lines.append("  short cuts with no funded buy and a cash-loss slope: %d; break price over the slope: median %s" % (len(ratios), "%.2f" % statistics.median(ratios) if ratios else "-"))
+    lines.append("  cash-loss slope of the club before the cover: available on %d of %d cuts, above 0 on %d, above 0 on %d of %d short cuts" % (
+        sum(d.slope is not None for d in days), len(days), sum(bool(d.slope and d.slope > EPS) for d in days), sum(bool(d.slope and d.slope > EPS) for d in by_group["short"]), len(by_group["short"])))
+    checked = [(d, agrees(d)) for d in by_group["short"] if agrees(d) is not None]
+    ratios = [d.constraints[0].price["break"] / PER_M / (d.slope or math.nan) for d, _ in checked]
+    lines.append("  cross-check, short cuts with no funded buy and a slope above 0: %d cuts over %d locks; break price over slope: median %s; within a factor of %.0f: %d (%s)" % (
+        len(checked), len({d.lock for d, _ in checked}), "%.2f" % statistics.median(ratios) if ratios else "-", AGREE, sum(bool(a) for _, a in checked),
+        pct(sum(bool(a) for _, a in checked) / len(checked) if checked else None)))
+    lines.append("  safety informative (decisions an arm changes / of them at a cut with a base slope above 0): " + ", ".join("%s %d / %d" % ((arm,) + informative(days, arm)) for arm in PRICED))
     lines.append("")
     dec = [(b.net / b.need, b.net, e) for d, b in decisions(days) if b.kind == "buy" and b.need > EPS and b.net > EPS and (e := result.outcomes.get((d.cut, b.key), Outcome(None, None)).edge) is not None]
     lines.append("realised read by stated density (net per M of need, buys with a positive net, latest cut of each lock; edge: points over the replaced player, %d done jornadas from his first)" % SPAN)
@@ -779,6 +803,27 @@ def _selftest_effects() -> None:
     assert safe({"L1": Effect(1, 0, 0.0, -5e6, 0.0)}) == (True, "") and safe({"L1": Effect(1, 0, 0.0, -5e6, 0.002)})[0] is False and safe({})[0], "an expected loss that rises fails"
 
 
+def _selftest_crosscheck() -> None:
+    kept = _bid("k", 2.0, 2.0, "sale", None, funded=False)
+    even = 3.0 / PER_M
+
+    def short(slope: float | None, bids: Sequence[Bid] = (kept,), cash: float = -4e6) -> Day:
+        return _day("2026-12-05T1000Z", "L1", [3.0], bids, cash=cash, slope=slope)
+    for factor, want in ((1.0, True), (1.0 / 1.9, True), (1.9, True), (2.1, False), (1.0 / 2.1, False)):
+        assert agrees(short(even * factor)) is want, "a slope within AGREE of the break price per euro, either way, agrees; beyond it does not"
+    assert agrees(short(0.0)) is None and agrees(short(None)) is None, "no slope above 0: not on the cross-check"
+    assert agrees(short(even, cash=4e6)) is None, "a cut whose cash is not short is not on the cross-check"
+    assert agrees(short(even, bids=(kept, _bid("b")))) is None and agrees(short(even, bids=(kept, _bid("b", funded=False)))) is True, "a funded buy takes the cut out of the no-buy cases; an unfunded one does not"
+    rng = random.Random(9)
+    for _ in range(50):
+        slope = rng.uniform(1e-8, 1e-5)
+        assert not (agrees(short(slope)) and agrees(short(slope * AGREE * AGREE * 1.01))), "slopes further apart than the band both agree with one price: impossible"
+    flip = _day("2026-12-05T1000Z", "L1", [2.0], [_bid("b", 3.0, 2.0)], slope=1e-6)
+    assert informative([flip], "break") == (1, 1) and informative([flip._replace(slope=0.0)], "break") == (1, 0) and informative([flip], BASELINE) == (0, 0), \
+        "a decision an arm changes at a cut with a zero slope is one the loss rule cannot fail on; a baseline changes none"
+    assert safe({"L1": Effect(1, 0, 0.0, 2e6, 3e-6 * 2.0)})[0] is False and safe({"L1": Effect(1, 0, 0.0, -2e6, 0.0)}) == (True, ""), "more spend at a positive slope leaves more loss than the base's"
+
+
 def _stand(safe_: bool = True, above: float = 0.0, edge: Mapping[str, float] | None = None, churn: Mapping[str, float] | None = None) -> Standing:
     return Standing(safe_, above, edge or {}, churn or {})
 
@@ -836,7 +881,7 @@ def _selftest_report() -> None:
     live = tuple(d for d in days if d is not None)
     result = Result(live, (Skipped("c", "KeyError"),), {}, {}, 12.0, 300.0)
     text = report(result)
-    for want in ("shadow price replay: 30 cuts", "control violations", "stability", "consistency", "realised read", "paired against lambda", "cost:", "verdict:", "what 5 locks can prove"):
+    for want in ("shadow price replay: 30 cuts", "cross-check", "safety informative", "control violations", "stability", "consistency", "realised read", "paired against lambda", "cost:", "verdict:", "what 5 locks can prove"):
         assert want in text, want
     assert "short" in text and "binding" in text and "control" in text and "peak 300 MB" in text
     assert report(result._replace(days=())).count("verdict:") == 1, "an empty replay reports and says no arm survives"
@@ -847,6 +892,7 @@ def _selftest() -> None:
     _selftest_bootstrap()
     _selftest_measures()
     _selftest_effects()
+    _selftest_crosscheck()
     _selftest_choose()
     _selftest_outcomes()
     _selftest_report()
