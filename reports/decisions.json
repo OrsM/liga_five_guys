@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-17T05:47Z",
- "market_at": "2026-12-17T05:40Z",
+ "generated_at": "2026-12-17T07:19Z",
+ "market_at": "2026-12-17T07:12Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-17T05:40Z",
+   "at": "2026-12-17T07:12Z",
    "hours": 0.1,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-19T13:00:00+00:00",
- "cash": 4864091.0,
+ "cash": 5064091.0,
  "cash_locked": 24634085.0,
- "can_bid": 80989702.2,
+ "can_bid": 81189702.2,
  "ping": "",
  "do": [
   {
@@ -67,7 +67,7 @@
    "amount": 25200011.0,
    "win": 0.9291380305708726,
    "gain": 23.285870776283865,
-   "net": 7.636058919201961,
+   "net": 7.636065596170917,
    "until": "2026-12-17T21:24Z",
    "done": false,
    "accepts": [],
@@ -94,12 +94,12 @@
    "amount": 4220011.0,
    "win": 0.9931997906153882,
    "gain": 2.7331060428447174,
-   "net": 1.7426482671509849,
+   "net": 1.7426583618341827,
    "until": "2026-12-17T21:24Z",
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.6 million if won, 4.9 million if lost; worst case +0.0 points.",
+   "why": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points.",
    "act": []
   }
  ],
@@ -143,7 +143,7 @@
    "win": 0.7097258929389652,
    "advised": 25200011.0,
    "advised_win": 0.9291380305708726,
-   "advised_net": 7.636058919201961,
+   "advised_net": 7.636065596170917,
    "move": "raise",
    "to": 25200011.0,
    "to_win": 0.9291380305708726,
@@ -153,8 +153,8 @@
    "done": true,
    "key": "6633",
    "gain": 23.285870776283865,
-   "net": 6.062611452066165,
-   "net_alone": 6.062611452066165,
+   "net": 6.062612955727586,
+   "net_alone": 6.062612955727586,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -166,9 +166,9 @@
    "per_million": 0.9452703754283492,
    "n": 22,
    "yield": 0.04296683524674315,
-   "walk_away": 39844112.4045384,
+   "walk_away": 39844310.47134401,
    "reason": null,
-   "if_won_points": 8.54218722,
+   "if_won_points": 8.542189338,
    "if_lost_points": 0.0,
    "displaces": [
     "Sergio Herrera",
@@ -185,7 +185,7 @@
     ],
     [
      "walk-away price",
-     39844112.4045384,
+     39844310.47134401,
      "money"
     ],
     [
@@ -226,9 +226,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 80989702.2,
-    "lock_margin": 4809135.816696197,
-    "lock_margin_low": 3408125.417144511,
+    "margin": 81189702.2,
+    "lock_margin": 5009135.816696197,
+    "lock_margin_low": 3608125.417144511,
     "if_won": [
      "Sergio Herrera",
      "Aitor Paredes"
@@ -251,12 +251,12 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 4864091.0,
+    "cash_if_lost": 5064091.0,
     "not_listed": [],
     "gain": 23.2858707762839,
     "points_lost_if_won": 14.608327794160004,
     "points_lost_if_lost": 0.0,
-    "net": 6.062611452066165,
+    "net": 6.062612955727586,
     "base": -0.0
    },
    "accepts": [],
@@ -285,7 +285,7 @@
    "win": 0.9931997906153882,
    "advised": 4220011.0,
    "advised_win": 0.9931997906153882,
-   "advised_net": 1.7426482671509849,
+   "advised_net": 1.7426583618341827,
    "move": "bid",
    "to": null,
    "to_win": null,
@@ -295,8 +295,8 @@
    "done": false,
    "key": "3427",
    "gain": 2.7331060428447174,
-   "net": 1.7426482671509849,
-   "net_alone": 2.069594124912428,
+   "net": 1.7426583618341827,
+   "net_alone": 2.0696042195956257,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -308,9 +308,9 @@
    "per_million": 0.6484685046689386,
    "n": 22,
    "yield": 0.02947584112131539,
-   "walk_away": 7287038.815750979,
+   "walk_away": 7287104.589767212,
    "reason": null,
-   "if_won_points": 2.083764157,
+   "if_won_points": 2.083774321,
    "if_lost_points": 0.0,
    "displaces": [
     "Aitor Paredes"
@@ -325,7 +325,7 @@
     ],
     [
      "walk-away price",
-     7287038.815750979,
+     7287104.589767212,
      "money"
     ],
     [
@@ -345,7 +345,7 @@
     ],
     [
      "net if bought alone",
-     2.069594124912428,
+     2.0696042195956257,
      "points"
     ],
     [
@@ -366,9 +366,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 76769691.2,
-    "lock_margin": 644080.0,
-    "lock_margin_low": 644080.0,
+    "margin": 76969691.2,
+    "lock_margin": 844080.0,
+    "lock_margin_low": 844080.0,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -388,17 +388,17 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 4864091.0,
+    "cash_if_lost": 5064091.0,
     "not_listed": [],
     "gain": 2.733106042844838,
     "points_lost_if_won": 0.0,
     "points_lost_if_lost": 0.0,
-    "net": 1.7426482671509849,
+    "net": 1.7426583618341827,
     "base": -0.0
    },
    "accepts": [],
    "act": [],
-   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.6 million if won, 4.9 million if lost; worst case +0.0 points.",
+   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points.",
    "gain_with_better": 2.269287005453158,
    "why_not_placed": "person"
   }
@@ -411,26 +411,26 @@
    "asking": 4214709.0,
    "bid": 4220011.0,
    "win": 0.9931997906153882,
-   "walk_away": 7287038.815750979,
-   "net": 1.7426482671509849,
-   "net_alone": 2.069594124912428,
+   "walk_away": 7287104.589767212,
+   "net": 1.7426583618341827,
+   "net_alone": 2.0696042195956257,
    "gain": 2.7331060428447174,
-   "if_won_points": 2.083764157,
+   "if_won_points": 2.083774321,
    "if_lost_points": 0.0,
    "worst": 0.0,
    "displaces": [
     "Aitor Paredes"
    ],
-   "cash_if_won": 644080.0,
-   "cash_if_lost": 4864091.0,
+   "cash_if_won": 844080.0,
+   "cash_if_lost": 5064091.0,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 76769691.2,
-    "lock_margin": 644080.0,
-    "lock_margin_low": 644080.0,
+    "margin": 76969691.2,
+    "lock_margin": 844080.0,
+    "lock_margin_low": 844080.0,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -450,15 +450,15 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 4864091.0,
+    "cash_if_lost": 5064091.0,
     "not_listed": [],
     "gain": 2.733106042844838,
     "points_lost_if_won": 0.0,
     "points_lost_if_lost": 0.0,
-    "net": 1.7426482671509849,
+    "net": 1.7426583618341827,
     "base": -0.0
    },
-   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.6 million if won, 4.9 million if lost; worst case +0.0 points."
+   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
@@ -468,8 +468,8 @@
    "pos": "MED",
    "asking": 98407045.0,
    "gain": 18.544314937251663,
-   "net": -23.28549484888214,
-   "net_alone": -23.28549484888214,
+   "net": -23.285327102856083,
+   "net_alone": -23.285327102856083,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -23.3)"
@@ -480,8 +480,8 @@
    "pos": "DEL",
    "asking": 40460637.0,
    "gain": 9.650124207401028,
-   "net": -12.842855966998105,
-   "net_alone": -12.842855966998105,
+   "net": -12.842822917643842,
+   "net_alone": -12.842822917643842,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -12.8)"
@@ -492,8 +492,8 @@
    "pos": "DEF",
    "asking": 9163302.0,
    "gain": 2.7681041408545326,
-   "net": -1.0791555201837655,
-   "net_alone": -1.0791555201837655,
+   "net": -1.0791551835959183,
+   "net_alone": -1.0791551835959183,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -1.1)"
@@ -504,8 +504,8 @@
    "pos": "POR",
    "asking": 14502590.0,
    "gain": 1.7837965115724543,
-   "net": -7.0951437979359815,
-   "net_alone": -7.0951437979359815,
+   "net": -7.095136421006672,
+   "net_alone": -7.095136421006672,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -7.1)"
@@ -516,8 +516,8 @@
    "pos": "DEL",
    "asking": 5691420.0,
    "gain": 1.0346463823606058,
-   "net": -4.674347232145908,
-   "net_alone": -4.674347232145908,
+   "net": -4.674337983049097,
+   "net_alone": -4.674337983049097,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -4.7)"
@@ -528,8 +528,8 @@
    "pos": "MED",
    "asking": 728290.0,
    "gain": 0.1935425506368489,
-   "net": 0.18364747215318863,
-   "net_alone": 0.18364747215318863,
+   "net": 0.1836476181836101,
+   "net_alone": 0.1836476181836101,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net +0.2)"
@@ -543,11 +543,11 @@
    null
   ],
   "binding": false,
-  "capacity": 4.864091,
+  "capacity": 5.064091,
   "used": 0.5768843198734084,
   "to_zero": 0.0,
   "slots": 9,
-  "cash_all_won": 4.243209816696197,
+  "cash_all_won": 4.443209816696196,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -556,10 +556,10 @@
     "key": "6633",
     "name": "Jorge de Frutos",
     "kind": "buy",
-    "net": 7.636058919201961,
+    "net": 7.636065596170917,
     "need": 0.5768843198734084,
-    "per_million": 13.236724688370138,
-    "net_at_s": 7.636058919201961,
+    "per_million": 13.236736262560537,
+    "net_at_s": 7.636065596170917,
     "bid": 25200011.0,
     "funded": true,
     "reason": null
@@ -570,100 +570,100 @@
     "key": "6633",
     "name": "Jorge de Frutos",
     "kind": "buy",
-    "net": 7.636058919201961,
+    "net": 7.636065596170917,
     "need": 0.5768843198734084,
-    "per_million": 13.236724688370138,
-    "net_at_s": 7.636058919201961,
+    "per_million": 13.236736262560537,
+    "net_at_s": 7.636065596170917,
     "bid": 25200011.0,
     "funded": true,
     "reason": null,
     "rungs": 5,
-    "walk_away": 39844112.4045384,
-    "walk_away_at_s": 39844112.4045384
+    "walk_away": 39844310.47134401,
+    "walk_away_at_s": 39844310.47134401
    },
    {
     "key": "7645",
     "name": "Alex Baena",
     "kind": "buy",
-    "net": -23.28549484888214,
+    "net": -23.285327102856083,
     "need": -0.6833328356916085,
-    "per_million": 34.076358741512315,
-    "net_at_s": -23.28549484888214,
+    "per_million": 34.07611325934419,
+    "net_at_s": -23.285327102856083,
     "bid": 98500011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 55691992.55838329,
-    "walk_away_at_s": 55691992.55838329
+    "walk_away": 55691630.88588205,
+    "walk_away_at_s": 55691630.88588205
    },
    {
     "key": "8405",
     "name": "Antony",
     "kind": "buy",
-    "net": -12.842855966998105,
+    "net": -12.842822917643842,
     "need": -44.28442039532549,
-    "per_million": 0.29000844659025393,
-    "net_at_s": -12.842855966998105,
+    "per_million": 0.290007700292708,
+    "net_at_s": -12.842822917643842,
     "bid": 40500011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 16890779.755067367,
-    "walk_away_at_s": 16890779.755067367
+    "walk_away": 16890470.96280611,
+    "walk_away_at_s": 16890470.96280611
    },
    {
     "key": "11172",
     "name": "Carlos Romero",
     "kind": "buy",
-    "net": -1.0791555201837655,
-    "need": 0.8602433860754491,
-    "per_million": -1.2544769743677127,
-    "net_at_s": -1.0791555201837655,
+    "net": -1.0791551835959183,
+    "need": 0.8602433860754501,
+    "per_million": -1.254476583097226,
+    "net_at_s": -1.0791551835959183,
     "bid": 9170011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 4929209.673894117,
-    "walk_away_at_s": 4929209.673894117
+    "walk_away": 4929144.616597317,
+    "walk_away_at_s": 4929144.616597317
    },
    {
     "key": "3427",
     "name": "Thomas Lemar",
     "kind": "buy",
-    "net": 2.069594124912428,
+    "net": 2.0696042195956257,
     "need": 4.1913140415946355,
-    "per_million": 0.49378168860022387,
-    "net_at_s": 2.069594124912428,
+    "per_million": 0.4937840970771592,
+    "net_at_s": 2.0696042195956257,
     "bid": 4220011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
-    "walk_away": 7862457.308914998,
-    "walk_away_at_s": 7862457.308914998
+    "walk_away": 7862532.089788286,
+    "walk_away_at_s": 7862532.089788286
    },
    {
     "key": "9405",
     "name": "Leo Roman",
     "kind": "buy",
-    "net": -7.0951437979359815,
+    "net": -7.095136421006672,
     "need": 2.379441109144739,
-    "per_million": -2.981853079140187,
-    "net_at_s": -7.0951437979359815,
+    "per_million": -2.9818499788620247,
+    "net_at_s": -7.095136421006672,
     "bid": 14600011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 1791148.2221677825,
-    "walk_away_at_s": 1791148.2221677825
+    "walk_away": 1790961.0465707816,
+    "walk_away_at_s": 1790961.0465707816
    },
    {
     "key": "9763",
     "name": "Ilias Akhomach",
     "kind": "buy",
-    "net": -4.674347232145908,
+    "net": -4.674337983049097,
     "need": -1.5257055643049897,
-    "per_million": 3.0637282458068706,
-    "net_at_s": -4.674347232145908,
+    "per_million": 3.0637221836301127,
+    "net_at_s": -4.674337983049097,
     "bid": 5700011.0,
     "funded": false,
     "reason": "net_not_positive",
@@ -675,31 +675,31 @@
     "key": "18273",
     "name": "Gnangoro Bouare",
     "kind": "buy",
-    "net": 0.18364747215318863,
-    "need": 0.7268808393792953,
-    "per_million": 0.2526514143776449,
-    "net_at_s": 0.18364747215318863,
+    "net": 0.1836476181836101,
+    "need": 0.7268808393792948,
+    "per_million": 0.2526516152777287,
+    "net_at_s": 0.1836476181836101,
     "bid": 729011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
-    "walk_away": 1050969.8819153502,
-    "walk_away_at_s": 1050969.8819153502
+    "walk_away": 1050975.17745849,
+    "walk_away_at_s": 1050975.17745849
    }
   ],
   "sales": [],
   "base_sells": [],
-  "lambda": 0.026003554913473743,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 4.9M it leaves"
+  "lambda": 0.026003147893819616,
+  "line": "cash at the lock does not bind: every move that adds points fits in the 5.1M it leaves"
  },
  "base": {
   "feasible": true,
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 80989702.2,
-  "lock_margin": 4864091.0,
-  "lock_margin_low": 4864091.0,
+  "margin": 81189702.2,
+  "lock_margin": 5064091.0,
+  "lock_margin_low": 5064091.0,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -719,7 +719,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 4864091.0,
+  "cash_if_lost": 5064091.0,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 0.0,
@@ -727,7 +727,7 @@
   "net": 0.0,
   "base": 0.0,
   "cost": 0.0,
-  "cash": 4864091.0
+  "cash": 5064091.0
  },
  "targets": [
   {
@@ -901,7 +901,7 @@
    "available": false
   }
  ],
- "lambda": 0.026003554913473743,
+ "lambda": 0.026003147893819616,
  "alerts": [],
  "sells": [
   {
@@ -944,8 +944,8 @@
    "your_call": true,
    "call": "your call: selling him loses 21.7 points over the season and raises 82.8M (108% of his value)",
    "points_lost": 21.65289071913685,
-   "rent": 47.36518720751109,
-   "reserve": 39385076.10246647,
+   "rent": 47.36444582572006,
+   "reserve": 39385668.5500524,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1046,8 +1046,8 @@
    "your_call": true,
    "call": "your call: selling him loses 18.4 points over the season and raises 34.5M (108% of his value)",
    "points_lost": 18.4387984105565,
-   "rent": 19.747297644366178,
-   "reserve": 31270516.179937493,
+   "rent": 19.746988550540976,
+   "reserve": 31271020.686321765,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1148,8 +1148,8 @@
    "your_call": true,
    "call": "your call: selling him loses 31.7 points over the season and raises 49.9M (108% of his value)",
    "points_lost": 31.69612534246312,
-   "rent": 28.567079437705658,
-   "reserve": 56367653.89885551,
+   "rent": 28.566632292581435,
+   "reserve": 56368521.14070261,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1250,8 +1250,8 @@
    "your_call": true,
    "call": "your call: selling him loses 26.1 points over the season and raises 37.7M (104% of his value)",
    "points_lost": 26.111748061646267,
-   "rent": 21.565962299736903,
-   "reserve": 46728363.36668276,
+   "rent": 21.565624739332364,
+   "reserve": 46729077.81364987,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1352,8 +1352,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 12.60184904388575,
-   "rent": 9.901833971339583,
-   "reserve": 21689990.80976278,
+   "rent": 9.901678983260007,
+   "reserve": 21690335.610609055,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1454,8 +1454,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 5.145831000559156,
-   "rent": 4.029354484012641,
-   "reserve": 8843607.388410369,
+   "rent": 4.029291414694854,
+   "reserve": 8843748.184168007,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1556,8 +1556,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 8.624726989409282,
-   "rent": 6.520200164410706,
-   "reserve": 15437888.946377842,
+   "rent": 6.5200981072256585,
+   "reserve": 15438124.9286654,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1658,8 +1658,8 @@
    "your_call": true,
    "call": "your call: selling him loses 45.5 points over the season and raises 52.1M (93% of his value)",
    "points_lost": 45.48908241618665,
-   "rent": 29.820715604738332,
-   "reserve": 81193894.33016685,
+   "rent": 29.820248837121692,
+   "reserve": 81195138.96292342,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1760,8 +1760,8 @@
    "your_call": false,
    "call": null,
    "points_lost": 6.617090264558783,
-   "rent": 3.778088009687155,
-   "reserve": 11462161.99871662,
+   "rent": 3.7780288733082994,
+   "reserve": 11462343.049792154,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1862,8 +1862,8 @@
    "your_call": true,
    "call": "your call: selling him loses 65.8 points over the season and raises 36.9M (92% of his value)",
    "points_lost": 65.77897066891478,
-   "rent": 21.107413012037213,
-   "reserve": 114139000.30733296,
+   "rent": 21.10708262905796,
+   "reserve": 114140800.09438603,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -1964,8 +1964,8 @@
    "your_call": true,
    "call": "your call: selling him loses 27.9 points over the season and raises 14.2M (97% of his value)",
    "points_lost": 27.887505149799836,
-   "rent": 8.147198597331846,
-   "reserve": 48306266.73224693,
+   "rent": 8.147071073615717,
+   "reserve": 48307029.765936874,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -2066,8 +2066,8 @@
    "your_call": true,
    "call": "your call: selling him loses 16.2 points over the season and raises 4.3M (92% of his value)",
    "points_lost": 16.215199818151177,
-   "rent": 2.4445960176645105,
-   "reserve": 28484281.876331802,
+   "rent": 2.4445577537183345,
+   "reserve": 28484725.542543035,
    "reserves": [
     {
      "until": "2026-12-17T21:24Z",
@@ -2192,7 +2192,7 @@
     "bid": 4220011.0,
     "win": 0.9931997906153882,
     "gain": 2.733106042844838,
-    "net": -48.88386439180483,
+    "net": -48.88385618008499,
     "delta": {
      "points": -39.36833055523903,
      "window": {
@@ -2202,7 +2202,7 @@
      },
      "gap": []
     },
-    "cash_after": 24928532.0,
+    "cash_after": 25128532.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2223,7 +2223,7 @@
      ],
      [
       "net points",
-      -48.88386439180483,
+      -48.88385618008499,
       "points"
      ]
     ],
@@ -2238,9 +2238,9 @@
       }
      ],
      "raises": 24284452.0,
-     "margin": 96224821.4,
-     "lock_margin": 24928532.0,
-     "lock_margin_low": 24928532.0,
+     "margin": 96424821.4,
+     "lock_margin": 25128532.0,
+     "lock_margin_low": 25128532.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2259,12 +2259,12 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 29148543.0,
+     "cash_if_lost": 29348543.0,
      "not_listed": [],
      "gain": 2.733106042844838,
      "points_lost_if_won": 42.101436598083865,
      "points_lost_if_lost": 1361.5196536018855,
-     "net": -48.88386439180483,
+     "net": -48.88385618008499,
      "base": -0.0
     }
    },
@@ -2276,7 +2276,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 13.892605784763578,
+   "rent": 13.892388331280001,
    "reserve": null,
    "reserves": [
     {
@@ -2402,7 +2402,7 @@
     "bid": 4220011.0,
     "win": 0.9931997906153882,
     "gain": 2.733106042844838,
-    "net": -64.23339732516395,
+    "net": -64.23338457070025,
     "delta": {
      "points": -54.53074556858178,
      "window": {
@@ -2412,7 +2412,7 @@
      },
      "gap": []
     },
-    "cash_after": 47604155.0,
+    "cash_after": 47804155.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2433,7 +2433,7 @@
      ],
      [
       "net points",
-      -64.23339732516395,
+      -64.23338457070025,
       "points"
      ]
     ],
@@ -2448,9 +2448,9 @@
       }
      ],
      "raises": 46960075.0,
-     "margin": 114249904.60000002,
-     "lock_margin": 47604155.0,
-     "lock_margin_low": 47604155.0,
+     "margin": 114449904.60000002,
+     "lock_margin": 47804155.0,
+     "lock_margin_low": 47804155.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2469,12 +2469,12 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 51824166.0,
+     "cash_if_lost": 52024166.0,
      "not_listed": [],
      "gain": 2.733106042844838,
      "points_lost_if_won": 57.26385161142662,
      "points_lost_if_lost": 1361.5196536018855,
-     "net": -64.23339732516395,
+     "net": -64.23338457070025,
      "base": -0.0
     }
    },
@@ -2486,7 +2486,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 26.864835558073597,
+   "rent": 26.86441505725695,
    "reserve": null,
    "reserves": [
     {
@@ -2612,7 +2612,7 @@
     "bid": 4220011.0,
     "win": 0.9931997906153882,
     "gain": 2.733106042844838,
-    "net": -75.80301108621403,
+    "net": -75.80294574709964,
     "delta": {
      "points": -62.797058910829946,
      "window": {
@@ -2622,7 +2622,7 @@
      },
      "gap": []
     },
-    "cash_after": 76249921.0,
+    "cash_after": 76449921.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2643,7 +2643,7 @@
      ],
      [
       "net points",
-      -75.80301108621403,
+      -75.80294574709964,
       "points"
      ]
     ],
@@ -2658,9 +2658,9 @@
       }
      ],
      "raises": 75605841.0,
-     "margin": 135971249.8,
-     "lock_margin": 76249921.0,
-     "lock_margin_low": 76249921.0,
+     "margin": 136171249.8,
+     "lock_margin": 76449921.0,
+     "lock_margin_low": 76449921.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2679,12 +2679,12 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 80469932.0,
+     "cash_if_lost": 80669932.0,
      "not_listed": [],
      "gain": 2.733106042844838,
      "points_lost_if_won": 65.53016495367478,
      "points_lost_if_lost": 1361.5196536018855,
-     "net": -75.80301108621403,
+     "net": -75.80294574709964,
      "base": -0.0
     }
    },
@@ -2696,7 +2696,7 @@
    "your_call": false,
    "call": null,
    "points_lost": null,
-   "rent": 43.25245404090302,
+   "rent": 43.25177703351144,
    "reserve": null,
    "reserves": [
     {
