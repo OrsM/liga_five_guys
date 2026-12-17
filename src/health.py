@@ -354,6 +354,8 @@ def _selftest() -> None:
     assert cash_loss_line([]) == "cash_loss: no rows this run"
     short = cash_loss_line([CashLossRow("c", "a", 2e6, 0.0, 0.0, 0.0, 2e6, 0.0, 0.0), CashLossRow("c", "b", -1e6, 1.5, 1e-7, 0.4, -9e6, 4.0, 1e-7), CashLossRow("c", "d", 0.0, 0.5, 0.0, 0.05, 0.0, 0.5, 0.0)])
     assert short.startswith("cash_loss: 3 rows, 1 locks with p_short > 0.05, worst loss 1.50 points (b)"), "the locks over the share, the worst loss (0.05 is not over)"
+    other = cash_loss_line([CashLossRow("c", "a", 0.0, 9.0, 0.0, 0.0, 0.0, 1.0, 0.0), CashLossRow("c", "b", 0.0, 1.0, 0.0, 0.0, 0.0, 6.0, 0.0)])
+    assert "worst loss 9.00 points (a), 6.00 before the cover" in other, "the worst loss before the cover is over the rows, not the row worst after it"
     assert short.endswith(", 4.00 before the cover"), "the worst loss of the club before the cover, over the rows"
     assert guarded("cash_loss", lambda: cash_loss_line(cast(Any, [None]))) == "cash_loss: unavailable (AttributeError)", "a failure is a line"
     assert text((), (), ()) == "", "nothing fetched yet: nothing to say"

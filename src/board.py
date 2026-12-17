@@ -1875,6 +1875,11 @@ def _selftest_cash_loss() -> None:
     poor = club._replace(cash=-30e6)
     covered = cash_loss_rows("c", club, rounds, 0.045, [], [first], poor)[0]
     assert covered.base_cash == poor.lock_cash() < covered.cash and covered.base_at > covered.at == 0.0 and covered.base_slope >= 0.0, "a base short of cash loses points before the cover that the club after it does not"
+    sold_out = sorted(squad)[:4]
+    after = poor._replace(squad=poor.squad - set(sold_out), offers={k: v for k, v in poor.offers.items() if k not in sold_out}, cash=20e6, inflow=Inflow(0.0, 0.0, None, ()))
+    roster = cash_loss_rows("c", after, rounds, 0.045, [], [first], poor)[0]
+    own = cashloss.cash_loss(poor, rounds, 0.045, {}, {first: frozenset()}).at(first, poor.lock_cash())
+    assert roster.base_at == own != cashloss.cash_loss(after, rounds, 0.045, {}, {first: frozenset()}).at(first, poor.lock_cash()), "the base loss is of the base's roster, not of the club the cover leaves read at the base's cash"
     by_base = {c: cash_loss_rows("c", club, rounds, 0.045, [], [first], club._replace(cash=c - credit.expected))[0] for c in grid}
     for c, r in by_base.items():
         before, after = by_base.get(c - 1e6), by_base.get(c + 1e6)

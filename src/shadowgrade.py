@@ -116,7 +116,7 @@ class Bid(NamedTuple):
 class Day(NamedTuple):
     """What a replay cut gives: its `cut`, the next `lock` (stamp), the club's `cash`, `n` jornadas the money is read over, LAMBDA `lam`, the `constraints` of the shadow's
     prices (none when it has no prices), the keys of that program's `funded` set, whether it was `exact`, the `bids` looked at, the cash-loss `slope` at the next lock of the
-    club BEFORE the cover (CashLossRow.base_slope, points per euro; None when unavailable), the expected cash loss there `base_at` (points, the same club), the seconds the
+    club BEFORE the cover (CashLossRow.base_slope, points per euro; None when unavailable), the seconds the
     board took and those of the price alone."""
     cut: str
     lock: str
@@ -130,7 +130,6 @@ class Day(NamedTuple):
     slope: float | None
     seconds: float
     price_seconds: float
-    base_at: float | None = None
 
 
 class Interval(NamedTuple):
@@ -220,13 +219,13 @@ def bids_of(doc: Mapping[str, Any], got: Mapping[str, decision.Prospect]) -> tup
     return tuple(out)
 
 
-def day_of(cut: str, doc: Mapping[str, Any], cash: float, n: int, got: Mapping[str, decision.Prospect], slope: float | None, seconds: float, price_seconds: float, base_at: float | None = None) -> Day | None:
+def day_of(cut: str, doc: Mapping[str, Any], cash: float, n: int, got: Mapping[str, decision.Prospect], slope: float | None, seconds: float, price_seconds: float) -> Day | None:
     """The Day of a board document `doc` at `cut` (the club's `cash`, `n` the jornadas its money is read over), None when the cut has no lock ahead."""
     if not doc.get("lock_at"):
         return None
     prices = doc["shadow"].get("prices")
     return Day(cut, lock_stamp(doc["lock_at"]), cash, n, doc["lambda"], constraints_of(prices), frozenset(prices["funded"]) if prices and "failed" not in prices else frozenset(),
-               bool(prices["exact"]) if prices and "failed" not in prices else False, bids_of(doc, got), slope, seconds, price_seconds, base_at)
+               bool(prices["exact"]) if prices and "failed" not in prices else False, bids_of(doc, got), slope, seconds, price_seconds)
 
 
 def group_of(day: Day) -> str:
@@ -238,18 +237,17 @@ def group_of(day: Day) -> str:
 
 def agrees(day: Day, band: float = AGREE) -> bool | None:
     """The cross-check of the break price against the cash-loss slope of the club before the cover, on the cuts it applies to (`short`, no funded buy, a slope above 0): whether
-    the price per euro and the slope are within `band` (AGREE, a factor of 2, either way) of each other. Both are per-euro densities of the same cover, but the price is the
-    program's dual and one move of the ladder (a sale, a hold) changes the funded set, so the two can legitimately differ by up to one move's worth; a factor is that
-    tolerance read on a ratio. None on a cut it does not apply to."""
+    the price per euro and the slope are within `band` of each other, either way. Both are per-euro densities of the same cover, so they should agree; how closely is a
+    convention, not a derived bound: the default AGREE is a factor of 2, and the report gives the share at 1.5, 2 and 3. None on a cut it does not apply to."""
     if group_of(day) != "short" or not day.constraints or not day.slope or day.slope <= EPS or any(b.kind == "buy" and b.funded for b in day.bids):
         return None
     ratio = day.constraints[0].price["break"] / PER_M / day.slope
     return 1.0 / band <= ratio <= band
 
 
-def before_cover(rows: Sequence[rec.CashLossRow]) -> tuple[float | None, float | None]:
-    """The cash-loss slope and the expected loss of the club before the cover at the cut's next lock (the first row's base_slope and base_at); None, None with no rows."""
-    return (rows[0].base_slope, rows[0].base_at) if rows else (None, None)
+def before_cover(rows: Sequence[rec.CashLossRow]) -> float | None:
+    """The cash-loss slope of the club before the cover at the cut's next lock (the first row's base_slope); None with no rows."""
+    return rows[0].base_slope if rows else None
 
 
 def informative(days: Sequence[Day], arm: str) -> tuple[int, int]:
@@ -553,11 +551,11 @@ def read_day(loaded: loader.Loaded, world: state.World, history: Sequence[rec.De
     seconds = time.perf_counter() - start
     try:
         rows = board.cash_loss_records(world.cut, inp, made, got, rate)
-        slope, base_at = before_cover(rows)
+        slope = before_cover(rows)
     except Exception as e:
         print("shadowgrade: %s cash loss unavailable (%s)" % (world.cut, type(e).__name__), file=sys.stderr, flush=True)
-        slope = base_at = None
-    return day_of(world.cut, made.doc, made.club.cash, len(made.rounds.arrives), {r.player: r for r in got}, slope, seconds, math.fsum(spent), base_at)
+        slope = None
+    return day_of(world.cut, made.doc, made.club.cash, len(made.rounds.arrives), {r.player: r for r in got}, slope, seconds, math.fsum(spent))
 
 
 def replay(loaded: loader.Loaded, cuts: Sequence[str], since: str = SINCE) -> Result:
@@ -834,7 +832,7 @@ def _selftest_crosscheck() -> None:
         slope = rng.uniform(1e-8, 1e-5)
         assert not (agrees(short(slope)) and agrees(short(slope * AGREE * AGREE * 1.01))), "slopes further apart than the band both agree with one price: impossible"
     row = rec.CashLossRow("c", "l", 1e6, 0.5, 0.0, 0.1, -2e6, 3.0, 4e-7)
-    assert before_cover([row, row._replace(base_slope=9.0)]) == (4e-7, 3.0) and before_cover([]) == (None, None), "the club before the cover, at the first lock"
+    assert before_cover([row, row._replace(base_slope=9.0)]) == 4e-7 and before_cover([]) is None, "the club before the cover, at the first lock"
     flip = _day("2026-12-05T1000Z", "L1", [2.0], [_bid("b", 3.0, 2.0)], slope=1e-6)
     assert informative([flip], "break") == (1, 1) and informative([flip._replace(slope=0.0)], "break") == (1, 0) and informative([flip], BASELINE) == (0, 0), \
         "a decision an arm changes at a cut with a zero slope is one the loss rule cannot fail on; a baseline changes none"
