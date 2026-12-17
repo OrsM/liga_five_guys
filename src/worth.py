@@ -152,8 +152,9 @@ def offer_reserve_ratio(m: int, drift: float, dist: OfferDistribution, hold: flo
 def stopped(exit: hurdle.Exit, dist: OfferDistribution, m: int) -> hurdle.Exit:
     """The exit with its reserve set to the offer, in money, at which taking it now and waiting for a draw of dist at each of
     the m closes left are worth the same: value times offer_reserve_ratio at the exit's hurdle.drift and hold =
-    later over value, never below the later price; the later price when dist is empty or the value is not positive."""
-    later = hurdle.later(exit)
+    hurdle.waited over value (the later price for a player with no fall, the draw drifted over the m nights for a faller), never below it; that
+    price when dist is empty or the value is not positive."""
+    later = hurdle.waited(exit, m)
     if not dist.ratios or exit.value <= 0:
         return exit._replace(reserve=later)
     return exit._replace(reserve=max(later, exit.value * offer_reserve_ratio(m, hurdle.drift(exit), dist, later / exit.value)))
@@ -335,6 +336,13 @@ def _selftest_hold() -> None:
             assert r >= hurdle.held(held) - 1e-6, "a held player is not sold under what holding him fetches: the buy's price and the sale's agree"
             assert sale_reserve(0.0, n, rate, held, study, closes + 1) >= r - 1e-6, "more closes left never lowers it"
             assert sale_reserve(0.0, n, rate, held, NO_OFFERS, closes) == max(hurdle.held(held), h * value, sale_reserve(0.0, n, rate, e, NO_OFFERS, closes)), "no offers seen: held or the capped sale's"
+    for _ in range(200):
+        value, fall = rng.uniform(1e6, 5e7), rng.uniform(-0.5, -0.01)
+        e = hurdle.Exit(value, rng.randint(1, 7), rng.uniform(-hurdle.TREND_CAP, hurdle.TREND_CAP), 0.0, fall)
+        floors = [stopped(e, study, m).reserve for m in range(0, 7)]
+        assert floors[0] == hurdle.draw(value), "no close left: today's draw, not the fall of 14 nights"
+        assert all(f >= hurdle.waited(e, m) - 1e-6 for m, f in enumerate(floors)), "the waiting reserve is never under what he is worth after the nights waited"
+        assert all(hurdle.waited(e, m) >= hurdle.waited(e, m + 1) for m in range(6)), "the floor falls with the nights waited"
     fornals = hurdle.Exit(48.55e6, 4, -hurdle.TREND_CAP, 0.0, -0.231)
     assert abs(sale_reserve(34.12, 22, 0.0260, fornals, study, 3) - 48.4e6) < 0.1e6 < 53.55e6, "a faller worth his points is sold at an offer near W less his fall, not kept at W less 3%"
     assert sale_reserve(34.12, 22, 0.0260, fornals._replace(hold=0.0), study, 3) > 58e6, "with no fall his reserve is W less the capped sale rise"

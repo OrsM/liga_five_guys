@@ -177,8 +177,9 @@ def expected_fall(exit: Exit) -> float:
     """What a held player's price does over the horizon: the fall the price fold fits him over HOLD_NIGHTS, as a fraction, 0 or less (the negative part
     of his hold; 0 for a player with no fall). The one definition of a fall and of the price change a player suffers: a buy is charged it (falling,
     falls), a sale of him forgoes it (foreseen, so stake, drift, later and the sale reserve read it), whatever the horizon of his sale rise and
-    uncapped by TREND_CAP. It is the fit as it stands: the realised fall is about 60% of it in the faller band (ratio_at, the calibration table),
-    so this sells earlier than the credited fall (fall) would. Moving to the credited fall is one edit here: return fall's value."""
+    uncapped by TREND_CAP. It is the fit as it stands: pooled over value bands the fit is calibrated (fitted -13% against realised -12.5%), but in a band the realised
+    share can be far lower (ratio_at: 0.60 of the fit at 14 nights for a 48.5M player on 2026-12-16), so this sells earlier than the credited fall
+    (fall, the #163 shadow) would. Moving to the credited fall is one edit here: return fall's value."""
     return min(0.0, exit.hold)
 
 
@@ -212,6 +213,12 @@ def later(exit: Exit) -> float:
     return draw(exit.value) * (1 + foreseen(exit).rise)
 
 
+def waited(exit: Exit, m: int) -> float:
+    """What the exit's player is expected to fetch when no offer is taken in m nights of waiting, in euros: for a player with an expected_fall,
+    draw(value) at his nightly drift over the m nights (drifted: draw(value) at m = 0, nonincreasing in m, never below 0); any other exit's later price."""
+    return later(exit) if expected_fall(exit) >= 0 else drifted(draw(exit.value), drift(exit), m)
+
+
 def held(exit: Exit) -> float:
     """What holding the exit's player is expected to fetch, in euros: draw(value) x (1 + hold). Nondecreasing in the hold."""
     return draw(exit.value) * (1 + exit.hold)
@@ -224,8 +231,8 @@ def holding(exit: Exit) -> Exit:
 
 
 def falling(exit: Exit) -> Exit:
-    """The exit of a player bought for his points: HOLD_NIGHTS nights, his expected_fall (0 when none) as the rise and no reserve,
-    so the drift of a Stake made of it is the price change he is expected to suffer (flat beyond the nights the forecast reaches)."""
+    """The exit of a player bought for his points: his expected_fall (0 when none) as the rise over HOLD_NIGHTS nights and no reserve, so the drift
+    of a Stake made of it is exactly expected_fall x value (0 for a player with no fall, whatever his sale rise)."""
     return exit._replace(nights=HOLD_NIGHTS, rise=expected_fall(exit), reserve=0.0)
 
 
@@ -504,6 +511,21 @@ def _selftest_expected_fall() -> None:
         assert expected_fall(flat) == 0.0 and foreseen(foreseen(e)) == foreseen(e), "idempotent; 0 with no fall"
 
 
+def _selftest_waited() -> None:
+    rng = random.Random(14)
+    for _ in range(1000):
+        value, fall = rng.uniform(1e5, 5e7), rng.uniform(-0.6, -0.001)
+        e = Exit(value, rng.randint(1, 7), rng.uniform(-TREND_CAP, TREND_CAP), 0.0, fall)
+        by = [waited(e, m) for m in range(0, 9)]
+        assert by[0] == draw(value), "no night waited: today's draw, not the fall of 14 nights"
+        assert all(a >= b for a, b in zip(by, by[1:])) and all(x >= 0.0 for x in by), "the longer a faller waits the less he is worth, never below 0"
+        assert abs(waited(e, HOLD_NIGHTS) - draw(value) * (1 + fall)) < 1e-6, "after HOLD_NIGHTS nights the whole fall"
+        rise = e._replace(hold=rng.uniform(0.0, 0.3))
+        assert waited(rise, 3) == later(rise), "no fall: the later price, as before"
+        assert stake(1.0, 5, 0.03, falling(e), 5).drift == min(0.0, e.hold) * value, "a buy is charged the expected fall times the value, whatever the sale rise"
+        assert stake(1.0, 5, 0.03, falling(rise), 5).drift == 0.0, "no fall: no charge"
+
+
 def _selftest_credit() -> None:
     rng = random.Random(163)
     bands = [b.name for b in BANDS]
@@ -576,6 +598,7 @@ def _selftest() -> None:
     _selftest_hold()
     _selftest_fall()
     _selftest_expected_fall()
+    _selftest_waited()
     _selftest_credit()
     _selftest_exit()
     print("hurdle self-test OK")
