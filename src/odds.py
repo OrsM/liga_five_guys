@@ -24,7 +24,7 @@ import os
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -1537,7 +1537,8 @@ def _selftest_wiring() -> None:
     try:
         for mod, name, fn in stubs:
             setattr(mod, name, fn)
-        got = read(SimpleNamespace(identity=None, knobs=None, league=SimpleNamespace(me="A")), SimpleNamespace(cut="2026-12-17T0909Z"), RunRecords(1, "x"))
+        got = read(cast(loader.Loaded, SimpleNamespace(identity=None, knobs=None, league=SimpleNamespace(me="A"))), cast(state.World, SimpleNamespace(cut="2026-12-17T0909Z")),
+                   RunRecords(1, "x"))
     finally:
         for mod, name, old in saved:
             setattr(mod, name, old)
