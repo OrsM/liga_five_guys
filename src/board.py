@@ -1875,6 +1875,12 @@ def _selftest_cash_loss() -> None:
     poor = club._replace(cash=-30e6)
     covered = cash_loss_rows("c", club, rounds, 0.045, [], [first], poor)[0]
     assert covered.base_cash == poor.lock_cash() < covered.cash and covered.base_at > covered.at == 0.0 and covered.base_slope >= 0.0, "a base short of cash loses points before the cover that the club after it does not"
+    by_base = {c: cash_loss_rows("c", club, rounds, 0.045, [], [first], club._replace(cash=c - credit.expected))[0] for c in grid}
+    for c, r in by_base.items():
+        before, after = by_base.get(c - 1e6), by_base.get(c + 1e6)
+        if before is not None and after is not None:
+            assert abs(r.base_slope - max(0.0, (before.base_at - after.base_at) / 2e6)) < 1e-15, "the base slope is the central difference of the base loss over 1M"
+    assert any(r.base_slope > 0.0 for r in by_base.values()), "across a step of the cover the base slope is positive"
     assert cash_loss_rows("c", club, rounds, 0.045, [], [first], poor)[0][:6] == cash_loss_rows("c", club, rounds, 0.045, [], [first])[0][:6], "the base changes only its own fields"
     here = globals()["REPORTS"]
     try:

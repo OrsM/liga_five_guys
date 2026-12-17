@@ -247,6 +247,11 @@ def agrees(day: Day, band: float = AGREE) -> bool | None:
     return 1.0 / band <= ratio <= band
 
 
+def before_cover(rows: Sequence[rec.CashLossRow]) -> tuple[float | None, float | None]:
+    """The cash-loss slope and the expected loss of the club before the cover at the cut's next lock (the first row's base_slope and base_at); None, None with no rows."""
+    return (rows[0].base_slope, rows[0].base_at) if rows else (None, None)
+
+
 def informative(days: Sequence[Day], arm: str) -> tuple[int, int]:
     """The decisions `arm` changes at the cuts of `days` (its flips) and, of them, those at a cut whose base slope is above 0: the ones the expected-cash-loss part of
     the safety rule (`safe`) can fail on. With none of the second the rule discriminates nothing."""
@@ -548,8 +553,7 @@ def read_day(loaded: loader.Loaded, world: state.World, history: Sequence[rec.De
     seconds = time.perf_counter() - start
     try:
         rows = board.cash_loss_records(world.cut, inp, made, got, rate)
-        slope: float | None = rows[0].base_slope if rows else None
-        base_at: float | None = rows[0].base_at if rows else None
+        slope, base_at = before_cover(rows)
     except Exception as e:
         print("shadowgrade: %s cash loss unavailable (%s)" % (world.cut, type(e).__name__), file=sys.stderr, flush=True)
         slope = base_at = None
@@ -822,6 +826,8 @@ def _selftest_crosscheck() -> None:
     for _ in range(50):
         slope = rng.uniform(1e-8, 1e-5)
         assert not (agrees(short(slope)) and agrees(short(slope * AGREE * AGREE * 1.01))), "slopes further apart than the band both agree with one price: impossible"
+    row = rec.CashLossRow("c", "l", 1e6, 0.5, 0.0, 0.1, -2e6, 3.0, 4e-7)
+    assert before_cover([row, row._replace(base_slope=9.0)]) == (4e-7, 3.0) and before_cover([]) == (None, None), "the club before the cover, at the first lock"
     flip = _day("2026-12-05T1000Z", "L1", [2.0], [_bid("b", 3.0, 2.0)], slope=1e-6)
     assert informative([flip], "break") == (1, 1) and informative([flip._replace(slope=0.0)], "break") == (1, 0) and informative([flip], BASELINE) == (0, 0), \
         "a decision an arm changes at a cut with a zero slope is one the loss rule cannot fail on; a baseline changes none"
