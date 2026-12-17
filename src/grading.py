@@ -2948,10 +2948,15 @@ if __name__ == "__main__":
         shown = offer_existence(days)
         print("offer existence: %d of %d listed players had an offer on the next cut: %.3f (95%% %.3f to %.3f); model %.2f" % ((shown.offered, shown.listed, shown.rate) + shown.interval() + (OFFER_EXISTS,)), flush=True)
         os._exit(0)
+    if sys.argv[1:2] == ["shadow"]:
+        import shadowgrade
+        loaded, cuts = read_storage()
+        print(shadowgrade.report(shadowgrade.replay(loaded, [c for c in cuts if snapshot_stamp(c) is not None])), flush=True)
+        os._exit(0)
     if sys.argv[1:2] == ["rules"]:
         got = rule_scores(worth.CHALLENGERS)
         print(rule_report(got.scores), flush=True)
         print(paired_report(got.graded), flush=True)
         os._exit(0)
-    print("grading.py --selftest | accuracy | price | opportunities | rules | holds | decided | cover | calibration")
+    print("grading.py --selftest | accuracy | price | opportunities | rules | holds | decided | cover | calibration | shadow")
     raise SystemExit(2)

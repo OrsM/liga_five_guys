@@ -23,7 +23,7 @@ OWNS = {**dict.fromkeys(["rules", "pricing", "parse", "text", "names", "clock", 
         **dict.fromkeys(["auction", "auction_table", "inflow", "decision", "hurdle", "valuation", "worth", "approach", "recourse", "fixtures", "cashaudit", "cashloss", "decision_facts",
                          "loader"], "decision"),
         **dict.fromkeys(["board", "shadow"], "board"),
-        **dict.fromkeys(["grading", "salegrade", "pricegrade", "swapgrade", "availgrade", "availcal", "health", "odds", "reliagrade", "winprice"], "grading"),
+        **dict.fromkeys(["grading", "salegrade", "pricegrade", "swapgrade", "availgrade", "availcal", "health", "odds", "reliagrade", "winprice", "shadowgrade"], "grading"),
         **dict.fromkeys(["act", "run", "runstatus", "bidlimit", "bidcall"], "run")}
 
 
