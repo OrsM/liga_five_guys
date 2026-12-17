@@ -2586,8 +2586,10 @@ def _selftest() -> None:
         rows = [decision.Price("p", h, value * (1 + rng.uniform(-0.1, 0.1) * rng.choice([0, 1])), value) for h in rng.sample(range(1, 12), rng.randint(0, 5))]
         s = standing(decision.Inputs(money, prices=rows), "p", value, None)
         e = s.exit
-        assert abs(s.later / hurdle.draw(value) - 1 - e.rise) < 1e-9 and abs(hurdle.drift(e) * e.nights - e.rise) < 1e-12 and abs(e.rise) <= hurdle.TREND_CAP + 1e-12, \
-            "the buy side's later price, the waiting cost and the sale reserve read one capped rise over one horizon"
+        f = hurdle.foreseen(e)
+        assert abs(s.later / hurdle.draw(value) - 1 - f.rise) < 1e-9 and abs(hurdle.drift(e) * f.nights - f.rise) < 1e-12 and abs(e.rise) <= hurdle.TREND_CAP + 1e-12 \
+            and (f.rise == hurdle.expected_fall(e) if hurdle.expected_fall(e) < 0 else f == e), \
+            "the buy side's later price, the waiting cost and the sale reserve read one rise over one horizon: the expected fall of a faller, else the capped rise"
         points = rng.uniform(0, 20)
         assert worth.waiting_reserve(s, dist, 3) >= s.later
         flat = standing(decision.Inputs(money, prices=[decision.Price("p", h, value, value) for h in range(1, 6)]), "p", value, None)
