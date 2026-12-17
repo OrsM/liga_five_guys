@@ -926,13 +926,23 @@ def cash_loss_rows(at: str, club: Club, rounds: Rounds, rate: float, held: Seque
     return out
 
 
+def locks_reached(locks: Iterable[str], stamps: Iterable[str]) -> list[str]:
+    """The `locks` (stamps, ascending) the cut can tell apart: those up to the first at or after the latest of `stamps` (the closes of the bids and the landings of the credits it holds),
+    and the first lock when there are none; a later lock reads the same bids, credit and cash as that one, so its row would repeat it."""
+    ordered = sorted(set(locks))
+    last = max(stamps, default="")
+    return [lock for i, lock in enumerate(ordered) if i == 0 or ordered[i - 1] < last]
+
+
 def cash_loss_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decision.Prospect], rate: float) -> list[rec.CashLossRow]:
     """The cash_loss records of the cut, a shadow nothing reads: cash_loss_rows of the secured club of the board (secured_club), the bids its cash audit weighs (held_of the
-    advised buys and bids placed of the document, at the rate the board was made with) and for each deadline ahead the credit due by it (the credits of the inputs that land by it,
-    valued on the squad of the board's club)."""
+    advised buys and bids placed of the document, at the rate the board was made with) and for each deadline the cut can tell apart (locks_reached) the credit due by it (the credits of the inputs that land by it,
+    valued on the squad of the board's club). `at` is the cover cost of the club that has won the bids, the sales that fund them included."""
     pos, cells = decision.cells_of(inp)
-    inflows = {lock: inflow_of([c for c in inp.credits if c.at <= lock], made.club.squad, pos, cells) for lock in decision.deadline_times(inp).values()}
-    return cash_loss_rows(at, secured_club(made.club, made.found), made.rounds, rate, held_of(made.doc["buys"], {r.player: r for r in got}), inflows)
+    held = held_of(made.doc["buys"], {r.player: r for r in got})
+    reached = locks_reached(decision.deadline_times(inp).values(), [*(h.close for h in held if h.close), *(c.at for c in inp.credits)])
+    inflows = {lock: inflow_of([c for c in inp.credits if c.at <= lock], made.club.squad, pos, cells) for lock in reached}
+    return cash_loss_rows(at, secured_club(made.club, made.found), made.rounds, rate, held, inflows)
 
 
 def swap_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decision.Prospect], rate: float) -> list[rec.DecSwap]:
@@ -1782,7 +1792,7 @@ def _selftest_cash_loss() -> None:
     squad = {"%s%d" % (p, i): p for p, n in shape.items() for i in range(n)}
     market = {"MA0": "MED"}
     first, second = "2026-11-23T19:00Z", "2026-11-30T19:00Z"
-    inp = _inp_of(squad, market)._replace(locks=[decision.Lock(1, first), decision.Lock(2, second), decision.Lock(3, second)],
+    inp = _inp_of(squad, market)._replace(locks=[decision.Lock(1, first), decision.Lock(2, second), decision.Lock(3, second), decision.Lock(4, "2026-12-07T19:00Z")],
                                           credits=[Credit(1, "2026-11-24T10:00Z", 0.0, tuple(sorted(squad))), Credit(2, "2026-11-27T10:00Z", 0.0, tuple(sorted(squad)))])
     pos, cells = decision.cells_of(inp)
     window = decision.window_of(decision.lock_times(inp), cells, None)
@@ -1798,6 +1808,9 @@ def _selftest_cash_loss() -> None:
     short = rows_of(line("hold", 45e6, 1.0))
     assert [r.lock for r in short] == ["2026-11-23T1900Z", "2026-11-30T1900Z"] and all(r.cut == "2026-11-20T0900Z" for r in short), "a row a deadline, ascending, stamped as the cut"
     assert all(r.at >= 0.0 and r.slope >= 0.0 and 0.0 <= r.p_short <= 1.0 for r in short)
+    assert locks_reached(["b", "a", "c", "a"], []) == ["a"] and locks_reached("abcd", ["b"]) == ["a", "b"] and locks_reached("abcd", ["bb"]) == ["a", "b", "c"] and locks_reached("abcd", ["z"]) == list("abcd"), \
+        "the locks up to the first at or after the last stamp, once each"
+    assert len(cash_loss_records("c", inp._replace(credits=[]), Board({"buys": []}, club, rounds, 0.0), [row], 0.045)) == 1, "nothing that closes or lands after the first lock: one row"
     assert short[0].cash == club._replace(inflow=inflow_of([c for c in inp.credits if c.at <= first], club.squad, pos, cells)).lock_cash() and short[0].cash < short[1].cash, \
         "each lock holds the credit due by it"
     assert [r.p_short for r in short] == [0.0, 1.0], "a bid closing between the locks is the later lock's, won for certain it leaves it short"
