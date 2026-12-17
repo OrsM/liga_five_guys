@@ -341,6 +341,18 @@ were removed on 2026-11-08 (tag `pre-chop-2026-11-08` has them). What is left is
   exactly the board without it). Moves are additive; the points of two buys of one place are not summed because they claim it. Not yet in: a
   second price for the squad places, rival-side cash, the replacement pairs, the bid limit (`rules.bid_margin`) as a joint constraint (it holds
   per plan).
+  **Per-lock prices and the squad place (#156 U4, shadow only).** `shadow` also carries `prices`, a block read by nothing: the same moves priced as a program with one
+  cash constraint per deadline the cut can tell apart (`board.shadow_base`: the cash audit's locks, `board.locks_reached` by the closes of the ladders that have a bid; the
+  cash at every one is the base plan's one lock cash, the credits all land by the first) and the squad places. A bid is charged its need at every lock after its close
+  (`shadow.per_lock`: cumulative, the money stays spent; a close at a lock's own stamp is not before it; no close is by the first), a sale or keep at every lock. Lists are one
+  entry a lock, `locks` their stamps: `capacity`, `used`, `to_zero` (M), `per_million` the price in points per M in each reading (`none` and `lambda` 0: `net` already
+  values money at LAMBDA; `break` the multiplier the cutting plane lands on, the next lock's lowest; `midpoint` the middle of the dual-optimal `face`; `ipdiff_chord` the
+  exact optimum's AVERAGE rise per euro over the whole shortfall, a chord, not a marginal price), `per_jornada` the break per M and jornada, `place` the points a squad
+  place is worth in each reading, `funded` the keys of that program's funded set and `exact`; `prices` is None with no lock or no base plan and `{"failed": class}` when the
+  call raised (traceback on the log: a price never gates the board). Locks that hold the same bids are one constraint, so a duplicate shows the price on the later one in `break`
+  and spread over both in `midpoint`. `solve` is the same cutting plane (`shadow.dual`) read at one lock, so there is one solver; its keys are those of before, to the last bit.
+  Cost: `price` is exact in Fractions and shares `PRICE_WORK` search steps between its searches (past them it is not `exact`): 0.05 s a board on the pinned cuts, under 1 s on
+  a synthetic board of 20 listings and 4 locks. Not in: the yield bound, the cash-loss cross-check, any reader.
 - **Title odds (#164, 2026-12-06; `odds.py`, grading layer).** The chance each coach finishes the league first, from the board's own forecast: V is
   `eleven.build`/`eleven.total` over `decision.cells_at`, squads are `current.owners`, the calendar `season_facts.jornada_calendar`, known points
   `api_standings` (`current.standings`); no second copy of any. `title_odds(inputs, seed, draws)` is pure: every round still to play (a jornada not done)

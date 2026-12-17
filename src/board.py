@@ -16,7 +16,7 @@ import traceback
 import types
 from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import cashloss
 import decision
@@ -703,7 +703,7 @@ def buy_lines(inp: decision.Inputs, names: dict[str, str], club: Club, got: list
         k, placed = r.player, r.placed
         name = names.get(k, k)
         auction_reason = reason_of(curve, trying, alone, "net_not_positive")
-        ladders.append(Ladder(k, name, r.replaces, auction_reason, alone))
+        ladders.append(Ladder(k, name, r.replaces, auction_reason, alone, r.close_at))
         joint = chain.get(k, Joint(alone, 0.0, None))
         loss, bid = joint.loss, joint.bid
         if placed is not None:
@@ -930,6 +930,12 @@ def locks_reached(locks: Iterable[str], stamps: Iterable[str]) -> list[str]:
     ordered = sorted(set(locks))
     last = max(stamps, default="")
     return [lock for i, lock in enumerate(ordered) if i == 0 or ordered[i - 1] < last]
+
+
+def shadow_base(club: Club, base: Approach | None, found: Plan | None, locks: Iterable[str], ladders: Sequence[Ladder]) -> shadow.Base | None:
+    """The Base the shadow prices (shadow.base_of) with the deadlines the cut can tell apart, the cash audit's lock structure (locks_reached by the closes of the ladders that have a bid):
+    the cash at each is the one lock cash, a bid is charged to the locks after its close."""
+    return shadow.base_of(club, base, found, locks_reached(locks, [x.close for x in ladders if x.close and x.bidding.offers]))
 
 
 def cash_loss_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decision.Prospect], rate: float) -> list[rec.CashLossRow]:
@@ -1339,7 +1345,7 @@ def board_of(inp: decision.Inputs, got: list[decision.Prospect], previous: Seque
     bought = buy_lines(inp, names, club, got, cost0, rate, rounds.closes)
     buys, plans, rejected = bought.lines, bought.plans, bought.left
     got = with_plans(got, buys, plans)
-    price_of_cash = shadow.report(club, Side(club.squad, club.pos, rounds.cells, rounds.arrives), shadow.base_of(club, base, found),
+    price_of_cash = shadow.report(club, Side(club.squad, club.pos, rounds.cells, rounds.arrives), shadow_base(club, base, found, locks, bought.ladders),
                                   Money(rate, len(rounds.arrives)), bought.ladders, names)
     alerts = alerts_of(names, got, previous)
     sells = offer_lines(inp, names, offered, known, offers, rate, clock.n_closes, untils_of(clock))
@@ -1870,6 +1876,33 @@ def _selftest_cash_loss() -> None:
                 assert publish(records, {"buys": []}, {"cash_loss": shadows["cash_loss"]}) == {"shadow_failed": 0.0} and len(records.rows("cash_loss")) == len(left)
     finally:
         globals()["REPORTS"] = here
+
+
+def _selftest_shadow_base() -> None:
+    """The shadow's Base reads the lock structure of the cash audit: the deadlines up to the first at or after the latest close of a ladder that has a bid (a ladder with none, or no
+    close, tells nothing), once each; the cover's cash and sales are shadow.base_of's whatever the locks, and with none it is None."""
+    def ladder(close: str | None, bids: int) -> Ladder:
+        return Ladder("k", "k", None, None, Bidding(tuple(Offer(1.0, 0.5, cast(Approach, None)) for _ in range(bids)), None, None), close)
+    shape = {"POR": 2, "DEF": 5, "MED": 5, "DEL": 3}
+    squad = {"%s%d" % (p, i): p for p, n in shape.items() for i in range(n)}
+    window = valuation.Window((1, 2))
+    club = Club(frozenset(squad), squad, {k: 4e6 for k in squad}, {}, 5e6, 1e8)
+    rounds = Rounds({j: {k: 2.0 for k in squad} for j in (1, 2)}, window, window, 1)
+    base = approach(club, None, 0.0, 1.0, rounds, money=Money(0.045, 2))
+    assert base is not None
+    side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
+    draft = plan(club, base, rounds, 1, side, rate=0.045)
+    assert draft is not None
+    found = secure(club, draft, side, worth.NO_OFFERS, 1, 0.045)
+    plain = shadow.base_of(club, base, found)
+    locks = ["2026-12-10T10:00Z", "2026-12-13T10:00Z", "2026-12-16T10:00Z"]
+    for ladders, want in (([], locks[:1]), ([ladder(None, 2)], locks[:1]), ([ladder("2026-12-11T08:00Z", 0)], locks[:1]), ([ladder("2026-12-11T08:00Z", 1)], locks[:2]),
+                          ([ladder("2026-12-11T08:00Z", 1), ladder("2026-12-14T08:00Z", 3)], locks), ([ladder("2026-12-14T08:00Z", 3), ladder("2026-12-09T08:00Z", 1)], locks)):
+        for order in (locks, locks[::-1]):
+            got = shadow_base(club, base, found, order, ladders)
+            assert got is not None and plain is not None and list(got.locks) == want and got[:3] == plain[:3], "the audit's locks, in order; the cash and sales are the base plan's"
+    assert shadow_base(club, base, found, [], [ladder("2026-12-11T08:00Z", 1)]) == plain and plain is not None and plain.locks == (), "no deadline ahead: none"
+    assert shadow_base(club, None, found, locks, []) is None and shadow_base(club, base, None, locks, []) is None, "no base plan, or no cover, has no price"
 
 
 def _selftest_publish() -> None:
@@ -2507,6 +2540,7 @@ def _selftest_cash_audit_board() -> None:
                 after = buy_lines(inp, names, club, got, 0.0, 0.045, 5)
                 before = buy_lines(inp, names, club, got, 0.0, 0.045, 5, audited=False)
                 cashed = {x["key"] for x in after.left if x["reason"] == "cash_set"}
+                assert {x.key: x.close for x in after.ladders} == {r.player: r.close_at for r in got}, "a ladder carries the close of the auction it is for"
                 assert {b["key"] for b in after.lines} <= {b["key"] for b in before.lines}, "the audited set is a subset of the chain's"
                 assert not cashed & {b["key"] for b in after.lines} and all("joint net" in x["why"] for x in after.left if x["reason"] == "cash_set"), "what the audit takes out is rejected as cash_set, with its why"
                 assert {b["key"] for b in before.lines} - {b["key"] for b in after.lines} <= cashed, "a line is lost only to the audit"
@@ -2578,6 +2612,7 @@ def _selftest() -> None:
     _selftest_replacements()
     _selftest_swaps()
     _selftest_publish()
+    _selftest_shadow_base()
     _selftest_cash_loss()
     _selftest_one_meaning()
     _selftest_world()

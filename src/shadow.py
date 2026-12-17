@@ -4,7 +4,7 @@ Every move is a `Move`: its `net` (points, the funded net of approach.approach, 
 against the plan with no buy) and its `uses` of the `Resource`s that are capped at a decision time: cash at the lock (euros, a bid priced
 at its win chance times its amount, less what its sales raise; negative when it raises cash) and squad places. `Limits` caps them and every
 search keeps every capped resource within its cap; `Prices` give a point value per unit of a resource and `weight` is the one valuation of
-a move at prices. `solve` prices one resource, cash, the others hard (price 0), and is the one place that prices cash:
+a move at prices. The one cutting plane (`dual`, exact in Fractions by `lp_min`) prices cash; `solve` reads it at one cash resource, the others hard (price 0):
 the multiplier s of the constraint "the moves' needs total at most the capacity" (the base plan's cash at the lock), the slope between
 the two moves-sets of the Lagrangian that straddle the capacity, i.e. the density (net per euro of need) of the break move. s = 0 when the
 set that is best with cash free fits. Moves of one group (the rungs of a bid ladder) are alternatives; moves that claim the same player
@@ -12,17 +12,21 @@ set that is best with cash free fits. Moves of one group (the rungs of a bid lad
 set is the exact optimum within the capacity (branch and bound), not a prefix by density. Moves are additive: the points of two buys that
 fill one place of the eleven are not summed, because they claim it together.
 
-`price` generalises `solve` to one cash resource per lock (`lock_cash`, each capped by the base plan's expected cash there) and the squad places,
+`price` reads the same `dual` at one cash resource per lock (`lock_cash`, each capped by the base plan's expected cash there) and the squad places,
 and returns a `Pricing`: the same exact funded set and, per capped resource, a price in each reading (the multiplier the cutting plane lands on,
-the middle of the dual-optimal face, the exact optimum's finite difference, and the two baselines of no cash price), solved exactly in Fractions
-(`lp_min`). `solve` and its scalar `s` are unchanged.
+the middle of the dual-optimal face, the exact optimum's chord over the shortfall, and the two baselines of no cash price). `report` publishes `solve`'s
+one-lock numbers as before and, as new keys, `prices_doc`: the per-lock prices of the Base's locks (a bid is charged to the locks after its close, `per_lock`) and the
+squad place's, in every reading; `guarded` keeps a failing price from touching the rest.
 
 Everything else reads `Shadow` or `Pricing`; nothing here changes a bid, a ranking, a walk-away or an advice."""
 from __future__ import annotations
 
+import contextlib
+import io
 import math
 import random
 import sys
+import traceback
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from fractions import Fraction
 from functools import partial
@@ -37,14 +41,16 @@ from approach import Approach, Bidding, Club, Money, Offer, Plan
 from recourse import Side
 from worth import NO_OFFERS
 
-__all__ = ["Resource", "CASH", "SLOTS", "Vector", "Move", "move", "Limits", "limits", "Shadow", "Pricing", "price", "lock_cash", "READINGS", "lp_min", "Ladder", "Base", "solve", "base_of", "buy_rungs", "toggles", "report", "walk_away_at", "BINDING", "DISPLACED"]
+__all__ = ["Resource", "CASH", "SLOTS", "Vector", "Move", "move", "Limits", "limits", "Shadow", "Pricing", "price", "lock_cash", "lock_limits", "prices_doc", "guarded", "READINGS", "lp_min", "Ladder", "Base", "solve", "base_of", "buy_rungs", "toggles", "report", "walk_away_at", "BINDING", "DISPLACED"]
 
 EPS = 1e-9
 EURO = "euro"
 STEPS = 200
+SIDE = 1e-7
 NODES = 100_000
+PRICE_WORK = 100_000
 NEAR = 5
-UNITS: dict[str, tuple[int, dict[str, str]]] = {"solver": (150, {}), "report": (150, {}), "total": (150, {}), "pricing": (150, {}), "laws": (150, {})}
+UNITS: dict[str, tuple[int, dict[str, str]]] = {"solver": (150, {}), "report": (150, {}), "total": (150, {}), "pricing": (150, {}), "laws": (150, {}), "prices": (150, {})}
 BINDING = "cash_binding"
 DISPLACED = "displaced"
 PER_M = 1e6
@@ -239,6 +245,17 @@ class Frame(NamedTuple):
     load: tuple[float, ...]
 
 
+class Work:
+    """The branch and bound steps `left` that the searches of one call may still take between them (a shared budget): `take` spends one and says whether there was one to spend."""
+
+    def __init__(self, nodes: int) -> None:
+        self.left = nodes
+
+    def take(self) -> bool:
+        self.left -= 1
+        return self.left >= 0
+
+
 class Found(NamedTuple):
     """What `search` found: the `value` of the `picked` moves and whether the search ran to its end (`exact`) or stopped at NODES."""
     value: float
@@ -247,11 +264,11 @@ class Found(NamedTuple):
 
 
 def search(groups: Sequence[Sequence[Move]], score: Callable[[Move], float], caps: Vector, prices: Vector,
-           incumbent: tuple[Move, ...] = ()) -> Found:
+           incumbent: tuple[Move, ...] = (), work: Work | None = None) -> Found:
     """The moves, at most one per group, that maximise the total of `score` and combine (no two clash, every resource of `caps` within its cap;
     with no `prices` a move of no score is made only to relieve a capped resource): branch and bound, groups in order of their best score, the bound the value so
     far plus the best of each group left (plus the `prices` times the capacity left: weak duality, valid at any prices >= 0). `incumbent`
-    (feasible, scored by net) starts the bound. Deterministic: ties go to the earlier move. Stops after NODES steps with the best found so far
+    (feasible, scored by net) starts the bound. Deterministic: ties go to the earlier move. Stops after NODES steps (or when the `work` it shares with other searches is spent) with the best found so far
     (`exact` False)."""
     held = tuple(caps)
     room = [caps[r] for r in held]
@@ -272,7 +289,7 @@ def search(groups: Sequence[Sequence[Move]], score: Callable[[Move], float], cap
     steps = 0
     while stack:
         steps += 1
-        if steps > NODES:
+        if steps > NODES or (work is not None and not work.take()):
             return best._replace(exact=False)
         f = stack.pop()
         if all(x <= c + EPS for x, c in zip(f.load, room)) and f.value > best.value + EPS:
@@ -290,38 +307,23 @@ def search(groups: Sequence[Sequence[Move]], score: Callable[[Move], float], cap
 
 
 def solve(groups: Iterable[Sequence[Move]], lim: Limits) -> Shadow:
-    """The Shadow of the moves over `lim` (cash 0 or more): s = 0 when the best set with cash free takes no more than the capacity, else the
-    slope between the sets, best at one s, that take more and less than it (the Lagrangian cutting plane: each step adds a new set, so it ends),
-    and the funded set the exact optimum within the limits. Cash is the one priced resource; every other cap (the squad places) is hard in every
-    search and has price 0. `exact` is False when a search stopped at NODES or the cutting plane at STEPS or at a pair of sets that is no slope (the same
-    cash, or a lean set worth less: a node-capped search can return one): the result is then the best feasible set found, not proven. Total: it never raises on a
-    well-formed input."""
-    assert lim.cash >= 0.0, "a base plan that leaves cash below 0 has no shadow price"
+    """The Shadow of the moves over `lim` (cash 0 or more, the one cash resource CASH and the squad places): the reading of `dual` (the one cutting plane `price` also reads) at
+    that one lock. The funded set is the exact optimum; s is 0 when the best set with cash free takes no more than the capacity, else the break price: the slope between `lean`,
+    the Lagrangian's best set at a price a hair under it (the set that takes more than the capacity: its break is what `rich` has not), and `rich`, the best at a price a hair over
+    it (within the capacity), both with the places hard, which is the dual's exact price to the last bit. `exact` is the dual's. Total: it never raises on a well-formed input."""
+    assert locks_of(lim) == (CASH,), "solve prices one cash resource: the one lock; price takes several"
     pool = [list(g) for g in groups if g]
+    got = dual(pool, lim)
+    s = got.cash["break"][CASH]
+    if s <= 0.0:
+        return Shadow(0.0, None, got.funded, (), got.free, got.free, lim, got.exact)
     places, none = hard(lim), Vector()
-    free = search(pool, net_of, places, none)
-    if used(free.picked) <= lim.cash + EPS:
-        funded = search(pool, net_of, lim.caps, priced(0.0), free.picked)
-        return Shadow(0.0, None, funded.picked, (), free.picked, free.picked, lim, free.exact and funded.exact)
-    top = 1.0 + max((m.net / m.need for g in pool for m in g if m.need > EPS and m.net > 0), default=0.0)
-    lean, s = free.picked, top
-    top_found = search(pool, partial(weight, prices=priced(top)), places, none)
-    rich, exact = top_found.picked, free.exact and top_found.exact
-    converged = False
-    for _ in range(STEPS):
-        if used(lean) - used(rich) <= EPS or total(lean) < total(rich):
-            break
+    lean = search(pool, partial(weight, prices=priced(s * (1.0 - SIDE))), places, none).picked
+    rich = search(pool, partial(weight, prices=priced(s * (1.0 + SIDE))), places, none).picked
+    if used(lean) - used(rich) > EPS and total(lean) >= total(rich):
         s = (total(lean) - total(rich)) / (used(lean) - used(rich))
-        got = search(pool, partial(weight, prices=priced(s)), places, none)
-        exact = exact and got.exact
-        if total(got.picked) - s * used(got.picked) <= total(lean) - s * used(lean) + EPS * (1.0 + abs(total(lean))):
-            converged = True
-            break
-        lean, rich = (got.picked, rich) if used(got.picked) > lim.cash + EPS else (lean, got.picked)
-    funded = search(pool, net_of, lim.caps, priced(s), rich if feasible(list(rich), lim, lim.slots) else ())
     above = [m.net / m.need for m in rich if m.need > EPS and m.net > 0 and weight(m, priced(s)) > EPS]
-    return Shadow(s, min(above, default=None), funded.picked, lean, rich, free.picked, lim, exact and converged and funded.exact)
-
+    return Shadow(s, min(above, default=None), got.funded, lean, rich, got.free, lim, got.exact)
 
 
 class Pricing(NamedTuple):
@@ -366,11 +368,12 @@ class Cut(NamedTuple):
 
 class Program(NamedTuple):
     """What the cutting plane works on: the `pool` of move groups, the cash `locks`, their capacities `caps` (exact) and the `places` caps that
-    stay hard in every search."""
+    stay hard in every search, `work` the budget their searches share (None: each has NODES)."""
     pool: list[list[Move]]
     locks: tuple[Resource, ...]
     caps: tuple[Fraction, ...]
     places: Vector
+    work: Work | None = None
 
 
 Row = tuple[Sequence[Fraction], str, Fraction]
@@ -458,7 +461,7 @@ def lp_min(cost: Sequence[Fraction], rows: Sequence[Row]) -> tuple[Fraction, lis
 
 def lagrangian(prog: Program, prices: Sequence[Fraction]) -> Found:
     """The best combinable set at cash `prices` (one per lock) with the places hard: the Lagrangian of the program, exact."""
-    return search(prog.pool, partial(weight, prices=Vector({r: float(p) for r, p in zip(prog.locks, prices)})), prog.places, Vector())
+    return search(prog.pool, partial(weight, prices=Vector({r: float(p) for r, p in zip(prog.locks, prices)})), prog.places, Vector(), work=prog.work)
 
 
 def master(prog: Program, cuts: Sequence[Cut], extra: Sequence[Row] = ()) -> list[Row]:
@@ -533,6 +536,40 @@ def place_prices(places: Vector, value: Callable[[Vector], float]) -> Vector:
     return Vector(out)
 
 
+class Dual(NamedTuple):
+    """What the cutting plane gives over `limits`: the `funded` exact optimum, the `cash` prices of the break, midpoint (and none, lambda: 0) readings, the `faces` the cash
+    prices span, the LP `bound`, the best set `free` with cash free and whether every search and the plane ended (`exact`)."""
+    funded: tuple[Move, ...]
+    cash: Mapping[str, Vector]
+    faces: Mapping[Resource, tuple[float, float | None]]
+    bound: float
+    free: tuple[Move, ...]
+    exact: bool
+
+
+def dual(pool: list[list[Move]], lim: Limits, work: Work | None = None) -> Dual:
+    """The dual of the program over `lim` (every capped cash resource 0 or more): the cash prices of the readings that come from it and the one funded set. The one cutting plane:
+    `solve` reads it at one lock, `price` at every capped resource; the searches share `work` when given."""
+    locks, places, none = locks_of(lim), hard(lim), Vector()
+    assert all(lim.caps[r] >= 0.0 for r in locks), "a base plan that leaves cash below 0 has no shadow price"
+    free = search(pool, net_of, places, none, work=work)
+    seen = [free.picked]
+    d = len(locks)
+    spans: list[tuple[Fraction, Fraction | None]] = [(Fraction(0), Fraction(0))] * d
+    brk, bound, closed = [Fraction(0)] * d, Fraction(free.value), True
+    if any(usage(free.picked, r) >= lim.caps[r] - EPS for r in locks):
+        tops = [1 + max((Fraction(m.net) / Fraction(m.uses[r]) for g in pool for m in g if m.uses[r] > EPS and m.net > 0), default=Fraction(0)) for r in locks]
+        prog = Program(pool, locks, tuple(Fraction(lim.caps[r]) for r in locks), places, work)
+        brk, spans, bound, closed = cash_prices(prog, tops, seen, [cut_of((), locks), cut_of(free.picked, locks)])
+    mid = [b if hi is None else (lo + hi) / 2 for b, (lo, hi) in zip(brk, spans)]
+    zero = Vector({r: 0.0 for r in locks})
+    cash = {"none": zero, "lambda": zero, "break": Vector({r: float(p) for r, p in zip(locks, brk)}), "midpoint": Vector({r: float(p) for r, p in zip(locks, mid)})}
+    held = [m for m in seen if feasible(list(m), lim, lim.slots)]
+    funded = search(pool, net_of, lim.caps, cash["break"], max(held, key=total, default=()), work)
+    faces = {r: (float(lo), None if hi is None else float(hi)) for r, (lo, hi) in zip(locks, spans)}
+    return Dual(funded.picked, cash, faces, float(bound), free.picked, free.exact and funded.exact and closed)
+
+
 def price(groups: Iterable[Sequence[Move]], lim: Limits) -> Pricing:
     """The Pricing of the moves over `lim` (every capped cash resource 0 or more: one per lock, the next lock first; the squad places): a price
     per euro of each lock's cash and per squad place, in the readings of READINGS, over ONE funded set, the exact optimum within the limits.
@@ -547,67 +584,57 @@ def price(groups: Iterable[Sequence[Move]], lim: Limits) -> Pricing:
       none, lambda  every cash price 0: `net` already values money at LAMBDA, so the two baselines differ only in what a reader makes of them.
     A place is priced at each reading as the value one more place adds: to the Lagrangian at its cash prices, to the exact optimum for
     ipdiff. All prices are 0 or more; a lock whose cap the best set with cash free fits has price 0 at every reading (its face is {0} when the fit leaves room). The dual is solved
-    exactly (`lp_min`); `exact` is False when a search stopped at NODES or the cutting plane at STEPS. The face is the set of dual optima
+    exactly (`lp_min`); `exact` is False when a search stopped at NODES, the searches of the call spent their shared PRICE_WORK, or the cutting plane stopped at STEPS (the numbers are then the best found). The face is the set of dual optima
     (a price whose dual value is the optimum, up to EPS). Total on any input whose caps are 0 or more."""
     pool = [list(g) for g in groups if g]
     locks, places, none = locks_of(lim), hard(lim), Vector()
-    assert all(lim.caps[r] >= 0.0 for r in locks), "a base plan that leaves cash below 0 has no shadow price"
-    free = search(pool, net_of, places, none)
-    zero = Vector({r: 0.0 for r in locks})
+    work = Work(PRICE_WORK)
+    got = dual(pool, lim, work)
     cash_caps = Vector({r: lim.caps[r] for r in locks})
-    seen = [free.picked]
-    d = len(locks)
-    spans: list[tuple[Fraction, Fraction | None]] = [(Fraction(0), Fraction(0))] * d
-    brk, bound, closed = [Fraction(0)] * d, Fraction(free.value), True
-    if any(usage(free.picked, r) >= lim.caps[r] - EPS for r in locks):
-        tops = [1 + max((Fraction(m.net) / Fraction(m.uses[r]) for g in pool for m in g if m.uses[r] > EPS and m.net > 0), default=Fraction(0)) for r in locks]
-        prog = Program(pool, locks, tuple(Fraction(lim.caps[r]) for r in locks), places)
-        brk, spans, bound, closed = cash_prices(prog, tops, seen, [cut_of((), locks), cut_of(free.picked, locks)])
-    mid = [b if hi is None else (lo + hi) / 2 for b, (lo, hi) in zip(brk, spans)]
-    cash = {"none": zero, "lambda": zero, "break": Vector({r: float(p) for r, p in zip(locks, brk)}), "midpoint": Vector({r: float(p) for r, p in zip(locks, mid)})}
-    held = [m for m in seen if feasible(list(m), lim, lim.slots)]
-    funded = search(pool, net_of, lim.caps, cash["break"], max(held, key=total, default=()))
 
     def optimum(p: Vector) -> float:
-        return search(pool, net_of, Vector({**cash_caps, **p}), none).value
+        return search(pool, net_of, Vector({**cash_caps, **p}), none, work=work).value
 
     def lift(r: Resource) -> float:
-        need = usage(free.picked, r)
-        return 0.0 if need - lim.caps[r] <= EPS else max(0.0, (search(pool, net_of, Vector({**cash_caps, r: need + EPS * (1.0 + abs(need)), **places}), none).value - optimum(places)) / (need - lim.caps[r]))
+        need = usage(got.free, r)
+        return 0.0 if need - lim.caps[r] <= EPS else max(0.0, (search(pool, net_of, Vector({**cash_caps, r: need + EPS * (1.0 + abs(need)), **places}), none, work=work).value - optimum(places)) / (need - lim.caps[r]))
 
     def places_at(prices: Vector) -> Vector:
-        return place_prices(places, lambda p: search(pool, partial(weight, prices=prices), p, none).value)
-    readings = {k: Vector({**v, **places_at(v)}) for k, v in cash.items()}
+        return place_prices(places, lambda p: search(pool, partial(weight, prices=prices), p, none, work=work).value)
+    readings = {k: Vector({**v, **places_at(v)}) for k, v in got.cash.items()}
     readings["ipdiff"] = Vector({**{r: lift(r) for r in locks}, **place_prices(places, optimum)})
-    faces = {r: (float(lo), None if hi is None else float(hi)) for r, (lo, hi) in zip(locks, spans)}
-    return Pricing(funded.picked, {k: readings[k] for k in READINGS}, faces, float(bound), free.picked, lim, free.exact and funded.exact and closed)
+    return Pricing(got.funded, {k: readings[k] for k in READINGS}, got.faces, got.bound, got.free, lim, got.exact and work.left >= 0)
 
 
 class Ladder(NamedTuple):
     """A listing the board looked at: the player `key`, his `name`, the player of the eleven he `replaces`, the `reason` the board gives for
-    leaving him out (None when it funds him) and the `bidding` of its bids (their Offers carry the funded Approach of each)."""
+    leaving him out (None when it funds him), the `bidding` of its bids (their Offers carry the funded Approach of each) and the `close` stamp of its auction (None
+    when it has none: the money is spent by the first lock)."""
     key: str
     name: str
     replaces: str | None
     reason: str | None
     bidding: Bidding
+    close: str | None = None
 
 
 class Base(NamedTuple):
     """The plan with no buy that every move is measured against: its `sells`, the `cash` it leaves at the lock (expected, euros) and the
-    squad `slots` it leaves."""
+    squad `slots` it leaves. `locks` the deadline stamps the cut can tell apart, ascending (the cash audit's: board.locks_reached): the cash at every one of them is that one `cash`
+    (the credits all land by the first), what differs is which bids have closed before it."""
     sells: frozenset[str]
     cash: float
     slots: int
+    locks: tuple[str, ...] = ()
 
 
-def base_of(club: Club, base: Approach | None, found: Plan | None) -> Base | None:
-    """The Base of a club: the secured cover's sales and expected cash when cash is below 0 and it has options (as board.base_doc), else the
+def base_of(club: Club, base: Approach | None, found: Plan | None, locks: Sequence[str] = ()) -> Base | None:
+    """The Base of a club at the deadline stamps `locks` (ascending): the secured cover's sales and expected cash when cash is below 0 and it has options (as board.base_doc), else the
     approach with no buy's. None when there is no such plan or it leaves cash below 0 at the lock."""
     if base is None or not base.feasible or found is None or not found.feasible:
         return None
     cash = found.after(club).lock_cash() if found.secured(club) else base.cash_if_lost
-    return Base(found.sold, cash, club.squad_max - len(club.squad - found.sold)) if cash >= 0 else None
+    return Base(found.sold, cash, club.squad_max - len(club.squad - found.sold), tuple(locks)) if cash >= 0 else None
 
 
 def need_of(offer: Offer, base: Base) -> float:
@@ -615,6 +642,12 @@ def need_of(offer: Offer, base: Base) -> float:
     the chance) less what the base leaves. Negative when its sales raise more than it costs."""
     a = offer.found
     return base.cash - (offer.win * a.lock_margin + (1 - offer.win) * a.cash_if_lost)
+
+
+def per_lock(base: Base, need: float, close: str | None) -> dict[Resource, float]:
+    """The cash a move takes of each lock of `base`, `need` euros from the first lock after its `close` on (a bid's money stays spent at every later lock; a close of None is spent by
+    the first), 0 at those the close has not come before: the cumulative structure of the cash audit."""
+    return {lock_cash(i): need if close is None or close < stamp else 0.0 for i, stamp in enumerate(base.locks)}
 
 
 def buy_rungs(ladder: Ladder, base: Base) -> list[Move]:
@@ -627,8 +660,9 @@ def buy_rungs(ladder: Ladder, base: Base) -> list[Move]:
             continue
         sold = a.tonight | a.if_won | a.if_lost
         claims = {"sold:" + k for k in sold - base.sells} | {"kept:" + k for k in base.sells - sold} | ({"place:" + ladder.replaces} if ladder.replaces else set())
-        out.append(move(ladder.key, "buy", "buy:" + ladder.key, a.net, need_of(o, base), 1 - len(a.tonight | a.if_won) + len(base.sells), frozenset(claims), o.amount,
-                        base.cash - a.lock_margin))
+        need = need_of(o, base)
+        made = move(ladder.key, "buy", "buy:" + ladder.key, a.net, need, 1 - len(a.tonight | a.if_won) + len(base.sells), frozenset(claims), o.amount, base.cash - a.lock_margin)
+        out.append(made._replace(uses=Vector({**made.uses, **per_lock(base, need, ladder.close)})))
     return out
 
 
@@ -647,9 +681,10 @@ def toggles(club: Club, side: Side, base: Base, money: Money) -> list[list[Move]
         there = side.cost(base.sells - {k} if keep else base.sells | {k})
         if there is None:
             continue
-        out.append([move(k, "keep" if keep else "sale", ("keep:" if keep else "sale:") + k,
-                         here - there + (-gain[k] if keep else gain[k]),
-                         price[k] if keep else -price[k], 1 if keep else -1, frozenset({("kept:" if keep else "sold:") + k, "place:" + k}))])
+        need = price[k] if keep else -price[k]
+        flip = move(k, "keep" if keep else "sale", ("keep:" if keep else "sale:") + k, here - there + (-gain[k] if keep else gain[k]), need, 1 if keep else -1,
+                    frozenset({("kept:" if keep else "sold:") + k, "place:" + k}))
+        out.append([flip._replace(uses=Vector({**flip.uses, **per_lock(base, need, None)}))])
     return out
 
 
@@ -675,16 +710,53 @@ def refusal(group: Sequence[Move], found: Shadow) -> str:
     return DISPLACED if not found.binding or full or any(clash(m, f) for m in group for f in found.funded) else BINDING
 
 
+READING_KEYS = {"ipdiff": "ipdiff_chord"}
+
+
+def lock_limits(base: Base) -> Limits:
+    """The Limits of the per-lock program of `base`: the cash it leaves at each of its locks (the next first) and the squad places."""
+    return Limits(Vector({**{lock_cash(i): base.cash for i in range(len(base.locks))}, SLOTS: float(base.slots)}))
+
+
+def prices_doc(groups: Iterable[Sequence[Move]], base: Base, n: int) -> dict[str, Any] | None:
+    """The prices of the per-lock program of `base` over `groups` (buy_rungs and toggles, whose uses name each lock), as the shadow document shows them, one entry per lock of
+    `base.locks` in each list: `capacity`, `used` (by the funded moves) and `to_zero` in M, `per_million` the price in points per M of cash at that lock for each reading
+    (`ipdiff_chord`: the optimum's average rise per euro over the whole shortfall, not the marginal price), `per_jornada` the break price per M and jornada of the `n` the money
+    is read over, `face` the (low, high) the price spans over the dual-optimal set, `place` the points a squad place is worth at each reading, `funded` the keys of the
+    program's funded set and `exact`. None when `base` has no lock."""
+    if not base.locks:
+        return None
+    got = price(groups, lock_limits(base))
+    locks = locks_of(got.limits)
+    return {"locks": list(base.locks), "capacity": [got.limits.caps[r] / PER_M for r in locks], "used": [usage(got.funded, r) / PER_M for r in locks],
+            "to_zero": [got.to_zero(r) / PER_M for r in locks],
+            "per_million": {READING_KEYS.get(k, k): [got.readings[k][r] * PER_M for r in locks] for k in READINGS},
+            "per_jornada": [got.prices[r] * PER_M / n if n else None for r in locks],
+            "face": [[low * PER_M, None if high is None else high * PER_M] for low, high in (got.faces[r] for r in locks)],
+            "place": {READING_KEYS.get(k, k): got.readings[k][SLOTS] for k in READINGS}, "funded": sorted(m.key for m in got.funded), "exact": got.exact}
+
+
+def guarded(groups: Iterable[Sequence[Move]], base: Base, n: int) -> dict[str, Any] | None:
+    """prices_doc, or {"failed": the error's class} when it raises (the traceback and a line on the log): a price that fails never gates the board."""
+    try:
+        return prices_doc(list(groups), base, n)
+    except Exception as e:
+        traceback.print_exc()
+        print("board: shadow prices FAILED (the shadow's other keys stand)")
+        return {"failed": type(e).__name__}
+
+
 def report(club: Club, side: Side, base: Base | None, money: Money, ladders: Sequence[Ladder], names: Mapping[str, str]) -> dict[str, Any]:
     """The shadow document of a cut (no key of the board reads it): s in points per M of lock cash with its bracket, the capacity and what is used,
     the cash at the lock if every funded bid is won, the break, the funded moves, every listing looked at (`candidates`: funded, or with the
     reason it is not and its density; none is dropped) and the sales and keeps nearest the price. `s` is None when there is no base plan to
     measure against (`why`)."""
     if base is None:
-        return {"s": None, "why": "no plan with no buy that leaves cash at the lock at 0 or more", "candidates": [], "funded": []}
+        return {"s": None, "why": "no plan with no buy that leaves cash at the lock at 0 or more", "candidates": [], "funded": [], "prices": None}
     rungs = {x.key: buy_rungs(x, base) for x in ladders}
     sales = toggles(club, side, base, money)
-    found = solve([r for r in rungs.values() if r] + sales, limits(base.cash, base.slots))
+    groups = [r for r in rungs.values() if r] + sales
+    found = solve(groups, limits(base.cash, base.slots))
     s, taken = found.s, set(found.funded)
     rows = []
     for x in ladders:
@@ -708,7 +780,7 @@ def report(club: Club, side: Side, base: Base | None, money: Money, ladders: Seq
             "break": [names.get(m.key, m.key) + (" (%s)" % m.kind) for m in found.break_item],
             "funded": [move_row(m, s, names, True) for m in found.funded], "candidates": rows, "sales": moves,
             "base_sells": [names.get(k, k) for k in sorted(base.sells)], "lambda": money.rate,
-            "line": line_of(found, names)}
+            "line": line_of(found, names), "prices": guarded(groups, base, money.n)}
 
 
 
@@ -773,6 +845,7 @@ def _selftest_solver() -> None:
         groups, lim = _instance(rng, conflicts)
         found = solve(groups, lim)
         want = _brute(groups, lim, lim.slots, lambda m: m.net)
+        assert found.high is None or found.high > found.s, "the least dense funded move above the price is denser than it, or there is none"
         assert abs(total(found.funded) - want) < 1e-6, "the funded set is the optimum of every feasible set"
         assert feasible(list(found.funded), lim, lim.slots), "joint feasibility: no clash, the slots, the cash"
         assert found.s >= 0.0
@@ -1005,6 +1078,7 @@ def _selftest_pricing_laws() -> None:
         room = limits(float(rng.randint(1, 8)), 9)
         got = price(tied, room)
         lo, hi = got.faces[CASH]
+        assert solve(tied, room).s == got.prices[CASH], "P12: solve reads the break of the same dual"
         top = max(m.net / m.need for g in tied for m in g)
         flat = _dual(tied, room, Vector({CASH: got.prices[CASH]}))
         assert abs(flat - got.bound) < 1e-9 * (1 + flat) and flat >= _brute(tied, room, 9, net_of) - 1e-9, "P2: the dual at the break is the bound"
@@ -1235,6 +1309,142 @@ def _selftest_base() -> None:
     assert got is not None and got.sells == unsecured.sold == seed and got.cash == rich_base.cash_if_lost
 
 
+def _stamped(rng: random.Random, floor: Base, locks: int) -> Base:
+    return floor._replace(locks=tuple("2026-12-%02dT10:00Z" % (10 + 3 * i) for i in range(locks)))
+
+
+def _selftest_prices() -> None:
+    rng = random.Random(1217)
+    rate = 0.045
+    stamps = ("2026-12-10T10:00Z", "2026-12-13T10:00Z", "2026-12-16T10:00Z")
+    for case in range(300):
+        close = rng.choice([None, "2026-12-09T08:00Z", "2026-12-10T10:00Z", "2026-12-11T08:00Z", "2026-12-13T10:00Z", "2026-12-14T08:00Z", "2026-12-17T08:00Z"])
+        spot = Base(frozenset(), 1e6, 3, stamps[:rng.randint(1, 3)])
+        need = rng.uniform(-3, 5) * 1e6
+        got = per_lock(spot, need, close)
+        assert set(got) == {lock_cash(i) for i in range(len(spot.locks))}, "one resource per lock the base reaches"
+        for i, stamp in enumerate(spot.locks):
+            assert got[lock_cash(i)] == (need if close is None or close < stamp else 0.0), "a bid takes the cash of the locks after its close, in full"
+        spent = [got[lock_cash(i)] != 0.0 for i in range(len(spot.locks))]
+        assert spent == sorted(spent), "cumulative: a lock after one that holds the bid's money holds it too"
+    seen = {"binding": 0, "later": 0, "several": 0, "alone": 0, "places": 0}
+    for case in range(80):
+        cash = rng.choice([-9e6, -3e6, 0.0, 2e6, 4e7])
+        club, rounds, side = _club(rng, cash)
+        money = Money(rate, len(rounds.arrives))
+        base = approach.approach(club, None, 0.0, 1.0, rounds, money=money)
+        found = _secured(club, base, rounds, side, rate)
+        floor = base_of(club, base, found)
+        if floor is None or base is None:
+            continue
+        floor = floor._replace(slots=rng.choice([0, 1, 2, floor.slots]))
+        ladders = _ladders(club, rounds, base, money, rng)
+        names = {k: k for k in club.squad | {"a", "b", "c"}}
+        plain = report(club, side, floor, money, ladders, names)
+        assert plain["prices"] is None, "a base with no lock has no per-lock prices"
+        locked = _stamped(rng, floor, rng.randint(1, 3))
+        closed = [x._replace(close=rng.choice([None, None, "2026-12-09T08:00Z", "2026-12-09T08:00Z", "2026-12-11T08:00Z", "2026-12-14T08:00Z"])) for x in ladders]
+        doc = report(club, side, locked, money, closed, names)
+        assert {k: v for k, v in doc.items() if k != "prices"} == {k: v for k, v in plain.items() if k != "prices"}, "shadow only: every key but the new one is what it was with no locks"
+        out = doc["prices"]
+        n = len(locked.locks)
+        assert out["locks"] == list(locked.locks) and out["capacity"] == [floor.cash / PER_M] * n, "the cash at every lock is the base plan's"
+        keys = ("none", "lambda", "break", "midpoint", "ipdiff_chord")
+        assert tuple(out["per_million"]) == keys and tuple(out["place"]) == keys, "every reading, the chord named as one"
+        assert all(len(v) == n and all(x >= 0.0 for x in v) for v in out["per_million"].values()) and all(x >= 0.0 for x in out["place"].values()), "a price is never negative"
+        assert out["per_million"]["none"] == out["per_million"]["lambda"] == [0.0] * n, "the baselines charge no cash"
+        assert len(out["used"]) == len(out["to_zero"]) == len(out["face"]) == len(out["per_jornada"]) == n and all(z >= 0.0 for z in out["to_zero"])
+        assert all(abs(j * money.n - b) < 1e-9 * (1 + b) for j, b in zip(out["per_jornada"], out["per_million"]["break"])), "per jornada is the break price over the n of the money"
+        assert all(low <= b + 1e-9 and (high is None or b <= high + 1e-9) for (low, high), b in zip(out["face"], out["per_million"]["break"])), "the break is on its face"
+        assert all(u <= c + 1e-6 for u, c in zip(out["used"], out["capacity"])), "the program's funded moves fit every lock"
+        read = price([r for r in (buy_rungs(x, locked) for x in closed) if r] + toggles(club, side, locked, money), lock_limits(locked))
+        assert out["place"] == {READING_KEYS.get(k, k): read.readings[k][SLOTS] for k in READINGS} and out["funded"] == sorted(m.key for m in read.funded) \
+            and all(out["per_million"][READING_KEYS.get(k, k)] == [read.readings[k][r] * PER_M for r in locks_of(read.limits)] for k in READINGS), "the document is the Pricing's readings, lock by lock"
+        seen["places"] += len({read.readings[k][SLOTS] for k in READINGS}) > 1
+        seen["binding"] += any(x > 0 for x in out["per_million"]["break"])
+        seen["several"] += n > 1
+        seen["alone"] += all(x.close is None or x.close < locked.locks[0] for x in closed)
+        seen["later"] += any(c is not None and c > locked.locks[0] for c in (x.close for x in closed))
+        if all(x.close is None or x.close < locked.locks[0] for x in closed):
+            groups = [r for r in (buy_rungs(x, locked) for x in closed) if r] + toggles(club, side, locked, money)
+            lone = solve(groups, limits(floor.cash, floor.slots))
+            spread = sum(out["per_million"]["break"])
+            assert abs(spread - lone.s * PER_M) < 1e-9 * (1 + spread), "every bid closed before the first lock: the locks are one constraint, and their prices add to the single-price solve"
+            assert out["funded"] == sorted(m.key for m in lone.funded), "and the funded set is the same"
+    assert seen["binding"] >= 4 and seen["several"] >= 8 and seen["later"] >= 8 and seen["alone"] >= 8 and seen["places"] >= 1, seen
+    first, second = lock_cash(0), lock_cash(1)
+    pair = Base(frozenset(), 1e6, 9, stamps[:2])
+    early = Move("e", "buy", "ge", 4.0, Vector({CASH: 1e6, **per_lock(pair, 1e6, "2026-12-09T08:00Z")}), frozenset(), 1.0)
+    late = Move("l", "buy", "gl", 3.0, Vector({CASH: 1e6, **per_lock(pair, 1e6, "2026-12-11T08:00Z")}), frozenset(), 1.0)
+    assert (early.uses[first], early.uses[second], late.uses[first], late.uses[second]) == (1e6, 1e6, 0.0, 1e6), "a bid closing between the locks is charged to the later one alone"
+    table = prices_doc([[early], [late]], pair, 1)
+    assert table is not None and table["funded"] == ["e"] and table["per_million"]["break"] == [0.0, 3.0] and table["per_million"]["midpoint"] == [0.5, 3.5] and table["face"] == [[0.0, 1.0], [3.0, 4.0]] \
+        and table["used"] == [1.0, 1.0], \
+        "the early bid fits the next lock alone (price 0) and takes the later lock's cash from the later bid, whose density sets that price"
+    assert table["per_million"]["ipdiff_chord"] == [0.0, 3.0], "the chord over the shortfall: one more M funds the late bid"
+    assert prices_doc([[early]], pair._replace(locks=()), 1) is None, "no lock, no per-lock prices"
+
+
+def _selftest_failure() -> None:
+    rng = random.Random(9)
+    rate = 0.045
+    club, rounds, side = _club(rng, -6e6)
+    money = Money(rate, len(rounds.arrives))
+    base = approach.approach(club, None, 0.0, 1.0, rounds, money=money)
+    assert base is not None
+    floor = base_of(club, base, _secured(club, base, rounds, side, rate), ("2026-12-10T10:00Z", "2026-12-13T10:00Z"))
+    assert floor is not None
+    ladders = _ladders(club, rounds, base, money, rng)
+    names = {k: k for k in club.squad | {"a", "b", "c"}}
+    good = report(club, side, floor, money, ladders, names)
+    assert good["prices"] is not None and "failed" not in good["prices"]
+    here = sys.modules[__name__]
+    for broken in (RuntimeError("no"), AssertionError("a base below 0"), ZeroDivisionError()):
+        def fail(groups: Iterable[Sequence[Move]], lim: Limits, broken: Exception = broken) -> Pricing:
+            raise broken
+        kept = here.price
+        setattr(here, "price", fail)
+        log = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(log), contextlib.redirect_stderr(io.StringIO()):
+                doc = report(club, side, floor, money, ladders, names)
+        finally:
+            setattr(here, "price", kept)
+        assert doc["prices"] == {"failed": type(broken).__name__} and "FAILED" in log.getvalue(), "a failing price is named and the report goes on"
+        assert {k: v for k, v in doc.items() if k != "prices"} == {k: v for k, v in good.items() if k != "prices"}, "and nothing else in the shadow changes"
+
+
+def _selftest_work() -> None:
+    """The searches of one price share a budget: it bounds the whole call, and a call that runs out is still a feasible funded set, said not to be exact."""
+    rng = random.Random(31)
+    crowded = [[move("g%d" % i, "buy", "g%d" % i, 1.0 + i % 7, 1e6 * (1 + i % 5), 1, frozenset({"c%d" % (i % 9)}), float(r)) for r in range(10)] for i in range(40)]
+    lim = limits(20e6, 5)
+    for nodes in (1, 7, 50, 400):
+        work = Work(nodes)
+        first = search(crowded, net_of, lim.caps, Vector(), work=work)
+        left = work.left
+        second = search(crowded, net_of, lim.caps, Vector(), work=work)
+        assert not first.exact and work.left <= 0 and left <= 0, "a search that spends the budget stops, and says so"
+        assert not second.exact and second.picked is not None, "and a search after it gets nothing more"
+    easy = [[move("e%d" % i, "buy", "e%d" % i, 1.0 + i, 1e6, 0, frozenset(), 1.0)] for i in range(3)]
+    work = Work(10_000)
+    assert search(easy, net_of, limits(2e6, 9).caps, Vector(), work=work).exact and 0 < work.left < 10_000, "a small search spends a few steps and finishes"
+    kept = PRICE_WORK
+    try:
+        for budget in (1, 30, 400):
+            globals()["PRICE_WORK"] = budget
+            for case in range(20):
+                groups, lock = _locked(rng, 1 + case % 3)
+                got = price(groups, lock)
+                assert feasible(list(got.funded), lock, lock.slots) and all(x >= 0.0 for v in got.readings.values() for x in v.values()), "a price that ran out of work is still a feasible set and prices 0 or more"
+                assert budget > 1 or not got.exact, "and one step of work is never enough to say it is"
+        globals()["PRICE_WORK"] = 1
+        assert not price(crowded, limits(20e6, 5)).exact, "the hard board of the node-cap test is never exact on one step"
+    finally:
+        globals()["PRICE_WORK"] = kept
+    assert price(crowded, limits(20e6, 5)).funded and PRICE_WORK <= 1_000_000, "the default budget is bounded"
+
+
 def _unit_solver() -> None:
     _selftest_resources()
     _selftest_solver()
@@ -1254,8 +1464,14 @@ def _unit_laws() -> None:
     _selftest_pricing_laws()
 
 
+def _unit_prices() -> None:
+    _selftest_prices()
+    _selftest_failure()
+    _selftest_work()
+
+
 def _selftest() -> None:
-    selftest_units.dispatch(__file__, {"solver": _unit_solver, "report": _selftest_report, "total": _unit_total, "pricing": _unit_pricing, "laws": _unit_laws})
+    selftest_units.dispatch(__file__, {"solver": _unit_solver, "report": _selftest_report, "total": _unit_total, "pricing": _unit_pricing, "laws": _unit_laws, "prices": _unit_prices})
     if "--unit" not in sys.argv:
         print("shadow self-test OK")
 

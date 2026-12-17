@@ -3426,6 +3426,57 @@
   "lambda": 0.045,
   "line": "cash at the lock is worth 0.355 points per M (up to 19.566): 3.6M of capacity is used; Aitor Paredes is refused; 39.5M more would stop it mattering",
   "per_jornada": 0.01363767197443124,
+  "prices": {
+   "capacity": [
+    3.6316585445644556
+   ],
+   "exact": true,
+   "face": [
+    [
+     0.3545794713352122,
+     0.3545794713352122
+    ]
+   ],
+   "funded": [
+    "8413"
+   ],
+   "locks": [
+    "2026-11-20T20:00Z"
+   ],
+   "per_jornada": [
+    0.01363767197443124
+   ],
+   "per_million": {
+    "break": [
+     0.3545794713352122
+    ],
+    "ipdiff_chord": [
+     0.31492012875037534
+    ],
+    "lambda": [
+     0.0
+    ],
+    "midpoint": [
+     0.3545794713352122
+    ],
+    "none": [
+     0.0
+    ]
+   },
+   "place": {
+    "break": 0.0,
+    "ipdiff_chord": 0.0,
+    "lambda": 0.0,
+    "midpoint": 0.0,
+    "none": 0.0
+   },
+   "to_zero": [
+    39.495864610605494
+   ],
+   "used": [
+    0.3390149351699445
+   ]
+  },
   "s": 0.3545794713352122,
   "sales": [
    {
