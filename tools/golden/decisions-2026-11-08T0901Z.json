@@ -1831,7 +1831,7 @@
     "why": "sell him if the offers fall short of the deficit: the cheapest next (9.1 points lost)"
    },
    "amount": 22801375.0,
-   "call": "your call: selling him loses 9.1 points over the season and raises 22.8M (98% of his value)",
+   "call": "your call: selling him loses 9.1 points over the season; the 22.8M (98% of his value) earns 26.7 points at the rate; he is expected to fall 1.0% (0.2M) over 14 nights; the rule's break-even offer is 7.6M, and this offer is above it",
    "delta": {
     "gap": [],
     "points": -9.115850850200104,
@@ -1980,7 +1980,7 @@
     "why": "keeping him protects 25.1 points and the cash at the lock is covered without him"
    },
    "amount": 40009473.0,
-   "call": "your call: selling him loses 25.1 points over the season and raises 40.0M (91% of his value)",
+   "call": "your call: selling him loses 25.1 points over the season; the 40.0M (91% of his value) earns 46.8 points at the rate; no fall is expected of him; the rule's break-even offer is 22.4M, and this offer is above it",
    "delta": {
     "gap": [],
     "points": -25.138699206258252,
@@ -2274,7 +2274,7 @@
     "why": "keeping him protects 34.4 points and the cash at the lock is covered without him"
    },
    "amount": 49571725.0,
-   "call": "your call: selling him loses 34.4 points over the season and raises 49.6M (97% of his value)",
+   "call": "your call: selling him loses 34.4 points over the season; the 49.6M (97% of his value) earns 58.0 points at the rate; he is expected to fall 0.4% (0.2M) over 14 nights; the rule's break-even offer is 29.2M, and this offer is above it",
    "delta": {
     "gap": [],
     "points": -34.36225350983227,
@@ -2423,7 +2423,7 @@
     "why": "keeping him protects 29.0 points and the cash at the lock is covered without him"
    },
    "amount": 36847734.0,
-   "call": "your call: selling him loses 29.0 points over the season and raises 36.8M (99% of his value)",
+   "call": "your call: selling him loses 29.0 points over the season; the 36.8M (99% of his value) earns 43.1 points at the rate; he is expected to fall 1.2% (0.4M) over 14 nights; the rule's break-even offer is 24.4M, and this offer is above it",
    "delta": {
     "gap": [],
     "points": -29.011334233473008,
@@ -2717,7 +2717,7 @@
     "why": "keeping him protects 26.1 points and the cash at the lock is covered without him"
    },
    "amount": 25283889.0,
-   "call": "your call: selling him loses 26.1 points over the season and raises 25.3M (108% of his value)",
+   "call": "your call: selling him loses 26.1 points over the season; the 25.3M (108% of his value) earns 29.6 points at the rate; he is expected to fall 0.8% (0.2M) over 14 nights; the rule's break-even offer is 22.2M, and this offer is above it",
    "delta": {
     "gap": [],
     "points": -26.136232465991043,
@@ -2864,7 +2864,7 @@
     "why": "keeping him protects 50.6 points and the cash at the lock is covered without him"
    },
    "amount": 44527367.0,
-   "call": "your call: selling him loses 50.6 points over the season and raises 44.5M (94% of his value)",
+   "call": "your call: selling him loses 50.6 points over the season; the 44.5M (94% of his value) earns 52.1 points at the rate; no fall is expected of him; the rule's break-even offer is 44.2M, and this offer is above it",
    "delta": {
     "gap": [],
     "points": -50.6196576523555,
@@ -3011,7 +3011,7 @@
     "why": "keeping him protects 22.8 points and the cash at the lock is covered without him"
    },
    "amount": 18882612.0,
-   "call": "your call: selling him loses 22.8 points over the season and raises 18.9M (95% of his value)",
+   "call": "your call: selling him loses 22.8 points over the season; the 18.9M (95% of his value) earns 22.1 points at the rate; no fall is expected of him; the rule's break-even offer is 19.9M, and this offer is below it",
    "delta": {
     "gap": [],
     "points": -22.78723428950775,
@@ -3158,7 +3158,7 @@
     "why": "keeping him protects 27.0 points and the cash at the lock is covered without him"
    },
    "amount": 21289009.0,
-   "call": "your call: selling him loses 27.0 points over the season and raises 21.3M (108% of his value)",
+   "call": "your call: selling him loses 27.0 points over the season; the 21.3M (108% of his value) earns 24.9 points at the rate; no fall is expected of him; the rule's break-even offer is 23.3M, and this offer is below it",
    "delta": {
     "gap": [],
     "points": -27.044997145474554,
@@ -3305,7 +3305,7 @@
     "why": "keeping him protects 17.6 points and the cash at the lock is covered without him"
    },
    "amount": 10813953.0,
-   "call": "your call: selling him loses 17.6 points over the season and raises 10.8M (90% of his value)",
+   "call": "your call: selling him loses 17.6 points over the season; the 10.8M (90% of his value) earns 12.7 points at the rate; no fall is expected of him; the rule's break-even offer is 15.1M, and this offer is below it",
    "delta": {
     "gap": [],
     "points": -17.589957634873144,
@@ -3452,7 +3452,7 @@
     "why": "keeping him protects 79.2 points and the cash at the lock is covered without him"
    },
    "amount": 18261001.0,
-   "call": "your call: selling him loses 79.2 points over the season and raises 18.3M (99% of his value)",
+   "call": "your call: selling him loses 79.2 points over the season; the 18.3M (99% of his value) earns 21.4 points at the rate; he is expected to fall 1.0% (0.2M) over 14 nights; the rule's break-even offer is 67.5M, and this offer is below it",
    "delta": {
     "gap": [],
     "points": -79.23082403197941,
