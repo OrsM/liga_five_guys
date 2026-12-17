@@ -1,53 +1,53 @@
 {
- "generated_at": "2026-12-17T20:08Z",
- "market_at": "2026-12-17T20:01Z",
+ "generated_at": "2026-12-17T20:45Z",
+ "market_at": "2026-12-17T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-17T20:01Z",
-   "hours": 0.1,
+   "at": "2026-12-17T20:45Z",
+   "hours": 0.0,
    "status": "ok"
   }
  ],
@@ -59,20 +59,20 @@
  "do": [
   {
    "what": "raise",
-   "label": "raise Jorge de Frutos to 25.2 million by 17 Dec 22:24 CET",
+   "label": "raise Jorge de Frutos to 26.9 million by 17 Dec 22:24 CET",
    "step": "raise",
    "name": "Jorge de Frutos",
    "key": "6633",
    "pos": "DEL",
-   "amount": 25200011.0,
-   "win": 0.9291380305708726,
+   "amount": 26900011.0,
+   "win": 0.9619569606247625,
    "gain": 23.285870776283865,
-   "net": 7.652015795026884,
+   "net": 6.986779408692522,
    "until": "2026-12-17T21:24Z",
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "Your bid of 24.6 million has a 71% chance, against a zero-net price of 39.8 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +6.1 points against the plan with no buy. A bid of 25.2 million has a 93% chance and nets +7.7 points: raise it to 25.2 million.",
+   "why": "Your bid of 24.6 million has a 28% chance, against a zero-net price of 40.2 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +2.4 points against the plan with no buy. A bid of 26.9 million has a 96% chance and nets +7.0 points: raise it to 26.9 million.",
    "act": [
     {
      "player_team": null,
@@ -94,12 +94,12 @@
    "amount": 4220011.0,
    "win": 0.9931997906153882,
    "gain": 2.7331060428447174,
-   "net": 1.7426583618341827,
+   "net": 1.942537452871958,
    "until": "2026-12-17T21:24Z",
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points.",
+   "why": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.9 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points.",
    "act": []
   }
  ],
@@ -140,21 +140,21 @@
    "price": 24634085.0,
    "asking": 24634085.0,
    "amount": 24634085.0,
-   "win": 0.7097258929389652,
-   "advised": 25200011.0,
-   "advised_win": 0.9291380305708726,
-   "advised_net": 7.652015795026884,
+   "win": 0.2758333599737,
+   "advised": 26900011.0,
+   "advised_win": 0.9619569606247625,
+   "advised_net": 6.986779408692522,
    "move": "raise",
-   "to": 25200011.0,
-   "to_win": 0.9291380305708726,
+   "to": 26900011.0,
+   "to_win": 0.9619569606247625,
    "closes": "2026-12-17T21:24Z",
-   "why": "Your bid of 24.6 million has a 71% chance, against a zero-net price of 39.8 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +6.1 points against the plan with no buy. A bid of 25.2 million has a 93% chance and nets +7.7 points: raise it to 25.2 million.",
+   "why": "Your bid of 24.6 million has a 28% chance, against a zero-net price of 40.2 million and a yield of 0.043 points per million per jornada. Counting its chance of winning it nets +2.4 points against the plan with no buy. A bid of 26.9 million has a 96% chance and nets +7.0 points: raise it to 26.9 million.",
    "plan": false,
    "done": true,
    "key": "6633",
    "gain": 23.285870776283865,
-   "net": 6.074796580499299,
-   "net_alone": 6.074796580499299,
+   "net": 2.3609559248530414,
+   "net_alone": 2.3609559248530414,
    "covered_by": null,
    "net_label": null,
    "per": "season",
@@ -166,7 +166,7 @@
    "per_million": 0.9452703754283492,
    "n": 22,
    "yield": 0.04296683524674315,
-   "walk_away": 39844310.47134401,
+   "walk_away": 40199061.890752055,
    "reason": null,
    "if_won_points": 8.559356001,
    "if_lost_points": 0.0,
@@ -185,7 +185,7 @@
     ],
     [
      "walk-away price",
-     39844310.47134401,
+     40199061.890752055,
      "money"
     ],
     [
@@ -195,17 +195,17 @@
     ],
     [
      "chance to win",
-     0.7097258929389652,
+     0.2758333599737,
      "chance"
     ],
     [
      "advised bid",
-     25200011.0,
+     26900011.0,
      "money"
     ],
     [
      "chance at the advised bid",
-     0.9291380305708726,
+     0.9619569606247625,
      "chance"
     ],
     [
@@ -214,12 +214,12 @@
      "points"
     ]
    ],
-   "bids": 1,
+   "bids": 2,
    "auction": {
     "yours": true,
-    "listings": 25,
+    "listings": 22,
     "thin": false,
-    "cell": "0/1/2"
+    "cell": "1/1/*"
    },
    "funding": {
     "feasible": true,
@@ -256,7 +256,7 @@
     "gain": 23.2858707762839,
     "points_lost_if_won": 14.608327794160004,
     "points_lost_if_lost": 0.0,
-    "net": 6.074796580499299,
+    "net": 2.3609559248530414,
     "base": -0.0
    },
    "accepts": [],
@@ -285,7 +285,7 @@
    "win": 0.9931997906153882,
    "advised": 4220011.0,
    "advised_win": 0.9931997906153882,
-   "advised_net": 1.7426583618341827,
+   "advised_net": 1.942537452871958,
    "move": "bid",
    "to": null,
    "to_win": null,
@@ -295,7 +295,7 @@
    "done": false,
    "key": "3427",
    "gain": 2.7331060428447174,
-   "net": 1.7426583618341827,
+   "net": 1.942537452871958,
    "net_alone": 2.0696042195956257,
    "covered_by": null,
    "net_label": null,
@@ -308,7 +308,7 @@
    "per_million": 0.6484685046689386,
    "n": 22,
    "yield": 0.02947584112131539,
-   "walk_away": 7287104.589767212,
+   "walk_away": 7638893.495887177,
    "reason": null,
    "if_won_points": 2.083774321,
    "if_lost_points": 0.0,
@@ -325,7 +325,7 @@
     ],
     [
      "walk-away price",
-     7287104.589767212,
+     7638893.495887177,
      "money"
     ],
     [
@@ -393,12 +393,12 @@
     "gain": 2.733106042844838,
     "points_lost_if_won": 0.0,
     "points_lost_if_lost": 0.0,
-    "net": 1.7426583618341827,
+    "net": 1.942537452871958,
     "base": -0.0
    },
    "accepts": [],
    "act": [],
-   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points.",
+   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.9 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points.",
    "gain_with_better": 2.269287005453158,
    "why_not_placed": "person"
   }
@@ -411,8 +411,8 @@
    "asking": 4214709.0,
    "bid": 4220011.0,
    "win": 0.9931997906153882,
-   "walk_away": 7287104.589767212,
-   "net": 1.7426583618341827,
+   "walk_away": 7638893.495887177,
+   "net": 1.942537452871958,
    "net_alone": 2.0696042195956257,
    "gain": 2.7331060428447174,
    "if_won_points": 2.083774321,
@@ -455,10 +455,10 @@
     "gain": 2.733106042844838,
     "points_lost_if_won": 0.0,
     "points_lost_if_lost": 0.0,
-    "net": 1.7426583618341827,
+    "net": 1.942537452871958,
     "base": -0.0
    },
-   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.7 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points."
+   "line": "buy Thomas Lemar at 4.2 million (99% to win), funded by selling nobody (cash covers it): +1.9 points expected (+2.1 if won, +0.0 if lost); displaces Aitor Paredes. Cash at the lock 0.8 million if won, 5.1 million if lost; worst case +0.0 points."
   }
  ],
  "rejected": [
@@ -492,11 +492,11 @@
    "pos": "DEF",
    "asking": 9163302.0,
    "gain": 4.6599113224927535,
-   "net": 0.05887778675994679,
-   "net_alone": 0.05887778675994679,
+   "net": 0.008544340951593548,
+   "net_alone": 0.008544340951593548,
    "covered_by": null,
    "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.1)"
+   "why": "its funded net is not above the floor of 0.5 points (net +0.0)"
   },
   {
    "name": "Leo Roman",
@@ -544,10 +544,10 @@
   ],
   "binding": false,
   "capacity": 5.064091,
-  "used": 0.5490027325414428,
+  "used": 2.20372139080695,
   "to_zero": 0.0,
   "slots": 9,
-  "cash_all_won": 4.473217831021942,
+  "cash_all_won": 2.773217831021942,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -556,11 +556,11 @@
     "key": "6633",
     "name": "Jorge de Frutos",
     "kind": "buy",
-    "net": 7.652015795026884,
-    "need": 0.5490027325414428,
-    "per_million": 13.938028613453671,
-    "net_at_s": 7.652015795026884,
-    "bid": 25200011.0,
+    "net": 6.986779408692522,
+    "need": 2.20372139080695,
+    "per_million": 3.170445882060495,
+    "net_at_s": 6.986779408692522,
+    "bid": 26900011.0,
     "funded": true,
     "reason": null
    }
@@ -570,16 +570,16 @@
     "key": "6633",
     "name": "Jorge de Frutos",
     "kind": "buy",
-    "net": 7.652015795026884,
-    "need": 0.5490027325414428,
-    "per_million": 13.938028613453671,
-    "net_at_s": 7.652015795026884,
-    "bid": 25200011.0,
+    "net": 6.986779408692522,
+    "need": 2.20372139080695,
+    "per_million": 3.170445882060495,
+    "net_at_s": 6.986779408692522,
+    "bid": 26900011.0,
     "funded": true,
     "reason": null,
-    "rungs": 5,
-    "walk_away": 39844310.47134401,
-    "walk_away_at_s": 39844310.47134401
+    "rungs": 8,
+    "walk_away": 40199061.890752055,
+    "walk_away_at_s": 40199061.890752055
    },
    {
     "key": "7645",
@@ -615,16 +615,16 @@
     "key": "11172",
     "name": "Carlos Romero",
     "kind": "buy",
-    "net": 0.05887778675994679,
-    "need": 1.0007885575809548,
-    "per_million": 0.05883139481756525,
-    "net_at_s": 0.05887778675994679,
-    "bid": 9170011.0,
+    "net": 0.008544340951593548,
+    "need": 0.7063813749053096,
+    "per_million": 0.012095931822578017,
+    "net_at_s": 0.008544340951593548,
+    "bid": 9350011.0,
     "funded": false,
     "reason": "displaced",
-    "rungs": 3,
-    "walk_away": 9396646.14972384,
-    "walk_away_at_s": 9396646.14972384
+    "rungs": 2,
+    "walk_away": 9387988.05035342,
+    "walk_away_at_s": 9387988.05035342
    },
    {
     "key": "3427",
@@ -701,7 +701,7 @@
     5.064091
    ],
    "used": [
-    0.5490027325414428
+    2.20372139080695
    ],
    "to_zero": [
     0.0
