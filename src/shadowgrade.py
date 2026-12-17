@@ -259,9 +259,9 @@ def per_jornada(day: Day, arm: str) -> float:
     return max((c.price[arm] for c in day.constraints), default=0.0) / day.n if day.n else 0.0
 
 
-def above_bound(day: Day, arm: str) -> bool:
-    """Whether the arm's price exceeds the yield bound, YIELD less the cut's LAMBDA (a flag, never a clip)."""
-    return per_jornada(day, arm) > YIELD - day.lam
+def above_bound(day: Day, arm: str, yield_: float = YIELD) -> bool:
+    """Whether the arm's price exceeds the yield bound, `yield_` (YIELD) less the cut's LAMBDA (a flag, never a clip)."""
+    return per_jornada(day, arm) > yield_ - day.lam
 
 
 def bootstrap(by_lock: Mapping[str, float], draws: int = DRAWS, seed: int = SEED) -> Interval:
@@ -304,8 +304,9 @@ def changes(days: Sequence[Day], arm: str) -> list[Flip]:
     return [f for day in days for f in flips(day, arm) if (day.lock, day.cut, f.bid.key) in seen]
 
 
-def churn_pairs(days: Sequence[Day], arm: str) -> dict[str, list[float]]:
-    """For each lock, the change of the next lock's price of the arm between adjacent cuts of it, |change| over the larger price (pairs with both prices 0 are not changes)."""
+def churn_pairs(days: Sequence[Day], arm: str, both: bool = False) -> dict[str, list[float]]:
+    """For each lock, the change of the next lock's price of the arm between adjacent cuts of it, |change| over the larger price (pairs with both prices 0 are not changes;
+    with `both`, only the pairs priced above 0 on both days, which leaves out a price that switches on or off)."""
     by: dict[str, list[Day]] = defaultdict(list)
     for day in sorted(days, key=lambda d: d.cut):
         if day.constraints:
@@ -313,7 +314,7 @@ def churn_pairs(days: Sequence[Day], arm: str) -> dict[str, list[float]]:
     out: dict[str, list[float]] = {}
     for lock, seen in by.items():
         prices = [d.constraints[0].price[arm] for d in seen]
-        out[lock] = [abs(b - a) / max(a, b) for a, b in zip(prices, prices[1:]) if max(a, b) > EPS]
+        out[lock] = [abs(b - a) / max(a, b) for a, b in zip(prices, prices[1:]) if (min(a, b) if both else max(a, b)) > EPS]
     return out
 
 
@@ -586,6 +587,11 @@ def report(result: Result) -> str:
     for arm in PRICED:
         steps = sorted(x for v in churn_pairs(days, arm).values() for x in v)
         lines.append("%-9s %-14s %-14s %-12s" % (arm, pct(statistics.median(steps)) if steps else "-", pct(steps[int(0.9 * (len(steps) - 1))]) if steps else "-", interval_text(bootstrap(churn_of(days, arm)))))
+    for arm in PRICED:
+        steady = sorted(x for v in churn_pairs(days, arm, both=True).values() for x in v)
+        lines.append("  %-9s priced on both of two adjacent days: %d pairs, median change %s" % (arm, len(steady), pct(statistics.median(steady)) if steady else "-"))
+    lines.append("  cuts with an empty funded set: %d of %d; locks and their cuts: %s" % (
+        sum(not d.funded for d in days), len(days), ", ".join("%s %d" % (lock[5:10] + lock[10:13], sum(d.lock == lock for d in days)) for lock in sorted(every))))
     binding = by_group["binding"]
     point = [d for d in binding if d.constraints and d.constraints[0].face[1] is not None and d.constraints[0].face[1] - d.constraints[0].face[0] <= EPS]
     lines.append("binding cuts whose dual face is a point (midpoint = break): %d of %d" % (len(point), len(binding)))
@@ -595,6 +601,10 @@ def report(result: Result) -> str:
         lines.append("  %-9s above the bound on %s of %d binding cuts, %s of %d short cuts (explained there: the cover's marginal sale density)" % (
             arm, pct(sum(above_bound(d, arm) for d in binding) / len(binding) if binding else None), len(binding),
             pct(sum(above_bound(d, arm) for d in by_group["short"]) / len(by_group["short"]) if by_group["short"] else None), len(by_group["short"])))
+    for y in (YIELD, 0.08, 0.10):
+        lines.append("  yield figure %.2f: share of binding cuts above the bound: %s" % (y, ", ".join("%s %s" % (arm, pct(sum(above_bound(d, arm, y) for d in binding) / len(binding) if binding else None)) for arm in PRICED)))
+    lines.append("  cash-loss slope: available on %d of %d cuts, above 0 on %d (the rows are of the club the cover leaves, whose cash is not short)" % (
+        sum(d.slope is not None for d in days), len(days), sum(bool(d.slope and d.slope > EPS) for d in days)))
     ratios = [d.constraints[0].price["break"] / PER_M / d.slope for d in by_group["short"] if d.constraints and d.slope and d.slope > EPS and not any(b.kind == "buy" and b.funded for b in d.bids)]
     lines.append("  short cuts with no funded buy and a cash-loss slope: %d; break price over the slope: median %s" % (len(ratios), "%.2f" % statistics.median(ratios) if ratios else "-"))
     lines.append("")
@@ -721,6 +731,7 @@ def _selftest_measures() -> None:
     days = [_day("2026-12-0%dT1000Z" % i, "L1", [p]) for i, p in enumerate([1.0, 2.0, 2.0, 0.0, 0.0], 1)] + [_day("2026-12-0%dT1000Z" % i, "L2", [3.0]) for i in (6, 7)]
     assert churn_pairs(days, "break") == {"L1": [0.5, 0.0, 1.0], "L2": [0.0]}, "the change is between adjacent cuts of one lock, over the larger price, and never across locks"
     assert churn_of(days, "break") == {"L1": 0.5, "L2": 0.0} and churn_of(days, "none") == {}
+    assert churn_pairs(days, "break", both=True) == {"L1": [0.5, 0.0], "L2": [0.0]}, "a price that switches on or off is not a change of a price"
     shuffled = list(reversed(days))
     assert churn_pairs(shuffled, "break") == churn_pairs(days, "break"), "in whatever order the cuts are given"
     sets = [_day("2026-12-0%dT1000Z" % i, "L1", [1.0], funded=f) for i, f in enumerate(["a", "a", "b", "b"], 1)]
