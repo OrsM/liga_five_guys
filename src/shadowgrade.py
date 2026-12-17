@@ -631,6 +631,10 @@ def report(result: Result) -> str:
         lines.append("  yield figure %.2f: share of binding cuts above the bound: %s" % (y, ", ".join("%s %s" % (arm, pct(sum(above_bound(d, arm, y) for d in binding) / len(binding) if binding else None)) for arm in PRICED)))
     lines.append("  cash-loss slope of the club before the cover: available on %d of %d cuts, above 0 on %d, above 0 on %d of %d short cuts" % (
         sum(d.slope is not None for d in days), len(days), sum(bool(d.slope and d.slope > EPS) for d in days), sum(bool(d.slope and d.slope > EPS) for d in by_group["short"]), len(by_group["short"])))
+    sloped = [d for d in by_group["short"] if d.slope and d.slope > EPS]
+    lines.append("  short cuts with a slope above 0: %d; of them with a funded buy %d, with no price %d, with a break price of 0 or less %d" % (
+        len(sloped), sum(any(b.kind == "buy" and b.funded for b in d.bids) for d in sloped), sum(not d.constraints for d in sloped),
+        sum(bool(d.constraints) and d.constraints[0].price["break"] <= EPS for d in sloped)))
     checked = [(d, agrees(d)) for d in by_group["short"] if agrees(d) is not None]
     ratios = [d.constraints[0].price["break"] / PER_M / (d.slope or math.nan) for d, _ in checked]
     lines.append("  cross-check, short cuts with no funded buy and a slope above 0: %d cuts over %d locks; break price over slope: median %s; within a factor of %.0f: %d (%s)" % (
