@@ -953,7 +953,7 @@ def swap_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decis
     market = {r.player: r for r in got if r.buyable and r.player in curves and r.player not in club.squad}
     ahead = {k: sum(cells[j].get(k, 0.0) for j in r.window) for k, r in market.items()}
     steps = decision.rises_of(inp)
-    held = {k: e for k, e in exits_of(inp, club.worth, steps).items() if hurdle.fitted_fall(e) < 0}
+    held = {k: e for k, e in exits_of(inp, club.worth, steps).items() if hurdle.expected_fall(e) < 0}
     out: list[rec.DecSwap] = []
     for x, ex in sorted(held.items()):
         fx = decision.fall_of(inp, ex)

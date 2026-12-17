@@ -335,6 +335,9 @@ def _selftest_hold() -> None:
             assert r >= hurdle.held(held) - 1e-6, "a held player is not sold under what holding him fetches: the buy's price and the sale's agree"
             assert sale_reserve(0.0, n, rate, held, study, closes + 1) >= r - 1e-6, "more closes left never lowers it"
             assert sale_reserve(0.0, n, rate, held, NO_OFFERS, closes) == max(hurdle.held(held), h * value, sale_reserve(0.0, n, rate, e, NO_OFFERS, closes)), "no offers seen: held or the capped sale's"
+    fornals = hurdle.Exit(48.55e6, 4, -hurdle.TREND_CAP, 0.0, -0.231)
+    assert abs(sale_reserve(34.12, 22, 0.0260, fornals, study, 3) - 48.4e6) < 0.1e6 < 53.55e6, "a faller worth his points is sold at an offer near W less his fall, not kept at W less 3%"
+    assert sale_reserve(34.12, 22, 0.0260, fornals._replace(hold=0.0), study, 3) > 58e6, "with no fall his reserve is W less the capped sale rise"
     shape = {"POR": 1, "DEF": 4, "MED": 4, "DEL": 2}
     squad = {"%s%d" % (q, i): q for q, n in shape.items() for i in range(n)} | {"p": "DEF"}
     bench = Context(squad, Window((1,)), 0.0, study, squad=frozenset(squad), cells={1: {k: 1.0 for k in squad} | {"p": 0.0}}, closes=3)
