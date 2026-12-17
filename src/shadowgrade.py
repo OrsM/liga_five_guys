@@ -236,13 +236,15 @@ def group_of(day: Day) -> str:
     return "binding" if day.constraints and day.constraints[0].price["break"] > EPS else "control"
 
 
-def agrees(day: Day) -> bool | None:
+def agrees(day: Day, band: float = AGREE) -> bool | None:
     """The cross-check of the break price against the cash-loss slope of the club before the cover, on the cuts it applies to (`short`, no funded buy, a slope above 0): whether
-    the price per euro and the slope are within AGREE of each other (a move of the cover's marginal sale density, a factor of 2 either way). None on a cut it does not apply to."""
+    the price per euro and the slope are within `band` (AGREE, a factor of 2, either way) of each other. Both are per-euro densities of the same cover, but the price is the
+    program's dual and one move of the ladder (a sale, a hold) changes the funded set, so the two can legitimately differ by up to one move's worth; a factor is that
+    tolerance read on a ratio. None on a cut it does not apply to."""
     if group_of(day) != "short" or not day.constraints or not day.slope or day.slope <= EPS or any(b.kind == "buy" and b.funded for b in day.bids):
         return None
     ratio = day.constraints[0].price["break"] / PER_M / day.slope
-    return 1.0 / AGREE <= ratio <= AGREE
+    return 1.0 / band <= ratio <= band
 
 
 def informative(days: Sequence[Day], arm: str) -> tuple[int, int]:
@@ -630,6 +632,7 @@ def report(result: Result) -> str:
     lines.append("  cross-check, short cuts with no funded buy and a slope above 0: %d cuts over %d locks; break price over slope: median %s; within a factor of %.0f: %d (%s)" % (
         len(checked), len({d.lock for d, _ in checked}), "%.2f" % statistics.median(ratios) if ratios else "-", AGREE, sum(bool(a) for _, a in checked),
         pct(sum(bool(a) for _, a in checked) / len(checked) if checked else None)))
+    lines.append("  agree share by band: " + ", ".join("factor %.1f %s" % (b, pct(sum(bool(agrees(d, b)) for d, _ in checked) / len(checked) if checked else None)) for b in (1.5, AGREE, 3.0)))
     lines.append("  safety informative (decisions an arm changes / of them at a cut with a base slope above 0): " + ", ".join("%s %d / %d" % ((arm,) + informative(days, arm)) for arm in PRICED))
     lines.append("")
     dec = [(b.net / b.need, b.net, e) for d, b in decisions(days) if b.kind == "buy" and b.need > EPS and b.net > EPS and (e := result.outcomes.get((d.cut, b.key), Outcome(None, None)).edge) is not None]
@@ -814,6 +817,7 @@ def _selftest_crosscheck() -> None:
     assert agrees(short(0.0)) is None and agrees(short(None)) is None, "no slope above 0: not on the cross-check"
     assert agrees(short(even, cash=4e6)) is None, "a cut whose cash is not short is not on the cross-check"
     assert agrees(short(even, bids=(kept, _bid("b")))) is None and agrees(short(even, bids=(kept, _bid("b", funded=False)))) is True, "a funded buy takes the cut out of the no-buy cases; an unfunded one does not"
+    assert agrees(short(even * 2.5), 3.0) is True and agrees(short(even * 1.6), 1.5) is False, "the band is a parameter"
     rng = random.Random(9)
     for _ in range(50):
         slope = rng.uniform(1e-8, 1e-5)
