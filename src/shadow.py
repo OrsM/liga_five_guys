@@ -540,9 +540,10 @@ def price(groups: Iterable[Sequence[Move]], lim: Limits) -> Pricing:
     value of one more euro of it):
       break     the lexicographic minimum of the dual-optimal face (the next lock's price lowest, then the next's): in one lock the density of
                 the move the capacity refuses;
-      midpoint  each cash price at the middle of the interval it spans over the face (the break where the face is a point or has no top);
-      ipdiff    for each lock the exact optimum's rise per euro when its cap grows by what the best set with cash free takes beyond it
-                (0 where that fits): the price of the lumpy program, not of its relaxation;
+      midpoint  each cash price at the middle of the interval it spans over the face (the break where the face is a point or has no top). With several locks the vector of midpoints is not guaranteed to lie on the face (each price is
+                within its own interval; no counterexample was found on the random instances tested, which assert it does);
+      ipdiff    the CHORD, not the marginal price: for each lock the exact optimum's average rise per euro over the whole shortfall, i.e. when
+                its cap grows by what the best set with cash free takes beyond it (0 where that fits): the lumpy program's, not its relaxation's;
       none, lambda  every cash price 0: `net` already values money at LAMBDA, so the two baselines differ only in what a reader makes of them.
     A place is priced at each reading as the value one more place adds: to the Lagrangian at its cash prices, to the exact optimum for
     ipdiff. All prices are 0 or more; a lock whose cap the best set with cash free fits has price 0 at every reading (its face is {0} when the fit leaves room). The dual is solved
@@ -880,6 +881,9 @@ def _selftest_lp() -> None:
     one = Fraction(1)
     got = lp_min([one, 2 * one], [([one, one], ">=", 3 * one), ([one, 3 * one], ">=", 4 * one)])
     assert got is not None and got[0] == Fraction(7, 2) and got[1] == [Fraction(5, 2), Fraction(1, 2)], "min x + 2y with x + y >= 3, x + 3y >= 4"
+    q = Fraction
+    beale = lp_min([q(-3, 4), q(20), q(-1, 2), q(6)], [([q(1, 4), q(-8), -one, q(9)], "<=", q(0)), ([q(1, 2), q(-12), q(-1, 2), q(3)], "<=", q(0)), ([q(0), q(0), one, q(0)], "<=", one)])
+    assert beale is not None and beale[0] == q(-5, 4), "Beale's cycling example ends under Bland's rule at -5/4"
     assert lp_min([-one], [([one], ">=", one)]) is None, "a cost that falls without bound has no minimum"
     assert lp_min([one], [([one], "<=", one), ([one], ">=", 2 * one)]) is None, "rows with no solution"
     assert lp_min([one, one], [([one, -one], "=", -2 * one)]) == (2, [0, 2]), "an equality with a negative right side"
@@ -932,6 +936,9 @@ def _selftest_pricing() -> None:
         for _ in range(4):
             nearby = Vector({r: found.prices[r] * rng.uniform(0.0, 2.0) + rng.choice([0.0, 1e-7]) for r in locks})
             assert _dual(groups, lim, nearby, True) >= found.bound - 1e-6 * (1 + abs(found.bound)), "P2: the break minimises the dual: no other price bounds tighter"
+        if found.binding:
+            assert _dual(groups, lim, Vector({r: found.readings["midpoint"][r] for r in locks}), True) <= found.bound + 1e-6 * (1 + abs(found.bound)), \
+                "the midpoints are on the face on these instances: their dual is the bound"
         for r in locks:
             lo, hi = found.faces[r]
             assert lo - 1e-9 <= found.prices[r] <= (math.inf if hi is None else hi) + 1e-9, "P7: the break is on the face it spans"
@@ -1053,7 +1060,9 @@ def _selftest_total() -> None:
         for case in range(120):
             NODES = rng.choice([1, 3, 8, 40])
             groups, lim = _locked(rng, 1 + case % 3)
-            assert feasible(list(price(groups, lim).funded), lim, lim.slots), "price is total too"
+            capped = price(groups, lim)
+            assert feasible(list(capped.funded), lim, lim.slots), "price is total too"
+            assert not capped.exact or abs(total(capped.funded) - _brute(groups, lim, lim.slots, net_of)) < 1e-6, "and says exact only when it is the optimum"
     finally:
         NODES = kept
     for case in range(200):
