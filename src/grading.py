@@ -17,7 +17,6 @@ from typing import Any, Generic, NamedTuple, TypeVar, cast
 import numpy as np
 import numpy.typing as npt
 
-import cashloss
 import decision
 import hurdle
 import pricegrade
@@ -33,7 +32,6 @@ from ffcore import observations as ob
 from ffcore.clock import CLOSE, MADRID, Clock, run_now
 from ffcore import records as rec
 from ffcore.store import RunRecords
-from inflow import Inflow
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.season_facts import lock_after
 from ffcore.rules import EXISTS, OFFER_EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
@@ -307,41 +305,6 @@ def record_conduct(loaded: loader.Loaded, records: RunRecords, now: Season, mome
     return {"conduct_written": float(len(written)), "conduct_pending": float(len(pending) - len(written))}
 
 
-def cash_loss_rows(cut: str, club: Club, rounds: Rounds, rate: float, opportunities: Iterable[rec.DecOpportunity], locks: Iterable[str]) -> list[rec.CashLossRow]:
-    """The CashLossRow (cashloss.cash_loss, read at the cash the club plans for the lock, `club.lock_cash()`) of each of `locks`, in lock order: the bids that may be won
-    are the opportunities with a bid placed (its amount, chance win, 1 when unknown) or advised (its bid, chance win, 0 when unknown), the player's worth his asking price
-    (the amount when none); those closing before a lock (or with no close) count for it. Pure; every row is for `cut`."""
-    bids = {o.player: cashloss.Bid(1.0 if o.placed is not None and o.win is None else o.win or 0.0, amount, o.asking or amount)
-            for o in opportunities if (amount := o.placed if o.placed is not None else o.bid) is not None}
-    closing = {o.player: o.close_at for o in opportunities}
-    ahead = {lock: frozenset(k for k in bids if (close := closing[k]) is None or close < lock) for lock in sorted(locks)}
-    measure = cashloss.cash_loss(club, rounds, rate, bids, ahead)
-    cash = club.lock_cash()
-    return [rec.CashLossRow(cut, lock, cash, measure.at(lock, cash), measure.slope(lock, cash), measure.p_short(lock, cash)) for lock in ahead]
-
-
-def record_cash_loss(loaded: loader.Loaded, records: RunRecords) -> dict[str, float]:
-    """The run's cash_loss rows (cash_loss_rows) for the cut its dec_opportunity rows were made at, read from that cut's decision (the club, its rounds and the
-    exchange rate the board used), added to the run's records. Log-only: returns the number written (0 with no opportunity row or a stale cut)."""
-    rows = records.rows("dec_opportunity")
-    if not rows:
-        return {"cash_loss_written": 0.0}
-    cut = rows[0].cut
-
-    def read(world: state.World) -> list[rec.CashLossRow]:
-        decided = decision.decision_at(loaded, world)
-        if isinstance(decided, decision.Stale):
-            return []
-        inp = decided.inputs
-        _, cells = decision.cells_of(inp)
-        rate = hurdle.lam(loader.daily_opportunities(hurdle.since(cut), cut), cut, max(cells, default=0))
-        club, rounds, _, _, _ = cover_of(inp, decided.extras, offers_at(world, loader.PRIOR_READS[EXISTS].value), rate, decided.cut)
-        return cash_loss_rows(cut, club, rounds, rate, rows, decision.deadline_times(inp).values())
-    written = state.sweep(loaded.obs, [cut], read)[0]
-    records.add("cash_loss", written)
-    return {"cash_loss_written": float(len(written))}
-
-
 def record_lock_checks(loaded: loader.Loaded, records: RunRecords, now: Season, moment: dt.datetime) -> dict[str, float]:
     """The LockCheck (lockcheck.lock_check) of each lock that no run wrote (by jornada: the store's and this run's rows) and that lockcheck.due names at the moment, read in
     one sweep a minute before it and before the lock after it, added to the run's records as lock_check. Returns the number written and left due."""
@@ -449,7 +412,6 @@ def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> di
     record_swaps(loaded, records, record_prices(loaded, records), results)
     scored |= recorded("conduct", lambda: record_conduct(loaded, records, now, moment, since, recent))
     scored |= recorded("lock_check", lambda: record_lock_checks(loaded, records, now, moment))
-    scored |= recorded("cash_loss", lambda: record_cash_loss(loaded, records))
     if standing:
         print("  grade: this code's grades stand (every jornada done graded)")
         return {"resolved": resolved, "forecasts": 0, **scored}
@@ -2017,41 +1979,6 @@ def _selftest_measure_log() -> None:
             "the newest value of each key, of the measure asked"
 
 
-def _selftest_cash_loss() -> None:
-    """cash_loss_rows: one row a lock in lock order at the club's lock cash, with figures that are the measure's (loss and slope 0 or more, a chance between 0 and 1);
-    a bid counts only for the locks it closes before, an opportunity with no bid and none placed changes nothing, a bid placed with no chance stated is won for
-    certain; and record_cash_loss writes nothing for a run with no opportunity row."""
-    rng = random.Random(11)
-    seen = 0
-    while seen < 6:
-        own = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
-        window = valuation.Window((1, 2))
-        credit = rng.choice([0.0, 1e6, 3e6])
-        club = Club(frozenset(own), own, {k: 4e6 for k in own}, {}, rng.choice([-2e7, 0.0, 6e6]), 5e6 * len(own), inflow=Inflow(credit, credit / 2, None, ()))
-        rounds = Rounds({j: {k: rng.choice([0.0, 2.0, 6.0]) for k in own} for j in (1, 2)}, window, window)
-        bids = {"b%d" % i: cashloss.Bid(rng.choice([0.2, 0.5, 1.0]), rng.uniform(1e6, 2.4e7), rng.uniform(1e6, 1e7)) for i in range(rng.randint(1, 3))}
-        seen += 1
-        early = frozenset(sorted(bids)[:1])
-
-        def opportunity(k: str, win: float | None, placed: bool = False, bid: bool = True) -> rec.DecOpportunity:
-            b = bids.get(k, cashloss.Bid(0.5, 1e6, 1e6))
-            return rec.DecOpportunity("c", k, "MED", "market", b.value, "a" if k in early else "f", 1, None, 1.0, None, None, None,
-                                      b.amount if bid and not placed else None, win, b.amount if placed else None)
-        rows = [opportunity(k, bids[k].chance) for k in sorted(bids)]
-        got = cash_loss_rows("c", club, rounds, 0.04, rows, ["early", "late"])
-        assert [r.lock for r in got] == ["early", "late"] and all(r.cut == "c" and r.cash == club.lock_cash() for r in got), "a row a lock in order, at the lock cash"
-        assert all(r.at >= 0.0 and r.slope >= 0.0 and 0.0 <= r.p_short <= 1.0 for r in got), "a loss and a slope of 0 or more, a chance"
-        assert cash_loss_rows("c", club, rounds, 0.04, [*rows, opportunity("zz", None, bid=False)], ["early", "late"]) == got, "an opportunity with no bid is no bid"
-        only = cash_loss_rows("c", club, rounds, 0.04, [r for r in rows if r.player in early], ["early"])
-        assert only == got[:1], "a lock reads only the bids closing before it"
-        assert cash_loss_rows("c", club, rounds, 0.04, [opportunity(k, None, placed=True) for k in sorted(bids)], ["late"]) == \
-            cash_loss_rows("c", club, rounds, 0.04, [opportunity(k, 1.0, placed=True) for k in sorted(bids)], ["late"]), "a bid placed with no chance stated is won"
-        assert cash_loss_rows("c", club, rounds, 0.04, [opportunity(k, None) for k in sorted(bids)], ["late"])[0].p_short == \
-            cash_loss_rows("c", club, rounds, 0.04, [], ["late"])[0].p_short, "an advised bid with no chance stated is never won"
-    quiet = RunRecords(5, "c")
-    assert record_cash_loss(cast(Any, None), quiet) == {"cash_loss_written": 0.0} and quiet.rows("cash_loss") == [], "no opportunity row, no cash_loss row"
-
-
 def _selftest_lock_checks() -> None:
     """Each lock is written once, when the lock after it has passed: a second call with the rows already written (the run's, or a published run's) writes
     nothing, a lock whose cash is not known stays due and is written when it is, and a voided jornada is the one whose eleven scored and the team did not."""
@@ -2100,7 +2027,7 @@ def _selftest_stand() -> None:
     stub: dict[str, Any] = {
         "read_storage": lambda obs=None: (None, []), "season": lambda loaded: _season(done={1, 2}),
         "results_at": lambda loaded, moment: (), "record_capture": lambda results, rows: Capture(2, 5.0, 2.0), "recent_opportunities": lambda since: [], "first_run_since": lambda moment, days: 0,
-        "record_conduct": lambda *given: {}, "record_lock_checks": lambda *given: {}, "record_cash_loss": lambda *given: {},
+        "record_conduct": lambda *given: {}, "record_lock_checks": lambda *given: {},
         "graded": lambda sha, last: held["graded"], "auctions_scored": lambda sha, loaded, now: held["scored"],
         "record_auction": auction_scored, "backtest": regraded, "record_sales": lambda loaded, records: None,
         "record_prices": lambda loaded, records: entered.append("prices")}
@@ -2115,13 +2042,13 @@ def _selftest_stand() -> None:
             assert capture_read(rec.RunMeasure(5, CAPTURE_STAGE, k, float(v)) for k, v in measured.items()) == Capture(2, 5.0, 2.0), "the capture is measured whether or not the grades stand"
         def broken(*given: Any) -> dict[str, float]:
             raise ValueError("conduct broke")
-        for broken_record in ("record_conduct", "record_lock_checks", "record_cash_loss"):
+        for broken_record in ("record_conduct", "record_lock_checks"):
             globals()[broken_record] = broken
             held.update(graded=False, scored=True)
             entered.clear()
             with contextlib.redirect_stdout(io.StringIO()):
                 measured = record_grades(RunRecords(5, "c"))
-            label = {"record_lock_checks": "lock_check"}.get(broken_record, broken_record.removeprefix("record_"))
+            label = broken_record.removeprefix("record_").removesuffix("s")
             assert measured["%s_failed" % label] == 1.0 and "grades" in entered, "a failing %s is measured and does not stop the grades after it" % label
             globals()[broken_record] = stub[broken_record]
     finally:
@@ -2952,7 +2879,6 @@ def _selftest() -> None:
     _selftest_auction_reads()
     _selftest_standing()
     _selftest_lock_checks()
-    _selftest_cash_loss()
     _selftest_stand()
     _selftest_window()
     _selftest_prices()

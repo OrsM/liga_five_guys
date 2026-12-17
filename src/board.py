@@ -18,6 +18,7 @@ from pathlib import Path
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
+import cashloss
 import decision
 import eleven
 import hurdle
@@ -38,7 +39,7 @@ from ffcore.store import RunRecords
 from ffcore.rules import POSITIONS, bid_limit
 from ffcore.source_health import Health
 import valuation
-from inflow import NONE, Inflow, inflow_of, risk_of
+from inflow import NONE, Credit, Inflow, inflow_of, risk_of
 from valuation import READERS, Window
 from ffcore.tidy import REPORTS
 from stats import percentile
@@ -900,6 +901,40 @@ def replacement_rows(inp: decision.Inputs, names: dict[str, str], club: Club, go
             sale["replacement"] = replacement_row(inp, names, club, sold, best[2], best[3])
 
 
+def secured_club(club: Club, found: Plan | None) -> Club:
+    """The club the cover of the plan with no buy leaves when it is secured (approach.Plan.secured): the players it sells gone from the squad and from the standing offers and the
+    cash the recommended option holds at the lock, so a bid won is covered from what is left; the club itself when cash is 0 or more or no cover was judged."""
+    if found is None or not found.secured(club):
+        return club
+    return club._replace(squad=club.squad - found.sold, offers={k: v for k, v in club.offers.items() if k not in found.sold},
+                         cash=found.best(club).cash - club.inflow.expected)
+
+
+def cash_loss_rows(at: str, club: Club, rounds: Rounds, rate: float, held: Sequence[Held], inflows: Mapping[str, Inflow]) -> list[rec.CashLossRow]:
+    """The CashLossRow of each lock of `inflows` (lock stamp with its colon -> the credit due by it), ascending, of the `club` with that credit (cashloss.cash_loss at the
+    cash it plans for the lock, before the bids): the bids are the `held` ones (a player once, the last entry standing), those closing before the lock or with no close
+    counting for it (cash_audit's rule). The row's lock is stamped as the cut is. Pure; the same rows whatever the order of the bids that are not of one player."""
+    bids = {h.key: cashloss.Bid(h.win, h.amount, h.value) for h in held}
+    closing = {h.key: h.close for h in held}
+    out = []
+    for lock in sorted(inflows):
+        here = club._replace(inflow=inflows[lock])
+        ahead = frozenset(k for k, close in closing.items() if close is None or close < lock)
+        measure = cashloss.cash_loss(here, rounds, rate, bids, {lock: ahead})
+        cash = here.lock_cash()
+        out.append(rec.CashLossRow(at, lock.replace(":", ""), cash, measure.at(lock, cash), measure.slope(lock, cash), measure.p_short(lock, cash)))
+    return out
+
+
+def cash_loss_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decision.Prospect], rate: float) -> list[rec.CashLossRow]:
+    """The cash_loss records of the cut, a shadow nothing reads: cash_loss_rows of the secured club of the board (secured_club), the bids its cash audit weighs (held_of the
+    advised buys and bids placed of the document, at the rate the board was made with) and for each deadline ahead the credit due by it (the credits of the inputs that land by it,
+    valued on the squad of the board's club)."""
+    pos, cells = decision.cells_of(inp)
+    inflows = {lock: inflow_of([c for c in inp.credits if c.at <= lock], made.club.squad, pos, cells) for lock in decision.deadline_times(inp).values()}
+    return cash_loss_rows(at, secured_club(made.club, made.found), made.rounds, rate, held_of(made.doc["buys"], {r.player: r for r in got}), inflows)
+
+
 def swap_records(at: str, inp: decision.Inputs, made: Board, got: Sequence[decision.Prospect], rate: float) -> list[rec.DecSwap]:
     """The dec_swap records of the cut, a shadow nothing reads: for each player of the squad whose hold is a fall (hurdle.Exit), the TOP_SWAPS best of the
     EXAMINED_SWAPS best forecast listed players of his position (a buy of `got` with a curve) by the net with the fall credited (DecSwap.net1), each
@@ -1263,11 +1298,13 @@ def opportunity_record(cut: str, r: decision.Prospect) -> rec.DecOpportunity:
 
 
 class Board(NamedTuple):
-    """The cut's decisions document `doc` and what it was made from: the `club` and `rounds` of the cut and `cost0`, the cost of the plan with no buy."""
+    """The cut's decisions document `doc` and what it was made from: the `club` and `rounds` of the cut and `cost0`, the cost of the plan with no buy, and the `found` plan that secures
+    it (None when there is none)."""
     doc: Doc
     club: Club
     rounds: Rounds
     cost0: float
+    found: Plan | None = None
 
 
 def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[rec.DecOpportunity],
@@ -1324,7 +1361,7 @@ def board_of(inp: decision.Inputs, got: list[decision.Prospect], previous: Seque
         "base": base_doc(club, names, base, found), "targets": target_lines(names, got), "lambda": rate,
         "alerts": alerts,
         "sells": sells,
-        "squad": [{k: v for k, v in r.items() if k != "key"} for r in squad]}, club, rounds, cost0)
+        "squad": [{k: v for k, v in r.items() if k != "key"} for r in squad]}, club, rounds, cost0, found)
 
 
 # The constants a run is built with, by module: what params records as such.
@@ -1430,7 +1467,8 @@ def main(records: RunRecords | None = None, obs: ob.Observations | None = None) 
     doc = made.doc
     records.add("dec_opportunity", [opportunity_record(cut(), r) for r in with_plans(got, doc["buys"], doc["plans"])])
     records.add("dec_offer", offer_rows(cut(), doc["sells"], stood_offers(d.extras.held, standing)))
-    return publish(records, doc, {"dec_swap": lambda: swap_records(cut(), d.inputs, made, got, rate)})
+    return publish(records, doc, {"dec_swap": lambda: swap_records(cut(), d.inputs, made, got, rate),
+                                  "cash_loss": lambda: cash_loss_records(cut(), d.inputs, made, got, rate)})
 
 
 def _selftest_params() -> None:
@@ -1733,6 +1771,59 @@ def _selftest_swaps() -> None:
     assert alone and all(r.into is None for r in alone) and {r.out for r in alone} == {r.out for r in out}, "no listing: each player alone"
     assert sum(r.into is not None for r in out) >= 3, "the scenario funds swaps"
     assert priced_y > 0, "the scenario swaps for players who are expected to fall: the Y side is exercised"
+
+
+def _selftest_cash_loss() -> None:
+    """The cash_loss rows: one a lock ascending, stamped as the cut is, with a loss and slope of 0 or more and a chance (loss nonincreasing in the cash); each lock
+    holds the credit due by it; a bid counts only for the locks it closes strictly before (none given: all); a player counts once, the last entry standing; the bid of a
+    line is the amount it is held at with the chance of that amount (a raise at its `to`), never the advised one; secured_club leaves the squad, the offers and the cash
+    the recommended option leaves."""
+    shape = {"POR": 2, "DEF": 5, "MED": 5, "DEL": 3}
+    squad = {"%s%d" % (p, i): p for p, n in shape.items() for i in range(n)}
+    market = {"MA0": "MED"}
+    first, second = "2026-11-23T19:00Z", "2026-11-30T19:00Z"
+    inp = _inp_of(squad, market)._replace(locks=[decision.Lock(1, first), decision.Lock(2, second), decision.Lock(3, second)],
+                                          credits=[Credit(1, "2026-11-24T10:00Z", 0.0, tuple(sorted(squad))), Credit(2, "2026-11-27T10:00Z", 0.0, tuple(sorted(squad)))])
+    pos, cells = decision.cells_of(inp)
+    window = decision.window_of(decision.lock_times(inp), cells, None)
+    club = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {}, 20e6, 1e8)
+    rounds = Rounds(cells, window, window, 1)
+    row = _row("MA0", "MED", 2.0, 8e6, close_at="2026-11-25T10:00Z", window=window)
+
+    def line(move: str, amount: float, win: float, to: float | None = None, to_win: float | None = None, done: bool = True) -> Doc:
+        return {"key": "MA0", "move": move, "amount": amount, "to": to, "to_win": to_win, "win": win, "done": done, "net_alone": 1.0, "advised": 5e6, "advised_win": 0.5}
+
+    def rows_of(*lines: Doc) -> list[rec.CashLossRow]:
+        return cash_loss_records("2026-11-20T0900Z", inp, Board({"buys": list(lines)}, club, rounds, 0.0), [row], 0.045)
+    short = rows_of(line("hold", 45e6, 1.0))
+    assert [r.lock for r in short] == ["2026-11-23T1900Z", "2026-11-30T1900Z"] and all(r.cut == "2026-11-20T0900Z" for r in short), "a row a deadline, ascending, stamped as the cut"
+    assert all(r.at >= 0.0 and r.slope >= 0.0 and 0.0 <= r.p_short <= 1.0 for r in short)
+    assert short[0].cash == club._replace(inflow=inflow_of([c for c in inp.credits if c.at <= first], club.squad, pos, cells)).lock_cash() and short[0].cash < short[1].cash, \
+        "each lock holds the credit due by it"
+    assert [r.p_short for r in short] == [0.0, 1.0], "a bid closing between the locks is the later lock's, won for certain it leaves it short"
+    assert rows_of(line("hold", 45e6, 1.0)) == short and rows_of(line("hold", 45e6, 1.0), line("hold", 45e6, 1.0)) == short, "the same rows again; a player once"
+    placed = rows_of(line("hold", 45e6, 1.0))
+    assert placed == rows_of(line("raise", 5e6, 0.2, to=45e6, to_win=1.0)), "a raise is held at its `to` with its chance"
+    assert placed != rows_of(line("hold", 5e6, 0.5)), "the amount held is the one used, not the advised"
+    assert rows_of(line("withdraw", 45e6, 1.0))[1].p_short == 0.0 and rows_of() == rows_of(line("hold", 45e6, 0.0, done=False)), "a bid withdrawn or that is never won changes nothing"
+    held = [Held("a", 45e6, 1.0, 1.0, (), 5e6, True, None), Held("b", 45e6, 1.0, 1.0, (), 5e6, False, first)]
+    got = cash_loss_rows("c", club, rounds, 0.045, held, {first: club.inflow, second: club.inflow})
+    assert [r.p_short for r in got] == [1.0, 1.0] and got[0].cash == got[1].cash, "a bid with no close counts for every lock"
+    assert cash_loss_rows("c", club, rounds, 0.045, held[1:], {first: club.inflow, second: club.inflow})[0].p_short == 0.0, "a bid closing at the lock is not before it"
+    small = Held("a", 1e6, 1.0, 1.0, (), 5e6, True, None)
+    assert cash_loss_rows("c", club, rounds, 0.045, [held[0], small], {first: club.inflow}) == cash_loss_rows("c", club, rounds, 0.045, [small], {first: club.inflow}), "the last entry of a player stands"
+    cuts = [cash_loss_rows("c", club._replace(cash=c), rounds, 0.045, [], {first: club.inflow})[0].at for c in (-45e6, -10e6, -1e6, 0.0, 5e6)]
+    assert all(a >= b for a, b in zip(cuts, cuts[1:])) and cuts[0] > 0.0 and cuts[-1] == 0.0, "the loss never rises with the cash, and is 0 with cash enough"
+    owing = club._replace(cash=-4e6, offers={"DEF0": 6e6})
+    plain = Cover.of({"DEF0"}, [])
+    option = Option(plain, 1.0, 1e6, 2.0, 0.5)
+    secured = Plan(True, 4e6, 1.0, 6e6, plain, (option,))
+    after = secured_club(owing, secured)
+    assert "DEF0" not in after.squad and "DEF0" not in after.offers and after.lock_cash() == 1e6 and after.squad < owing.squad, "the sales are made and the cash is the option's"
+    cover_rows = cash_loss_records("c", inp, Board({"buys": []}, owing, rounds, 0.0, secured), [row], 0.045)
+    assert cover_rows[0].cash == 1e6 and cover_rows == cash_loss_rows("c", after, rounds, 0.045, [], {first: after.inflow, second: inflow_of([c for c in inp.credits if c.at <= second], owing.squad, pos, cells)}), \
+        "the rows are those of the secured club"
+    assert secured_club(owing, None) is owing and secured_club(club, secured._replace(options=())) is club and secured_club(club, secured) is club, "not secured: the club itself"
 
 
 def _selftest_publish() -> None:
@@ -2441,6 +2532,7 @@ def _selftest() -> None:
     _selftest_replacements()
     _selftest_swaps()
     _selftest_publish()
+    _selftest_cash_loss()
     _selftest_one_meaning()
     _selftest_world()
     _selftest_offer_exists()
