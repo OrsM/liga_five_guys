@@ -36,7 +36,7 @@ from ffcore import records as rec
 from ffcore.store import RunRecords
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.season_facts import lock_after
-from ffcore.rules import EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
+from ffcore.rules import SQUAD_MAX, bid_margin, cash_at_lock
 from salegrade import HORIZONS
 
 __all__ = ["FABRICATED_FROM", "backtest", "fabricated", "graded", "latest_values", "record_grades", "scored_at", "sound_offers", "standing_grades"]
@@ -414,6 +414,7 @@ def record_grades(records: RunRecords, obs: ob.Observations | None = None) -> di
     record_swaps(loaded, records, record_prices(loaded, records), results)
     scored |= recorded("conduct", lambda: record_conduct(loaded, records, now, moment, since, recent))
     scored |= recorded("lock_check", lambda: record_lock_checks(loaded, records, now, moment))
+    scored |= recorded("offer_grade", lambda: record_offer_grade(loaded, records, cuts))
     if standing:
         print("  grade: this code's grades stand (every jornada done graded)")
         return {"resolved": resolved, "forecasts": 0, **scored}
@@ -1219,38 +1220,183 @@ def cover_report(grades: Sequence[CoverGrade]) -> str:
     return "\n".join(rows)
 
 
-class Existence(NamedTuple):
-    """How often a player of the squad listed when a close comes has an offer on the cut after it: of `listed` such players (on the market at the
-    cut before the close, still in the squad after it) `offered` had one."""
-    listed: int
-    offered: int
-
-    @property
-    def rate(self) -> float:
-        return self.offered / self.listed if self.listed else math.nan
-
-    def interval(self, z: float = 1.96) -> tuple[float, float]:
-        """The Wilson interval of the rate at `z` standard errors."""
-        n, p = self.listed, self.rate
-        if not n:
-            return (math.nan, math.nan)
-        centre = (p + z * z / (2 * n)) / (1 + z * z / n)
-        half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-        return (centre - half, centre + half)
+OFFER_MEASURE = "offer_grade"
+OFFER_QUANTILES = (0.10, 0.25, 0.50, 0.75, 0.90)
+OFFER_RESERVE_CLOSES = (1, 2, 3)
+OFFER_REGIME_FROM = "2026-11-22"
+OFFER_CLUSTER = 3
+WILSON_Z = 1.96
+CERTAIN = 0.01
+OFFER_FOLDS = folds_of((current.OFFERS_MADE, current.TEAM_VALUES, *(state.latest_fact(t) for t in ("api_teams", "api_market", "api_offers"))))
 
 
-def offer_existence(days: Sequence[CoverDay]) -> Existence:
-    """The Existence over the daily cuts: for each cut and the cut of the next Madrid day, the players in both squads and listed at the first
-    (not in its Club.unlisted), and how many of them have an offer on the second."""
-    later = {day_of(d.cut): d for d in days}
-    listed = offered = 0
-    for d in days:
-        if (after := later.get(day_of(d.cut) + dt.timedelta(days=1))) is None:
+class OfferRead(NamedTuple):
+    """What the offer grade reads at one cut: the `model` as read at it (offers.from_world), my squad's OfferCover and each player's highest standing offer
+    over his value (`ratios`; a player whose value is not above 0 has none)."""
+    cut: str
+    model: offers.OfferModel
+    cover: current.OfferCover
+    ratios: Mapping[str, float]
+
+
+class OfferNight(NamedTuple):
+    """One night of the offer grade: the `model` read at the cut before it and, for each player of my squad listed through it (current.listed_through), what the
+    next daily cut shows: the offer over his value, None when he has none. Players with an offer but no value above 0 are not graded."""
+    cut: str
+    model: offers.OfferModel
+    outcomes: tuple[float | None, ...]
+
+
+def offer_read(world: state.World, identity: current.Identity, me: str, model: offers.OfferModel) -> OfferRead:
+    """The OfferRead of the world for the manager `me` with `model` read at its cut."""
+    cover = current.offer_cover_at(world, identity, me)
+    standing = current.standing_offers(world, identity, cover.squad)
+    return OfferRead(world.cut, model, cover, {o.player: o.money / o.value for o in standing if o.value > 0})
+
+
+def offer_nights(reads: Sequence[OfferRead]) -> list[OfferNight]:
+    """The OfferNight of each read that has a read at the next Madrid day, ascending: its model is the read's alone (nothing after its cut), its players those
+    listed through the two cuts, their outcomes what the later read shows. A function of each pair of reads, in any order of them."""
+    later = {day_of(r.cut): r for r in reads}
+    out = []
+    for r in sorted(reads, key=lambda r: r.cut):
+        if (after := later.get(day_of(r.cut) + dt.timedelta(days=1))) is None:
             continue
-        first, second = (current.OfferCover(x.club.squad, x.club.unlisted, x.club.offers) for x in (d, after))
-        listed += len(current.listed_through(first, second))
-        offered += len(current.offered_through(first, second))
-    return Existence(listed, offered)
+        players = sorted(p for p in current.listed_through(r.cover, after.cover) if p not in after.cover.offers or p in after.ratios)
+        out.append(OfferNight(r.cut, r.model, tuple(after.ratios.get(p) if p in after.cover.offers else None for p in players)))
+    return out
+
+
+def offer_reads(loaded: loader.Loaded, days: Sequence[str], model_at: Callable[[state.World], offers.OfferModel]) -> list[OfferRead]:
+    """The OfferRead of each daily cut in one sweep (OFFER_FOLDS), the model of each as model_at reads it at that cut."""
+    return state.sweep(loaded.obs, days, lambda w: offer_read(w, loaded.identity, loaded.league.me, model_at(w)), OFFER_FOLDS)
+
+
+def fitted_model(world: state.World) -> offers.OfferModel:
+    """The offer model as the decision reads it at the cut of the world: its ratios and the existence loader.fitted_at(cut) reads."""
+    return offers.from_world(world, loader.fitted_at(world.cut))
+
+
+def wilson(hits: int, n: int, z: float = WILSON_Z) -> tuple[float, float]:
+    """The centre and the standard error of the Wilson interval of `hits` of `n` at `z`: the standard error is above 0 even at hits 0 or n."""
+    m = n + z * z
+    p = (hits + z * z / 2) / m
+    return p, math.sqrt(p * (1 - p) / m)
+
+
+def misses_at_least(chances: Sequence[float], k: int) -> float:
+    """The chance that at least k of independent events with the given chances happen."""
+    dist = [1.0]
+    for c in chances:
+        dist = [(dist[i] * (1 - c) if i < len(dist) else 0.0) + (dist[i - 1] * c if i else 0.0) for i in range(len(dist) + 1)]
+    return sum(dist[k:])
+
+
+def _variance(p: float) -> float:
+    return min(max(p, CERTAIN), 1 - CERTAIN) * (1 - min(max(p, CERTAIN), 1 - CERTAIN))
+
+
+def _exists_values(nights: Sequence[OfferNight]) -> dict[str, float]:
+    chances = [n.model.exists for n in nights for _ in n.outcomes]
+    seen = [o is not None for n in nights for o in n.outcomes]
+    if not chances:
+        return {"listed": 0.0}
+    hits, total = sum(seen), len(seen)
+    centre, se = wilson(hits, total)
+    spread = math.sqrt(sum(_variance(e) for e in chances))
+    eps = 1e-12
+    loss = -sum(math.log(min(max(e if x else 1 - e, eps), 1.0)) for e, x in zip(chances, seen)) / total
+    return {"listed": float(total), "offered": float(hits), "rate": hits / total, "wilson": centre, "se": se, "predicted": statistics.fmean(chances),
+            "z": (hits - sum(chances)) / spread, "logloss": loss, "brier": sum((e - x) ** 2 for e, x in zip(chances, seen)) / total}
+
+
+def _dispersion_values(nights: Sequence[OfferNight]) -> dict[str, float]:
+    graded = [n for n in nights if n.outcomes]
+    var = sum(n.model.exists * (1 - n.model.exists) * len(n.outcomes) for n in graded)
+    misses = [sum(o is None for o in n.outcomes) for n in graded]
+    gap = sum((m - (1 - n.model.exists) * len(n.outcomes)) ** 2 for m, n in zip(misses, graded))
+    return {"nights": float(len(graded)), "nights_missed": float(sum(m >= OFFER_CLUSTER for m in misses)),
+            "nights_missed_expected": sum(misses_at_least([1 - n.model.exists] * len(n.outcomes), OFFER_CLUSTER) for n in graded),
+            "dispersion": gap / var if var > 0 else 1.0}
+
+
+def _ratio_values(nights: Sequence[OfferNight]) -> dict[str, float]:
+    placed = [(offers.percentile(n.model, o), o - offers.mean(n.model)) for n in nights if offers.observed(n.model) for o in n.outcomes if o is not None]
+    out = {"pit_n": float(len(placed))}
+    if not placed:
+        return out
+    for q in OFFER_QUANTILES:
+        share = sum(u is not None and u <= q for u, _ in placed) / len(placed)
+        out["pit@%.2f" % q] = share
+        out["pit_z@%.2f" % q] = (share - q) / math.sqrt(q * (1 - q) / len(placed))
+    errors = [e for _, e in placed]
+    out["mean_error"] = statistics.fmean(errors)
+    out["mean_error_se"] = statistics.stdev(errors) / math.sqrt(len(errors)) if len(errors) > 1 else 0.0
+    return out
+
+
+def _thresholds(model: offers.OfferModel) -> dict[str, float]:
+    held = {"take": worth.TAKE_RATIO}
+    if offers.observed(model):
+        held |= {"reserve%d" % m: worth.offer_reserve_ratio(m, 0.0, model, offers.mean(model)) for m in OFFER_RESERVE_CLOSES}
+    return held
+
+
+def _hit_values(nights: Sequence[OfferNight]) -> dict[str, float]:
+    predicted: dict[str, list[float]] = {}
+    realised: dict[str, list[float]] = {}
+    for n in nights:
+        for label, t in _thresholds(n.model).items():
+            predicted.setdefault(label, []).extend(offers.tail(n.model, t) for _ in n.outcomes)
+            realised.setdefault(label, []).extend(float(o is not None and o >= t) for o in n.outcomes)
+    out: dict[str, float] = {}
+    for label, got in predicted.items():
+        spread = math.sqrt(sum(_variance(p) for p in got))
+        out |= {"hit_n@%s" % label: float(len(got)), "hit_predicted@%s" % label: statistics.fmean(got), "hit_realised@%s" % label: statistics.fmean(realised[label]),
+                "hit_z@%s" % label: (sum(realised[label]) - sum(got)) / spread}
+    return out
+
+
+def offer_grade(nights: Sequence[OfferNight]) -> dict[str, float]:
+    """The grade of the offer model against the market (a chance read as no less than CERTAIN from 0 or 1 in a z, so a miss of a sure offer is a large z, not an infinite one), flat keys of the measure_log (OFFER_MEASURE): over the nights and over those before and since
+    OFFER_REGIME_FROM, `<field>@all|before|since` of existence (listed, offered, rate, its Wilson centre and standard error, the existence the model predicted, z of
+    offered against it, log loss, Brier); the dispersion of the misses over nights (nights, nights with OFFER_CLUSTER or more misses and the number independence expects, the
+    variance ratio of the night's misses: 1 for independent misses); `pit@q` the share of realised offers at or under the model's quantile q (OFFER_QUANTILES; expected q) with `pit_z`,
+    the mean error of the offer over value; `hit_predicted@t` and `hit_realised@t` the chance of an offer at or over t times the value, t the take ratio and the waiting reserve
+    ratios of OFFER_RESERVE_CLOSES. A night is graded by the model read before it (OfferNight.model) alone, and the grade is a function of the set of nights."""
+    out: dict[str, float] = {}
+    for span, chosen in (("all", nights), ("before", [n for n in nights if n.cut < OFFER_REGIME_FROM]), ("since", [n for n in nights if n.cut >= OFFER_REGIME_FROM])):
+        out |= {"%s@%s" % (k, span): v for k, v in _exists_values(chosen).items()}
+    return out | _dispersion_values(nights) | _ratio_values(nights) | _hit_values(nights)
+
+
+def record_offer_grade(loaded: loader.Loaded, records: RunRecords, cuts: Sequence[str],
+                       model_at: Callable[[state.World], offers.OfferModel] = fitted_model) -> dict[str, float]:
+    """offer_grade over the nights of the daily cuts from SALES_FROM (the model of each read by model_at, the decision's by default), added to the run's measure_log
+    as OFFER_MEASURE; returns the nights and the player-nights graded."""
+    nights = offer_nights(offer_reads(loaded, daily_cuts(cuts, SALES_FROM), model_at))
+    values = offer_grade(nights)
+    log_measure(records, OFFER_MEASURE, values)
+    return {"offer_nights": float(len(nights)), "offer_listed": values["listed@all"]}
+
+
+def offer_report(values: Mapping[str, float]) -> str:
+    """The grade as text: existence by span, the quantile coverage, the threshold hits and the nights of clustered misses, one line each."""
+    lines = []
+    for span in ("all", "before", "since"):
+        if values.get("listed@%s" % span):
+            lines.append("existence %-6s %d of %d = %.3f (se %.3f) model %.3f z %+.1f  logloss %.3f Brier %.3f" % (
+                span, values["offered@%s" % span], values["listed@%s" % span], values["rate@%s" % span], values["se@%s" % span], values["predicted@%s" % span],
+                values["z@%s" % span], values["logloss@%s" % span], values["brier@%s" % span]))
+    lines.append("nights %d, with %d or more misses %d (independence expects %.1f), miss variance ratio %.1f" % (
+        values["nights"], OFFER_CLUSTER, values["nights_missed"], values["nights_missed_expected"], values["dispersion"]))
+    if values["pit_n"]:
+        lines.append("coverage of %d offers: " % values["pit_n"] + "  ".join("%.2f: %.3f (z %+.1f)" % (q, values["pit@%.2f" % q], values["pit_z@%.2f" % q]) for q in OFFER_QUANTILES)
+                     + "  mean error %+.4f (se %.4f)" % (values["mean_error"], values["mean_error_se"]))
+    lines += ["hit at %-8s predicted %.3f realised %.3f (z %+.1f, n %d)" % (k.split("@")[1], values[k], values[k.replace("predicted", "realised")],
+                                                                          values[k.replace("hit_predicted", "hit_z")], values[k.replace("hit_predicted", "hit_n")])
+              for k in values if k.startswith("hit_predicted@")]
+    return "\n".join(lines)
 
 
 def cover_replay(loaded: loader.Loaded, cuts: Sequence[str], since: str = SALES_FROM, rate: float = hurdle.FALLBACK_LAMBDA,
@@ -2028,7 +2174,7 @@ def _selftest_stand() -> None:
     stub: dict[str, Any] = {
         "read_storage": lambda obs=None: (None, []), "season": lambda loaded: _season(done={1, 2}),
         "results_at": lambda loaded, moment: (), "record_capture": lambda results, rows: Capture(2, 5.0, 2.0), "recent_opportunities": lambda since: [], "first_run_since": lambda moment, days: 0,
-        "record_conduct": lambda *given: {}, "record_lock_checks": lambda *given: {},
+        "record_conduct": lambda *given: {}, "record_lock_checks": lambda *given: {}, "record_offer_grade": lambda *given: {},
         "graded": lambda sha, last: held["graded"], "auctions_scored": lambda sha, loaded, now: held["scored"],
         "record_auction": auction_scored, "backtest": regraded, "record_sales": lambda loaded, records: None,
         "record_prices": lambda loaded, records: entered.append("prices")}
@@ -2043,7 +2189,7 @@ def _selftest_stand() -> None:
             assert capture_read(rec.RunMeasure(5, CAPTURE_STAGE, k, float(v)) for k, v in measured.items()) == Capture(2, 5.0, 2.0), "the capture is measured whether or not the grades stand"
         def broken(*given: Any) -> dict[str, float]:
             raise ValueError("conduct broke")
-        for broken_record in ("record_conduct", "record_lock_checks"):
+        for broken_record in ("record_conduct", "record_lock_checks", "record_offer_grade"):
             globals()[broken_record] = broken
             held.update(graded=False, scored=True)
             entered.clear()
@@ -2831,9 +2977,109 @@ def _selftest_cover_grades() -> None:
             assert abs(row.claimed_net - row.simulated_net) <= max(3 * row.se, 0.25), "the claim holds at low existence too"
     for row in cover_calibration([day], hurdle.FALLBACK_LAMBDA, 120) + cover_calibration([day], 0.0, 120):
         assert abs(row.claimed_net - row.simulated_net) <= max(3 * row.se, 0.25), "what the Closer claims is what its own model does when simulated"
-    twice = [day._replace(cut="2026-11-24T2045Z"), day._replace(cut="2026-11-25T2045Z", club=club._replace(offers={k: v for k, v in club.offers.items() if k != big}, unlisted=frozenset({big})))]
-    assert offer_existence(twice) == Existence(len(club.squad), len(club.squad & set(twice[1].club.offers))), "listed at the first cut, in both squads: those with an offer on the second"
-    assert 0.0 <= Existence(5, 4).interval()[0] <= 0.8 <= Existence(5, 4).interval()[1] <= 1.0
+
+
+def _synthetic_nights(rng: random.Random, model: offers.OfferModel, nights: int, players: int, exists: float, shift: float = 0.0, lapse: float = 0.0) -> list[OfferNight]:
+    """OfferNights over `model` whose outcomes are drawn from its ratios moved by `shift` with an offer of probability `exists`, every player of a night missing together with probability `lapse`."""
+    out = []
+    for i in range(nights):
+        lapsed = rng.random() < lapse
+        out.append(OfferNight("2026-%02d-%02dT2045Z" % (11 if i < nights // 4 else 12, i % 28 + 1), model, tuple(
+            None if lapsed or rng.random() >= exists else rng.choice(model.ratios) + shift for _ in range(players))))
+    return out
+
+
+def _offer_tables(money: Mapping[int, Mapping[int, float | None]], listed: Mapping[int, Sequence[int]]) -> dict[str, list[Any]]:
+    """Rows of a squad of players 0..3 of `ann` at the cuts 2026-11-<24 + d>T2045Z, each worth 10M: at the day d the players listed[d] on the market and the offer money[d][p] on player p (None: no offer)."""
+    rows: dict[str, list[Any]] = {"api_teams": [], "api_market": [], "api_offers": []}
+    for n, by in money.items():
+        d = 24 + n
+        at = "2026-11-%02dT2045Z" % d
+        for p in range(4):
+            rows["api_teams"].append(ob.ApiTeams(at, "laliga", 10e6, 1.0, 0.0, "a%d" % p, "", "ann", "", "", "", "t%d" % p))
+            if p in listed[n]:
+                rows["api_market"].append(ob.ApiMarket(at, "laliga", 10e6, 10e6, None, None, "a%d" % p, "m%d" % p, "", "", "ann", "", "", "2026-11-%02dT2124Z" % d, "", ""))
+            if by.get(p) is not None:
+                rows["api_offers"].append(ob.ApiOffers(at, "laliga", by[p], "t%d" % p, "o%d-%d" % (d, p), "pending", "2026-11-%02dT0900Z" % d, "2026-11-%02dT0900Z" % (d + 3), "true"))
+    return rows
+
+
+def _selftest_offer_grade() -> None:
+    """The offer grade is calibrated by construction (outcomes drawn from the model: the coverage of its quantiles and the hits are what the model predicts, its tests reject at about
+    their size) and detects a model that is wrong (offers moved by a sd, an existence 0.2 too high, misses that come together on nights); it is a function of the set of nights, never
+    reads a cut after a night's (a later night's offers change no earlier night's model or outcomes), and the one failing measure is isolated."""
+    seeded = random.Random(3)
+    base = offers.OfferModel(tuple(sorted(seeded.gauss(0.998, 0.058) for _ in range(100))), 0.9)
+    sd = offers.spread(base)
+    rejected = {"pit": 0, "exists": 0, "hit": 0}
+    covered = {q: 0.0 for q in OFFER_QUANTILES}
+    dispersion = []
+    seeds = 24
+    for seed in range(seeds):
+        got = offer_grade(_synthetic_nights(random.Random(seed), base, 40, 12, base.exists))
+        rejected["pit"] += sum(abs(got["pit_z@%.2f" % q]) > 2.58 for q in OFFER_QUANTILES)
+        rejected["exists"] += abs(got["z@all"]) > 1.96
+        rejected["hit"] += sum(abs(got["hit_z@%s" % t]) > 2.58 for t in ("take", "reserve1", "reserve2", "reserve3"))
+        for q in OFFER_QUANTILES:
+            covered[q] += got["pit@%.2f" % q] / seeds
+        dispersion.append(got["dispersion"])
+        assert got["listed@all"] == 480 and got["listed@before"] == 120 and got["listed@since"] == 360 and got["se@all"] > 0, "a quarter of the nights before OFFER_REGIME_FROM, the rest since"
+    assert all(abs(covered[q] - q) < 0.02 for q in OFFER_QUANTILES), ("a perfect model covers its quantiles", covered)
+    assert rejected["pit"] <= 0.06 * seeds * len(OFFER_QUANTILES) and rejected["exists"] <= 0.2 * seeds and rejected["hit"] <= 0.06 * seeds * 4, ("tests reject at about their size", rejected)
+    assert 0.8 < statistics.fmean(dispersion) < 1.25, "independent misses: a variance ratio of 1"
+    rng = random.Random(8)
+    moved = offer_grade(_synthetic_nights(rng, base, 40, 12, base.exists, shift=sd))
+    assert moved["pit_z@0.50"] < -5 and moved["pit@0.50"] < 0.3 and moved["mean_error"] > 0.8 * sd and moved["hit_z@take"] > 5, "offers a sd higher than the model's are seen"
+    cheap = offer_grade(_synthetic_nights(rng, base, 40, 12, base.exists - 0.2))
+    assert cheap["z@all"] < -5 and cheap["rate@all"] < cheap["predicted@all"] - 0.1 and cheap["logloss@all"] > offer_grade(_synthetic_nights(rng, base, 40, 12, base.exists))["logloss@all"], "an existence 0.2 too high is seen"
+    likely = offers.with_exists(base, 0.97)
+    lapses = offer_grade(_synthetic_nights(rng, likely, 120, 12, 1.0, lapse=0.03))
+    steady = offer_grade(_synthetic_nights(rng, likely, 120, 12, 0.97))
+    assert lapses["dispersion"] > 3 and lapses["nights_missed"] > lapses["nights_missed_expected"] + 1, "misses that come together on nights are seen"
+    assert steady["dispersion"] < 2 and abs(steady["nights_missed"] - steady["nights_missed_expected"]) < 3 * math.sqrt(steady["nights_missed_expected"] + 1), "independent ones are not"
+    nights = _synthetic_nights(random.Random(5), base, 30, 6, 0.9)
+    shuffled = nights[::-1]
+    random.Random(1).shuffle(shuffled)
+    again = offer_grade(shuffled)
+    assert again.keys() == offer_grade(nights).keys() and all(abs(again[k] - v) <= 1e-9 * max(1.0, abs(v)) for k, v in offer_grade(nights).items()), "the order of the nights is irrelevant"
+    assert offer_grade([]) == {"listed@all": 0.0, "listed@before": 0.0, "listed@since": 0.0, "nights": 0.0, "nights_missed": 0.0, "nights_missed_expected": 0.0, "dispersion": 1.0, "pit_n": 0.0}
+    assert wilson(0, 40)[1] > 0 and wilson(40, 40)[1] > 0 and abs(wilson(20, 40)[0] - 0.5) < 1e-12 and wilson(10, 400)[0] < wilson(40, 400)[0]
+    assert abs(misses_at_least([0.5, 0.5], 1) - 0.75) < 1e-12 and abs(misses_at_least([0.3] * 5, 0) - 1.0) < 1e-12 and misses_at_least([0.3] * 5, 6) == 0.0 and abs(misses_at_least([1.0] * 4, 4) - 1.0) < 1e-12
+    each = offers.OfferModel(tuple(range(1, 101)), 0.5)
+    assert all(abs(offer_grade([OfferNight("2026-12-01T2045Z", each, tuple(float(x) for x in range(1, 101)))])["pit@%.2f" % q] - q) < 1e-12 for q in OFFER_QUANTILES), "a model that meets each of its ratios once covers its quantiles exactly"
+    assert abs(offer_grade([OfferNight("2026-12-01T2045Z", offers.OfferModel((1.0,), 0.5), (None,) * 4)])["nights_missed_expected"] - 5 / 16) < 1e-12, "3 or more misses of 4 at a half: 5 of 16"
+    unknown = offer_grade([OfferNight("2026-12-01T2045Z", offers.prior_model(), (1.0, None))])
+    assert unknown["pit_n"] == 0.0 and unknown["hit_n@take"] == 2 and "hit_n@reserve1" not in unknown, "a model that has seen no offer places no offer in its quantiles and has no reserve"
+    sure = offers.with_exists(base, 1.0)
+    assert offer_grade([OfferNight("2026-12-01T2045Z", sure, (None, 1.0))])["z@all"] < -3 and offer_grade([OfferNight("2026-12-01T2045Z", sure, (1.0, 1.0))])["z@all"] == 0.0, "an offer that could not be missing"
+    stood: dict[int, dict[int, float | None]] = {0: {0: 11e6, 1: 9e6, 2: None, 3: None}, 1: {0: 11e6, 1: 9e6, 2: None, 3: 12e6}, 2: {0: 8e6, 1: 8e6, 2: 8e6, 3: 8e6}}
+    shown = {0: (0, 1, 2), 1: (0, 1, 2, 3), 2: (0, 1, 2, 3)}
+    first = _offer_tables(stood, shown)
+    later = _offer_tables({**stood, 2: {p: 1e6 * (p + 1) for p in range(4)}}, {**shown, 2: (0,)})
+    for rows in (first, later):
+        rows["api_offers"].append(ob.ApiOffers("2026-11-25T2045Z", "laliga", 12e6, "t0", "ox", "pending", "2026-11-25T0900Z", "2026-11-28T0900Z", "true"))
+    worthless = {k: [r._replace(market_value=0.0) if k == "api_teams" and r.observed_at.startswith("2026-11-26") and r.player_team_id == "t3" else r for r in v] for k, v in first.items()}
+    here = types.SimpleNamespace(obs=ob.of(first), identity=current.Identity({}, {"a%d" % p: "p%d" % p for p in range(4)}), league=types.SimpleNamespace(me="ann"))
+    after = types.SimpleNamespace(obs=ob.of(later), identity=here.identity, league=here.league)
+    days = ["2026-11-%02dT2045Z" % d for d in (24, 25, 26)]
+
+    def prior(w: state.World) -> offers.OfferModel:
+        return offers.from_world(w, loader.PRIOR_READS)
+    reads, other = offer_reads(cast(Any, here), days, prior), offer_reads(cast(Any, after), days, prior)
+    assert reads[:2] == other[:2] and reads[2] != other[2], "a cut's read is that of the rows up to it"
+    assert [r.model for r in reads] == [prior(state.world_at(here.obs, d)) for d in days] and offers.seen(reads[0].model) == 2 and offers.seen(reads[1].model) == 6
+    made, remade = offer_nights(reads), offer_nights(other)
+    assert [n.cut for n in made] == days[:2] and made[0] == remade[0] and made[0].model == reads[0].model, "no later cut changes an earlier night"
+    assert made[0].outcomes == (1.2, 0.9, None), "the players listed at the cut before and in the squad after: the highest offer over value each has the next cut, None for none"
+    assert made[1].outcomes == (0.8, 0.8, 0.8, 0.8) and remade[1].outcomes != made[1].outcomes, "the night after reads its own next cut"
+    assert offer_nights(reads[::-1]) == made and offer_nights([reads[0], reads[2]]) == [], "nights are made of consecutive Madrid days"
+    nowhere = types.SimpleNamespace(obs=ob.of(worthless), identity=here.identity, league=here.league)
+    assert offer_nights(offer_reads(cast(Any, nowhere), days, prior))[1].outcomes == (0.8, 0.8, 0.8), "an offer on a player worth nothing has no ratio and is not graded"
+    keep = RunRecords(9, "c")
+    assert record_offer_grade(cast(Any, here), keep, days, prior) == {"offer_nights": 2.0, "offer_listed": 7.0}
+    logged = {r.key: r.value for r in keep.rows("measure_log") if r.measure == OFFER_MEASURE}
+    assert logged == offer_grade(made) and logged["listed@all"] == 7.0 and logged["offered@all"] == 6.0
+    assert "existence all" in offer_report(logged) and "coverage of" in offer_report(logged) and "hit at take" in offer_report(logged)
 
 
 def _selftest_capture() -> None:
@@ -2861,6 +3107,7 @@ def _selftest() -> None:
     _selftest_capture()
     _selftest_holds()
     _selftest_cover_grades()
+    _selftest_offer_grade()
     _selftest_replayed_cuts()
     _selftest_rule_scores()
     _selftest_measure_log()
@@ -2946,8 +3193,10 @@ if __name__ == "__main__":
         replay = replayed_days(loaded, [c for c in cuts if snapshot_stamp(c) is not None], SALES_FROM, lambda w: cover_day(loaded, w))
         days = [replay.days[c] for c in sorted(replay.days)]
         print(calibration_report(cover_calibration(days, float(sys.argv[2]) if sys.argv[2:3] else hurdle.FALLBACK_LAMBDA, int(sys.argv[3]) if sys.argv[3:4] else 200)), flush=True)
-        shown = offer_existence(days)
-        print("offer existence: %d of %d listed players had an offer on the next cut: %.3f (95%% %.3f to %.3f); model %.2f" % ((shown.offered, shown.listed, shown.rate) + shown.interval() + (loader.PRIOR_READS[EXISTS].value,)), flush=True)
+        os._exit(0)
+    if sys.argv[1:2] == ["offers"]:
+        loaded, cuts = read_storage()
+        print(offer_report(offer_grade(offer_nights(offer_reads(loaded, daily_cuts(cuts, SALES_FROM), fitted_model)))), flush=True)
         os._exit(0)
     if sys.argv[1:2] == ["shadow"]:
         import shadowgrade
@@ -2959,5 +3208,5 @@ if __name__ == "__main__":
         print(rule_report(got.scores), flush=True)
         print(paired_report(got.graded), flush=True)
         os._exit(0)
-    print("grading.py --selftest | accuracy | price | opportunities | rules | holds | decided | cover | calibration | shadow")
+    print("grading.py --selftest | accuracy | price | opportunities | rules | holds | decided | cover | calibration | offers | shadow")
     raise SystemExit(2)

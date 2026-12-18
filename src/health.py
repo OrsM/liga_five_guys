@@ -25,6 +25,7 @@ Named rules, each tested:
 """
 from __future__ import annotations
 
+import math
 import statistics
 import sys
 from collections.abc import Callable, Iterable, Mapping
@@ -114,6 +115,38 @@ def swap_values(pending: Iterable[MeasureLog] = ()) -> dict[str, float]:
     """The swap_grade values of this run's measure_log rows when it graded the swaps, else the newest logged of each (grading.latest_values)."""
     from grading import latest_values
     return {r.key: r.value for r in pending if r.measure == swapgrade.MEASURE} or latest_values(swapgrade.MEASURE)
+
+
+OFFER_Z = 3.0
+OFFER_MIN_N = 30
+
+
+def offer_values(pending: Iterable[MeasureLog] = ()) -> dict[str, float]:
+    """The offer_grade values of this run's measure_log rows when it graded the offers, else the newest logged of each (grading.latest_values)."""
+    from grading import OFFER_MEASURE, latest_values
+    return {r.key: r.value for r in pending if r.measure == OFFER_MEASURE} or latest_values(OFFER_MEASURE)
+
+
+def offer_line(values: Mapping[str, float]) -> str:
+    """The standing line of the offer model against the market (grading.offer_grade): `offer_grade: ` the nights and player-nights, the existence rate of the newest regime that
+    has OFFER_MIN_N player-nights (since lfg-list listed by itself, else all) with its standard error against the model's, the share of realised offers under the model's quantiles,
+    the chance of an offer at the take ratio predicted and realised, the nights with 3 or more misses against the number independence expects, then `ok` or `off: ` the families
+    (existence, coverage, hits, clustered misses) whose z is beyond OFFER_Z with at least OFFER_MIN_N to say it (the clustered misses: more nights than independence expects by OFFER_Z of its spread). No decision reads it."""
+    if not values.get("listed@all"):
+        return "offer_grade: no offer graded yet"
+    span = "since" if values.get("listed@since", 0.0) >= OFFER_MIN_N else "all"
+    pits = [k for k in values if k.startswith("pit@")]
+    hits = [k for k in values if k.startswith("hit_z@")]
+    expected = values["nights_missed_expected"]
+    off = [name for name, bad in (
+        ("existence", values["listed@%s" % span] >= OFFER_MIN_N and abs(values["z@%s" % span]) > OFFER_Z),
+        ("coverage", values["pit_n"] >= OFFER_MIN_N and any(abs(values["pit_z@" + k.split("@")[1]]) > OFFER_Z for k in pits)),
+        ("hits", any(values["hit_n@" + k.split("@")[1]] >= OFFER_MIN_N and abs(values[k]) > OFFER_Z for k in hits)),
+        ("clustered misses", values["nights_missed"] - expected > OFFER_Z * math.sqrt(expected + 1))) if bad]
+    return "offer_grade: %d nights, %d player-nights; existence (%s) %.3f (se %.3f) against the model's %.3f; share of offers under the model's quantiles %s; offer at the take ratio predicted %.3f realised %.3f; %d nights with 3 or more misses (%.1f expected); %s" % (
+        values["nights"], values["listed@all"], span, values["rate@%s" % span], values["se@%s" % span], values["predicted@%s" % span],
+        "/".join("%.2f" % values[k] for k in sorted(pits)) if pits else "-", values.get("hit_predicted@take", math.nan), values.get("hit_realised@take", math.nan),
+        values["nights_missed"], expected, "off: " + ", ".join(off) if off else "ok")
 
 
 def capture_line(measures: Iterable[RunMeasure]) -> str:
@@ -322,9 +355,34 @@ def main(records: RunRecords | None = None, sent: Path = SENT, obs: ob.Observati
     print("health: %s" % guarded("fitted", lambda: fitted_line(loader.fitted_at(cut()))))
     print("health: %s" % guarded("lock_check", lambda: lock_check_line([*store.records("lock_check"), *(records.rows("lock_check") if records is not None else ())])))
     print("health: %s" % guarded("cash_loss", lambda: cash_loss_line(records.rows("cash_loss") if records is not None else ())))
+    print("health: %s" % guarded("offer_grade", lambda: offer_line(offer_values(records.rows("measure_log") if records is not None else ()))))
     for said_line in availability_lines(records, obs):
         print("health: %s" % said_line)
     return {"trouble": int(bool(told)), "offers_excluded": excluded}
+
+
+def _selftest_offer_line() -> None:
+    """The offer line is one line that says ok for a model that predicts the market and names the family that is off for one that does not, whatever the nights, and says
+    nothing is off with too few player-nights to say it."""
+    import random
+
+    import grading
+    import offers
+    rng = random.Random(2)
+    model = offers.OfferModel(tuple(sorted(rng.gauss(0.998, 0.058) for _ in range(100))), 0.9)
+
+    def graded(nights: int, players: int, shift: float = 0.0, exists: float = 0.9, lapse: float = 0.0, believed: float = 0.9) -> dict[str, float]:
+        lapsed = [rng.random() < lapse for _ in range(nights)]
+        return grading.offer_grade([grading.OfferNight("2026-12-%02dT2045Z" % (i % 28 + 1), offers.with_exists(model, believed), tuple(
+            None if lapsed[i] or rng.random() >= exists else rng.choice(model.ratios) + shift for _ in range(players))) for i in range(nights)])
+    assert offer_line({}) == "offer_grade: no offer graded yet"
+    good = offer_line(graded(60, 10))
+    assert "\n" not in good and good.startswith("offer_grade: 60 nights, 600 player-nights; existence (since)") and good.endswith("ok"), good
+    for kwargs, family in (({"shift": 0.058}, "coverage"), ({"shift": -0.1}, "hits"), ({"shift": 0.1}, "hits"), ({"exists": 0.6}, "existence"), ({"exists": 1.0, "lapse": 0.03, "believed": 0.97}, "clustered misses")):
+        flagged = offer_line(graded(600, 12, **kwargs))
+        assert "off: " in flagged and family in flagged.split("off: ")[1], (kwargs, flagged)
+    assert offer_line(graded(5, 5, shift=0.3, exists=1.0)).endswith("ok") and offer_line(graded(2, 5, shift=0.1, exists=0.2)).endswith("ok"), "with fewer than OFFER_MIN_N player-nights nothing is off"
+    assert offer_values([MeasureLog("t", "c", "other", "listed@all", 5.0), MeasureLog("t", "c", "offer_grade", "listed@all", 7.0)]) == {"listed@all": 7.0}, "this run's offer_grade rows alone"
 
 
 def _selftest() -> None:
@@ -347,6 +405,7 @@ def _selftest() -> None:
 
     def checked(lock: str, j: int, cash: float, voided: bool = False) -> LockCheck:
         return LockCheck(lock, j, cash, 11, 40.0, 0.0 if voided else 41.0, voided)
+    _selftest_offer_line()
     assert lock_check_line([]) == "lock_check: no lock checked yet"
     line = lock_check_line([checked("a", 3, 3e6), checked("b", 4, -1.5e6, True), checked("b2", 4, -1.5e6, True), checked("c", 5, 2e6, True)])
     assert line.startswith("lock_check: 3 locks, 2 voided, tightest cash -1.5M (jornada 4)") and "1 voided with cash >= 0" in line, "one row a jornada, the tightest cash, the unexplained void"
