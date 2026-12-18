@@ -489,6 +489,9 @@ def _selftest_over() -> None:
         with _scratch_store():
             for i in rng.sample(range(1, 40), rng.randrange(0, 25)):
                 at = stamp % (rng.choice((10, 11, 12)), rng.randrange(1, 28), rng.randrange(24))
+                edge = [s for c in cuts if (s := snapshot_stamp(c)) is not None]
+                if edge and rng.random() < 0.5:
+                    at = (rng.choice(edge) - timedelta(days=rng.choice((0, 20, 30, 40)), hours=rng.choice((-1, 0, 0, 1)))).strftime("%Y-%m-%dT%H00Z")
                 rows = [Param(i, *rng.choice(names), rng.random(), rng.choice(("measured", "measured", "fitted")),
                               rng.choice((1, 50)), rng.choice((None, 0.01, 0.2)), 1) for _ in range(rng.randrange(0, 5))]
                 store.publish(Run(i, at, at, "service", "c", None, 1, 1.0), params=rows)
@@ -509,6 +512,7 @@ def _selftest_over() -> None:
             assert got == want and set(got) == set(cuts), ("equal to the per-cut read", trial)
             assert len(listed) <= 1 and len(opened) == len(set(opened)), "one listing, one decode per run"
             latest = max((c for c in cuts if c and snapshot_stamp(c)), default=None)
+            assert all(snapshot_stamp(r.as_of) < snapshot_stamp(latest) for r in real_runs() if r.run_id in opened), "no run at or after the last cut is decoded"
             if latest is not None:
                 rows = [Param(900 + k, *n, 0.123, "measured", 50, 0.01, 1) for k, n in enumerate(names)]
                 for k, at in enumerate((latest, "2026-12-31T2300Z")):
