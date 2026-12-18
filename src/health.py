@@ -403,6 +403,10 @@ def _selftest_offer_line() -> None:
     bad_old = grading.counted_nights(rng, offers.with_exists(model, 0.81), old, [3 + i % 4 if i % 2 else 0 for i in range(60)])
     assert "clustered misses" in line_of(bad_old) and "night with" in line_of(bad_old), "the old regime alone is alarming"
     steady = grading.counted_nights(rng, trusting, recent, [0] * len(recent))
+    lapsed = grading.counted_nights(rng, trusting, old, [2] * len(old))
+    assert "existence" in line_of(lapsed).split("off: ")[-1], "an old regime whose existence is below the model's alarms on its own"
+    after = line_of(lapsed, steady).split("trailing")[-1]
+    assert "existence" not in after.split("off: ")[-1] and "night with" not in after and "clustered" not in after, "and the window reads it as ok once it has passed"
     green = line_of(bad_old, steady)
     assert "off: " not in green and "28 days" in green, ("a bad old regime followed by the window of clean nights reads ok", green)
     for misses, alarmed in ((0, False), (1, False), (2, False), (3, True), (6, True)):
