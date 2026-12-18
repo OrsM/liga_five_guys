@@ -25,6 +25,7 @@ import swapgrade
 import valuation
 import worth
 from approach import Closer, Club, Cover, Money, Option, Plan, Reserve, Rounds, approach, gains, plan, ratios_of, secure
+from offers import ASSUMED
 from recourse import Side, recourse
 from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
 from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, lockcheck, price_fold, season_facts, state, store
@@ -1091,7 +1092,7 @@ def follow(day: CoverDay, side: Side, option: Option, closings: Sequence[Closing
     last = len(closings) - 1
     slots = {k: slot_of(day, closings[last], k, last, label) for k in cover.pool(club.squad)}
     price = {k: slot.offer or 0.0 for k, slot in slots.items()}
-    covered = recourse(side, fixed, frozenset(slots), price, -cash if cash < 0 else 0.0, gains(club, Money(rate, len(side.rounds)), price))
+    covered = recourse(side, fixed, frozenset(slots), price, -cash if cash < 0 else 0.0, gains(club, Money(rate, len(side.rounds)), price), exists=ASSUMED)
     scored = rate if graded is None else graded
     if covered is None:
         return Realised(math.inf, cash, filled, gained(day, side, sales, scored))

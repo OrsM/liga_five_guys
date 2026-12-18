@@ -44,9 +44,29 @@ def prod_sources() -> dict[str, str]:
             if "__pycache__" not in f.parts and str(f.relative_to(ROOT)) not in NOT_READERS}
 
 
-def offer_spellings(text: str) -> list[str]:
-    """What a source text spells of the offer model's own numbers: a name of rules.SALE_ESTIMATE, SALE_SD or OFFER_EXISTS (imported, read or attribute) or the literal 0.997, 0.057 or 0.93, or an `exists=1.0` argument (the assumed existence is offers.ASSUMED).
-    Docstrings are not read."""
+def exists_positions(code: dict[str, str]) -> dict[str, int]:
+    """The position of the parameter named `exists` of each module-level function name of code, for the names every definition of which has it at that position (a name another
+    function of code also defines without it is ambiguous and left out)."""
+    found: dict[str, set[int | None]] = {}
+    for text in code.values():
+        for n in ast.parse(text).body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                names = [a.arg for a in n.args.posonlyargs + n.args.args]
+                found.setdefault(n.name, set()).add(names.index("exists") if "exists" in names else None)
+    return {name: next(iter(at)) for name, at in found.items() if len(at) == 1 and None not in at}  # type: ignore[misc]
+
+
+def _one(node: ast.expr) -> bool:
+    """Whether node is the literal 1.0 (or 1)."""
+    return isinstance(node, ast.Constant) and not isinstance(node.value, bool) and node.value == 1.0
+
+
+def offer_spellings(text: str, positions: dict[str, int] | None = None) -> list[str]:
+    """What a source text spells of the offer model's own numbers: a name of rules.SALE_ESTIMATE, SALE_SD or OFFER_EXISTS (imported, read or attribute), the literal 0.997, 0.057 or 0.93,
+    or the literal 1.0 as the assumed existence (offers.ASSUMED): an `exists=1.0` argument, an `exists = 1.0` assignment, an `exists: float = 1.0` parameter default, or a positional 1.0
+    where `positions` (function name -> index of its parameter named exists, exists_positions) says the callee's exists is. A positional 1.0 to a method, a lambda or a callee not
+    named in `positions` is not seen. Docstrings are not read."""
+    positions = positions or {}
     out: list[str] = []
     for n in ast.walk(ast.parse(text)):
         if isinstance(n, ast.Name) and n.id in OFFER_NAMES:
@@ -57,15 +77,28 @@ def offer_spellings(text: str) -> list[str]:
             out.append(n.name)
         elif isinstance(n, ast.Constant) and isinstance(n.value, float) and n.value in OFFER_LITERALS:
             out.append(repr(n.value))
-        elif isinstance(n, ast.keyword) and n.arg == "exists" and isinstance(n.value, ast.Constant) and n.value.value == 1.0:
+        elif isinstance(n, ast.keyword) and n.arg == "exists" and _one(n.value):
             out.append("exists=1.0")
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None and _one(n.value) \
+                and any(isinstance(t, ast.Name) and t.id == "exists" for t in (n.targets if isinstance(n, ast.Assign) else [n.target])):
+            out.append("exists = 1.0")
+        elif isinstance(n, ast.arguments):
+            params = n.posonlyargs + n.args
+            defaults = dict(zip(params[len(params) - len(n.defaults):], n.defaults)) | {a: d for a, d in zip(n.kwonlyargs, n.kw_defaults) if d is not None}
+            out += ["def exists=1.0" for a, d in defaults.items() if a.arg == "exists" and _one(d)]
+        elif isinstance(n, ast.Call):
+            callee = n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else ""
+            at = positions.get(callee)
+            if at is not None and at < len(n.args) and _one(n.args[at]):
+                out.append("%s(.., 1.0)" % callee)
     return out
 
 
 def offer_reader_problems(code: dict[str, str], owners: tuple[str, ...], pending: dict[str, str], today: date) -> list[str]:
     """The files of `code` outside `owners` that spell the offer model's numbers (offer_spellings) and are not pending, the pending files past their date or no longer spelling
     them, and the pending names that are no file: the model is the one place that says what an offer is. A file migrated to read offers.py is any not pending."""
-    spells = {f: offer_spellings(t) for f, t in code.items() if f not in owners}
+    where = exists_positions(code)
+    spells = {f: offer_spellings(t, where) for f, t in code.items() if f not in owners}
     out = ["%s spells %s" % (f, sorted(set(x))) for f, x in sorted(spells.items()) if x and f not in pending]
     out += ["%s is pending but spells nothing: remove it from PENDING_READERS" % f for f in sorted(pending) if f in spells and not spells[f]]
     out += ["%s is not a file" % f for f in sorted(pending) if f not in code]
@@ -191,6 +224,10 @@ def _selftest() -> None:
     assert all(not offer_spellings(code[f]) for f in ("src/worth.py", "src/hurdle.py")), "worth and hurdle read the model"
     assert sorted(offer_spellings("from ffcore.rules import SALE_SD\nx = rules.OFFER_EXISTS + 0.997\ny = 0.057\nz = 0.93\n")) == ["0.057", "0.93", "0.997", "OFFER_EXISTS", "SALE_SD"], "names, attributes, literals"
     assert offer_spellings("f(x, exists=1.0)\ng(exists=offers.ASSUMED)\nh(exists=0.5)\n") == ["exists=1.0"], "a literal assumed existence is a spelling, a named or other one is not"
+    spelt = offer_spellings("def f(a, exists: float = 1.0): pass\ndef g(*, exists=1.0): pass\nexists = 1.0\nk(2, 1.0)\nw.k(2, 1.0)\nk(1.0, 2)\nk(2, 0.5)\nk(2, A)\ndef m(exists=A, b=1.0): pass\n", {"k": 1})
+    assert sorted(spelt) == ["def exists=1.0", "def exists=1.0", "exists = 1.0", "k(.., 1.0)", "k(.., 1.0)"], spelt
+    assert exists_positions({"a": "def f(x, exists=2): pass\nclass C:\n    def g(self, exists): pass\n"}) == {"f": 1}, "module-level functions only"
+    assert exists_positions({"a": "def f(x, exists): pass\n", "b": "def f(x, y): pass\ndef g(exists): pass\n", "c": "def g(exists): pass\n"}) == {"g": 0}, "an ambiguous name is left out"
     assert offer_spellings('def f():\n    """0.997 SALE_SD"""\n    return 0.5\n') == [], "a docstring and other numbers are not spellings"
     bad, ok = {"src/a.py": "x = 0.997\n", "src/offers.py": "x = 0.997\n"}, {"src/a.py": "x = 1\n"}
     soon_, late_ = {"src/a.py": "2999-01-01 later"}, {"src/a.py": "2026-01-01 late"}

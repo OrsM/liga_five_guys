@@ -128,8 +128,8 @@ def _models(rng: random.Random, count: int) -> list[OfferModel]:
 
 
 def _selftest_prior() -> None:
-    import hurdle
     """At the prior each selector is what today's readers compute, bit for bit, whatever the ratios and the existence."""
+    import hurdle
     import approach
     import worth
     rng = random.Random(5)
@@ -151,6 +151,7 @@ def _selftest_prior() -> None:
             assert draw(m, b) == (ratio if a.random() < old.exists else None), "the draw grading.slot_of makes"
             assert a.getstate() == b.getstate(), "the same draws of the generator"
     assert tuple(sample(prior_model(), 7)) == tuple(NormalDist(SALE_ESTIMATE, SALE_SD).inv_cdf((i + 0.5) / 7) for i in range(7))
+    assert len(sample(prior_model())) == 100 == SPREAD and len(sample(OfferModel(tuple(sorted(rng.random() for _ in range(971))), 1.0))) == 100, "a drawn sample has 100 ratios"
     assert not observed(prior_model()) and high(prior_model()) is None and percentile(prior_model(), 1.0) is None
     assert low(prior_model()) == 1 - SALE_SD and high(OfferModel((0.9, 1.2), 1.0)) == 1.2 and observed(OfferModel((1.0,), 1.0))
     normal = NormalDist(SALE_ESTIMATE, SALE_SD)

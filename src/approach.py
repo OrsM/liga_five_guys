@@ -1,3 +1,4 @@
+"""The sale side of the plan: Closer, secure, plan and the approaches of a bid. ATOMS is the cap on the atoms of a sale-chain distribution (together); the offers are read only through the offer model (offers.py)."""
 from __future__ import annotations
 
 import enum
@@ -353,7 +354,6 @@ MISSED = 4
 
 
 ratios_of = offers.sample
-"""The offer ratios a player's offer is drawn from: offers.sample, kept under its old name until grading reads the model (U6 of #152)."""
 
 
 def sold_at(value: float, ratios: Sequence[float], least: Sequence[float], exists: float, drift: float = 0.0) -> list[Atom]:
@@ -1326,6 +1326,28 @@ def _selftest_reads_model() -> None:
             judge = Closer(club, side, model, 3)
             assert judge.ratios == offers.sample(model) and judge.exists == model.exists and list(judge.ratios) == sorted(judge.ratios) and len(judge.ratios) <= offers.SPREAD
             assert all(judge.pricing[k].best == max(judge.pricing[k].standing or 0.0, judge.ratios[-1] * club.worth[k]) for k in club.squad), "the best price is the top of the sample drawn"
+    pinned = Closer(club, side, offers.prior_model(), 3)
+    top = pinned.ratios[-1] * club.worth["m07"]
+    assert pinned.least("m07", lambda x: x, top + 10.0) == math.inf and abs(pinned.least("m07", lambda x: x, top) - top) <= 1.0, "an offer wins only up to the top of the sample drawn"
+    assert pinned.least("m07", lambda x: x, top - 1e6) < top and pinned.least("m07", lambda x: x, 0.0) == 0.0
+    assert offers.SPREAD == 100 == len(pinned.ratios) == len(Closer(club, side, offers.OfferModel(tuple(sorted(rng.uniform(0.8, 1.2) for _ in range(971))), 1.0), 3).ratios)
+    mass = [Atom(1 / 60, 1e6 * (1 + i)) for i in range(60)]
+    pair = together(mass, [Atom(1 / 60, 3e5 * (1 + i)) for i in range(60)])
+    assert ATOMS == 400 and len(pair) == ATOMS and abs(sum(a.p for a in pair) - 1.0) < 1e-12, "a sale chain keeps at most ATOMS atoms and all its mass"
+    assert abs(sum(a.p * a.money for a in pair) - (sum(a.p * a.money for a in mass) + 3e5 * 30.5)) < 1.0, "thinning keeps the mean"
+    asked: list[float] = []
+    real = recourse
+    globals()["recourse"] = lambda *a, **k: (asked.append(k["exists"]), real(*a, **k))[1]
+    try:
+        season = tuple(range(1, 26))
+        rounds = Rounds({j: dict.fromkeys(club.squad, 2.0) for j in season}, valuation.Window(season), valuation.Window(season))
+        drafted = plan(club, approach(club, None, 0.0, 1.0, rounds), rounds, 0, side, rate=0.1)
+        cover_cost(club, rounds, 0.1)
+        approach(club, "m08", 2e6, 0.5, rounds)
+        replacement(club, "m07", "m08", 2e6, 0.5, rounds)
+    finally:
+        globals()["recourse"] = real
+    assert drafted is not None and len(asked) >= 4 and set(asked) == {offers.ASSUMED}, asked
     price = {k: 1.0e6 for k in club.squad}
     raised, bid = club.offers["m07"], 2e6
     funded_at = funded(club, frozenset({"m07"}), frozenset({"m07"}), frozenset(), bid, 0.5, Points(1.0, 0.0, 0.0), 0.0, {**price, "m07": 3e7})

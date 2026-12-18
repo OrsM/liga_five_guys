@@ -98,7 +98,7 @@ def _tails(ratios: tuple[float, ...]) -> tuple[float, ...]:
     return tuple(itertools.accumulate(reversed(ratios), initial=0.0))[::-1]
 
 
-def waiting_values(m: int, payoffs: Payoffs, hold: float, exists: float = 1.0) -> tuple[float, ...]:
+def waiting_values(m: int, payoffs: Payoffs, hold: float, exists: float) -> tuple[float, ...]:
     """The value of waiting with k draws still to come, for k = 0 to m: rho_0 = hold and rho_k = rho_(k-1) + `exists` x (mean of
     max(u, rho_(k-1)) over the `payoffs` u of the offers of a distribution, less rho_(k-1)): with probability 1 - `exists` no offer is drawn.
     `payoffs` are ascending, one per offer, not empty, the same at each draw or, given as a function of k, those of the draw taken with k draws
@@ -193,7 +193,7 @@ def take_now(ratio: float | None, share: float | None, funds: bool) -> bool:
 
 
 def _histogram(counts: Sequence[int], low: float, width: float) -> OfferDistribution:
-    return offer_ratio_distribution((low + width * (i + 0.5) for i, n in enumerate(counts) for _ in range(n)), 1.0)
+    return offer_ratio_distribution((low + width * (i + 0.5) for i, n in enumerate(counts) for _ in range(n)), offers.ASSUMED)
 
 
 def _waiting_payoff(m: int, drift: float, dist: OfferDistribution, hold: float, shift: float, seed: int, runs: int) -> float:
@@ -240,12 +240,12 @@ def _selftest_option() -> None:
     for _ in range(30):
         dist = offer_ratio_distribution((wild.uniform(0.7, 1.4) for _ in range(wild.randint(1, 40))), 1.0)
         hold, m, may = wild.uniform(0.0, 1.5), wild.randint(0, 6), wild.uniform(0.0, 1.0)
-        plain = waiting_values(m, dist.ratios, hold)
-        assert waiting_values(m, dist.ratios, hold, 1.0) == plain and waiting_values(m, lambda k: dist.ratios, hold, 1.0) == plain, "exists 1 and payoffs given by step are the plain recursion"
+        plain = waiting_values(m, dist.ratios, hold, offers.ASSUMED)
+        assert waiting_values(m, dist.ratios, hold, offers.ASSUMED) == plain and waiting_values(m, lambda k: dist.ratios, hold, offers.ASSUMED) == plain, "exists 1 and payoffs given by step are the plain recursion"
         assert waiting_values(m, dist.ratios, hold, 0.0) == (hold,) * (m + 1), "no offer is ever drawn: nothing to wait for"
         floor = min(hold, dist.ratios[0])
-        assert all(a <= b + 1e-12 for a, b in zip(waiting_values(m, dist.ratios, floor, may), waiting_values(m, dist.ratios, floor))), "an offer that may not come is worth no more than one that does"
-        assert all(b >= a - 1e-12 for a, b in zip(waiting_values(m, dist.ratios, 0.0), waiting_values(m, lambda k: tuple(x * (1 + 0.01 * k) for x in dist.ratios), 0.0))), "dearer offers at later draws never lower the value of waiting"
+        assert all(a <= b + 1e-12 for a, b in zip(waiting_values(m, dist.ratios, floor, may), waiting_values(m, dist.ratios, floor, offers.ASSUMED))), "an offer that may not come is worth no more than one that does"
+        assert all(b >= a - 1e-12 for a, b in zip(waiting_values(m, dist.ratios, 0.0, offers.ASSUMED), waiting_values(m, lambda k: tuple(x * (1 + 0.01 * k) for x in dist.ratios), 0.0, offers.ASSUMED))), "dearer offers at later draws never lower the value of waiting"
         assert offer_reserve_ratio(m, 0.0, dist._replace(exists=may), hold) == waiting_values(m, dist.ratios, hold, may)[m], "no drift: the recursion at the existence of the model"
     hand = offer_ratio_distribution([1.0, 0.9, 1.1, 1.0, 0.95])
     assert offer_percentile(NO_OFFERS, 1.0) is None, "no offers seen: no percentile"
