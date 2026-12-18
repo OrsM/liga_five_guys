@@ -8,6 +8,7 @@ The contract of the concept, in the order it is built:
 Nothing here reads a Club, a plan or a board: a Side, a pool, its prices and a need go in; a Recourse comes out."""
 from __future__ import annotations
 
+import inspect
 import random
 import sys
 from collections.abc import Iterable, Mapping, Sequence
@@ -17,6 +18,7 @@ from operator import or_
 from typing import NamedTuple
 
 import eleven
+import offers
 import valuation
 from ffcore.rules import RELIABILITY
 from fixtures import random_cells, total_points
@@ -231,7 +233,7 @@ class Outcome(NamedTuple):
 
 
 def recourse(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mapping[str, float], need: float, gain: Mapping[str, float] | None = None, *,
-             exists: float = 1.0, keep: int = 1, proper: bool = True, budget: int | None = None, lapses: bool = True, reliability: float = RELIABILITY) -> Recourse | None:
+             exists: float = offers.ASSUMED, keep: int = 1, proper: bool = True, budget: int | None = None, lapses: bool = True, reliability: float = RELIABILITY) -> Recourse | None:
     """The one price of covering `need` of money at the lock, on top of `fixed` (sold), by selling players of `pool` at `price` (what the sales
     `covers` chooses by points less `gain`, by player, search as `covers` takes `proper` and `budget`). The `keep` best sets are the covers in order of
     preference (with no need, the one that sells nothing); each player's offer exists with probability `exists` x `reliability` (rules.RELIABILITY unless the caller says), and the first
@@ -365,16 +367,18 @@ def _selftest_recourse() -> None:
         assert more is not None and more.points <= every.points + 1e-9, "more cash never raises the points lost"
         group = frozenset(rng.sample(sorted(town), 3))
         short = rng.uniform(0.3, 0.9) * sum(price[k] for k in group)
-        at = {r: recourse(side, frozenset(), group, price, short, pay, exists=0.93, keep=COVERS, reliability=r) for r in (1.0, 0.5, 0.0)}
+        at = {r: recourse(side, frozenset(), group, price, short, pay, exists=offers.prior_model().exists, keep=COVERS, reliability=r) for r in (1.0, 0.5, 0.0)}
         none, half, full = at[0.0], at[0.5], at[1.0]
         assert none is not None and half is not None and full is not None
         assert none.uncovered == 1.0 and abs(none.points - (free + side.lapse(frozenset()))) < 1e-9, "reliability 0: no cover is made, the chance short is 1 and the cost the lapse"
         assert full.uncovered <= half.uncovered <= none.uncovered, "a surer move never leaves more uncovered"
         blind = recourse(side, frozenset(), group, price, short, pay, exists=0.5, reliability=0.0)
         sure = recourse(side, frozenset(), group, price, short, pay)
+        assert sure == recourse(side, frozenset(), group, price, short, pay, exists=offers.ASSUMED), "no existence said is offers.ASSUMED"
+        assert inspect.signature(recourse).parameters["exists"].default == offers.ASSUMED
         assert blind is not None and sure is not None and blind.points == sure.points and blind.sells == sure.sells, \
             "keep=1 is reliability-blind: the first cover is priced as made whatever the existence and reliability say (S3 decides)"
-        wide = [recourse(side, frozenset(), squad, price, n, pay, exists=0.93, keep=COVERS) for n in (need, need - rng.uniform(0.0, 4e6))]
+        wide = [recourse(side, frozenset(), squad, price, n, pay, exists=offers.prior_model().exists, keep=COVERS) for n in (need, need - rng.uniform(0.0, 4e6))]
         assert wide[0] is not None and wide[1] is not None and wide[1].points <= wide[0].points + 1e-9, "more cash never raises the points lost, at existence .93 over COVERS sets"
         seen += 1
     assert seen >= 20 and lapsed >= 1, (seen, lapsed)

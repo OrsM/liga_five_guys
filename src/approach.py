@@ -8,16 +8,16 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import lru_cache, partial
 from itertools import combinations, product
-from statistics import NormalDist
 from typing import Any, NamedTuple
 
 import eleven
 import hurdle
+import offers
 import selftest_units
 import valuation
 import worth
 from ffcore.auction import Curve
-from ffcore.rules import DEBT_SHARE, RELIABILITY, SALE_ESTIMATE, SALE_SD, SQUAD_MAX, bid_margin, cash_at_lock
+from ffcore.rules import DEBT_SHARE, RELIABILITY, SQUAD_MAX, bid_margin, cash_at_lock
 from fixtures import random_cells, total_points
 from inflow import NONE, Inflow
 from recourse import COVERS, Recourse, Side, per_unit, recourse
@@ -328,7 +328,7 @@ def plan(club: Club, found: Approach | None, rounds: Rounds, n_closes: int, side
         sells = found.tonight | found.if_lost
         return Draft(True, sells, sum(price[k] for k in sells), found.cost_lost, 0.0)
     pool = club.squad if n_closes > 0 else frozenset(club.offers) & club.squad
-    got = None if n_closes > 0 else recourse(side, frozenset(), pool, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), lapses=False)
+    got = None if n_closes > 0 else recourse(side, frozenset(), pool, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), exists=offers.ASSUMED, lapses=False)
     if got is None:
         return Draft(False, frozenset(), 0.0, 0.0, max(0.0, -club.lock_cash() - sum(price[k] for k in pool)))
     return Draft(True, got.sells, sum(price[k] for k in got.sells), got.points, 0.0)
@@ -342,7 +342,7 @@ def won_club(club: Club, won: Mapping[str, tuple[float, float]]) -> Club:
                          squad_max=max(club.squad_max, len(squad)), team_value=club.team_value + sum(v for _, v in won.values()))
 
 
-SPREAD = 100
+ATOMS = 400
 PAIR = 40
 BUCKET = 50_000.0
 UNFILLED = 1e6
@@ -352,16 +352,11 @@ STEP = 0.02
 MISSED = 4
 
 
-def ratios_of(offers: worth.OfferDistribution) -> tuple[float, ...]:
-    """The offer ratios a player's offer is drawn from, iid: those of `offers` thinned to SPREAD evenly spaced ones, or when none were seen
-    SPREAD quantiles of a normal of mean SALE_ESTIMATE and spread SALE_SD."""
-    seen = offers.ratios
-    if not seen:
-        return tuple(NormalDist(SALE_ESTIMATE, SALE_SD).inv_cdf((i + 0.5) / SPREAD) for i in range(SPREAD))
-    return seen if len(seen) <= SPREAD else tuple(seen[int((i + 0.5) * len(seen) / SPREAD)] for i in range(SPREAD))
+ratios_of = offers.sample
+"""The offer ratios a player's offer is drawn from: offers.sample, kept under its old name until grading reads the model (U6 of #152)."""
 
 
-def sold_at(value: float, ratios: Sequence[float], least: Sequence[float], exists: float = 1.0, drift: float = 0.0) -> list[Atom]:
+def sold_at(value: float, ratios: Sequence[float], least: Sequence[float], exists: float, drift: float = 0.0) -> list[Atom]:
     """The money one waiting player of `value` raises over the closes `least` names (the least offer accepted at each, one or more):
     his first offer at or above that close's least, an offer being drawn afresh at each (worth.offers_at: a ratio of `ratios` over his value as it
     drifts) and existing with probability `exists`; the last close's least is 0 or less. The Atoms' probabilities sum to 1 less the chance he is not
@@ -391,7 +386,7 @@ def together(first: Sequence[Atom], second: Sequence[Atom]) -> list[Atom]:
     if first is UNIT:
         return list(second)
     one, other = thinned(first, PAIR), thinned(second, PAIR)
-    return thinned([Atom(a.p * b.p, a.money + b.money) for a in one for b in other], SPREAD * 4)
+    return thinned([Atom(a.p * b.p, a.money + b.money) for a in one for b in other], ATOMS)
 
 
 def bucket_of(gap: float) -> int:
@@ -407,21 +402,21 @@ def cover_cost(club: Club, rounds: Rounds, rate: float, budget: int | None = Non
         return 0.0
     side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
     price = prices(club, False)
-    found = recourse(side, frozenset(), club.squad, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), budget=budget)
+    found = recourse(side, frozenset(), club.squad, price, -club.lock_cash(), gains(club, Money(rate, len(side.rounds)), price), exists=offers.ASSUMED, budget=budget)
     return side.lapse(frozenset()) if found is None else found.points
 
 
 class Closer:
-    """The Options of a Club, judged over `closes` closes (1 or more) with the offers a player draws from the offer model `offers` (its ratios, each existing with
+    """The Options of a Club, judged over `closes` closes (1 or more) with the offers a player draws from the offer model `model` (its ratios, each existing with
     probability its `exists`) and the value drifting as the club's `drift` says: sales fixed, then the recourse for what cash still lacks (`fill`: the
     cover at the expected offers, chosen as `grading.follow` chooses it at the offers drawn). `outcome` gives an Option's expectations and worst
     case, memoised on the recourse's gap in steps of BUCKET; `pricing` is what each player sells for. A player sold at a price above his expected
     offer (his worth) is worth `rate` points per million per jornada over the jornadas the side scores (hurdle.in_points) of the excess, below it
     costs the same: an Option's objective is its points lost less that gain."""
 
-    def __init__(self, club: Club, side: Side, offers: worth.OfferDistribution, closes: int, rate: float = hurdle.FALLBACK_LAMBDA, reliability: float = RELIABILITY):
+    def __init__(self, club: Club, side: Side, model: offers.OfferModel, closes: int, rate: float = hurdle.FALLBACK_LAMBDA, reliability: float = RELIABILITY):
         self.club, self.side, self.closes, self.reliability = club, side, closes, reliability
-        self.ratios, self.exists = ratios_of(offers), offers.exists
+        self.ratios, self.exists = offers.sample(model), model.exists
         self.n = len(side.rounds)
         self.pricing = pricing_of(club, self.ratios)
         self.drift = {k: club.drift.get(k, 0.0) for k in club.squad}
@@ -558,7 +553,7 @@ class Node(NamedTuple):
     members: tuple[int, ...]
 
 
-def secure(club: Club, found: Draft, side: Side, offers: worth.OfferDistribution, n_closes: int, rate: float = hurdle.FALLBACK_LAMBDA) -> Plan:
+def secure(club: Club, found: Draft, side: Side, model: offers.OfferModel, n_closes: int, rate: float = hurdle.FALLBACK_LAMBDA) -> Plan:
     """The Plan of `found`: `options` for covering cash below 0 at the lock when `n_closes` (1 or more) closes are left, the recommended first
     (the least net, Option.net: the fewest expected points lost less the gain of selling at the prices fetched against the players' expected
     offers, at `rate`, Closer.outcome); `cost` (the expected points) and `raised` are the recommended's, before any fallback. The sets of players are
@@ -573,7 +568,7 @@ def secure(club: Club, found: Draft, side: Side, offers: worth.OfferDistribution
     unjudged = Plan(found.feasible, found.short, found.cost, found.raised, plain)
     if club.cash >= 0 or not found.feasible or not found.sells or n_closes < 1:
         return unjudged
-    judge = Closer(club, side, offers, n_closes, rate)
+    judge = Closer(club, side, model, n_closes, rate)
     need = -club.lock_cash()
     seed = judge.outcome(found.sells & own, found.sells - own) if len(found.sells - own) <= WAITERS else None
     best = seed
@@ -728,8 +723,8 @@ def approach(club: Club, player: str | None, bid: float, win: float, rounds: Rou
         margin = bid_margin(club.cash, raised, club.team_value, sold, bid, pend_amount, club.debt)
         if margin >= -1e-6:
             need_won, need_lost = -club.lock_cash(raised, bid), -club.lock_cash(raised)
-            won = recourse(won_side, a, club.squad - a, price, need_won, over, proper=False, lapses=False)
-            lost = recourse(lost_side, a, club.squad - a, price, need_lost, over, proper=False, lapses=False)
+            won = recourse(won_side, a, club.squad - a, price, need_won, over, exists=offers.ASSUMED, proper=False, lapses=False)
+            lost = recourse(lost_side, a, club.squad - a, price, need_lost, over, exists=offers.ASSUMED, proper=False, lapses=False)
             if won is not None and lost is not None and len(club.squad) + (player is not None) - len(a) - len(won.sells) + pend_n <= club.squad_max:
                 after_won, after_lost = won.gain, lost.gain
                 lost_cost = lost.points + early - now_credit - after_lost
@@ -767,7 +762,7 @@ def funded(club: Club, tonight: frozenset[str], if_won: frozenset[str], if_lost:
         True, 0.0, tonight, (frozenset(club.offers) & club.squad) - tonight, if_won, if_lost, raised,
         bid_margin(club.cash, raised, club.team_value, sum(club.worth[k] for k in tonight), bid, club.pending[1], club.debt),
         club.lock_cash(raised, bid, later),
-        club.lock_cash(raised, bid, later * (1 - SALE_SD), club.inflow.low),
+        club.lock_cash(raised, bid, later * offers.low(offers.prior_model()), club.inflow.low),
         club.lock_cash(raised, later=sum(price[k] for k in if_lost)),
         gain, cost_won, cost_lost,
         base - (win * (cost_won - points.credit_won + points.paid - gain) + (1 - win) * (cost_lost - points.credit_lost)),
@@ -793,7 +788,7 @@ def replacement(club: Club, sold: str, player: str, bid: float, win: float, roun
     gain = won_side.points - lost_side.points
     price = prices(club, True, rounds.closes)
     over = gains(club, money, {k: price[k] for k in club.squad})
-    won = recourse(won_side, tonight, club.squad - tonight, price, -club.lock_cash(raised, bid), over, proper=False, lapses=False)
+    won = recourse(won_side, tonight, club.squad - tonight, price, -club.lock_cash(raised, bid), over, exists=offers.ASSUMED, proper=False, lapses=False)
     if won is None or len(club.squad) - len(tonight) - len(won.sells) + pend_n + 1 > club.squad_max:
         return unfunded(club, 0.0, margin, gain)
     early = before.forgone(tonight)
@@ -1313,10 +1308,37 @@ def _star() -> tuple[Club, Side, Draft]:
     return club, side, found
 
 
+def _study(n: int = offers.SPREAD, exists: float = offers.ASSUMED) -> offers.OfferModel:
+    """The offer model of the prior's normal as `n` quantiles with existence `exists`: the fixture the selftests read the sale side against."""
+    return offers.OfferModel(offers.sample(offers.prior_model(), n), exists)
+
+
+def _selftest_reads_model() -> None:
+    """The sale side reads the one offer model: a Closer draws from offers.sample of its model and exists is the model's, whatever the ratios (none, ties, over and under SPREAD),
+    its prices are read at the top of that sample, and ratios_of is offers.sample; the lock margin funded keeps is offers.low at the prior, not at any seen model, and the no-close-left
+    callers say offers.ASSUMED."""
+    club, side, _ = _star()
+    assert ratios_of is offers.sample
+    rng = random.Random(12)
+    for size in (0, 1, 2, 99, 100, 101, 250, 971):
+        for e in (0.0, 0.4, 1.0):
+            model = offers.OfferModel(tuple(sorted(rng.choice([0.9, 1.0, 1.0, 1.1, rng.uniform(0.7, 1.3)]) for _ in range(size))), e)
+            judge = Closer(club, side, model, 3)
+            assert judge.ratios == offers.sample(model) and judge.exists == model.exists and list(judge.ratios) == sorted(judge.ratios) and len(judge.ratios) <= offers.SPREAD
+            assert all(judge.pricing[k].best == max(judge.pricing[k].standing or 0.0, judge.ratios[-1] * club.worth[k]) for k in club.squad), "the best price is the top of the sample drawn"
+    price = {k: 1.0e6 for k in club.squad}
+    raised, bid = club.offers["m07"], 2e6
+    funded_at = funded(club, frozenset({"m07"}), frozenset({"m07"}), frozenset(), bid, 0.5, Points(1.0, 0.0, 0.0), 0.0, {**price, "m07": 3e7})
+    margin = 1 - offers.spread(offers.prior_model())
+    assert funded_at.lock_margin_low == club.lock_cash(raised, bid, 3e7 * margin, club.inflow.low) and funded_at.lock_margin_low < funded_at.lock_margin
+    seen = offers.OfferModel(tuple(sorted(rng.gauss(1.0, 0.0586) for _ in range(500))), 1.0)
+    assert offers.spread(seen) != offers.spread(offers.prior_model()) and funded_at.lock_margin_low != club.lock_cash(raised, bid, 3e7 * offers.low(seen), club.inflow.low), "the prior's margin, not the sd seen"
+
+
 def _selftest_offer_model() -> None:
     """The properties of the offer model the sale side reads: existence (OfferDistribution.exists) and drift (Club.drift)."""
-    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
-    ratios = ratios_of(study)
+    study = _study()
+    ratios = offers.sample(study)
     rng = random.Random(8)
     for _ in range(60):
         value, e, d = rng.uniform(1e6, 4e7), rng.choice([0.0, 0.3, 0.93, 1.0]), rng.uniform(-0.03, 0.03)
@@ -1402,7 +1424,7 @@ def _selftest_unsold(club: Club, side: Side, study: worth.OfferDistribution) -> 
 def _selftest_gain() -> None:
     """One gain of a sale: gains, Closer.gain and the net of an option agree; the plan with no close left takes the best proper cover by net."""
     club, side, _ = _star()
-    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    study = _study()
     rng = random.Random(3)
     for rate in (0.0, hurdle.FALLBACK_LAMBDA, 0.2):
         judge = Closer(club, side, study, 3, rate)
@@ -1447,7 +1469,7 @@ def _selftest_base_plan() -> None:
     season = tuple(range(1, 26))
     rounds = Rounds({j: {k: (0.04 if k in ("m14", "m15") else 2.5 if k == "m07" else 2.0) for k in club.squad} for j in season}, valuation.Window(season), valuation.Window(season))
     side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
-    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    study = _study()
     rate = hurdle.FALLBACK_LAMBDA
     judge = Closer(club, side, study, 1, rate)
     step = bucket_of(-club.lock_cash())
@@ -1590,7 +1612,7 @@ def _selftest_unjudged() -> None:
     offer sold now, the rest owed at any offer."""
     global WAITERS, EVALUATIONS
     club, side, found = _star()
-    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    study = _study()
     rich = club._replace(cash=0.0)
     for case, closes in ((rich, 3), (club, 0)):
         made = secure(case, found, side, study, closes)
@@ -1640,7 +1662,7 @@ def _selftest_protected() -> None:
     are infinite at every close), the roles do not depend on existence, closes or drift, the option is the least net of the stable sets (the
     first of equals) and none is stable only where no Option is judged."""
     club, side, _ = _star()
-    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    study = _study()
     nobody: frozenset[str] = frozenset()
 
     def never(reserves: Iterable[Reserve]) -> frozenset[str]:
@@ -1705,7 +1727,7 @@ def _selftest_substitutes() -> None:
     """Two waiters each of whom the other's sale would cover: both are never sold alone, one only is protected when each is the other's income;
     the stable sets are exactly the singletons, the Option is the least net of them and equal nets take the first player."""
     club, _, _ = _star()
-    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    study = _study()
     season = tuple(range(1, 26))
     cells = {j: {k: (0.04 if k in ("m14", "m15") else 3.9 if k in ("m07", "m08") else 2.0) for k in club.squad} for j in season}
     rounds = Rounds(cells, valuation.Window(season), valuation.Window(season))
@@ -1744,7 +1766,7 @@ def _selftest_cover() -> None:
         assert [c.role_of(k) for k in c.now] == [Role.NOW] * len(c.now) and all(c.role_of(k) is Role.PROTECT for k in c.protected)
         assert all(c.role_of(k) is Role.WAIT for k in c.waiting_players) and c.role_of("zz") is Role.POOL
     club, side, found = _star()
-    study = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 100) for i in range(100)], 1.0)
+    study = _study()
     poor = study._replace(ratios=tuple(1e-3 * r for r in study.ratios), exists=1.0)
     judge = Closer(club._replace(drift={"m07": 0.0}), side, poor, 3, hurdle.FALLBACK_LAMBDA)
     declined, sold_off = judge.outcome(frozenset(), frozenset({"m07"})), judge.outcome(frozenset(), frozenset())
@@ -1917,9 +1939,9 @@ def _selftest_rest() -> None:
     cheap = Closer(fclub, fside, NO_OFFERS, 3, 0.2).outcome(frozenset({"m13"}), frozenset())
     assert cheap is not None and cheap.gain > 0, "a standing offer above the expected one gains its excess"
     assert Closer(fclub, fside, NO_OFFERS, 3, 0.2).outcome(frozenset(), frozenset({"m13"})) is not None
-    drawn = sold_at(4e6, (0.9, 1.0, 1.1), (4.4e6, 0.0))
+    drawn = sold_at(4e6, (0.9, 1.0, 1.1), (4.4e6, 0.0), offers.ASSUMED)
     assert abs(sum(a.p for a in drawn) - 1.0) < 1e-12 and drawn[0] == Atom(1 / 3, 4.4e6) and sorted(a.money for a in drawn)[0] < 4.4e6, "the Atoms are a distribution"
-    assert all(a.money >= 4.4e6 for a in sold_at(4e6, (0.9, 1.0, 1.1), (4.4e6,))), "the only close left takes offers at or above its least"
+    assert all(a.money >= 4.4e6 for a in sold_at(4e6, (0.9, 1.0, 1.1), (4.4e6,), offers.ASSUMED)), "the only close left takes offers at or above its least"
     own = {"m%02d" % i: p for i, p in enumerate(["POR"] * 2 + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)}
     cells = {1: {k: 1.0 + 0.37 * i for i, k in enumerate(sorted(own))}}
     worth_of = {k: 4e6 for k in own}
@@ -1942,7 +1964,7 @@ def _selftest_rest() -> None:
     flat_side = Side(club.squad, star, flat_cells, flat_rounds.arrives)
     flat_found = plan(club, approach(club, None, 0.0, 1.0, flat_rounds), flat_rounds, 3, flat_side, rate=hurdle.FALLBACK_LAMBDA)
     assert flat_found is not None
-    seen_offers = offer_ratio_distribution([NormalDist(0.997, 0.057).inv_cdf((i + 0.5) / 200) for i in range(200)])
+    seen_offers = _study(200, offers.prior_model().exists)
     by_rate = {r: Closer(club, flat_side, seen_offers, 3, r) for r in (0.0, hurdle.FALLBACK_LAMBDA, 0.2)}
     leasts = {}
     for level, closer in by_rate.items():
@@ -2093,6 +2115,7 @@ def _selftest_rest() -> None:
     _selftest_money()
     _selftest_after_result()
     _selftest_bidding()
+    _selftest_reads_model()
     _selftest_offer_model()
     _selftest_gain()
     _selftest_base_plan()

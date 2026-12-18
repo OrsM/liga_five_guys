@@ -34,7 +34,6 @@ OFFER_OWNERS = ("src/offers.py", "src/ffcore/rules.py")
 OFFER_NAMES = {"SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS"}
 OFFER_LITERALS = {0.997, 0.057, 0.93}
 PENDING_READERS = {
-    "src/approach.py": "2026-12-29 U4 of #152 (Closer, secure, funded read the model)",
     "src/grading.py": "2026-12-29 U6 of #152 (slot_of and the replays read the model)",
 }
 
@@ -46,7 +45,7 @@ def prod_sources() -> dict[str, str]:
 
 
 def offer_spellings(text: str) -> list[str]:
-    """What a source text spells of the offer model's own numbers: a name of rules.SALE_ESTIMATE, SALE_SD or OFFER_EXISTS (imported, read or attribute) or the literal 0.997, 0.057 or 0.93.
+    """What a source text spells of the offer model's own numbers: a name of rules.SALE_ESTIMATE, SALE_SD or OFFER_EXISTS (imported, read or attribute) or the literal 0.997, 0.057 or 0.93, or an `exists=1.0` argument (the assumed existence is offers.ASSUMED).
     Docstrings are not read."""
     out: list[str] = []
     for n in ast.walk(ast.parse(text)):
@@ -58,6 +57,8 @@ def offer_spellings(text: str) -> list[str]:
             out.append(n.name)
         elif isinstance(n, ast.Constant) and isinstance(n.value, float) and n.value in OFFER_LITERALS:
             out.append(repr(n.value))
+        elif isinstance(n, ast.keyword) and n.arg == "exists" and isinstance(n.value, ast.Constant) and n.value.value == 1.0:
+            out.append("exists=1.0")
     return out
 
 
@@ -189,6 +190,7 @@ def _selftest() -> None:
     assert not offer_reader_problems(code, OFFER_OWNERS, PENDING_READERS, today), offer_reader_problems(code, OFFER_OWNERS, PENDING_READERS, today)
     assert all(not offer_spellings(code[f]) for f in ("src/worth.py", "src/hurdle.py")), "worth and hurdle read the model"
     assert sorted(offer_spellings("from ffcore.rules import SALE_SD\nx = rules.OFFER_EXISTS + 0.997\ny = 0.057\nz = 0.93\n")) == ["0.057", "0.93", "0.997", "OFFER_EXISTS", "SALE_SD"], "names, attributes, literals"
+    assert offer_spellings("f(x, exists=1.0)\ng(exists=offers.ASSUMED)\nh(exists=0.5)\n") == ["exists=1.0"], "a literal assumed existence is a spelling, a named or other one is not"
     assert offer_spellings('def f():\n    """0.997 SALE_SD"""\n    return 0.5\n') == [], "a docstring and other numbers are not spellings"
     bad, ok = {"src/a.py": "x = 0.997\n", "src/offers.py": "x = 0.997\n"}, {"src/a.py": "x = 1\n"}
     soon_, late_ = {"src/a.py": "2999-01-01 later"}, {"src/a.py": "2026-01-01 late"}

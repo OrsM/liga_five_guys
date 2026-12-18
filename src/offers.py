@@ -2,7 +2,9 @@
 ascending (none: the prior) and `exists` the chance a player listed when a close comes has an offer on it. Constructors: prior_model (today's constants),
 from_world (the ratios of a World, the existence a fitted read gives), with_exists. Selectors, the readers' only door: observed, mean, spread, low, high,
 price, sample, draw, percentile, tail, reach. At the prior each is what worth.OfferDistribution, hurdle.draw, approach.ratios_of and the Closer's literals
-say today. A model with no ratios seen (observed False) is read two ways: mean, spread, low, sample, draw and tail fall back to the normal prior of
+say today. ASSUMED is the existence a caller with no close left to wait through assumes of a player it may sell (an offer is there: the neutral element of the
+chance, not the model's `exists`), the one place that says it. low(prior_model()) is the margin approach.funded keeps on money still to come: the prior's constant, not
+the sd of the day's ratios, so a lock's cash does not move with the sample seen (reading the seen one is a change of decisions). A model with no ratios seen (observed False) is read two ways: mean, spread, low, sample, draw and tail fall back to the normal prior of
 SALE_ESTIMATE and SALE_SD (a chance or a draw needs a distribution), while percentile and high are None (there is no empirical distribution to place
 a ratio in or to take a top of). This module imports no hurdle or worth, so those may read it."""
 from __future__ import annotations
@@ -24,6 +26,7 @@ from ffcore.pricing import drifted
 from ffcore.rules import EXISTS, PRIORS, SALE_ESTIMATE, SALE_SD, Name
 
 SPREAD = 100
+ASSUMED = 1.0
 
 
 class OfferModel(NamedTuple):
