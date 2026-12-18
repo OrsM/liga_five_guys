@@ -160,11 +160,6 @@ def standing(inp: decision.Inputs, player: str, value: float, offer: float | Non
     return worth.Standing(player, decision.exit_of(inp, player, value), offer)
 
 
-def offers_at(world: state.World, exists: float) -> offers.OfferModel:
-    """The offer model of the world (offers.from_world) with `exists` the chance a listed player has an offer at the close: the world's ratios whatever the read."""
-    return offers.with_exists(offers.from_world(world, loader.PRIOR_READS), exists)
-
-
 def offers_of(loaded: loader.Loaded, world: state.World) -> offers.OfferModel:
     """The offer model of the world with the existence the Loaded reads (offers.from_world over loaded.fitted)."""
     return offers.from_world(world, loaded.fitted)
@@ -1335,7 +1330,7 @@ def board_of(inp: decision.Inputs, got: list[decision.Prospect], previous: Seque
              extras: decision.Extras, health: Iterable[Health], model: offers.OfferModel,
              rate: float = hurdle.FALLBACK_LAMBDA) -> Board:
     """The decisions document of the cut over its Prospects `got` (alerts: those that arrived since `previous`, the opportunity records of earlier cuts); extras are what the World gives beside the inputs, health the status of each
-    source (source_health.parser_health over the loaded snapshots), model the nightly offers seen by the cut (offers_at) and
+    source (source_health.parser_health over the loaded snapshots), model the nightly offers seen by the cut (offers_of) and
     rate the exchange rate LAMBDA the buys and sales are read at (hurdle.lam), stated as `lambda`."""
     cash = inp.money.cash
     locks = list(decision.deadline_times(inp).values())
@@ -1557,7 +1552,7 @@ def _selftest_offer_exists() -> None:
     obs, ident, lg = _scratch()
     world = state.world_at(obs, _ST)
     prior = rules.PRIORS[rules.EXISTS]
-    base = offers_at(world, prior.value)
+    base = offers.from_world(world, loader.PRIOR_READS)
     stamp = "2026-12-01T0900Z"
     runs = [Run(1, stamp, stamp, "service", "c", None, 1, 1.0)]
     measured = 0.5 * (prior.lo + prior.hi) if prior.value < 0.5 * (prior.lo + prior.hi) else 0.5 * prior.lo + 0.5 * prior.value
@@ -1576,8 +1571,8 @@ def _selftest_offer_exists() -> None:
 
 
 def _selftest_offer_model() -> None:
-    """The board's offer model is the world's offers over the players' values and the existence it is given or reads, whatever the world and the existence: offers_at is
-    offers.from_world with that existence, offers_of the read of the Loaded; and the sells rows show the model through its selectors (offers seen, percentile of the offer)."""
+    """The board's offer model is the world's offers over the players' values and the existence it is given or reads, whatever the world and the existence: offers.with_exists of
+    offers.from_world gives it a given existence, offers_of the read of the Loaded; and the sells rows show the model through its selectors (offers seen, percentile of the offer)."""
     from ffcore import forecast_facts
     from ffcore.decision_facts import _scratch
     _, ident, lg = _scratch()
@@ -1590,7 +1585,7 @@ def _selftest_offer_model() -> None:
                                       "api_offers": [ob.ApiOffers("01", "laliga", x, "t%d" % i, "o%d" % i, "", "c%d" % i, "", "true") for i, x in enumerate(money)]}
         world, e = state.world_at(ob.of(rows), "01"), rng.random()
         want = offers.OfferModel(tuple(sorted(x / v for x, v in zip(money, values))), e)
-        assert offers_at(world, e) == want and offers_at(world, 0.0).ratios == want.ratios and offers_at(world, 1.0).exists == 1.0, "the world's ratios, the existence given"
+        assert offers.with_exists(offers.from_world(world, loader.PRIOR_READS), e) == want, "the world's ratios, the existence given"
         loaded = loader.Loaded(ob.of(rows), ident, lg, forecast_facts.knobs(), (), fitted={rules.EXISTS: loader.PRIOR_READS[rules.EXISTS]._replace(value=e)})
         assert offers_of(loaded, world) == want == offers.from_world(world, loaded.fitted), "the Loaded's read of existence"
         assert offers.seen(want) == n

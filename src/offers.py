@@ -1,7 +1,7 @@
 """The offer model (decision): what an offer on a listed player of yours is, in one place. An OfferModel is `ratios` the offers over value seen,
 ascending (none: the prior) and `exists` the chance a player listed when a close comes has an offer on it. Constructors: prior_model (today's constants),
 from_world (the ratios of a World, the existence a fitted read gives), with_exists. Selectors, the readers' only door: observed, seen, mean, spread, low, high,
-price, sample, draw, percentile, tail, reach. At the prior each is what worth.OfferDistribution, hurdle.draw, approach.ratios_of and the Closer's literals
+price, sample, draw, percentile, tail, reach. At the prior each is what worth.OfferDistribution, hurdle.draw, the old approach.ratios_of and the Closer's literals
 say today. ASSUMED is the existence a caller with no close left to wait through assumes of a player it may sell (an offer is there: the neutral element of the
 chance, not the model's `exists`), the one place that says it. low(prior_model()) is the margin approach.funded keeps on money still to come: the prior's constant, not
 the sd of the day's ratios, so a lock's cash does not move with the sample seen (reading the seen one is a change of decisions). A model with no ratios seen (observed False) is read two ways: mean, spread, low, sample, draw and tail fall back to the normal prior of
@@ -135,14 +135,13 @@ def _models(rng: random.Random, count: int) -> list[OfferModel]:
 def _selftest_prior() -> None:
     """At the prior each selector is what today's readers compute, bit for bit, whatever the ratios and the existence."""
     import hurdle
-    import approach
     import worth
     rng = random.Random(5)
     assert prior_model() == OfferModel((), worth.NO_OFFERS.exists) and prior_model().exists == PRIORS[EXISTS].value
     assert mean(prior_model()) == SALE_ESTIMATE and spread(prior_model()) == SALE_SD
     for m in _models(rng, 60):
         old = worth.OfferDistribution(m.ratios, m.exists)
-        assert sample(m) == approach.ratios_of(old) and len(sample(m)) <= SPREAD and list(sample(m)) == sorted(sample(m))
+        assert len(sample(m)) <= SPREAD and list(sample(m)) == sorted(sample(m))
         for r in (0.0, 0.5, 0.99, 1.0, 1.2, rng.random() * 1.3):
             assert percentile(m, r) == worth.offer_percentile(old, r)
         for _ in range(5):
@@ -151,7 +150,7 @@ def _selftest_prior() -> None:
             assert hurdle.draw(value) == SALE_ESTIMATE * value == mean(prior_model()) * value
         for seed in range(8):
             a, b = random.Random(seed), random.Random(seed)
-            ratios = approach.ratios_of(old)
+            ratios = sample(m)
             ratio = ratios[a.randrange(len(ratios))]
             assert draw(m, b) == (ratio if a.random() < old.exists else None), "the draw grading.slot_of makes"
             assert a.getstate() == b.getstate(), "the same draws of the generator"
@@ -228,7 +227,7 @@ def _selftest_world() -> None:
     for c, m in zip(_CUTS, alone):
         w = state.world_at(obs, c)
         old = worth.offer_ratio_distribution((x.ratio for x in current.offer_ratios(w)), 0.9)
-        assert (m.ratios, m.exists) == (old.ratios, old.exists), "what board.offers_at builds"
+        assert (m.ratios, m.exists) == (old.ratios, old.exists), "what the old board.offers_at built"
     assert from_world(state.world_at(ob.of({}), "2026-01-01T0000Z"), fitted) == OfferModel((), 0.9) and sample(OfferModel((), 0.9)) == sample(prior_model())
     rng = random.Random(4)
     for _ in range(20):

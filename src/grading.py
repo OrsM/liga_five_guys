@@ -24,10 +24,11 @@ import salegrade
 import swapgrade
 import valuation
 import worth
-from approach import Closer, Club, Cover, Money, Option, Plan, Reserve, Rounds, approach, gains, plan, ratios_of, secure
+import offers
+from approach import Closer, Club, Cover, Money, Option, Plan, Reserve, Rounds, approach, gains, plan, secure
 from offers import ASSUMED
 from recourse import Side, recourse
-from board import buy_lines, club_at, context, cover_of, offers_at, plan_cost, stamped, standing, with_plans
+from board import buy_lines, club_at, context, cover_of, plan_cost, stamped, standing, with_plans
 from ffcore import auction, auction_facts, auction_table, conduct, current, forecast_facts, league, ledger, loader, lockcheck, price_fold, season_facts, state, store
 from ffcore import observations as ob
 from ffcore.clock import CLOSE, MADRID, Clock, run_now
@@ -35,7 +36,7 @@ from ffcore import records as rec
 from ffcore.store import RunRecords
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.season_facts import lock_after
-from ffcore.rules import EXISTS, OFFER_EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
+from ffcore.rules import EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
 from salegrade import HORIZONS
 
 __all__ = ["FABRICATED_FROM", "backtest", "fabricated", "graded", "latest_values", "record_grades", "scored_at", "sound_offers", "standing_grades"]
@@ -848,21 +849,21 @@ def first_sales(cuts: Sequence[Cut], rules: Mapping[str, worth.Rule]) -> dict[st
     return out
 
 
-def replayed_cut(decided: decision.Decided | decision.Stale, offers: worth.OfferDistribution = worth.NO_OFFERS,
+def replayed_cut(decided: decision.Decided | decision.Stale, model: offers.OfferModel = offers.prior_model(),
                  rate: float = hurdle.FALLBACK_LAMBDA) -> Cut | None:
     """The Cut of a decision that has standing offers on my players (rule replayed_cut_needs_offers: its extras'
-    offers), so the context (with the offers distribution and exchange rate given) and the later sale prices are those of
+    offers), so the context (with the offer model and exchange rate given) and the later sale prices are those of
     the cut; None for a Stale cut or one with no offer."""
     at = None if isinstance(decided, decision.Stale) else snapshot_stamp(decided.cut)
     if isinstance(decided, decision.Stale) or at is None or not decided.extras.offers:
         return None
     standings = [standing(decided.inputs, o.player, o.value, o.money) for o in decided.extras.offers]
-    return Cut(at + MINUTE, context(decided.inputs, offers, rate, decision.clock_of(decided.inputs, decided.cut).n_closes), standings)
+    return Cut(at + MINUTE, context(decided.inputs, model, rate, decision.clock_of(decided.inputs, decided.cut).n_closes), standings)
 
 
 def replayed_cuts(loaded: loader.Loaded, cuts: Sequence[str]) -> list[Cut]:
     """The Cut (replayed_cut) of each cut that has one, ascending, from one streamed replay, each with the offers seen by
-    its cut (offers_at) and the exchange rate at it (hurdle.lam over the opportunity records kept before it); only the
+    its cut (offers.from_world) and the exchange rate at it (hurdle.lam over the opportunity records kept before it); only the
     Cuts are kept."""
     out: list[Cut] = []
     history = loader.daily_opportunities(hurdle.SINCE, max(cuts, default=hurdle.SINCE))
@@ -872,7 +873,7 @@ def replayed_cuts(loaded: loader.Loaded, cuts: Sequence[str]) -> list[Cut]:
         if isinstance(decided, decision.Stale):
             return
         _, cells = decision.cells_of(decided.inputs)
-        cut = replayed_cut(decided, offers_at(world, loader.PRIOR_READS[EXISTS].value), hurdle.lam(history, world.cut, max(cells, default=0)))
+        cut = replayed_cut(decided, offers.from_world(world, loader.PRIOR_READS), hurdle.lam(history, world.cut, max(cells, default=0)))
         if cut is not None:
             out.append(cut)
     state.sweep(loaded.obs, cuts, keep)
@@ -967,12 +968,12 @@ def settled_look(looks: Sequence[auction.Look]) -> auction.Look | None:
 
 class CoverDay(NamedTuple):
     """What the cover replay knows at one daily cut: the cut, my Club and Rounds (board.club_at), the Clock to the next lock and the
-    offers seen (offers_at)."""
+    offers seen (offers.from_world)."""
     cut: str
     club: Club
     rounds: Rounds
     clock: Clock
-    offers: worth.OfferDistribution
+    offers: offers.OfferModel
 
 
 def cover_day(loaded: loader.Loaded, world: state.World) -> CoverDay | None:
@@ -981,7 +982,7 @@ def cover_day(loaded: loader.Loaded, world: state.World) -> CoverDay | None:
     if isinstance(decided, decision.Stale):
         return None
     club, rounds = club_at(decided.inputs, decided.extras)
-    return CoverDay(world.cut, club, rounds, decision.clock_of(decided.inputs, decided.cut), offers_at(world, loader.PRIOR_READS[EXISTS].value))
+    return CoverDay(world.cut, club, rounds, decision.clock_of(decided.inputs, decided.cut), offers.from_world(world, loader.PRIOR_READS))
 
 
 class Realised(NamedTuple):
@@ -1056,9 +1057,8 @@ def slot_of(day: CoverDay, closing: Closing, player: str, close: int, label: str
     if player in closing.seen:
         return Slot(closing.offers.get(player), False)
     rng = random.Random("%s|%s|%s|%d" % (label, day.cut, player, close))
-    ratios = ratios_of(day.offers)
-    ratio = ratios[rng.randrange(len(ratios))]
-    return Slot(worth.offer_price(ratio, day.club.worth[player], day.club.drift.get(player, 0.0), close) if rng.random() < day.offers.exists else None, True)
+    ratio = offers.draw(day.offers, rng)
+    return Slot(None if ratio is None else offers.price(ratio, day.club.worth[player], day.club.drift.get(player, 0.0), close), True)
 
 
 def gained(day: CoverDay, side: Side, sales: Mapping[str, float], rate: float) -> float:
@@ -1272,7 +1272,7 @@ class HoldDay(NamedTuple):
     squad: frozenset[str]
     advised: Mapping[str, float] = {}
     reserves: Mapping[str, float] = {}
-    offers: worth.OfferDistribution = worth.NO_OFFERS
+    offers: offers.OfferModel = offers.prior_model()
     stated: Mapping[str, float] = {}
     risers: frozenset[str] = frozenset()
 
@@ -1402,7 +1402,7 @@ class HoldExit(NamedTuple):
 def night_offer(today: HoldDay, player: str, day: dt.date, seed: int) -> float | None:
     """The offer over value the player draws on the night of `day`: one of the offers seen up to that day's cut (HoldDay.offers), chosen by the
     seed, the player and the day alone; None when none was seen."""
-    return random.Random("%s|%s|%d" % (player, day, seed)).choice(today.offers.ratios) if today.offers.ratios else None
+    return random.Random("%s|%s|%d" % (player, day, seed)).choice(offers.sample(today.offers, offers.seen(today.offers))) if offers.observed(today.offers) else None
 
 
 def night_sale(policy: HoldPolicy, listing: Listing, panel: Panel, day: dt.date, value: float, last: bool) -> HoldExit | None:
@@ -1660,18 +1660,18 @@ def decided_day(loaded: loader.Loaded, world: state.World, cash: float, history:
     rate = hurdle.lam(history, world.cut, max(cells, default=0))
     rows = decision.prospects(inp, rate)
     day = hold_day(loaded, world)
-    offers, closes, ahead = offers_at(world, loader.PRIOR_READS[EXISTS].value), decision.clock_of(inp, decided.cut).n_closes, decision.rises_of(inp)
-    reserves = {k: worth.sale_reserve(0.0, 1, rate, decision.exit_of(inp, k, v, ahead.get(k, {})), offers, closes) / v for k, v in day.values.items()}
+    model, closes, ahead = offers.from_world(world, loader.PRIOR_READS), decision.clock_of(inp, decided.cut).n_closes, decision.rises_of(inp)
+    reserves = {k: worth.sale_reserve(0.0, 1, rate, decision.exit_of(inp, k, v, ahead.get(k, {})), model, closes) / v for k, v in day.values.items()}
     change = price_fold.price_change_at(price_fold.price_state(world))
 
     def riser(k: str) -> bool:
         """Whether the player's momentum at the cut is in the top class (auction.RISER)."""
         return auction.momentum_class(auction.MOMENTUM_CUTS, change(k, world.cut)) == auction.RISER
-    club, rounds, base, found, _ = cover_of(inp, decided.extras, offers, rate, decided.cut)
+    club, rounds, base, found, _ = cover_of(inp, decided.extras, model, rate, decided.cut)
     wanted = [r for r in rows if r.status == "market" and (r.profit > 0 or riser(r.player))]
     plans = buy_lines(inp, {}, club, wanted, plan_cost(base, found, club), rate, rounds.closes).plans
     priced = with_plans(wanted, [], plans)
-    return day._replace(advised={r.player: b for r in priced if (b := r.bid) is not None}, reserves=reserves, offers=offers,
+    return day._replace(advised={r.player: b for r in priced if (b := r.bid) is not None}, reserves=reserves, offers=model,
                         stated={r.player: w for r in priced if r.bid is not None and (w := r.win) is not None}, risers=frozenset(r.player for r in wanted if riser(r.player)))
 
 
@@ -2434,16 +2434,16 @@ def _selftest_rule_scores() -> None:
     def rule(reserve: float | None) -> worth.Rule:
         return lambda standing, ctx: worth.Verdict(None, valuation.Reading(None, {}, ()), reserve)
     cases: list[list[list[str]]] = [[["a"], ["a", "b"], ["b", "a", "c"]], [["x"]], [[]]]
-    for offers in cases:
+    for stands in cases:
         cuts = [Cut(at + dt.timedelta(days=i), ctx, [worth.Standing(p, hurdle.Exit(1e6), 1e6 * (1 + i)) for p in ps])
-                for i, ps in enumerate(offers)]
+                for i, ps in enumerate(stands)]
         got = first_sales(cuts, {"all": rule(0.0), "none": rule(None), "high": rule(1e12)})
-        every = sorted(set(itertools.chain.from_iterable(offers)))
+        every = sorted(set(itertools.chain.from_iterable(stands)))
         assert sorted(c.player for c in got["all"]) == every, "each offered player is sold exactly once"
         assert not got["none"] and not got["high"], "no reserve, or none reached: nothing sold"
         for c in got["all"]:
-            first = next(i for i, ps in enumerate(offers) if c.player in ps)
-            assert c.at == cuts[first].at and c.amount == 1e6 * (1 + first), "sold at the first cut that offers him"
+            first = next(i for i, ps in enumerate(stands) if c.player in ps)
+            assert c.at == cuts[first].at and c.amount == 1e6 * (1 + first), "sold at the first cut that stands him"
     flat = {h: 1.0 for h in HORIZONS}
     sale = salegrade.Sale("p", 2e6, 2e6, True, False, False)
     graded = [salegrade.grade(sale, salegrade.Course(flat, flat, flat), RATE)] * 3
@@ -2472,10 +2472,10 @@ def _selftest_replayed_cuts() -> None:
     streamed = replayed_cuts(loaded, _CUTS)
     assert [(c.at, c.standings) for c in streamed] == [(c.at, c.standings) for c in got], "the streamed replay keeps the same Cuts"
     assert all(c.ctx.window == d.ctx.window and c.ctx.rate > 0 for c, d in zip(streamed, got)), "the rate is positive"
-    offered_at = [len(c.ctx.offers.ratios) for c in streamed]
+    offered_at = [offers.seen(c.ctx.offers) for c in streamed]
     assert offered_at == sorted(offered_at), "offers are only added as the cuts go on: none from after a cut"
-    with_offers = replayed_cut(offered[0], worth.offer_ratio_distribution([0.9, 1.1]), 0.25)
-    assert with_offers is not None and with_offers.ctx.offers.ratios == (0.9, 1.1) and with_offers.ctx.rate == 0.25
+    with_offers = replayed_cut(offered[0], offers.with_exists(offers.OfferModel((0.9, 1.1), 0.0), offers.prior_model().exists), 0.25)
+    assert with_offers is not None and with_offers.ctx.offers == offers.OfferModel((0.9, 1.1), offers.prior_model().exists) and with_offers.ctx.rate == 0.25
     emptied = [d._replace(extras=d.extras._replace(offers=[])) if isinstance(d, decision.Decided) else d for d in decided]
     assert all(replayed_cut(d) is None for d in emptied), "no standing offer on my players: no Cut"
     assert replayed_cut(decision.Stale("old")) is None, "a Stale cut is skipped"
@@ -2745,7 +2745,7 @@ def _selftest_holds() -> None:
     sure = [Priced(x, x.ask * 2, advice[x.day]._replace(stated={x.player: 1.0})) for x in listings]
     assert stated_and_won(sure) == "%d bids, stated win 100%%, won 100%%" % len(sure) and stated_and_won([]) == "0 bids, stated win 0%, won 0%", \
         "a bid at twice the ask beats every winning price (unsold: the ask); the line counts stated against won"
-    ratios = worth.offer_ratio_distribution([0.9, 0.95, 1.0, 1.05, 1.1, 1.2])
+    ratios = offers.OfferModel((0.9, 0.95, 1.0, 1.05, 1.1, 1.2), offers.prior_model().exists)
     for reserve in (0.0, 1.0, 1.1, math.inf):
         night = {d: v._replace(offers=ratios, reserves={k: reserve for k in names}) for d, v in panel.items()}
         for listing in listings:
@@ -2780,7 +2780,7 @@ def _selftest_cover_grades() -> None:
     window = valuation.Window((1,))
     big = sorted(own)[-1]
     club = Club(frozenset(own), own, values, {big: 0.9 * values[big]}, -0.9 * values[big] - 1e6, 5e7)
-    ratios = worth.offer_ratio_distribution([0.9, 0.95, 1.0, 1.0, 1.05, 1.1])
+    ratios = offers.OfferModel((0.9, 0.95, 1.0, 1.0, 1.05, 1.1), offers.prior_model().exists)
     day = CoverDay("2026-11-24T0901Z", club, Rounds(cells, window, window), Clock("2026-11-27T2000Z", ("2026-11-24T2124Z", "2026-11-25T2124Z", "2026-11-26T2124Z")), ratios)
     side = Side(club.squad, own, cells, window)
     for rate in (0.0, hurdle.FALLBACK_LAMBDA, 0.2):
@@ -2947,7 +2947,7 @@ if __name__ == "__main__":
         days = [replay.days[c] for c in sorted(replay.days)]
         print(calibration_report(cover_calibration(days, float(sys.argv[2]) if sys.argv[2:3] else hurdle.FALLBACK_LAMBDA, int(sys.argv[3]) if sys.argv[3:4] else 200)), flush=True)
         shown = offer_existence(days)
-        print("offer existence: %d of %d listed players had an offer on the next cut: %.3f (95%% %.3f to %.3f); model %.2f" % ((shown.offered, shown.listed, shown.rate) + shown.interval() + (OFFER_EXISTS,)), flush=True)
+        print("offer existence: %d of %d listed players had an offer on the next cut: %.3f (95%% %.3f to %.3f); model %.2f" % ((shown.offered, shown.listed, shown.rate) + shown.interval() + (loader.PRIOR_READS[EXISTS].value,)), flush=True)
         os._exit(0)
     if sys.argv[1:2] == ["shadow"]:
         import shadowgrade

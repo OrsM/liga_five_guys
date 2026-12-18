@@ -61,12 +61,12 @@ import board
 import decision
 import grading
 import hurdle
+import offers
 import shadow
 from ffcore import loader, state, store
 from ffcore import records as rec
 from ffcore.clock import MADRID
 from ffcore.parse import snapshot_stamp
-from ffcore.rules import EXISTS
 
 __all__ = ["ARMS", "PRICED", "GROUPS", "Constraint", "Bid", "Day", "Interval", "Standing", "Verdict", "day_of", "group_of", "net_at", "flips", "bootstrap", "choose", "replay", "report"]
 
@@ -544,7 +544,7 @@ def read_day(loaded: loader.Loaded, world: state.World, history: Sequence[rec.De
     try:
         got = decision.prospects(inp, rate)
         with timed(spent):
-            made = board.board_of(inp, got, [], decided.extras, [], board.offers_at(world, loader.PRIOR_READS[EXISTS].value), rate)
+            made = board.board_of(inp, got, [], decided.extras, [], offers.from_world(world, loader.PRIOR_READS), rate)
     except Exception as e:
         print("shadowgrade: %s FAILED (%s)" % (world.cut, type(e).__name__), file=sys.stderr, flush=True)
         return Skipped(world.cut, type(e).__name__)

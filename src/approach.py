@@ -25,7 +25,7 @@ from recourse import COVERS, Recourse, Side, per_unit, recourse
 from recourse import cover as recourse_cover
 from worth import NO_OFFERS, offer_ratio_distribution
 
-__all__ = ["Club", "Rounds", "Approach", "Draft", "Plan", "Option", "Cover", "Role", "Reserve", "Atom", "Closer", "gains", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "prices", "won_club", "cover_cost", "pricing_of", "ratios_of", "sold_at"]
+__all__ = ["Club", "Rounds", "Approach", "Draft", "Plan", "Option", "Cover", "Role", "Reserve", "Atom", "Closer", "gains", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "prices", "won_club", "cover_cost", "pricing_of", "sold_at"]
 
 
 class Club(NamedTuple):
@@ -351,9 +351,6 @@ WAITERS = 2
 EVALUATIONS = 50
 STEP = 0.02
 MISSED = 4
-
-
-ratios_of = offers.sample
 
 
 def sold_at(value: float, ratios: Sequence[float], least: Sequence[float], exists: float, drift: float = 0.0) -> list[Atom]:
@@ -1315,10 +1312,9 @@ def _study(n: int = offers.SPREAD, exists: float = offers.ASSUMED) -> offers.Off
 
 def _selftest_reads_model() -> None:
     """The sale side reads the one offer model: a Closer draws from offers.sample of its model and exists is the model's, whatever the ratios (none, ties, over and under SPREAD),
-    its prices are read at the top of that sample, and ratios_of is offers.sample; the lock margin funded keeps is offers.low at the prior, not at any seen model, and the no-close-left
+    its prices are read at the top of that sample, the lock margin funded keeps is offers.low at the prior, not at any seen model, and the no-close-left
     callers say offers.ASSUMED."""
     club, side, _ = _star()
-    assert ratios_of is offers.sample
     rng = random.Random(12)
     for size in (0, 1, 2, 99, 100, 101, 250, 971):
         for e in (0.0, 0.4, 1.0):

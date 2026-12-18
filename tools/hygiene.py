@@ -33,9 +33,7 @@ PENDING_WRITERS = {
 OFFER_OWNERS = ("src/offers.py", "src/ffcore/rules.py")
 OFFER_NAMES = {"SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS"}
 OFFER_LITERALS = {0.997, 0.057, 0.93}
-PENDING_READERS = {
-    "src/grading.py": "2026-12-29 U6 of #152 (slot_of and the replays read the model)",
-}
+PENDING_READERS: dict[str, str] = {}
 
 
 def prod_sources() -> dict[str, str]:
