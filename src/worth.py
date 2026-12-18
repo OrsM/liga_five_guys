@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import bisect
 import itertools
-import math
 import random
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -45,6 +44,7 @@ Payoffs = tuple[float, ...] | Callable[[int], tuple[float, ...]]
 
 
 OfferDistribution = offers.OfferModel
+"""The offer model under its old name: a staged alias, removed at U9 of #152 when every reader names offers.OfferModel."""
 NO_OFFERS = offers.prior_model()
 
 
@@ -404,13 +404,13 @@ def _played(squad: frozenset[str], pos: Mapping[str, str], cells: valuation.Cell
 def _selftest_model() -> None:
     """worth reads the one offer model: on random models (none seen, ties, the 100-ratio boundary, existence 0 and 1) percentile, price, reserve ratio, stopped and sale
     reserve equal the formulas worth had when it kept its own copy (frozen here as the oracle), the empty model keeps its two branches, and nothing is a copy of the model's mean."""
-    import bisect as bs
+    import math
     import statistics
 
     from ffcore.pricing import drifted
 
     def old_percentile(ratios: tuple[float, ...], ratio: float) -> float | None:
-        return bs.bisect_right(ratios, ratio) / len(ratios) if ratios else None
+        return bisect.bisect_right(ratios, ratio) / len(ratios) if ratios else None
 
     def old_reserve_ratio(m: int, drift: float, ratios: tuple[float, ...], exists: float, hold: float) -> float:
         if not ratios:
@@ -451,6 +451,11 @@ def _selftest_model() -> None:
         want = (hurdle.reserve(hurdle.stake(lost, k, rate, e)._replace(proceeds=0.0)) if lost > NO_LOSS else
                 max(hurdle.reserve(hurdle.stake(lost, k, rate, old_stopped(x, ratios, exists, closes))) for x in (e, hurdle.holding(e))))
         assert sale_reserve(lost, k, rate, e, dist, closes) == want
+    low = offer_ratio_distribution((0.5, 0.6), 1.0)
+    for _ in range(3000):
+        e = hurdle.Exit(rng.uniform(1e5, 3e7), rng.randint(1, 7), rng.uniform(-0.05, 0.05))
+        m = rng.randrange(1, 7)
+        assert stopped(e, low, m).reserve >= hurdle.waited(e, m), "never below the later price, to the last bit, whatever the offers"
     assert NO_OFFERS == offers.prior_model() and offer_ratio_distribution([]).exists == offers.prior_model().exists
     assert hurdle.draw(1e7) == offers.mean(NO_OFFERS) * 1e7 and statistics.fmean(offers.sample(NO_OFFERS)) - offers.mean(NO_OFFERS) < 1e-12
 
