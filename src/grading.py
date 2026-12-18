@@ -1272,9 +1272,11 @@ def offer_reads(loaded: loader.Loaded, days: Sequence[str], model_at: Callable[[
     return state.sweep(loaded.obs, days, lambda w: offer_read(w, loaded.identity, loaded.league.me, model_at(w)), OFFER_FOLDS)
 
 
-def fitted_model(world: state.World) -> offers.OfferModel:
-    """The offer model as the decision reads it at the cut of the world: its ratios and the existence loader.fitted_at(cut) reads."""
-    return offers.from_world(world, loader.fitted_at(world.cut))
+def replayed_model(world: state.World) -> offers.OfferModel:
+    """The offer model a replay reads at the cut of the world (rule replay_reads_priors): its ratios and the prior existence. It is the model the decision read at the cut while
+    the store holds no measured offer.exists (the writer is parked, #152 U10); once one is written the read per cut is loader.fitted_at (92 of them cost 8 s of the grade stage:
+    batch them first)."""
+    return offers.from_world(world, loader.PRIOR_READS)
 
 
 def wilson(hits: int, n: int, z: float = WILSON_Z) -> tuple[float, float]:
@@ -1371,8 +1373,8 @@ def offer_grade(nights: Sequence[OfferNight]) -> dict[str, float]:
 
 
 def record_offer_grade(loaded: loader.Loaded, records: RunRecords, cuts: Sequence[str],
-                       model_at: Callable[[state.World], offers.OfferModel] = fitted_model) -> dict[str, float]:
-    """offer_grade over the nights of the daily cuts from SALES_FROM (the model of each read by model_at, the decision's by default), added to the run's measure_log
+                       model_at: Callable[[state.World], offers.OfferModel] = replayed_model) -> dict[str, float]:
+    """offer_grade over the nights of the daily cuts from SALES_FROM (the model of each read by model_at, replayed_model by default), added to the run's measure_log
     as OFFER_MEASURE; returns the nights and the player-nights graded."""
     nights = offer_nights(offer_reads(loaded, daily_cuts(cuts, SALES_FROM), model_at))
     values = offer_grade(nights)
@@ -3196,7 +3198,7 @@ if __name__ == "__main__":
         os._exit(0)
     if sys.argv[1:2] == ["offers"]:
         loaded, cuts = read_storage()
-        print(offer_report(offer_grade(offer_nights(offer_reads(loaded, daily_cuts(cuts, SALES_FROM), fitted_model)))), flush=True)
+        print(offer_report(offer_grade(offer_nights(offer_reads(loaded, daily_cuts(cuts, SALES_FROM), replayed_model)))), flush=True)
         os._exit(0)
     if sys.argv[1:2] == ["shadow"]:
         import shadowgrade
