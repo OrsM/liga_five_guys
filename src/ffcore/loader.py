@@ -512,7 +512,7 @@ def _selftest_over() -> None:
             assert got == want and set(got) == set(cuts), ("equal to the per-cut read", trial)
             assert len(listed) <= 1 and len(opened) == len(set(opened)), "one listing, one decode per run"
             latest = max((c for c in cuts if c and snapshot_stamp(c)), default=None)
-            end = snapshot_stamp(latest) if latest else None
+            last_at = snapshot_stamp(latest) if latest else None
             assert all(last_at is not None and (at := snapshot_stamp(r.as_of)) is not None and at < last_at for r in real_runs() if r.run_id in opened), \
                 "no run at or after the last cut is decoded"
             if latest is not None:
