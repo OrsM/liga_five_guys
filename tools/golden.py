@@ -57,6 +57,7 @@ import cases
 import decision
 import selftest_units
 from board import board, stamped
+from offers import prior_model
 from ffcore import clock, current, ledger, loader, parsed, price_fold, state
 from ffcore import observations as ob
 from ffcore.league import Config, load_config
@@ -219,9 +220,9 @@ def replayed(loaded: loader.Loaded, cuts: Sequence[Cut], with_document: bool, au
         d = decided_at(loaded, world)
         got = decision.prospects(d.inputs)
         health = loader.health_at(loaded, world.cut)
-        document = board(d.inputs, got, (), d.extras, health) if with_document else None
+        document = board(d.inputs, got, (), d.extras, health, prior_model()) if with_document else None
         short = d.inputs._replace(money=d.inputs.money._replace(cash=DEFICIT_CASH))
-        audit_doc = audited(board(short, got, (), d.extras, health)) if with_document and audit and world.cut == cuts[-1].at else None
+        audit_doc = audited(board(short, got, (), d.extras, health, prior_model())) if with_document and audit and world.cut == cuts[-1].at else None
         return Replayed(by_at[world.cut], features(loaded, world, d, got), document, audit_doc)
 
     with empty_store() if with_document else contextlib.nullcontext():

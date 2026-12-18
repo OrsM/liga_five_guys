@@ -22,6 +22,7 @@ import cashloss
 import decision
 import eleven
 import hurdle
+import offers
 import shadow
 import worth
 from shadow import Base, Ladder
@@ -147,11 +148,10 @@ def lineup_doc(inp: decision.Inputs, names: dict[str, str], sold: frozenset[str]
             "stale": got.eleven != settled.eleven}
 
 
-def context(inp: decision.Inputs, offers: worth.OfferDistribution = worth.NO_OFFERS, rate: float = hurdle.FALLBACK_LAMBDA,
-            closes: int = 0) -> worth.Context:
+def context(inp: decision.Inputs, model: offers.OfferModel, rate: float = hurdle.FALLBACK_LAMBDA, closes: int = 0) -> worth.Context:
     pos, cells = decision.cells_of(inp)
     locks = decision.lock_times(inp)
-    return worth.Context(pos, decision.window_of(locks, cells, None), inp.money.cash, offers, rate,
+    return worth.Context(pos, decision.window_of(locks, cells, None), inp.money.cash, model, rate,
                          decision.squad_of(inp), cells, locks, closes)
 
 
@@ -160,15 +160,14 @@ def standing(inp: decision.Inputs, player: str, value: float, offer: float | Non
     return worth.Standing(player, decision.exit_of(inp, player, value), offer)
 
 
-def offers_at(world: state.World, exists: float) -> worth.OfferDistribution:
-    """The distribution of offer over value (worth.offer_ratio_distribution) of the market offers the world has seen, with
-    `exists` the chance one is on a listed player."""
-    return worth.offer_ratio_distribution((x.ratio for x in current.offer_ratios(world)), exists)
+def offers_at(world: state.World, exists: float) -> offers.OfferModel:
+    """The offer model of the world (offers.from_world) with `exists` the chance a listed player has an offer at the close: the world's ratios whatever the read."""
+    return offers.with_exists(offers.from_world(world, loader.PRIOR_READS), exists)
 
 
-def offers_of(loaded: loader.Loaded, world: state.World) -> worth.OfferDistribution:
-    """offers_at the world with the existence the Loaded reads (loader.estimate of rules.EXISTS)."""
-    return offers_at(world, loader.estimate(loaded, rules.EXISTS))
+def offers_of(loaded: loader.Loaded, world: state.World) -> offers.OfferModel:
+    """The offer model of the world with the existence the Loaded reads (offers.from_world over loaded.fitted)."""
+    return offers.from_world(world, loaded.fitted)
 
 
 def delta_doc(sale: valuation.Reading) -> Doc:
@@ -178,7 +177,7 @@ def delta_doc(sale: valuation.Reading) -> Doc:
 
 
 def offer_lines(inp: decision.Inputs, names: dict[str, str], got: list[decision.Offer], known: dict[str, decision.Fact],
-                offers: worth.OfferDistribution = worth.NO_OFFERS, rate: float = hurdle.FALLBACK_LAMBDA, closes: int = 0,
+                model: offers.OfferModel, rate: float = hurdle.FALLBACK_LAMBDA, closes: int = 0,
                 at: Sequence[str] = ()) -> list[Doc]:
     """A sells row for each standing offer, judged by worth.LIVE at rate with `closes` left before the lock: verdict sell (the offer reaches the reserve),
     hold, or needs_replacement (no legal eleven without him), before settle; None with `your_call` set and `call` its words for a player in the
@@ -186,7 +185,7 @@ def offer_lines(inp: decision.Inputs, names: dict[str, str], got: list[decision.
     Delta) as points_lost, rent the points the money earns at rate over the jornadas of the sale; by per_million (points lost per
     million raised), lowest first. `reserves` the least offer worth.waiting_reserve accepts until each of the moments `at` (untils_of: the closes, then the lock; the
     last with no draw after it)."""
-    ctx = context(inp, offers, rate, closes)
+    ctx = context(inp, model, rate, closes)
     n = ctx.jornadas()
     xi = the_eleven(inp)
     out = []
@@ -197,7 +196,7 @@ def offer_lines(inp: decision.Inputs, names: dict[str, str], got: list[decision.
         sale = verdict.sale
         lost = None if sale.points is None else 0.0 - sale.points
         ratio = money / value if value else None
-        share = None if ratio is None else worth.offer_percentile(offers, ratio)
+        share = None if ratio is None else offers.percentile(model, ratio)
         name = names.get(k, k)
         yours = k in xi and verdict.key is not None
         rent = rate * n * money / 1e6
@@ -209,14 +208,14 @@ def offer_lines(inp: decision.Inputs, names: dict[str, str], got: list[decision.
             "ratio": ratio, "delta": delta_doc(sale),
             "feasible": sale.points is not None, "why_infeasible": None if sale.points is not None else "no_eleven",
             "replacement": None, "replacement_why_not": None,
-            "offer_percentile": share, "offers_seen": len(offers.ratios),
+            "offer_percentile": share, "offers_seen": offers.seen(model),
             "per_million": None if lost is None or not money else lost / (money / 1e6),
             "verdict": None if yours else "needs_replacement" if verdict.key is None else "sell" if verdict.key <= 0 else "hold",
             "your_call": yours, "call": your_call_text(lost, money, ratio, rent, fall, value, verdict.reserve) if yours else None,
             "points_lost": lost, "rent": rent, "reserve": verdict.reserve,
-            "reserves": reserves_doc(at, [worth.waiting_reserve(standing(inp, k, value, money), offers, len(at) - 1 - j) for j in range(len(at))]),
+            "reserves": reserves_doc(at, [worth.waiting_reserve(standing(inp, k, value, money), model, len(at) - 1 - j) for j in range(len(at))]),
             "facts": [["value", value, "money"], ["offer", money, "money"], ["offer over value", ratio, "ratio"],
-                      ["offer percentile", share, "chance"], ["offers seen", len(offers.ratios), "count"],
+                      ["offer percentile", share, "chance"], ["offers seen", offers.seen(model), "count"],
                       *[["points, " + name, sale.window[name], "points"] for name in READERS]],
             "accepts": [], "act": []})
     return sorted(out, key=lambda d: (d["per_million"] is None, d["per_million"], d["key"]))
@@ -1290,7 +1289,7 @@ def club_at(inp: decision.Inputs, extras: decision.Extras) -> tuple[Club, Rounds
     return club, Rounds(cells, window, window)
 
 
-def cover_of(inp: decision.Inputs, extras: decision.Extras, offers: worth.OfferDistribution, rate: float, at: str | None = None
+def cover_of(inp: decision.Inputs, extras: decision.Extras, model: offers.OfferModel, rate: float, at: str | None = None
              ) -> tuple[Club, Rounds, Approach | None, Plan | None, Clock]:
     """The club of the cut, its rounds, the plan with no buy (`approach` with no player: the one n of the board's money, the sale window) and
     the cover that plan is secured to (`plan`, then `secure` when cash is below 0), and the clock at `at` (the cut when None): what every buy is measured against. The rounds carry the closes left (`Rounds.closes`, at least 1: with none left a sale after a result is priced as tonight's)."""
@@ -1299,7 +1298,7 @@ def cover_of(inp: decision.Inputs, extras: decision.Extras, offers: worth.OfferD
     clock = decision.clock_of(inp, at)
     side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
     found = plan(club, base, rounds, clock.n_closes, side, rate=rate)
-    return club, rounds._replace(closes=max(1, clock.n_closes)), base, None if found is None else secure(club, found, side, offers, clock.n_closes, rate), clock
+    return club, rounds._replace(closes=max(1, clock.n_closes)), base, None if found is None else secure(club, found, side, model, clock.n_closes, rate), clock
 
 
 def alerts_of(names: dict[str, str], got: Sequence[decision.Prospect], previous: Sequence[rec.DecOpportunity]) -> list[Doc]:
@@ -1326,17 +1325,17 @@ class Board(NamedTuple):
 
 
 def board(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[rec.DecOpportunity],
-          extras: decision.Extras, health: Iterable[Health], offers: worth.OfferDistribution = worth.NO_OFFERS,
+          extras: decision.Extras, health: Iterable[Health], model: offers.OfferModel,
           rate: float = hurdle.FALLBACK_LAMBDA) -> Doc:
     """The decisions document of board_of."""
-    return board_of(inp, got, previous, extras, health, offers, rate).doc
+    return board_of(inp, got, previous, extras, health, model, rate).doc
 
 
 def board_of(inp: decision.Inputs, got: list[decision.Prospect], previous: Sequence[rec.DecOpportunity],
-             extras: decision.Extras, health: Iterable[Health], offers: worth.OfferDistribution = worth.NO_OFFERS,
+             extras: decision.Extras, health: Iterable[Health], model: offers.OfferModel,
              rate: float = hurdle.FALLBACK_LAMBDA) -> Board:
     """The decisions document of the cut over its Prospects `got` (alerts: those that arrived since `previous`, the opportunity records of earlier cuts); extras are what the World gives beside the inputs, health the status of each
-    source (source_health.parser_health over the loaded snapshots), offers the nightly offers seen by the cut (offers_at) and
+    source (source_health.parser_health over the loaded snapshots), model the nightly offers seen by the cut (offers_at) and
     rate the exchange rate LAMBDA the buys and sales are read at (hurdle.lam), stated as `lambda`."""
     cash = inp.money.cash
     locks = list(decision.deadline_times(inp).values())
@@ -1345,7 +1344,7 @@ def board_of(inp: decision.Inputs, got: list[decision.Prospect], previous: Seque
     known = extras.known
     names = {k: fact.name for k, fact in known.items()}
     offered = extras.offers
-    club, rounds, base, found, clock = cover_of(inp, extras, offers, rate)
+    club, rounds, base, found, clock = cover_of(inp, extras, model, rate)
     cost0 = plan_cost(base, found, club)
     bought = buy_lines(inp, names, club, got, cost0, rate, rounds.closes)
     buys, plans, rejected = bought.lines, bought.plans, bought.left
@@ -1353,7 +1352,7 @@ def board_of(inp: decision.Inputs, got: list[decision.Prospect], previous: Seque
     price_of_cash = shadow.report(club, Side(club.squad, club.pos, rounds.cells, rounds.arrives), shadow_base(club, base, found, locks, bought.ladders),
                                   Money(rate, len(rounds.arrives)), bought.ladders, names)
     alerts = alerts_of(names, got, previous)
-    sells = offer_lines(inp, names, offered, known, offers, rate, clock.n_closes, untils_of(clock))
+    sells = offer_lines(inp, names, offered, known, model, rate, clock.n_closes, untils_of(clock))
     can_bid = max(0.0, bid_limit(cash, club.team_value, club.debt) - bids)
     room = Room(can_bid, decision.funds_of(inp).slots, frozenset(c["key"] for c in price_of_cash.get("candidates", []) if c.get("reason") == shadow.BINDING))
     on_market = {x.player: x for x in extras.placed}
@@ -1571,9 +1570,38 @@ def _selftest_offer_exists() -> None:
         assert got.ratios == base.ratios, "only exists differs"
         assert prior.lo <= got.exists <= prior.hi, "exists inside the Prior's bounds"
         assert reads[rules.EXISTS].measured == measured, "the row is read in both tables"
-        assert got.exists == (rules.OFFER_EXISTS if kind == "shadow" else reads[rules.EXISTS].value), kind
-        assert (got.exists != rules.OFFER_EXISTS) == (kind == "live"), kind
+        assert got.exists == (prior.value if kind == "shadow" else reads[rules.EXISTS].value), kind
+        assert (got.exists != prior.value) == (kind == "live"), kind
     assert offers_of(loader.Loaded(obs, ident, lg, forecast_facts.knobs(), ()), world) == base, "a Loaded with no fitted reads the prior"
+
+
+def _selftest_offer_model() -> None:
+    """The board's offer model is the world's offers over the players' values and the existence it is given or reads, whatever the world and the existence: offers_at is
+    offers.from_world with that existence, offers_of the read of the Loaded; and the sells rows show the model through its selectors (offers seen, percentile of the offer)."""
+    from ffcore import forecast_facts
+    from ffcore.decision_facts import _scratch
+    _, ident, lg = _scratch()
+    rng = random.Random(21)
+    for _ in range(25):
+        n = rng.randint(0, 40)
+        values = [rng.uniform(1.0, 50.0) for _ in range(n)]
+        money = [rng.uniform(0.6, 1.4) * v for v in values]
+        rows: dict[str, list[Any]] = {"api_teams": [ob.ApiTeams("01", "laliga", v, 1.0, 0.0, "a%d" % i, "", "ann", "", "", "", "t%d" % i) for i, v in enumerate(values)],
+                                      "api_offers": [ob.ApiOffers("01", "laliga", x, "t%d" % i, "o%d" % i, "", "c%d" % i, "", "true") for i, x in enumerate(money)]}
+        world, e = state.world_at(ob.of(rows), "01"), rng.random()
+        want = offers.OfferModel(tuple(sorted(x / v for x, v in zip(money, values))), e)
+        assert offers_at(world, e) == want and offers_at(world, 0.0).ratios == want.ratios and offers_at(world, 1.0).exists == 1.0, "the world's ratios, the existence given"
+        loaded = loader.Loaded(ob.of(rows), ident, lg, forecast_facts.knobs(), (), fitted={rules.EXISTS: loader.PRIOR_READS[rules.EXISTS]._replace(value=e)})
+        assert offers_of(loaded, world) == want == offers.from_world(world, loaded.fitted), "the Loaded's read of existence"
+        assert offers.seen(want) == n
+        if n:
+            inp = _inp_of({"P%d" % i: "MED" for i in range(3)})
+            ratio = rng.uniform(0.6, 1.4)
+            offer = decision.Offer("P0", 5e6, 5e6 * ratio)
+            (row,) = offer_lines(inp, {"P0": "P0"}, [offer], {}, want)
+            assert row["offers_seen"] == n and row["offer_percentile"] == sum(r <= 5e6 * ratio / 5e6 for r in want.ratios) / n, "the rows read the model through its selectors"
+            (bare,) = offer_lines(inp, {"P0": "P0"}, [offer], {}, offers.prior_model())
+            assert bare["offers_seen"] == 0 and bare["offer_percentile"] is None, "no offer seen: no percentile"
 
 
 def _row(k: str, pos: str = "MED", gain: float = 0.0, asking: float = 10e6, stake: hurdle.Stake | None = None, rate: float = 0.045, n: int = 26,
@@ -1593,7 +1621,7 @@ def _inp_of(squad: dict[str, str], market: dict[str, str] | None = None) -> deci
 
 def _sells_of(squad: dict[str, str], offered: Iterable[str]) -> list[Doc]:
     names = {k: k for k in squad}
-    return offer_lines(_inp_of(squad), names, [decision.Offer(k, 5e6, 5e6 + 1e5 * i) for i, k in enumerate(offered)], {})
+    return offer_lines(_inp_of(squad), names, [decision.Offer(k, 5e6, 5e6 + 1e5 * i) for i, k in enumerate(offered)], {}, offers.prior_model())
 
 
 def _selftest_sells() -> None:
@@ -1666,7 +1694,7 @@ def _selftest_your_call() -> None:
         inp = base._replace(lineup=app)
         xi = the_eleven(inp)
         assert len(xi) == 11 and (not app or xi == frozenset(s.player for s in app)), "the eleven is the app's when it has one, else the best"
-        rows = offer_lines(inp, {k: k for k in squad}, [decision.Offer(k, 5e6, 5.1e6) for k in sorted(squad)], {})
+        rows = offer_lines(inp, {k: k for k in squad}, [decision.Offer(k, 5e6, 5.1e6) for k in sorted(squad)], {}, offers.prior_model())
         assert {r["key"] for r in rows} == set(squad)
         for r in rows:
             if r["verdict"] == "needs_replacement":
@@ -1681,7 +1709,7 @@ def _selftest_your_call() -> None:
                 assert r["verdict"] in ("sell", "hold") and not r["your_call"] and r["call"] is None, "a bench sale keeps its verdict"
         drop = rng.uniform(0.05, 0.4)
         falling = offer_lines(inp._replace(prices=[decision.Price(k, h, 5e6 * (1 - drop * h / hurdle.HOLD_NIGHTS), 5e6) for k in squad for h in (1, hurdle.HOLD_NIGHTS)]),
-                              {k: k for k in squad}, [decision.Offer(k, 5e6, 5.1e6) for k in sorted(squad)], {})
+                              {k: k for k in squad}, [decision.Offer(k, 5e6, 5.1e6) for k in sorted(squad)], {}, offers.prior_model())
         for r, flat in zip(sorted(falling, key=lambda r: r["key"]), sorted(rows, key=lambda r: r["key"])):
             if r["your_call"]:
                 assert "expected to fall %.1f%% (%.1fM) over %d nights" % (100 * drop, 5 * drop, hurdle.HOLD_NIGHTS) in r["call"], "the fall the rule expects, in % and euros"
@@ -1701,10 +1729,10 @@ def _selftest_replacements() -> None:
     names = {k: k for k in squad | market}
     pos, cells = decision.cells_of(inp)
     got = [_row(k, p, 5.0, 1e6, window=decision.window_of(decision.lock_times(inp), cells, None)) for k, p in sorted(market.items())]
-    offers = {k: 5e6 + 1e5 * i for i, k in enumerate(sorted(squad))}
+    offered = {k: 5e6 + 1e5 * i for i, k in enumerate(sorted(squad))}
     for cash, why in ((50e6, None), (-50e6, "no_cash")):
-        club = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, offers, cash, 1e8)
-        rows = offer_lines(inp, names, [decision.Offer(k, 4e6, offers[k]) for k in sorted(squad)], {})
+        club = Club(frozenset(squad), pos, {k: 4e6 for k in squad}, offered, cash, 1e8)
+        rows = offer_lines(inp, names, [decision.Offer(k, 4e6, offered[k]) for k in sorted(squad)], {}, offers.prior_model())
         replacement_rows(inp, names, club, got, rows, 0.0, 0.0, 1)
         for r in rows:
             assert r["feasible"] or r["replacement"] is not None or r["replacement_why_not"], "a number, a replacement or the reason why not"
@@ -1727,7 +1755,7 @@ def _selftest_replacements() -> None:
                        and (x := net_of(g)) is not None)
             assert abs(pair["net"] - best) < 1e-9, "the pair is the best net of the candidates"
             assert pair["delta"]["points"] is not None and pair["funding"]["feasible"] and pair["cash_after"] >= -1e-6
-    none = offer_lines(inp, names, [decision.Offer("POR0", 4e6, 4e6)], {})
+    none = offer_lines(inp, names, [decision.Offer("POR0", 4e6, 4e6)], {}, offers.prior_model())
     replacement_rows(inp, names, Club(frozenset(squad), pos, {k: 4e6 for k in squad}, {"POR0": 4e6}, 5e7, 1e8), [], none, 0.0, 0.0, 1)
     assert none[0]["replacement"] is None and none[0]["replacement_why_not"] == "no_candidate", "no player of the market fits"
 
@@ -1866,8 +1894,8 @@ def _selftest_cash_loss() -> None:
     owing = decision.Money(-4e6, 0.0, 0.0, 0, 0)
     inp_owing = inp._replace(money=owing, credits=[Credit(1, "2026-11-22T10:00Z", 0.0, tuple(sorted(squad)))])
     extras = decision.Extras({}, frozenset(), [decision.Offer("DEF0", 4e6, 5e6)], [decision.Held(k, "t", k, 4e6) for k in squad], frozenset(squad), None)
-    made = board_of(inp_owing, decision.prospects(inp_owing, hurdle.FALLBACK_LAMBDA), [], extras, [])
-    assert made.found == cover_of(inp_owing, extras, worth.NO_OFFERS, hurdle.FALLBACK_LAMBDA)[3], \
+    made = board_of(inp_owing, decision.prospects(inp_owing, hurdle.FALLBACK_LAMBDA), [], extras, [], offers.prior_model())
+    assert made.found == cover_of(inp_owing, extras, offers.prior_model(), hurdle.FALLBACK_LAMBDA)[3], \
         "the board keeps the plan it was made with"
     assert made.found is not None and made.found.secured(made.club) and made.club.inflow.expected > 0.0, "a secured plan with a credit due"
     left = cash_loss_records("c", inp_owing, made, [], 0.045)
@@ -1924,7 +1952,7 @@ def _selftest_shadow_base() -> None:
     side = Side(club.squad, club.pos, rounds.cells, rounds.arrives)
     draft = plan(club, base, rounds, 1, side, rate=0.045)
     assert draft is not None
-    found = secure(club, draft, side, worth.NO_OFFERS, 1, 0.045)
+    found = secure(club, draft, side, offers.prior_model(), 1, 0.045)
     plain = shadow.base_of(club, base, found)
     locks = ["2026-12-10T10:00Z", "2026-12-13T10:00Z", "2026-12-16T10:00Z"]
     for ladders, want in (([], locks[:1]), ([ladder(None, 2)], locks[:1]), ([ladder("2026-12-11T08:00Z", 0)], locks[:1]), ([ladder("2026-12-11T08:00Z", 1)], locks[:2]),
@@ -1964,7 +1992,7 @@ def _selftest_shadow_feed() -> None:
             window = decision.window_of(decision.lock_times(inp), cells, close)
             buyer = valuation.Buyer(frozenset(squad), window, pos, cells)
             row = _row("MA0", "MED", buyer.gain("MA0"), close_at=close, replaces="MED0", window=window, n=hurdle.remaining(1, max(cells)), held=1)
-            made = board_of(inp, [row], [], extras, [])
+            made = board_of(inp, [row], [], extras, [], offers.prior_model())
             got = made.doc["shadow"]["prices"]
             assert got is not None and made.doc["shadow"]["funded"] and got["funded"] == ["MA0"], "the listing is funded"
             assert got["locks"] == locks and [u > 0.0 for u in got["used"]] == charged, \
@@ -2239,23 +2267,23 @@ def _selftest_cover() -> None:
         own = {"m%02d" % i: p for i, p in enumerate(shape)}
         points = {k: rng.choice([0.0, 0.0, 1.0, 2.0, 4.0]) for k in own}
         value = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
-        offers = {k: value[k] * rng.choice([0.9, 1.0, 1.1]) for k in rng.sample(sorted(own), rng.randint(0, 7))}
+        offered = {k: value[k] * rng.choice([0.9, 1.0, 1.1]) for k in rng.sample(sorted(own), rng.randint(0, 7))}
         cash = rng.choice([-9e6, -5e6, -1e6, 0.0, 2e6])
         due = rng.choice([1e6, 3e6, 6e6, 12e6])
         spread = rng.choice([0.0, 2e6, 5e6])
-        club = Club(frozenset(own), own, value, offers, cash, 5e7,
+        club = Club(frozenset(own), own, value, offered, cash, 5e7,
                     inflow=rng.choice([NONE, Inflow(due, max(0.0, due - spread), "2026-11-24T03:40Z", (13,), spread / 1.2816)]))
         low = club.inflow.expected
         n_closes = rng.choice([0, 1, 3, 6])
         clock = Clock("2026-11-27T2000Z", tuple("2026-11-%02dT2124Z" % (26 - n_closes + 1 + i) for i in range(n_closes)))
-        dist = rng.choice([worth.NO_OFFERS, worth.offer_ratio_distribution([0.9, 0.95, 1.0, 1.0, 1.05, 1.1])])
+        dist = rng.choice([offers.prior_model(), offers.OfferModel((0.9, 0.95, 1.0, 1.0, 1.05, 1.1), offers.prior_model().exists)])
         rounds = Rounds({1: points}, valuation.Window((1,)), valuation.Window((1,)))
         base_plan = plan(club, approach(club, None, 0.0, 1.0, rounds), rounds, n_closes, rate=hurdle.FALLBACK_LAMBDA)
         assert base_plan is not None
-        sells = [{"what": "sell", "key": k, "name": k, "offer": offers[k], "verdict": "sell", "points_lost": 0.0,
-                  "for": [k] if rng.random() < 0.15 else []} for k in sorted(offers)]
+        sells = [{"what": "sell", "key": k, "name": k, "offer": offered[k], "verdict": "sell", "points_lost": 0.0,
+                  "for": [k] if rng.random() < 0.15 else []} for k in sorted(offered)]
         found = secure(club, base_plan, Side(club.squad, own, {1: points}, (1,)), dist, n_closes)
-        listed = frozenset(offers) | frozenset(rng.sample(sorted(own), rng.randint(0, len(own))))
+        listed = frozenset(offered) | frozenset(rng.sample(sorted(own), rng.randint(0, len(own))))
         club = club._replace(unlisted=current.offer_cover(frozenset(own), listed, ()).unlisted)
         at = dt.datetime(2026, 11, 26 - n_closes, 9, 0, tzinfo=dt.timezone.utc)
         rows = cover_lines({k: k for k in own}, club, found, clock, sells, at)
@@ -2282,7 +2310,7 @@ def _selftest_cover() -> None:
         waits = [r for r in rest if r["what"] == "wait"]
         assert len(waits) <= 1 and len(takes_) + len(waits) == len(rest)
         assert len(head["options"]) == len(found.options) and all(a["points_lost"] == b.points for a, b in zip(head["options"], found.options))
-        assert found.sold >= found.now and found.now <= frozenset(offers)
+        assert found.sold >= found.now and found.now <= frozenset(offered)
         assert all(o["cash_at_lock"] >= -1e-6 for o in head["options"]), "every option leaves cash 0 or more at the lock in expectation"
         assert all(len(w["reserves"]) == n_closes + 1 and w["reserves"][0]["least"] is None and w["reserves"][-1]["until"] == "2026-11-27T20:00Z"
                    for o in head["options"] for w in o["wait"]), "a reserve for each offer still to come, none for today's, the last until the lock"
@@ -2296,11 +2324,11 @@ def _selftest_cover() -> None:
         assert {t["key"] for t in head["sells"]} == found.cover.sold and all(t["least"] is None or t["least"] >= 0 for t in head["sells"])
         assert all(t["until"] == (untils_of(clock)[0] if t["kind"] == "accept" else untils_of(clock)[-1]) for t in head["sells"])
         if n_closes == 0:
-            assert not waits and {r["key"] for r in takes_} == found.sold <= frozenset(offers), "no close left: every sale of the plan is taken"
-            pool = sorted(offers)
+            assert not waits and {r["key"] for r in takes_} == found.sold <= frozenset(offered), "no close left: every sale of the plan is taken"
+            pool = sorted(offered)
             owed = [c for m in range(len(pool) + 1) for b in combinations(pool, m)
-                    if sum(offers[k] for k in b) >= -(cash + low) - 1e-6 and (c := side.cost(frozenset(b))) is not None]
-            assert abs(base_plan.cost - min(owed)) < 1e-9, "at n_closes 0 the chosen set is the cheapest over the standing offers"
+                    if sum(offered[k] for k in b) >= -(cash + low) - 1e-6 and (c := side.cost(frozenset(b))) is not None]
+            assert abs(base_plan.cost - min(owed)) < 1e-9, "at n_closes 0 the chosen set is the cheapest over the standing offered"
         for w in waits:
             assert n_closes >= 1 and w["n_closes"] == n_closes and w["until"] == "2026-11-27T20:00Z"
             assert w["cost_points"] == found.cost and w["need"] >= 0
@@ -2686,6 +2714,7 @@ def _selftest() -> None:
     _selftest_one_meaning()
     _selftest_world()
     _selftest_offer_exists()
+    _selftest_offer_model()
     assert stamped("2026-10-30T1809Z") == "2026-10-30T18:09Z"
     told = sources([Health("b", "2026-11-01T0900Z", 5, 10.0, 2.5, 1.0, "ok", "2026-11-01T0900Z"),
                     Health("a", "2026-10-31T0900Z", 5, 10.0, 26.0, 1.0, "stale", "2026-10-31T0900Z")])
@@ -2701,7 +2730,7 @@ def _selftest() -> None:
     priced = decision.Inputs(money, prices=[decision.Price("p", 1, 10.5, 10.0), decision.Price("p", 3, 11.0, 10.0)])
     assert abs(standing(priced, "p", 10.0, None).later - rules.SALE_ESTIMATE * 10.0 * (1 + hurdle.TREND_CAP)) < 1e-9, "the price row furthest ahead, held within the cap"
     rng = random.Random(14)
-    dist = worth.offer_ratio_distribution(rng.uniform(0.9, 1.1) for _ in range(40))
+    dist = offers.OfferModel(tuple(sorted(rng.uniform(0.9, 1.1) for _ in range(40))), offers.prior_model().exists)
     for _ in range(300):
         value, rate, n = rng.uniform(1e6, 4e7), rng.choice([0.02, 0.045]), rng.choice([1, 9, 26])
         rows = [decision.Price("p", h, value * (1 + rng.uniform(-0.1, 0.1) * rng.choice([0, 1])), value) for h in rng.sample(range(1, 12), rng.randint(0, 5))]

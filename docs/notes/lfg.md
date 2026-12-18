@@ -178,7 +178,7 @@ euro at the rate, summed over the players sold). Cash above the deficit is not w
 price over the expected offer counts (a sale at the expected offer gains 0, an overshoot of an indivisible fallback gains nothing, waiting for
 a better offer gains exactly its expected excess, a falling price costs). Rate 0 is the points-only objective.
 
-The offers are ONE model (`rules.OFFER_EXISTS`, `Club.drift`, the ratios seen): a listed player has an offer at a close with probability
+The offers are ONE model (`offers.OfferModel`, built by `offers.from_world`; the board and the shadow read it through `offers.py`'s selectors and name no constant: `rules.OFFER_EXISTS`, `Club.drift`, the ratios seen): a listed player has an offer at a close with probability
 OFFER_EXISTS (0.93; `grading.offer_existence`: 669 of 716 squad players listed at a cut had one on the next, 95% 0.91 to 0.95; the 0.90 of the
 first look was players listed only after the close), its ratio over his value is an iid draw of the nightly offers seen (lag-1 correlation -0.013,
 n = 677 pairs, ratios by position 0.993 to 1.013: no term), the normal of SALE_ESTIMATE and SALE_SD when none were seen, and his value drifts

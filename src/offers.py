@@ -1,6 +1,6 @@
 """The offer model (decision): what an offer on a listed player of yours is, in one place. An OfferModel is `ratios` the offers over value seen,
 ascending (none: the prior) and `exists` the chance a player listed when a close comes has an offer on it. Constructors: prior_model (today's constants),
-from_world (the ratios of a World, the existence a fitted read gives), with_exists. Selectors, the readers' only door: observed, mean, spread, low, high,
+from_world (the ratios of a World, the existence a fitted read gives), with_exists. Selectors, the readers' only door: observed, seen, mean, spread, low, high,
 price, sample, draw, percentile, tail, reach. At the prior each is what worth.OfferDistribution, hurdle.draw, approach.ratios_of and the Closer's literals
 say today. ASSUMED is the existence a caller with no close left to wait through assumes of a player it may sell (an offer is there: the neutral element of the
 chance, not the model's `exists`), the one place that says it. low(prior_model()) is the margin approach.funded keeps on money still to come: the prior's constant, not
@@ -58,6 +58,11 @@ def _normal(n: int) -> tuple[float, ...]:
 def observed(m: OfferModel) -> bool:
     """Whether any offer has been seen (ratios not empty): what separates the empirical model from the prior."""
     return bool(m.ratios)
+
+
+def seen(m: OfferModel) -> int:
+    """How many offers the model has seen: the length of its ratios, 0 for the prior."""
+    return len(m.ratios)
 
 
 def mean(m: OfferModel) -> float:
@@ -152,7 +157,7 @@ def _selftest_prior() -> None:
             assert a.getstate() == b.getstate(), "the same draws of the generator"
     assert tuple(sample(prior_model(), 7)) == tuple(NormalDist(SALE_ESTIMATE, SALE_SD).inv_cdf((i + 0.5) / 7) for i in range(7))
     assert len(sample(prior_model())) == 100 == SPREAD and len(sample(OfferModel(tuple(sorted(rng.random() for _ in range(971))), 1.0))) == 100, "a drawn sample has 100 ratios"
-    assert not observed(prior_model()) and high(prior_model()) is None and percentile(prior_model(), 1.0) is None
+    assert seen(prior_model()) == 0 and seen(OfferModel((1.0, 1.0), 0.5)) == 2 and not observed(prior_model()) and high(prior_model()) is None and percentile(prior_model(), 1.0) is None
     assert low(prior_model()) == 1 - SALE_SD and high(OfferModel((0.9, 1.2), 1.0)) == 1.2 and observed(OfferModel((1.0,), 1.0))
     normal = NormalDist(SALE_ESTIMATE, SALE_SD)
     for t in (0.5, 0.9, 0.997, 1.05, 1.2, 2.0):

@@ -35,11 +35,11 @@ from typing import Any, NamedTuple
 
 import approach
 import hurdle
+import offers
 import selftest_units
 import valuation
 from approach import Approach, Bidding, Club, Money, Offer, Plan
 from recourse import Side
-from worth import NO_OFFERS
 
 __all__ = ["Resource", "CASH", "SLOTS", "Vector", "Move", "move", "Limits", "limits", "Shadow", "Pricing", "price", "lock_cash", "lock_limits", "twin_locks", "prices_doc", "guarded", "READINGS", "lp_min", "Ladder", "Base", "solve", "base_of", "buy_rungs", "toggles", "report", "walk_away_at", "BINDING", "DISPLACED"]
 
@@ -1237,7 +1237,7 @@ def _ladders(club: Club, rounds: approach.Rounds, base: Approach, money: Money, 
 
 def _secured(club: Club, base: Approach | None, rounds: approach.Rounds, side: Side, rate: float) -> Plan | None:
     draft = approach.plan(club, base, rounds, 1, side, rate=rate)
-    return None if draft is None else approach.secure(club, draft, side, NO_OFFERS, 1, rate)
+    return None if draft is None else approach.secure(club, draft, side, offers.prior_model(), 1, rate)
 
 
 def _selftest_report() -> None:
