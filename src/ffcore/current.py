@@ -26,6 +26,9 @@ none has no player. Named rules, each tested:
     in key order of the feed's rows) event whose buyer owns him now.
   offer_first_sighting: offer_ratios holds each offer once, at its first sighting that has a team value other than 0
     at that stamp; only market offers with money other than 0 and an offer id count.
+  listed_with_offer: an OfferCover is a squad, who of it is not listed (the squad less the players on the market) and the standing offer money of each
+    player (the highest of his pending offers of money other than 0 and not None); a player is listed through two covers when he is in both squads and
+    listed in the first, and has an offer when the second holds one: the one place that says who is listed with an offer.
   roster_market_rows: player_roster has one row per latest market row with a ff_id that is not a coach; no
     de-duplication.
   roster_lineup_only: player_roster adds one row, at MED with no value, per latest futbolfantasy line-up row whose
@@ -34,7 +37,8 @@ none has no player. Named rules, each tested:
   unknown_position_is_med: a roster position that is none of the four is MED.
 FACT_NAMES are the folds the selectors read (pass {n: state.FOLDS[n] for n in FACT_NAMES} to sweep to run only
 those). Selectors: player_status, player_club, player_value, club_rating, listings, offers, squads, standings, owners,
-users, app_lineup, feed_ledger, price_paid, offer_ratios, player_roster."""
+users, app_lineup, feed_ledger, price_paid, offer_ratios, player_roster; and held_by, listed_players, standing_offers, offer_cover,
+listed_through, offered_through over the OfferCover."""
 from __future__ import annotations
 
 import random
@@ -356,6 +360,59 @@ def offer_ratios(world: state.World) -> tuple[OfferRatio, ...]:
     return tuple(sorted(out))
 
 
+class StandingOffer(NamedTuple):
+    player: str
+    value: float
+    money: float
+
+
+class OfferCover(NamedTuple):
+    """The squad `squad`, `unlisted` those of it not on the market, and `offers` the standing offer money on each player (rule listed_with_offer)."""
+    squad: frozenset[str]
+    unlisted: frozenset[str]
+    offers: Mapping[str, float]
+
+
+def held_by(squads: Iterable[Squad], me: str) -> frozenset[str]:
+    """The players the manager `me` holds in `squads`."""
+    return frozenset(s.player for s in squads if s.manager == me and s.player is not None)
+
+
+def listed_players(world: state.World, identity: Identity) -> frozenset[str]:
+    """The players on the app's market at the cut."""
+    return frozenset(x.player for x in listings(world, identity) if x.player is not None)
+
+
+def standing_offers(world: state.World, identity: Identity, names: frozenset[str]) -> tuple[StandingOffer, ...]:
+    """The pending offers of money other than 0 and not None on the players `names` of the squads, each with the player's market value (0 when none), by (player, money)."""
+    squad = squads(world, identity)
+    pending = [o for o in offers(world) if o.status == "pending" and o.money is not None and o.money != 0]
+    return tuple(sorted((StandingOffer(s.player, s.market_value or 0.0, o.money) for o in pending for s in squad
+                         if s.player_team_id == o.player_team_id and s.player in names and o.money is not None),
+                        key=lambda x: (x.player, x.money)))
+
+
+def offer_cover(squad: frozenset[str], listed: frozenset[str], standing: Iterable[tuple[str, float]]) -> OfferCover:
+    """The OfferCover of `squad` given who is `listed` and the (player, money) pairs of the standing offers, a player's highest money last (rule listed_with_offer)."""
+    return OfferCover(squad, squad - listed, dict(standing))
+
+
+def listed_through(first: OfferCover, after: OfferCover) -> frozenset[str]:
+    """The players in both squads and listed in `first`."""
+    return (first.squad & after.squad) - first.unlisted
+
+
+def offered_through(first: OfferCover, after: OfferCover) -> frozenset[str]:
+    """Of the players listed through `first` and `after`, those with an offer standing in `after`."""
+    return frozenset(k for k in listed_through(first, after) if k in after.offers)
+
+
+def offer_cover_at(world: state.World, identity: Identity, me: str) -> OfferCover:
+    """The OfferCover of the manager `me` at the cut of the world."""
+    names = held_by(squads(world, identity), me)
+    return offer_cover(names, listed_players(world, identity), ((o.player, o.money) for o in standing_offers(world, identity, names)))
+
+
 def _made_step(held: list[ob.ApiOffers], row: ob.ApiOffers) -> list[ob.ApiOffers]:
     if row.from_market == "true" and row.money and row.offer_id:
         held.append(row)
@@ -384,6 +441,31 @@ def facts(world: state.World, identity: Identity, fixture_k: float) -> dict[str,
             "app_lineup": app_lineup(world, identity), "feed_ledger": feed_ledger(world, identity),
             "price_paid": price_paid(world, identity), "offer_ratios": offer_ratios(world),
             "player_roster": player_roster(world, identity)}
+
+
+def _selftest_offer_cover() -> None:
+    """Who is listed with an offer (rule listed_with_offer): inside both squads and the first's listing, a subset chain, monotone in the listing and the
+    offers, blind to an unlisted player's offer on the first cover, and the offers of the same player the highest money."""
+    rng = random.Random(11)
+    pool = ["p%d" % i for i in range(12)]
+    for _ in range(300):
+        def cover() -> OfferCover:
+            squad = frozenset(rng.sample(pool, rng.randint(0, 12)))
+            listed = frozenset(rng.sample(pool, rng.randint(0, 12)))
+            return offer_cover(squad, listed, [(k, rng.random()) for k in rng.sample(pool, rng.randint(0, 12))])
+        a, b = cover(), cover()
+        through, offered = listed_through(a, b), offered_through(a, b)
+        assert offered <= through <= a.squad & b.squad and through.isdisjoint(a.unlisted) and offered <= frozenset(b.offers)
+        assert through == frozenset(k for k in a.squad & b.squad if k not in a.unlisted)
+        assert offered == frozenset(k for k in a.squad & b.squad if k not in a.unlisted and k in b.offers)
+        extra = rng.choice(pool)
+        assert offered <= offered_through(a, b._replace(offers={**b.offers, extra: 1.0})) and offered_through(a, b._replace(offers={})) == frozenset()
+        assert through <= listed_through(a._replace(unlisted=frozenset()), b) and listed_through(a._replace(unlisted=a.squad), b) == frozenset()
+        assert offered_through(a, b._replace(squad=b.squad - {extra})) == offered - {extra}
+        assert listed_through(a, b) == listed_through(a, b._replace(offers={})), "an offer does not make a player listed"
+    both = offer_cover(frozenset({"x", "y"}), frozenset({"x"}), [("y", 1.0), ("y", 3.0), ("x", 2.0)])
+    assert both.unlisted == frozenset({"y"}) and both.offers == {"y": 3.0, "x": 2.0}, "the last (highest) money of a player stands"
+    assert offered_through(both, both) == frozenset({"x"}), "a player unlisted at the first cut is not counted though he has an offer after"
 
 
 def _selftest() -> None:
@@ -546,6 +628,7 @@ def _selftest() -> None:
     later = ob.of(more)
     assert all({n: sorted(v, key=repr) for n, v in facts(state.world_at(later, c), ident, k).items()} == alone[c]
                for c in cuts[:3])
+    _selftest_offer_cover()
     print("ffcore.current self-test OK")
 
 

@@ -633,17 +633,14 @@ def extras_at(world: state.World, identity: Identity, league: League, seen: Seen
     """The extras of the cut, over the World and its seen facts (rules known_name_is_shown_name,
     offer_needs_pending_money, market_read_is_newest_api_market_stamp)."""
     squads = current.squads(world, identity)
-    names = frozenset(s.player for s in squads if s.manager == league.me and s.player is not None)
-    pending = [o for o in current.offers(world) if o.status == "pending" and o.money is not None and o.money != 0]
+    names = current.held_by(squads, league.me)
     stamps = [r.observed_at for r in state.latest(world, "api_market")]
     return Extras(
         {f.player: Fact(Name(f.name).shown, f.pos, f.trend) for f in seen.facts}, names,
-        sorted((Offer(s.player, s.market_value or 0.0, o.money) for o in pending for s in squads
-                if s.player_team_id == o.player_team_id and s.player in names and o.money is not None),
-               key=lambda x: (x.player, x.money)),
+        [Offer(o.player, o.value, o.money) for o in current.standing_offers(world, identity, names)],
         sorted((Held(s.player, s.player_team_id, s.player_id, s.market_value or 0.0) for s in squads if s.player in names),
                key=lambda x: (x.player, x.player_team)),
-        frozenset(x.player for x in current.listings(world, identity) if x.player is not None),
+        current.listed_players(world, identity),
         max(stamps) if stamps else None,
         tuple(sorted((Placed(x.player, x.player_id, x.market_id, x.bid_id) for x in current.listings(world, identity)
                       if x.player is not None and x.bid_id), key=lambda x: (x.player, x.market))))
@@ -1016,7 +1013,7 @@ def _selftest_decision_at() -> None:
 
 
 def squad_names(squads: Iterable[current.Squad], me: str) -> frozenset[str]:
-    return frozenset(s.player for s in squads if s.manager == me and s.player is not None)
+    return current.held_by(squads, me)
 
 
 def _selftest_arrivals_at() -> None:

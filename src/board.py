@@ -1282,9 +1282,10 @@ def club_at(inp: decision.Inputs, extras: decision.Extras) -> tuple[Club, Rounds
     _, cells = decision.cells_of(inp)
     worth = {h.player: h.value for h in extras.held}
     exits = exits_of(inp, {k: v for k, v in worth.items() if k in mine})
-    club = Club(mine, pos, worth, {o.player: o.money for o in extras.offers}, inp.money.cash,
+    cover = current.offer_cover(mine, extras.listed, ((o.player, o.money) for o in extras.offers))
+    club = Club(mine, pos, worth, cover.offers, inp.money.cash,
                 inp.money.team_value, (len(inp.bids), sum(b.amount for b in inp.bids)), debt=inp.money.debt, inflow=inflow_of(inp.credits, mine, pos, cells),
-                unlisted=mine - extras.listed, drift={k: hurdle.drift(e) for k, e in exits.items()})
+                unlisted=cover.unlisted, drift={k: hurdle.drift(e) for k, e in exits.items()})
     window = decision.window_of(decision.lock_times(inp), cells, None)
     return club, Rounds(cells, window, window)
 
@@ -1539,6 +1540,12 @@ def _selftest_world() -> None:
     assert hand.placed == d.extras.placed
     listed_all = hand._replace(listed=frozenset(mine))
     assert list_line(d.inputs, names, listed_all) == [], "every player of yours listed: nothing to list"
+    for stamp in _CUTS:
+        w = state.world_at(obs, stamp)
+        if isinstance(moment := moment_at(loaded, w).decided, decision.Decided):
+            cover = current.offer_cover_at(w, ident, lg.me)
+            club = club_at(moment.inputs, moment.extras)[0]
+            assert (cover.squad, cover.unlisted, cover.offers) == (club.squad, club.unlisted, club.offers), "the club and the world's selector say the same who is listed with an offer"
     assert market_at(None) is None and market_at("2026-10-30T1809Z") == "2026-10-30T18:09Z"
 
 

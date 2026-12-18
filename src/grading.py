@@ -1246,9 +1246,9 @@ def offer_existence(days: Sequence[CoverDay]) -> Existence:
     for d in days:
         if (after := later.get(day_of(d.cut) + dt.timedelta(days=1))) is None:
             continue
-        here = (d.club.squad & after.club.squad) - d.club.unlisted
-        listed += len(here)
-        offered += sum(k in after.club.offers for k in here)
+        first, second = (current.OfferCover(x.club.squad, x.club.unlisted, x.club.offers) for x in (d, after))
+        listed += len(current.listed_through(first, second))
+        offered += len(current.offered_through(first, second))
     return Existence(listed, offered)
 
 
