@@ -1337,7 +1337,11 @@ def _selftest_reads_model() -> None:
     assert abs(sum(a.p * a.money for a in pair) - (sum(a.p * a.money for a in mass) + 3e5 * 30.5)) < 1.0, "thinning keeps the mean"
     asked: list[float] = []
     real = recourse
-    globals()["recourse"] = lambda *a, **k: (asked.append(k["exists"]), real(*a, **k))[1]
+    def spy(*a: Any, **k: Any) -> Recourse | None:
+        asked.append(k["exists"])
+        return real(*a, **k)
+
+    globals()["recourse"] = spy
     try:
         season = tuple(range(1, 26))
         rounds = Rounds({j: dict.fromkeys(club.squad, 2.0) for j in season}, valuation.Window(season), valuation.Window(season))
