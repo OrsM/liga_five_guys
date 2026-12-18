@@ -1795,8 +1795,8 @@ def _selftest_rest() -> None:
         rounds = Rounds(cells, now, arrives)
         assert rounds.before == now[:case % 3]
         worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
-        offers = {k: worth[k] * rng.choice([0.9, 1.0, 1.05]) for k in rng.sample(sorted(own), 4)}
-        club = Club(frozenset(own), pos, worth, offers, rng.choice([-5e6, -1e6, 3e6]), 5e6 * len(own))
+        standing = {k: worth[k] * rng.choice([0.9, 1.0, 1.05]) for k in rng.sample(sorted(own), 4)}
+        club = Club(frozenset(own), pos, worth, standing, rng.choice([-5e6, -1e6, 3e6]), 5e6 * len(own))
         bid, win = rng.choice([8e6, 12e6, 16e6]), rng.choice([0.3, 0.7, 0.95])
         got = approach(club, "star", bid, win, rounds)
         assert got is not None
@@ -1815,10 +1815,10 @@ def _selftest_rest() -> None:
             late = points((here if star else squad) - a - b, tuple(arrives))
             return None if early is None or late is None else early + late
         want: float | None = None
-        for n in range(len(offers) + 1):
-            for sold in combinations(sorted(offers), n):
+        for n in range(len(standing) + 1):
+            for sold in combinations(sorted(standing), n):
                 a = frozenset(sold)
-                pa, va = sum(offers[k] for k in a), sum(worth[k] for k in a)
+                pa, va = sum(standing[k] for k in a), sum(worth[k] for k in a)
                 if bid_margin(club.cash, pa, club.team_value, va, bid, 0.0) < -1e-6:
                     continue
                 rest = sorted(squad - a)
@@ -1840,10 +1840,10 @@ def _selftest_rest() -> None:
         assert abs(got.net - (have - base_t)) < 1e-6 and abs(got.gain - (with_star - base_w)) < 1e-9
         assert got.cost_won >= -1e-9 and got.cost_lost >= -1e-9
         seen_early += bool(rounds.before and got.tonight)
-        assert got.tonight <= frozenset(offers) and not got.tonight & got.if_won and not got.tonight & got.if_lost
+        assert got.tonight <= frozenset(standing) and not got.tonight & got.if_won and not got.tonight & got.if_lost
         assert got.margin >= -1e-6 and got.lock_margin >= -1e-6 and got.lock_margin_low <= got.lock_margin + 1e-9
         assert len(here - got.tonight - got.if_won) <= SQUAD_MAX
-        assert got.held == frozenset(offers) - got.tonight
+        assert got.held == frozenset(standing) - got.tonight
         assert eleven.best_eleven(here - got.tonight - got.if_won, pos, cells[arrives[0]]) is not None, "an eleven remains"
         made += 1
         shared: dict[tuple[frozenset[str], tuple[int, ...]], Side] = {}
@@ -1856,9 +1856,9 @@ def _selftest_rest() -> None:
         cells = random_cells(rng, own, (1, 2, 3), [0, 0, 1, 3, 5])
         window: tuple[int, ...] = (1, 2, 3)
         worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
-        offers = {k: worth[k] * rng.choice([0.2, 0.9, 1.1]) for k in rng.sample(sorted(own), 6)}
+        standing = {k: worth[k] * rng.choice([0.2, 0.9, 1.1]) for k in rng.sample(sorted(own), 6)}
         cash = rng.choice([-9e6, -5e6, -1e6, 0.0, 2e6])
-        club = Club(frozenset(own), own, worth, offers, cash, 5e6 * len(own))
+        club = Club(frozenset(own), own, worth, standing, cash, 5e6 * len(own))
         flat = Rounds(cells, valuation.Window(window), valuation.Window(window))
         found = approach(club, None, 0.0, 1.0, flat)
         planned = plan(club, found, flat, 0, rate=0.0)
@@ -1867,13 +1867,13 @@ def _selftest_rest() -> None:
             assert planned == Draft(True, frozenset(), 0.0, 0.0, 0.0), "cash 0 or more: nothing to sell"
             assert plan(club, found, flat, 3, rate=hurdle.FALLBACK_LAMBDA) == planned
             continue
-        rest = sorted(offers)
+        rest = sorted(standing)
         owed = [(total_points(club.squad, own, cells, window) or 0.0) - left for m in range(len(rest) + 1) for b in combinations(rest, m)
-                if sum(offers[k] for k in b) >= -cash - 1e-6
+                if sum(standing[k] for k in b) >= -cash - 1e-6
                 and (left := total_points(club.squad - frozenset(b), own, cells, window)) is not None]
         assert planned.feasible == bool(owed)
         if planned.feasible:
-            assert planned.sells <= frozenset(offers), "the plan sells only standing offers"
+            assert planned.sells <= frozenset(standing), "the plan sells only standing offers"
             assert abs(planned.cost - min(owed)) < 1e-9, "no close left: the cheapest set of the standing offers"
         else:
             assert planned.sells == frozenset() and planned.short >= 0
@@ -2023,9 +2023,9 @@ def _selftest_rest() -> None:
         rounds = Rounds(forecast, window, valuation.Window(window[case % 3:]))
         flat = Rounds(forecast, window, window)
         worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
-        offers = {k: worth[k] * rng.choice([0.9, 1.0, 1.05]) for k in rng.sample(sorted(own), 5)}
+        standing = {k: worth[k] * rng.choice([0.9, 1.0, 1.05]) for k in rng.sample(sorted(own), 5)}
         cash = rng.choice([-9e6, -5e6, -1e6, 0.0, 3e6, 30e6, 80e6])
-        club = Club(frozenset(own), places, worth, offers, cash, 5e6 * len(own))
+        club = Club(frozenset(own), places, worth, standing, cash, 5e6 * len(own))
         none = approach(club, None, 0.0, 1.0, flat)
         assert none is not None and none.gain == 0.0
         if cash >= 0:
@@ -2065,9 +2065,9 @@ def _selftest_rest() -> None:
         flat = Rounds(forecast, window, window)
         rounds = Rounds(forecast, window, valuation.Window(window[case % 3:]))
         worth = {k: rng.choice([2e6, 4e6, 6e6]) for k in own}
-        offers = {k: worth[k] * rng.choice([0.9, 1.0, 1.05]) for k in rng.sample(sorted(own), 5)}
+        standing = {k: worth[k] * rng.choice([0.9, 1.0, 1.05]) for k in rng.sample(sorted(own), 5)}
         cash = rng.choice([-9e6, -5e6, -1e6, 0.0, 3e6, 30e6])
-        club = Club(frozenset(own), places, worth, offers, cash, 5e6 * len(own))
+        club = Club(frozenset(own), places, worth, standing, cash, 5e6 * len(own))
         expected = rng.choice([1e6, 4e6, 8e6, 12e6])
         spread = rng.choice([0.0, 1e6, 3e6])
         credit = Inflow(expected, max(0.0, expected - spread), "2026-11-24T03:40Z", (13,))
@@ -2102,8 +2102,8 @@ def _selftest_rest() -> None:
             assert (credited.tonight, credited.if_won, credited.if_lost, credited.net) == (flatten.tonight, flatten.if_won, flatten.if_lost, flatten.net), \
                 "cash covers the bid: the credit is irrelevant"
         assert approach(club._replace(inflow=NONE), "star", bid, win, rounds, 0.0) == flatten, "no credit due: the output is unchanged"
-        tied = replacement(club._replace(inflow=credit), sorted(offers)[0], "star", bid, win, rounds)
-        untied = replacement(club, sorted(offers)[0], "star", bid, win, rounds)
+        tied = replacement(club._replace(inflow=credit), sorted(standing)[0], "star", bid, win, rounds)
+        untied = replacement(club, sorted(standing)[0], "star", bid, win, rounds)
         assert untied.feasible <= tied.feasible, "a pair feasible with no credit is feasible with one"
     assert seen_free_by_credit >= 3 and seen_cheaper >= 3 and seen_buy >= 5, "the credit freed a plan, cheapened one and funded buys"
     nothing = Club(frozenset({"a"}), {"a": "POR", "s": "DEL"}, {"a": 1e6}, {"a": 1e6}, 0.0, 1e6)
