@@ -2,6 +2,7 @@
 Its selftest is the gate's check that (1) every unit file in tools/systemd names a row of the Processes table, and no review date in the
 table has passed; (2) every record kind (ffcore.records.KINDS) and every top-level key of the decisions document (the document `board.board_of` returns) has a reader in src/ or tools/ (outside records, store, peek, board for its own keys, and the selftests), or an entry in EXEMPT
 (name: 'YYYY-MM-DD reason'; one past its date fails: delete the thing, give it a reader, or renew the date with a reason);
+(3a) a name of ONE_PLACE (wilson) is defined in its owner file only, or its copy is dated in PENDING_COPIES;
 (3) every name of ffcore.rules.PRIORS has a writer that resolves: a world name's `module.function` is defined in src/, a store name has a Param row written by production code or an entry in PENDING_WRITERS (same dated reason;
 one written meanwhile, or past its date, fails); every numeric module-level constant of rules.py is named in its PRIORS assignment (measured) or is in RULES (a game rule): a new measured constant without a Prior fails."""
 import ast
@@ -30,6 +31,10 @@ PENDING_WRITERS = {
     ("recourse", "reliability"): "2026-12-29 conduct.reliability does not exist yet (#165)",
 }
 
+ONE_PLACE = {"wilson": "src/ffcore/fitted.py", "WILSON_Z": "src/ffcore/fitted.py"}  # a procedure or constant defined in one file only (principle 3)
+PENDING_COPIES = {
+    "src/grading.py": "2026-12-29 grading.wilson and WILSON_Z are the temporary second copy of fitted's: #152 U10c deletes them and calls fitted.wilson",
+}
 OFFER_OWNERS = ("src/offers.py", "src/ffcore/rules.py")
 RETIRED_OFFER_NAMES = {"OfferDistribution", "NO_OFFERS", "offer_ratio_distribution", "offer_percentile", "offer_price", "offers_at"}
 OFFER_NAMES = {"SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS"} | RETIRED_OFFER_NAMES
@@ -181,6 +186,23 @@ def stray_measured(code: dict[str, str], priors: Mapping[tuple[str, str], Prior]
     return out
 
 
+def copy_problems(code: dict[str, str], owners: Mapping[str, str], pending: dict[str, str], today: date) -> list[str]:
+    """The files of code other than the owner of a name of owners (name -> file) that define it (a function at any depth or a module-level assignment) and are not in pending, the files of pending
+    past their date or defining none, and those that are no file: a name defined in one file only, a copy being temporary and dated."""
+    spells = {f: sorted(n for n in owners if f != owners[n] and n in _defs(t)) for f, t in code.items()}
+    out = ["%s defines %s, owned by %s" % (f, got, owners[got[0]]) for f, got in sorted(spells.items()) if got and f not in pending]
+    out += ["%s is pending but defines no copy: remove it from PENDING_COPIES" % f for f in sorted(pending) if f in spells and not spells[f]]
+    out += ["%s is not a file" % f for f in sorted(pending) if f not in code]
+    return out + ["%s: %s" % (f, d) for f, d in sorted(pending.items()) if f in due(pending, today)]
+
+
+def _defs(text: str) -> set[str]:
+    """The names of the functions (any depth) and of the module-level assignments of text."""
+    tree = ast.parse(text)
+    return ({n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            | {t.id for n in tree.body for t in (n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, ast.AnnAssign) else []) if isinstance(t, ast.Name)})
+
+
 def writer_problems(priors: Mapping[tuple[str, str], Prior], code: dict[str, str], pending: dict[tuple[str, str], str], today: date) -> list[str]:
     """What is wrong with the writers of priors (name -> Prior): a name with an empty writer; a world name whose `module.function` is not defined in code (a writer names its module by the trailing part of the dotted path); a store name that no Param row of code
     writes and that is not in pending; a name in pending that is written, is not a store name of priors, or whose date is not after today."""
@@ -243,6 +265,7 @@ def _selftest() -> None:
     code = prod_sources()
     assert not writer_problems(rules.PRIORS, code, PENDING_WRITERS, today), writer_problems(rules.PRIORS, code, PENDING_WRITERS, today)
     assert not stray_measured(code, rules.PRIORS), stray_measured(code, rules.PRIORS)
+    assert not copy_problems(code, ONE_PLACE, PENDING_COPIES, today), copy_problems(code, ONE_PLACE, PENDING_COPIES, today)
     assert not unclassified((ROOT / "src/ffcore/rules.py").read_text(), RULES), unclassified((ROOT / "src/ffcore/rules.py").read_text(), RULES)
     mk = lambda writer, source="store": Prior(1.0, 0.1, 0.0, 2.0, 1, 1.0, 1, False, writer, "streaming", source)  # noqa: E731
     wrote = {"src/m.py": 'def f():\n    return Param(1, "a", "x", 0.5, "measured", 3)\n'}
@@ -255,6 +278,11 @@ def _selftest() -> None:
     hand = {"src/m.py": 'Param(1, "a", "x", 0.5, "measured", 3)\nParam(1, "a", "y", 0.5, "measured", 3)\nParam(1, "a", "x", 0.5, kind="measured", n=3)\nParam(1, "a", "x", 0.5, "constant", 3)\n',
             "src/ffcore/fitted.py": 'Param(1, "a", "x", 0.5, "measured", 3)\n'}
     assert len(stray_measured(hand, x)) == 2, "a hand-built measured row of a PRIORS name fails, other kinds, other names and the owner do not"
+    twin, own = {"src/a.py": "def wilson(h, n): pass\nZ = 1\n", "src/b.py": "class C:\n    def wilson(self): pass\n", "src/own.py": "WILSON_Z = 1.96\ndef wilson(): pass\n", "src/c.py": "x = 1\n"}, {"wilson": "src/own.py", "WILSON_Z": "src/own.py"}
+    assert len(copy_problems(twin, own, {}, today)) == 2, "a second definition fails, the owner and a file that defines none do not"
+    assert not copy_problems(twin, own, {"src/a.py": "2999-01-01 later", "src/b.py": "2999-01-01 later"}, today), "a dated copy passes"
+    assert len(copy_problems(twin, own, {"src/a.py": "2026-01-01 late", "src/b.py": "2999-01-01 later"}, today)) == 1, "a copy past its date fails"
+    assert len(copy_problems(twin, own, {"src/a.py": "2999-01-01 later", "src/b.py": "2999-01-01 later", "src/c.py": "2999-01-01 later"}, today)) == 1, "a pending file with no copy fails"
     assert len(writer_problems(x, none, {}, today)) == 1, "a store name nothing writes fails"
     assert not writer_problems(x, none, later, today), "a pending name passes"
     assert len(writer_problems(x, wrote, later, today)) == 1, "a pending name that is written fails"
