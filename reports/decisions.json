@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-18T13:19Z",
- "market_at": "2026-12-18T13:19Z",
+ "generated_at": "2026-12-18T20:51Z",
+ "market_at": "2026-12-18T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-18T13:19Z",
-   "hours": 0.0,
+   "at": "2026-12-18T20:45Z",
+   "hours": 0.1,
    "status": "ok"
   }
  ],
  "lock_at": "2026-12-19T13:00:00+00:00",
- "cash": 5064091.0,
+ "cash": 5264091.0,
  "cash_locked": 0,
- "can_bid": 105707395.60000001,
+ "can_bid": 105907395.60000001,
  "ping": "",
  "do": [
   {
@@ -72,7 +72,7 @@
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy German Valera at 20.6 million (97% to win), funded by selling Aitor Paredes if won: +12.2 points expected (+12.6 if won, +0.0 if lost); displaces Aitor Paredes, Aitor Paredes. Cash at the lock 1.8 million if won, 5.1 million if lost; worst case +0.0 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
+   "why": "buy German Valera at 20.6 million (97% to win), funded by selling Aitor Paredes if won: +12.2 points expected (+12.6 if won, +0.0 if lost); displaces Aitor Paredes, Aitor Paredes. Cash at the lock 2.0 million if won, 5.3 million if lost; worst case +0.0 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
    "act": []
   },
   {
@@ -90,7 +90,7 @@
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Guido Rodriguez at 7.8 million (99% to win), funded by selling tonight Sergio Herrera: +3.4 points expected (+8.9 if won, -4.9 if lost); displaces Aitor Paredes. Cash at the lock 5.0 million if won, 12.8 million if lost; worst case -4.9 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
+   "why": "buy Guido Rodriguez at 7.8 million (99% to win), funded by selling tonight Sergio Herrera: +3.4 points expected (+8.9 if won, -4.9 if lost); displaces Aitor Paredes. Cash at the lock 5.2 million if won, 13.0 million if lost; worst case -4.9 points. Place it now and make the sales before the lock (2026-12-19 14:00 CET): the cash at the lock is 0 or more only if they are made.",
    "act": []
   }
  ],
@@ -200,9 +200,9 @@
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 85107384.60000001,
-    "lock_margin": 1840842.8500000015,
-    "lock_margin_low": 850367.3675500005,
+    "margin": 85307384.60000001,
+    "lock_margin": 2040842.8500000015,
+    "lock_margin_low": 1050367.3675500005,
     "if_won": [
      "Aitor Paredes"
     ],
@@ -224,7 +224,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 5064091.0,
+    "cash_if_lost": 5264091.0,
     "not_listed": [],
     "gain": 24.032291968793743,
     "points_lost_if_won": 10.90810812452446,
@@ -234,7 +234,7 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy German Valera at 20.6 million (97% to win), funded by selling Aitor Paredes if won: +12.2 points expected (+12.6 if won, +0.0 if lost); displaces Aitor Paredes, Aitor Paredes. Cash at the lock 1.8 million if won, 5.1 million if lost; worst case +0.0 points.",
+   "line": "buy German Valera at 20.6 million (97% to win), funded by selling Aitor Paredes if won: +12.2 points expected (+12.6 if won, +0.0 if lost); displaces Aitor Paredes, Aitor Paredes. Cash at the lock 2.0 million if won, 5.3 million if lost; worst case +0.0 points.",
    "gain_with_better": 24.032291968793878,
    "why_not_placed": "person"
   },
@@ -337,9 +337,9 @@
      }
     ],
     "raises": 7710361.0,
-    "margin": 104209750.0,
-    "lock_margin": 5014441.0,
-    "lock_margin_low": 5014441.0,
+    "margin": 104409750.0,
+    "lock_margin": 5214441.0,
+    "lock_margin_low": 5214441.0,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -358,7 +358,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 12774452.0,
+    "cash_if_lost": 12974452.0,
     "not_listed": [],
     "gain": 14.098687598657989,
     "points_lost_if_won": 5.14323598345527,
@@ -368,7 +368,7 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy Guido Rodriguez at 7.8 million (99% to win), funded by selling tonight Sergio Herrera: +3.4 points expected (+8.9 if won, -4.9 if lost); displaces Aitor Paredes. Cash at the lock 5.0 million if won, 12.8 million if lost; worst case -4.9 points.",
+   "line": "buy Guido Rodriguez at 7.8 million (99% to win), funded by selling tonight Sergio Herrera: +3.4 points expected (+8.9 if won, -4.9 if lost); displaces Aitor Paredes. Cash at the lock 5.2 million if won, 13.0 million if lost; worst case -4.9 points.",
    "gain_with_better": 8.469376625816729,
    "why_not_placed": "person"
   }
@@ -392,16 +392,16 @@
     "Aitor Paredes",
     "Aitor Paredes"
    ],
-   "cash_if_won": 1840842.8500000015,
-   "cash_if_lost": 5064091.0,
+   "cash_if_won": 2040842.8500000015,
+   "cash_if_lost": 5264091.0,
    "funding": {
     "feasible": true,
     "short": 0.0,
     "tonight": [],
     "raises": 0,
-    "margin": 85107384.60000001,
-    "lock_margin": 1840842.8500000015,
-    "lock_margin_low": 850367.3675500005,
+    "margin": 85307384.60000001,
+    "lock_margin": 2040842.8500000015,
+    "lock_margin_low": 1050367.3675500005,
     "if_won": [
      "Aitor Paredes"
     ],
@@ -423,7 +423,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 5064091.0,
+    "cash_if_lost": 5264091.0,
     "not_listed": [],
     "gain": 24.032291968793743,
     "points_lost_if_won": 10.90810812452446,
@@ -431,7 +431,7 @@
     "net": 12.197459993964406,
     "base": -0.0
    },
-   "line": "buy German Valera at 20.6 million (97% to win), funded by selling Aitor Paredes if won: +12.2 points expected (+12.6 if won, +0.0 if lost); displaces Aitor Paredes, Aitor Paredes. Cash at the lock 1.8 million if won, 5.1 million if lost; worst case +0.0 points."
+   "line": "buy German Valera at 20.6 million (97% to win), funded by selling Aitor Paredes if won: +12.2 points expected (+12.6 if won, +0.0 if lost); displaces Aitor Paredes, Aitor Paredes. Cash at the lock 2.0 million if won, 5.3 million if lost; worst case +0.0 points."
   },
   {
    "name": "Guido Rodriguez",
@@ -450,8 +450,8 @@
    "displaces": [
     "Aitor Paredes"
    ],
-   "cash_if_won": 5014441.0,
-   "cash_if_lost": 12774452.0,
+   "cash_if_won": 5214441.0,
+   "cash_if_lost": 12974452.0,
    "funding": {
     "feasible": true,
     "short": 0.0,
@@ -463,9 +463,9 @@
      }
     ],
     "raises": 7710361.0,
-    "margin": 104209750.0,
-    "lock_margin": 5014441.0,
-    "lock_margin_low": 5014441.0,
+    "margin": 104409750.0,
+    "lock_margin": 5214441.0,
+    "lock_margin_low": 5214441.0,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -484,7 +484,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 12774452.0,
+    "cash_if_lost": 12974452.0,
     "not_listed": [],
     "gain": 14.098687598657989,
     "points_lost_if_won": 5.14323598345527,
@@ -492,7 +492,7 @@
     "net": 3.3584420031022857,
     "base": -0.0
    },
-   "line": "buy Guido Rodriguez at 7.8 million (99% to win), funded by selling tonight Sergio Herrera: +3.4 points expected (+8.9 if won, -4.9 if lost); displaces Aitor Paredes. Cash at the lock 5.0 million if won, 12.8 million if lost; worst case -4.9 points."
+   "line": "buy Guido Rodriguez at 7.8 million (99% to win), funded by selling tonight Sergio Herrera: +3.4 points expected (+8.9 if won, -4.9 if lost); displaces Aitor Paredes. Cash at the lock 5.2 million if won, 13.0 million if lost; worst case -4.9 points."
   }
  ],
  "rejected": [
@@ -565,11 +565,11 @@
    null
   ],
   "binding": false,
-  "capacity": 5.064091,
+  "capacity": 5.264091,
   "used": 3.1124311742205095,
   "to_zero": 0.0,
   "slots": 9,
-  "cash_all_won": 1.8408428500000016,
+  "cash_all_won": 2.0408428500000015,
   "all_won_short": false,
   "exact": true,
   "break": [],
@@ -668,8 +668,8 @@
     "name": "Luismi Cruz",
     "kind": "buy",
     "net": -4.084846009218531,
-    "need": -1.5035387679435435,
-    "per_million": 2.716821206283597,
+    "need": -1.5035387679435424,
+    "per_million": 2.7168212062835986,
     "net_at_s": -4.084846009218531,
     "bid": 6250011.0,
     "funded": false,
@@ -697,7 +697,7 @@
   "sales": [],
   "base_sells": [],
   "lambda": 0.025975767329303876,
-  "line": "cash at the lock does not bind: every move that adds points fits in the 5.1M it leaves",
+  "line": "cash at the lock does not bind: every move that adds points fits in the 5.3M it leaves",
   "prices": {
    "locks": [
     [
@@ -705,7 +705,7 @@
     ]
    ],
    "capacity": [
-    5.064091
+    5.264091
    ],
    "used": [
     3.1124311742205095
@@ -757,9 +757,9 @@
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 105707395.60000001,
-  "lock_margin": 5064091.0,
-  "lock_margin_low": 5064091.0,
+  "margin": 105907395.60000001,
+  "lock_margin": 5264091.0,
+  "lock_margin_low": 5264091.0,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -779,7 +779,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 5064091.0,
+  "cash_if_lost": 5264091.0,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": 0.0,
@@ -787,7 +787,7 @@
   "net": 0.0,
   "base": 0.0,
   "cost": 0.0,
-  "cash": 5064091.0
+  "cash": 5264091.0
  },
  "targets": [
   {
@@ -2216,7 +2216,7 @@
      },
      "gap": []
     },
-    "cash_after": 7495394.0,
+    "cash_after": 7695394.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2252,9 +2252,9 @@
       }
      ],
      "raises": 23631314.0,
-     "margin": 103167118.0,
-     "lock_margin": 7495394.0,
-     "lock_margin_low": 7495394.0,
+     "margin": 103367118.0,
+     "lock_margin": 7695394.0,
+     "lock_margin_low": 7695394.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2273,7 +2273,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 28695405.0,
+     "cash_if_lost": 28895405.0,
      "not_listed": [],
      "gain": 24.032291968793743,
      "points_lost_if_won": 24.162282880745806,
@@ -2422,7 +2422,7 @@
      },
      "gap": []
     },
-    "cash_after": 28972305.0,
+    "cash_after": 29172305.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2458,9 +2458,9 @@
       }
      ],
      "raises": 45108225.0,
-     "margin": 120364070.0,
-     "lock_margin": 28972305.0,
-     "lock_margin_low": 28972305.0,
+     "margin": 120564070.0,
+     "lock_margin": 29172305.0,
+     "lock_margin_low": 29172305.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2479,7 +2479,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 50172316.0,
+     "cash_if_lost": 50372316.0,
      "not_listed": [],
      "gain": 24.032291968793743,
      "points_lost_if_won": 39.1220451021195,
@@ -2628,7 +2628,7 @@
      },
      "gap": []
     },
-    "cash_after": 59814499.0,
+    "cash_after": 60014499.0,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2664,9 +2664,9 @@
       }
      ],
      "raises": 75950419.0,
-     "margin": 143901646.2,
-     "lock_margin": 59814499.0,
-     "lock_margin_low": 59814499.0,
+     "margin": 144101646.2,
+     "lock_margin": 60014499.0,
+     "lock_margin_low": 60014499.0,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2685,7 +2685,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 81014510.0,
+     "cash_if_lost": 81214510.0,
      "not_listed": [],
      "gain": 24.032291968793743,
      "points_lost_if_won": 47.48323692592294,
