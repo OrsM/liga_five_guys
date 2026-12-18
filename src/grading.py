@@ -36,7 +36,7 @@ from ffcore import records as rec
 from ffcore.store import RunRecords
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.season_facts import lock_after
-from ffcore.rules import SQUAD_MAX, bid_margin, cash_at_lock
+from ffcore.rules import EXISTS, SQUAD_MAX, bid_margin, cash_at_lock
 from salegrade import HORIZONS
 
 __all__ = ["FABRICATED_FROM", "backtest", "fabricated", "graded", "latest_values", "record_grades", "scored_at", "sound_offers", "standing_grades"]
@@ -1275,7 +1275,7 @@ def offer_reads(loaded: loader.Loaded, days: Sequence[str], model_at: Callable[[
 def replayed_model(world: state.World) -> offers.OfferModel:
     """The offer model a replay reads at the cut of the world (rule replay_reads_priors): its ratios and the prior existence. It is the model the decision read at the cut while
     the store holds no measured offer.exists (the writer is parked, #152 U10); once one is written the read per cut is loader.fitted_at (92 of them cost 8 s of the grade stage:
-    batch them first)."""
+    batch them first). record_offer_grade refuses a store whose read of the run's cut differs from the prior, so a measured row fails the grade loudly (offer_grade_failed)."""
     return offers.from_world(world, loader.PRIOR_READS)
 
 
@@ -1360,12 +1360,13 @@ def _hit_values(nights: Sequence[OfferNight]) -> dict[str, float]:
 
 
 def offer_grade(nights: Sequence[OfferNight]) -> dict[str, float]:
-    """The grade of the offer model against the market (a chance read as no less than CERTAIN from 0 or 1 in a z, so a miss of a sure offer is a large z, not an infinite one), flat keys of the measure_log (OFFER_MEASURE): over the nights and over those before and since
-    OFFER_REGIME_FROM, `<field>@all|before|since` of existence (listed, offered, rate, its Wilson centre and standard error, the existence the model predicted, z of
-    offered against it, log loss, Brier); the dispersion of the misses over nights (nights, nights with OFFER_CLUSTER or more misses and the number independence expects, the
-    variance ratio of the night's misses: 1 for independent misses); `pit@q` the share of realised offers at or under the model's quantile q (OFFER_QUANTILES; expected q) with `pit_z`,
-    the mean error of the offer over value; `hit_predicted@t` and `hit_realised@t` the chance of an offer at or over t times the value, t the take ratio and the waiting reserve
-    ratios of OFFER_RESERVE_CLOSES. A night is graded by the model read before it (OfferNight.model) alone, and the grade is a function of the set of nights."""
+    """The grade of the offer model against the market, flat keys of the measure_log (OFFER_MEASURE). Per span `@all|before|since` (OFFER_REGIME_FROM: the first day after the
+    last night of unlisted misses, 2026-11-20; lfg-list lists automatically from 2026-11-21): existence listed, offered, rate, the Wilson centre and se (wilson: a standard
+    error, above 0 even at 0 or all hits, where reliagrade._wilson gives an 80% interval of a rate), predicted, z, log loss, Brier. Over nights: nights, nights_missed (OFFER_CLUSTER
+    or more misses) against nights_missed_expected (independent misses at the model's own existence), dispersion (the variance ratio of a night's misses, 1 for independent ones).
+    Over realised offers: `pit@q` the share at or under the model's quantile q (OFFER_QUANTILES; expected q) with `pit_z`, mean_error. `hit_predicted@t` and `hit_realised@t`
+    the chance of an offer at or over t times the value, t the take ratio and the waiting reserve ratios of OFFER_RESERVE_CLOSES. A night is graded by the model read before it
+    alone; the grade is a function of the set of nights. A chance is read as no less than CERTAIN from 0 or 1 in a z."""
     out: dict[str, float] = {}
     for span, chosen in (("all", nights), ("before", [n for n in nights if n.cut < OFFER_REGIME_FROM]), ("since", [n for n in nights if n.cut >= OFFER_REGIME_FROM])):
         out |= {"%s@%s" % (k, span): v for k, v in _exists_values(chosen).items()}
@@ -1376,6 +1377,8 @@ def record_offer_grade(loaded: loader.Loaded, records: RunRecords, cuts: Sequenc
                        model_at: Callable[[state.World], offers.OfferModel] = replayed_model) -> dict[str, float]:
     """offer_grade over the nights of the daily cuts from SALES_FROM (the model of each read by model_at, replayed_model by default), added to the run's measure_log
     as OFFER_MEASURE; returns the nights and the player-nights graded."""
+    if model_at is replayed_model and loaded.fitted[EXISTS].value != loader.PRIOR_READS[EXISTS].value:
+        raise ValueError("offer.exists is measured (%.3f): read the fitted existence at each cut, not the prior" % loaded.fitted[EXISTS].value)
     nights = offer_nights(offer_reads(loaded, daily_cuts(cuts, SALES_FROM), model_at))
     values = offer_grade(nights)
     log_measure(records, OFFER_MEASURE, values)
@@ -3061,7 +3064,7 @@ def _selftest_offer_grade() -> None:
     for rows in (first, later):
         rows["api_offers"].append(ob.ApiOffers("2026-11-25T2045Z", "laliga", 12e6, "t0", "ox", "pending", "2026-11-25T0900Z", "2026-11-28T0900Z", "true"))
     worthless = {k: [r._replace(market_value=0.0) if k == "api_teams" and r.observed_at.startswith("2026-11-26") and r.player_team_id == "t3" else r for r in v] for k, v in first.items()}
-    here = types.SimpleNamespace(obs=ob.of(first), identity=current.Identity({}, {"a%d" % p: "p%d" % p for p in range(4)}), league=types.SimpleNamespace(me="ann"))
+    here = types.SimpleNamespace(fitted=loader.PRIOR_READS, obs=ob.of(first), identity=current.Identity({}, {"a%d" % p: "p%d" % p for p in range(4)}), league=types.SimpleNamespace(me="ann"))
     after = types.SimpleNamespace(obs=ob.of(later), identity=here.identity, league=here.league)
     days = ["2026-11-%02dT2045Z" % d for d in (24, 25, 26)]
 
@@ -3077,6 +3080,16 @@ def _selftest_offer_grade() -> None:
     assert offer_nights(reads[::-1]) == made and offer_nights([reads[0], reads[2]]) == [], "nights are made of consecutive Madrid days"
     nowhere = types.SimpleNamespace(obs=ob.of(worthless), identity=here.identity, league=here.league)
     assert offer_nights(offer_reads(cast(Any, nowhere), days, prior))[1].outcomes == (0.8, 0.8, 0.8), "an offer on a player worth nothing has no ratio and is not graded"
+    measured = types.SimpleNamespace(fitted={EXISTS: loader.PRIOR_READS[EXISTS]._replace(value=0.5)}, obs=here.obs, identity=here.identity, league=here.league)
+    try:
+        record_offer_grade(cast(Any, measured), RunRecords(9, "c"), days)
+        raise AssertionError("a measured offer.exists must stop the replayed model")
+    except ValueError:
+        pass
+    with _selftest_scratch_store():
+        assert replayed_model(state.world_at(here.obs, days[0])).exists == loader.fitted_at(days[0])[EXISTS].value, "with no measured row the replay's existence is the decision's"
+    tie = offers.OfferModel((0.9, 1.0, 1.1), 0.9)
+    assert offer_grade([OfferNight("2026-12-01T2045Z", tie, (1.0,))])["hit_realised@take"] == 1.0 and offers.tail(tie, 1.0) == 0.9 * 2 / 3, "an offer exactly at t is a hit, as offers.tail counts it"
     keep = RunRecords(9, "c")
     assert record_offer_grade(cast(Any, here), keep, days, prior) == {"offer_nights": 2.0, "offer_listed": 7.0}
     logged = {r.key: r.value for r in keep.rows("measure_log") if r.measure == OFFER_MEASURE}

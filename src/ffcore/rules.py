@@ -55,7 +55,7 @@ def bid_limit(cash: float, team_value: float, debt: float = DEBT_SHARE) -> float
 
 SALE_ESTIMATE = 0.997  # what a player with no standing offer is expected to sell at, over his value (the nightly offers' mean)
 SALE_SD = 0.057        # the spread of those offers over value
-OFFER_EXISTS = 0.93    # the chance a player listed when a close comes has an offer on it (grading.offer_existence: 669 of 716, 0.93, 95% 0.91 to 0.95)
+OFFER_EXISTS = 0.93    # the chance a player listed when a close comes has an offer on it (669 of 716 listed at a cut had one on the next, 0.93, 95% 0.91 to 0.95; graded by grading.offer_grade)
 RELIABILITY = 1.0      # the chance a covering move the advice relies on happens, given an offer exists for it: multiplies every cover's existence (recourse.recourse); 1.0 assumes the sale is made
 
 
@@ -168,7 +168,7 @@ def state_of(prior: Prior, m: Measurement | None) -> str:
 
 
 PRIORS: Mapping[Name, Prior] = priors([
-    (("offer", "exists"), Prior(OFFER_EXISTS, math.sqrt(OFFER_EXISTS * (1 - OFFER_EXISTS) / 716), 0.0, 1.0, 30, 60.0, 1, False, "grading.offer_existence")),
+    (("offer", "exists"), Prior(OFFER_EXISTS, math.sqrt(OFFER_EXISTS * (1 - OFFER_EXISTS) / 716), 0.0, 1.0, 30, 60.0, 1, False, "grading.offer_grade")),
     (("sale", "estimate"), Prior(SALE_ESTIMATE, 0.01, 0.5, 1.5, 30, 14.0, 1, False, "current.offer_ratios", "streaming", "world")),
     (("sale", "sd"), Prior(SALE_SD, 0.01, 0.0, 1.0, 30, 14.0, 1, False, "current.offer_ratios", "streaming", "world")),
     (("recourse", "reliability"), Prior(RELIABILITY, 0.05, 0.0, 1.0, 10, 120.0, 1, False, "conduct.reliability"))])
