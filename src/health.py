@@ -384,7 +384,7 @@ def _selftest_offer_line() -> None:
     def graded(nights: int, players: int, shift: float = 0.0, exists: float = 0.9, lapse: float = 0.0, believed: float = 0.9) -> dict[str, float]:
         lapsed = [rng.random() < lapse for _ in range(nights)]
         return grading.offer_grade([grading.OfferNight("2026-12-%02dT2045Z" % (i % 28 + 1), offers.with_exists(model, believed), tuple(
-            None if lapsed[i] or rng.random() >= exists else rng.choice(model.ratios) + shift for _ in range(players))) for i in range(nights)])
+            None if lapsed[i] or rng.random() >= exists else rng.choice(model.ratios) + shift for _ in range(players)), "2026-12-%02dT2045Z" % (i % 28 + 2)) for i in range(nights)])
     assert offer_line({}) == "offer_grade: no offer graded yet"
     good = offer_line(graded(60, 10, exists=1.0, believed=0.99))
     assert "\n" not in good and good.startswith("offer_grade: 60 nights, 600 player-nights; existence (since)") and good.endswith("ok"), good

@@ -27,14 +27,11 @@ EXEMPT = {
 }
 RULES = {"MATCH_LEN", "XI_SIZE", "DEBT_SHARE", "OFF_SE", "BLOCK_GAP", "SQUAD_MAX"}  # the game's own numbers and the gate's thresholds: nothing measures them; declared here, not in rules.py, which U7 does not own
 PENDING_WRITERS = {
-    ("offer", "exists"): "2026-12-29 the params writer of the offer existence (graded by grading.offer_grade) is parked (#168 U5b)",
     ("recourse", "reliability"): "2026-12-29 conduct.reliability does not exist yet (#165)",
 }
 
 ONE_PLACE = {"wilson": "src/ffcore/fitted.py", "WILSON_Z": "src/ffcore/fitted.py"}  # a procedure or constant defined in one file only (principle 3)
-PENDING_COPIES = {
-    "src/grading.py": "2026-12-29 grading.wilson and WILSON_Z are the temporary second copy of fitted's: #152 U10c deletes them and calls fitted.wilson",
-}
+PENDING_COPIES: dict[str, str] = {}
 OFFER_OWNERS = ("src/offers.py", "src/ffcore/rules.py")
 RETIRED_OFFER_NAMES = {"OfferDistribution", "NO_OFFERS", "offer_ratio_distribution", "offer_percentile", "offer_price", "offers_at"}
 OFFER_NAMES = {"SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS"} | RETIRED_OFFER_NAMES
