@@ -835,7 +835,7 @@ def list_line(inp: decision.Inputs, names: dict[str, str], extras: decision.Extr
     mine = decision.squad_of(inp)
     got = {h.player: h for h in extras.held}
     known = extras.known
-    todo = sorted(mine - extras.listed, key=lambda k: (names.get(k, k), k))
+    todo = sorted(current.offer_cover(mine, extras.listed, ()).unlisted, key=lambda k: (names.get(k, k), k))
     if not todo:
         return []
     label = "list " + ", ".join(names.get(k, k) for k in todo)
@@ -2256,7 +2256,7 @@ def _selftest_cover() -> None:
                   "for": [k] if rng.random() < 0.15 else []} for k in sorted(offers)]
         found = secure(club, base_plan, Side(club.squad, own, {1: points}, (1,)), dist, n_closes)
         listed = frozenset(offers) | frozenset(rng.sample(sorted(own), rng.randint(0, len(own))))
-        club = club._replace(unlisted=frozenset(own) - listed)
+        club = club._replace(unlisted=current.offer_cover(frozenset(own), listed, ()).unlisted)
         at = dt.datetime(2026, 11, 26 - n_closes, 9, 0, tzinfo=dt.timezone.utc)
         rows = cover_lines({k: k for k in own}, club, found, clock, sells, at)
         if cash >= 0:

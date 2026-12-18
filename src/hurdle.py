@@ -20,6 +20,7 @@ from ffcore.auction import Curve, chance
 from ffcore.price_fold import BANDS, GRADE_HORIZONS, RATIO_MIN_N, Ratio, band_of
 from ffcore.records import DecOpportunity
 from ffcore.parse import snapshot_stamp, stamp
+from ffcore.pricing import drifted
 from ffcore.rules import SALE_ESTIMATE
 
 POOL_DAYS = 28
@@ -247,12 +248,6 @@ def drift(exit: Exit) -> float:
     is not positive."""
     e = foreseen(exit)
     return 0.0 if e.value <= 0 else e.rise / e.nights
-
-
-def drifted(value: float, drift: float, night: int) -> float:
-    """What a player of `value` is worth `night` nights from now (0 is tonight) when his value changes by `drift` (a fraction) a night: never below
-    0. Nonincreasing in the night when drift is negative."""
-    return max(0.0, value * (1.0 + drift * night))
 
 
 def proceeds(exit: Exit) -> float:

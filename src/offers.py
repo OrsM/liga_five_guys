@@ -1,22 +1,26 @@
 """The offer model (decision): what an offer on a listed player of yours is, in one place. An OfferModel is `ratios` the offers over value seen,
-ascending (none: the prior's normal of SALE_ESTIMATE and SALE_SD, the same at every selector) and `exists` the chance a player listed when a close comes
-has an offer on it. Constructors: prior_model (today's constants), from_world (the ratios of a World, the existence a fitted read gives), with_exists.
-Selectors, the readers' only door: mean, spread, price, sample, draw, percentile, tail, reach. At the prior each is what worth.OfferDistribution,
-hurdle.draw, approach.ratios_of and the Closer's literals say today."""
+ascending (none: the prior) and `exists` the chance a player listed when a close comes has an offer on it. Constructors: prior_model (today's constants),
+from_world (the ratios of a World, the existence a fitted read gives), with_exists. Selectors, the readers' only door: observed, mean, spread, low, high,
+price, sample, draw, percentile, tail, reach. At the prior each is what worth.OfferDistribution, hurdle.draw, approach.ratios_of and the Closer's literals
+say today. A model with no ratios seen (observed False) is read two ways: mean, spread, low, sample, draw and tail fall back to the normal prior of
+SALE_ESTIMATE and SALE_SD (a chance or a draw needs a distribution), while percentile and high are None (there is no empirical distribution to place
+a ratio in or to take a top of). This module imports no hurdle or worth, so those may read it."""
 from __future__ import annotations
 
+import ast
 import bisect
 import math
 import random
 import statistics
 import sys
 from collections.abc import Mapping
+from pathlib import Path
 from statistics import NormalDist
 from typing import Any, NamedTuple
 
-import hurdle
 from ffcore import current, state
 from ffcore.fitted import Read
+from ffcore.pricing import drifted
 from ffcore.rules import EXISTS, PRIORS, SALE_ESTIMATE, SALE_SD, Name
 
 SPREAD = 100
@@ -48,6 +52,11 @@ def _normal(n: int) -> tuple[float, ...]:
     return tuple(NormalDist(SALE_ESTIMATE, SALE_SD).inv_cdf((i + 0.5) / n) for i in range(n))
 
 
+def observed(m: OfferModel) -> bool:
+    """Whether any offer has been seen (ratios not empty): what separates the empirical model from the prior."""
+    return bool(m.ratios)
+
+
 def mean(m: OfferModel) -> float:
     """The expected offer over value: the mean of the ratios seen, SALE_ESTIMATE when none."""
     return statistics.fmean(m.ratios) if m.ratios else SALE_ESTIMATE
@@ -58,10 +67,20 @@ def spread(m: OfferModel) -> float:
     return statistics.pstdev(m.ratios) if m.ratios else SALE_SD
 
 
-def price(m: OfferModel, ratio: float, value: float, drift: float, night: int) -> float:
-    """The offer of `ratio` over the value of a player worth `value` tonight whose value changes by `drift` (a fraction) a night, `night` nights from now:
-    nondecreasing in ratio and value, scale-invariant in value, the same whatever the model."""
-    return ratio * hurdle.drifted(value, drift, night)
+def low(m: OfferModel) -> float:
+    """One standard deviation below the mean offer's ratio of the value it is read at: 1 - spread(m) (1 - SALE_SD at the prior), the margin a cover keeps."""
+    return 1 - spread(m)
+
+
+def high(m: OfferModel) -> float | None:
+    """The highest ratio seen; None when none (the prior has no top)."""
+    return m.ratios[-1] if m.ratios else None
+
+
+def price(ratio: float, value: float, drift: float, night: int) -> float:
+    """The offer of `ratio` over the value of a player worth `value` tonight whose value changes by `drift` (a fraction) a night, `night` nights from now
+    (pricing.drifted): the one place an offer is priced, whatever the model (a model gives ratios, not prices). Nondecreasing in ratio and value, scale-invariant in value."""
+    return ratio * drifted(value, drift, night)
 
 
 def sample(m: OfferModel, n: int = SPREAD) -> tuple[float, ...]:
@@ -93,9 +112,9 @@ def tail(m: OfferModel, t: float) -> float:
     return m.exists * ((len(ratios) - bisect.bisect_left(ratios, t)) / len(ratios))
 
 
-def reach(m: OfferModel, held: bool) -> float:
-    """The chance a player has an offer at the close: exists when `held` (in the squad, listed or relisted before the close), 0 when not. In [0, 1]."""
-    return m.exists if held else 0.0
+def reach(m: OfferModel, listable: bool) -> float:
+    """The chance a player has an offer at the close: exists when `listable` (in the squad and listed or relisted before the close), 0 when not. In [0, 1]."""
+    return m.exists if listable else 0.0
 
 
 def _models(rng: random.Random, count: int) -> list[OfferModel]:
@@ -106,6 +125,7 @@ def _models(rng: random.Random, count: int) -> list[OfferModel]:
 
 
 def _selftest_prior() -> None:
+    import hurdle
     """At the prior each selector is what today's readers compute, bit for bit, whatever the ratios and the existence."""
     import approach
     import worth
@@ -119,7 +139,7 @@ def _selftest_prior() -> None:
             assert percentile(m, r) == worth.offer_percentile(old, r)
         for _ in range(5):
             ratio, value, drift, night = rng.uniform(0.5, 1.5), rng.uniform(0.0, 5e7), rng.uniform(-0.05, 0.05), rng.randrange(6)
-            assert price(m, ratio, value, drift, night) == worth.offer_price(ratio, value, drift, night)
+            assert price(ratio, value, drift, night) == worth.offer_price(ratio, value, drift, night)
             assert hurdle.draw(value) == SALE_ESTIMATE * value == mean(prior_model()) * value
         for seed in range(8):
             a, b = random.Random(seed), random.Random(seed)
@@ -128,9 +148,24 @@ def _selftest_prior() -> None:
             assert draw(m, b) == (ratio if a.random() < old.exists else None), "the draw grading.slot_of makes"
             assert a.getstate() == b.getstate(), "the same draws of the generator"
     assert tuple(sample(prior_model(), 7)) == tuple(NormalDist(SALE_ESTIMATE, SALE_SD).inv_cdf((i + 0.5) / 7) for i in range(7))
+    assert not observed(prior_model()) and high(prior_model()) is None and percentile(prior_model(), 1.0) is None
+    assert low(prior_model()) == 1 - SALE_SD and high(OfferModel((0.9, 1.2), 1.0)) == 1.2 and observed(OfferModel((1.0,), 1.0))
+    normal = NormalDist(SALE_ESTIMATE, SALE_SD)
+    for t in (0.5, 0.9, 0.997, 1.05, 1.2, 2.0):
+        count = sum(normal.inv_cdf((i + 0.5) / SPREAD) >= t for i in range(SPREAD))
+        assert tail(prior_model(), t) == PRIORS[EXISTS].value * (count / SPREAD), "with none seen the tail is the normal prior's"
     tied = OfferModel((0.9, 1.0, 1.0, 1.1), 0.8)
     assert tail(tied, 1.0) == 0.8 * 0.75 and tail(tied, 1.1) == 0.8 * 0.25 and tail(tied, 1.1000001) == 0.0 and percentile(tied, 1.0) == 0.75, "at or above t; at or below the ratio"
     assert abs(statistics.fmean(sample(prior_model())) - SALE_ESTIMATE) < 1e-12 and abs(statistics.pstdev(sample(prior_model())) - SALE_SD) < 0.002
+
+
+def _selftest_imports() -> None:
+    """Production code of this module imports no hurdle, worth or approach."""
+    tree = ast.parse(Path(__file__).read_text())
+    prod = [n for n in tree.body if not (isinstance(n, ast.FunctionDef) and n.name.startswith("_selftest"))]
+    named = {a.name.split(".")[0] for n in prod for x in ast.walk(n) if isinstance(x, (ast.Import, ast.ImportFrom))
+             for a in ([ast.alias(x.module or "")] if isinstance(x, ast.ImportFrom) else x.names)}
+    assert not named & {"hurdle", "worth", "approach"}, named
 
 
 def _selftest_selectors() -> None:
@@ -148,6 +183,7 @@ def _selftest_selectors() -> None:
         shares = [x for t in ts if (x := percentile(m, t)) is not None]
         assert len(shares) == (len(ts) if m.ratios else 0) and shares == sorted(shares) and all(0.0 <= x <= 1.0 for x in shares)
         if m.ratios:
+            assert observed(m) and high(m) == hi and 1 - spread(m) == low(m)
             n = len(m.ratios)
             assert abs(mean(m) - math.fsum(m.ratios) / n) < 1e-12 and abs(spread(m) - math.sqrt(math.fsum((x - mean(m)) ** 2 for x in m.ratios) / n)) < 1e-12
             assert tail(m, lo) == m.exists and abs(tail(m, hi) - m.exists * (n - bisect.bisect_left(m.ratios, hi)) / n) < 1e-12 and tail(m, hi) > 0.0 or m.exists == 0.0, "an offer at t counts"
@@ -157,9 +193,9 @@ def _selftest_selectors() -> None:
         assert with_exists(m, 0.5).ratios == m.ratios and sample(with_exists(m, 0.5)) == sample(m) and mean(with_exists(m, 0.5)) == mean(m)
         ratios_ = sorted(rng.uniform(0.5, 1.5) for _ in range(5))
         value, drift, night, k = rng.uniform(1e6, 5e7), rng.uniform(-0.05, 0.05), rng.randrange(6), rng.uniform(0.1, 9.0)
-        prices = [price(m, r, value, drift, night) for r in ratios_]
+        prices = [price(r, value, drift, night) for r in ratios_]
         assert prices == sorted(prices) and all(p >= 0.0 for p in prices), "nondecreasing in ratio"
-        assert price(m, 1.0, value, drift, night) <= price(m, 1.0, value * 1.5, drift, night) and abs(price(m, 1.0, value * k, drift, night) - k * price(m, 1.0, value, drift, night)) <= 1e-9 * value * k
+        assert price(1.0, value, drift, night) <= price(1.0, value * 1.5, drift, night) and abs(price(1.0, value * k, drift, night) - k * price(1.0, value, drift, night)) <= 1e-9 * value * k
     for e in (0.0, 0.3, 0.93, 1.0):
         m = OfferModel(tuple(sorted(rng.uniform(0.9, 1.1) for _ in range(50))), e)
         absent = sum(draw(m, random.Random(s)) is None for s in range(2000))
@@ -200,6 +236,7 @@ def _selftest_world() -> None:
 
 
 def _selftest() -> None:
+    _selftest_imports()
     _selftest_prior()
     _selftest_selectors()
     _selftest_world()

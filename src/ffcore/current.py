@@ -463,6 +463,8 @@ def _selftest_offer_cover() -> None:
         assert through <= listed_through(a._replace(unlisted=frozenset()), b) and listed_through(a._replace(unlisted=a.squad), b) == frozenset()
         assert offered_through(a, b._replace(squad=b.squad - {extra})) == offered - {extra}
         assert listed_through(a, b) == listed_through(a, b._replace(offers={})), "an offer does not make a player listed"
+    rows = [Squad("x", "a1", "t1", "ann", None, 1.0), Squad("y", "a2", "t2", "bob", None, 1.0), Squad(None, "a3", "t3", "ann", None, 1.0), Squad("z", "a4", "t4", "ann", None, 1.0)]
+    assert held_by(rows, "ann") == frozenset({"x", "z"}) and held_by(rows, "bob") == frozenset({"y"}) and held_by(rows, "cat") == frozenset(), "only mine, only named"
     both = offer_cover(frozenset({"x", "y"}), frozenset({"x"}), [("y", 1.0), ("y", 3.0), ("x", 2.0)])
     assert both.unlisted == frozenset({"y"}) and both.offers == {"y": 3.0, "x": 2.0}, "the last (highest) money of a player stands"
     assert offered_through(both, both) == frozenset({"x"}), "a player unlisted at the first cut is not counted though he has an offer after"
