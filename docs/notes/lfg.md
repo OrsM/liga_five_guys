@@ -179,8 +179,8 @@ price over the expected offer counts (a sale at the expected offer gains 0, an o
 a better offer gains exactly its expected excess, a falling price costs). Rate 0 is the points-only objective.
 
 The offers are ONE model (`offers.OfferModel`, built by `offers.from_world`; the board and the shadow read it through `offers.py`'s selectors and name no constant: `rules.OFFER_EXISTS`, `Club.drift`, the ratios seen): a listed player has an offer at a close with probability
-OFFER_EXISTS (0.93; `grading.offer_existence`: 669 of 716 squad players listed at a cut had one on the next, 95% 0.91 to 0.95; the 0.90 of the
-first look was players listed only after the close), its ratio over his value is an iid draw of the nightly offers seen (lag-1 correlation -0.013,
+OFFER_EXISTS (0.93; 669 of 716 squad players listed at a cut had one on the next, 95% 0.91 to 0.95; the 0.90 of the
+first look was players listed only after the close). `grading.offer_grade` grades the model against the realised offers (`grading.py offers`, measure_log `offer_grade`, one health line): each night is predicted by the model read at the cut before it, existence with its Wilson se and the variance of misses over nights, the PIT coverage of the offer over value at .10 .25 .50 .75 .90, the hits of an offer at the take ratio and the waiting reserve ratios; log only, its ratio over his value is an iid draw of the nightly offers seen (lag-1 correlation -0.013,
 n = 677 pairs, ratios by position 0.993 to 1.013: no term), the normal of SALE_ESTIMATE and SALE_SD when none were seen, and his value drifts
 by the price fold's forecast (`Club.drift`, from `decision.exit_of`, the one reader of the forecast; it tracks the realised change of the squad's
 values with correlation 0.7 and the same mean). The offers on a cut are constant through the day and differ on every next one (568 of 568

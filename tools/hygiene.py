@@ -26,7 +26,7 @@ EXEMPT = {
 }
 RULES = {"MATCH_LEN", "XI_SIZE", "DEBT_SHARE", "OFF_SE", "BLOCK_GAP", "SQUAD_MAX"}  # the game's own numbers and the gate's thresholds: nothing measures them; declared here, not in rules.py, which U7 does not own
 PENDING_WRITERS = {
-    ("offer", "exists"): "2026-12-29 the params writer of grading.offer_existence is parked (#168 U5b)",
+    ("offer", "exists"): "2026-12-29 the params writer of the offer existence (graded by grading.offer_grade) is parked (#168 U5b)",
     ("recourse", "reliability"): "2026-12-29 conduct.reliability does not exist yet (#165)",
 }
 
