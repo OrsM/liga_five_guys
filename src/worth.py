@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import bisect
 import itertools
+import math
 import random
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -429,7 +430,7 @@ def _selftest_model() -> None:
         exists = rng.choice((0.0, 1.0, rng.random()))
         dist = offer_ratio_distribution(ratios, exists)
         assert dist == offers.OfferModel(ratios, exists) and offers.observed(dist) == bool(ratios)
-        for ratio in (0.0, 0.9, 1.0, 1.1, 9.0, rng.uniform(0.6, 1.5)):
+        for ratio in (0.0, 0.9, 1.0, 1.1, 9.0, rng.uniform(0.6, 1.5)) + ratios + tuple(math.nextafter(r, 9.0) for r in ratios) + tuple(math.nextafter(r, 0.0) for r in ratios):
             assert offer_percentile(dist, ratio) == old_percentile(ratios, ratio) == offers.percentile(dist, ratio)
         value, drift, night = rng.uniform(0.0, 5e7), rng.uniform(-0.05, 0.05), rng.randrange(6)
         assert offer_price(0.97, value, drift, night) == 0.97 * drifted(value, drift, night) and offers_at(ratios, value, drift, night) == tuple(r * drifted(value, drift, night) for r in ratios)

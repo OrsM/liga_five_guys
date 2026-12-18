@@ -48,10 +48,12 @@ def prod_sources() -> dict[str, str]:
 def offer_spellings(text: str) -> list[str]:
     """What a source text spells of the offer model's own numbers: a name of rules.SALE_ESTIMATE, SALE_SD or OFFER_EXISTS (imported, read or attribute) or the literal 0.997 or 0.057.
     Docstrings are not read."""
-    out = []
+    out: list[str] = []
     for n in ast.walk(ast.parse(text)):
-        if isinstance(n, ast.Name) and n.id in OFFER_NAMES or isinstance(n, ast.Attribute) and n.attr in OFFER_NAMES:
-            out.append(getattr(n, "id", None) or getattr(n, "attr", ""))
+        if isinstance(n, ast.Name) and n.id in OFFER_NAMES:
+            out.append(n.id)
+        elif isinstance(n, ast.Attribute) and n.attr in OFFER_NAMES:
+            out.append(n.attr)
         elif isinstance(n, ast.alias) and n.name in OFFER_NAMES:
             out.append(n.name)
         elif isinstance(n, ast.Constant) and isinstance(n.value, float) and n.value in OFFER_LITERALS:
@@ -189,11 +191,11 @@ def _selftest() -> None:
     assert sorted(offer_spellings("from ffcore.rules import SALE_SD\nx = rules.OFFER_EXISTS + 0.997\ny = 0.057\nz = 1.0\n")) == ["0.057", "0.997", "OFFER_EXISTS", "SALE_SD"], "names, attributes, literals"
     assert offer_spellings('def f():\n    """0.997 SALE_SD"""\n    return 0.5\n') == [], "a docstring and other numbers are not spellings"
     bad, ok = {"src/a.py": "x = 0.997\n", "src/offers.py": "x = 0.997\n"}, {"src/a.py": "x = 1\n"}
-    soon, late = {"src/a.py": "2999-01-01 later"}, {"src/a.py": "2026-01-01 late"}
+    soon_, late_ = {"src/a.py": "2999-01-01 later"}, {"src/a.py": "2026-01-01 late"}
     assert len(offer_reader_problems(bad, OFFER_OWNERS, {}, today)) == 1, "a file spelling it fails, an owner does not"
-    assert not offer_reader_problems(bad, OFFER_OWNERS, soon, today), "a pending file passes"
-    assert len(offer_reader_problems(bad, OFFER_OWNERS, late, today)) == 1, "a pending file past its date fails"
-    assert len(offer_reader_problems(ok, OFFER_OWNERS, soon, today)) == 1, "a pending file that is clean fails"
+    assert not offer_reader_problems(bad, OFFER_OWNERS, soon_, today), "a pending file passes"
+    assert len(offer_reader_problems(bad, OFFER_OWNERS, late_, today)) == 1, "a pending file past its date fails"
+    assert len(offer_reader_problems(ok, OFFER_OWNERS, soon_, today)) == 1, "a pending file that is clean fails"
     assert len(offer_reader_problems(ok, OFFER_OWNERS, {"src/b.py": "2999-01-01 later"}, today)) == 1, "a pending name that is no file fails"
     print("hygiene selftest ok")
 
