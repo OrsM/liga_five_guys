@@ -225,7 +225,7 @@ def _selftest() -> None:
     print("fitted.py selftest OK")
 
 
-def _selftest_writer(rng: random.Random, live: Mapping[Name, Prior], exists: Name) -> None:
+def _selftest_writer(rng: random.Random, live: dict[Name, Prior], exists: Name) -> None:
     cut = "2026-12-06T0904Z"
     assert wilson(0, 40)[1] > 0 and wilson(40, 40)[1] > 0 and abs(wilson(20, 40)[0] - 0.5) < 1e-12 and wilson(10, 400)[0] < wilson(40, 400)[0]
     assert wilson(343, 343)[1] > 0 and wilson(0, 1)[1] > 0

@@ -176,8 +176,8 @@ def stray_measured(code: dict[str, str], priors: Mapping[tuple[str, str], Prior]
             if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "Param" and len(c.args) > 2:
                 kind = c.args[4] if len(c.args) > 4 else next((k.value for k in c.keywords if k.arg == "kind"), None)
                 name = (c.args[1].value, c.args[2].value) if all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in c.args[1:3]) else None  # type: ignore[attr-defined]
-                if isinstance(kind, ast.Constant) and kind.value == "measured" and name in priors:
-                    out.append("%s builds a measured row of %s.%s by hand: use fitted.measured_row" % ((f,) + name))
+                if name is not None and isinstance(kind, ast.Constant) and kind.value == "measured" and name in priors:
+                    out.append("%s builds a measured row of %s.%s by hand: use fitted.measured_row" % (f, name[0], name[1]))
     return out
 
 
