@@ -133,12 +133,52 @@ def defined(code: dict[str, str]) -> set[str]:
     return {"%s.%s" % (".".join(Path(f).with_suffix("").parts[1:]), n.name) for f, t in code.items() for n in ast.walk(ast.parse(t)) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
 
-def param_names(code: dict[str, str]) -> set[tuple[str, str]]:
-    """The (component, term) of every literal `Param(run, "component", "term", ...)` call of code. It proves a writer occurs in the code, not that it runs; a writer that builds the names
-    from variables or another constructor is not seen: write it as a literal Param call or extend this."""
-    calls = (c for t in code.values() for c in ast.walk(ast.parse(t)) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "Param" and len(c.args) > 2)
-    return {(c.args[1].value, c.args[2].value) for c in calls  # type: ignore[attr-defined]
-            if all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in c.args[1:3])}
+def _name_of(node: ast.expr, consts: Mapping[str, tuple[str, str]]) -> tuple[str, str] | None:
+    """The (component, term) a name argument spells: a literal pair of strings, or a constant of consts (a bare or attribute name, `rules.EXISTS`)."""
+    if isinstance(node, ast.Tuple) and len(node.elts) == 2 and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts):
+        return (str(node.elts[0].value), str(node.elts[1].value))  # type: ignore[attr-defined]
+    key = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
+    return consts.get(key) if key else None
+
+
+def rules_names() -> dict[str, tuple[str, str]]:
+    """The module-level constants of ffcore.rules that are a (component, term) pair of strings (EXISTS, RELIABILITY...)."""
+    from ffcore import rules
+    return {k: v for k, v in vars(rules).items() if k.isupper() and isinstance(v, tuple) and len(v) == 2 and all(isinstance(e, str) for e in v)}
+
+
+def param_names(code: dict[str, str], consts: Mapping[str, tuple[str, str]] | None = None) -> set[tuple[str, str]]:
+    """The (component, term) of every literal `Param(run, "component", "term", ...)` call of code and of every `measured_row(run, NAME, ...)` call (fitted.measured_row, the one
+    writer of a measured row) whose NAME is a literal pair of strings or a constant of consts (rules_names by default). It proves a writer occurs in the code, not that it runs; a writer that builds the names
+    from variables or another constructor is not seen: call measured_row with a literal or a rules constant, or extend this."""
+    consts = rules_names() if consts is None else consts
+    out: set[tuple[str, str]] = set()
+    for t in code.values():
+        for c in ast.walk(ast.parse(t)):
+            if not isinstance(c, ast.Call):
+                continue
+            callee = c.func.id if isinstance(c.func, ast.Name) else c.func.attr if isinstance(c.func, ast.Attribute) else ""
+            if callee == "Param" and isinstance(c.func, ast.Name) and len(c.args) > 2 and all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in c.args[1:3]):
+                out.add((c.args[1].value, c.args[2].value))  # type: ignore[attr-defined]
+            elif callee == "measured_row" and len(c.args) > 1 and (name := _name_of(c.args[1], consts)):
+                out.add(name)
+    return out
+
+
+def stray_measured(code: dict[str, str], priors: Mapping[tuple[str, str], Prior], owner: str = "src/ffcore/fitted.py") -> list[str]:
+    """The files of code other than owner that build a `Param(..., "measured", ...)` of a name of priors by hand (the kind as a literal second string after the value, or as `kind="measured"`):
+    a measured row is made by fitted.measured_row only, so the reader and the writer agree on kind and rev."""
+    out = []
+    for f, t in code.items():
+        if f == owner:
+            continue
+        for c in ast.walk(ast.parse(t)):
+            if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "Param" and len(c.args) > 2:
+                kind = c.args[4] if len(c.args) > 4 else next((k.value for k in c.keywords if k.arg == "kind"), None)
+                name = (c.args[1].value, c.args[2].value) if all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in c.args[1:3]) else None  # type: ignore[attr-defined]
+                if isinstance(kind, ast.Constant) and kind.value == "measured" and name in priors:
+                    out.append("%s builds a measured row of %s.%s by hand: use fitted.measured_row" % ((f,) + name))
+    return out
 
 
 def writer_problems(priors: Mapping[tuple[str, str], Prior], code: dict[str, str], pending: dict[tuple[str, str], str], today: date) -> list[str]:
@@ -202,12 +242,19 @@ def _selftest() -> None:
     assert set(fitted.fitted_before((), (), "2000-01-01T0000Z")) == store_names, "the names read from the store are the store names of PRIORS"
     code = prod_sources()
     assert not writer_problems(rules.PRIORS, code, PENDING_WRITERS, today), writer_problems(rules.PRIORS, code, PENDING_WRITERS, today)
+    assert not stray_measured(code, rules.PRIORS), stray_measured(code, rules.PRIORS)
     assert not unclassified((ROOT / "src/ffcore/rules.py").read_text(), RULES), unclassified((ROOT / "src/ffcore/rules.py").read_text(), RULES)
     mk = lambda writer, source="store": Prior(1.0, 0.1, 0.0, 2.0, 1, 1.0, 1, False, writer, "streaming", source)  # noqa: E731
     wrote = {"src/m.py": 'def f():\n    return Param(1, "a", "x", 0.5, "measured", 3)\n'}
     none = {"src/m.py": "def f():\n    pass\n"}
     x, later, late = {("a", "x"): mk("m.f")}, {("a", "x"): "2999-01-01 later"}, {("a", "x"): "2026-01-01 late"}
     assert not writer_problems(x, wrote, {}, today), "a written store name passes"
+    seen = {"src/m.py": 'def f(run, r):\n    return [fitted.measured_row(run, ("a", "x"), 1.0, 0.1, 3), measured_row(run, rules.EXISTS, 1, 0, 1), measured_row(run, NAME, 1, 0, 1), measured_row(run, name, 1, 0, 1), Param(run, "b", "y", 1, "constant", 1)]\n'}
+    assert param_names(seen, {"EXISTS": ("o", "e"), "NAME": ("n", "m")}) == {("a", "x"), ("o", "e"), ("n", "m"), ("b", "y")}, "measured_row sees a literal pair and a rules constant, not a variable"
+    assert ("offer", "exists") in rules_names().values() and all(isinstance(k, str) for k in rules_names()), "rules_names reads the Name constants of rules"
+    hand = {"src/m.py": 'Param(1, "a", "x", 0.5, "measured", 3)\nParam(1, "a", "y", 0.5, "measured", 3)\nParam(1, "a", "x", 0.5, kind="measured", n=3)\nParam(1, "a", "x", 0.5, "constant", 3)\n',
+            "src/ffcore/fitted.py": 'Param(1, "a", "x", 0.5, "measured", 3)\n'}
+    assert len(stray_measured(hand, x)) == 2, "a hand-built measured row of a PRIORS name fails, other kinds, other names and the owner do not"
     assert len(writer_problems(x, none, {}, today)) == 1, "a store name nothing writes fails"
     assert not writer_problems(x, none, later, today), "a pending name passes"
     assert len(writer_problems(x, wrote, later, today)) == 1, "a pending name that is written fails"

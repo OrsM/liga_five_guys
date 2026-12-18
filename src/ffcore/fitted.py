@@ -12,9 +12,13 @@ run not in runs, of another kind or rev, or of a name with no Prior is never rea
 evidence (the Prior's value exactly unless the name is live and streaming and the evidence counts), Read.state is
 rules.state_of, Read.measured/se/n/age the evidence whatever its state (None with none; age in days from its as_of to
 the cut). A streaming name reads rows before the cut only, so its value is a function of (store, cut): a store grown
-after the cut gives the same result. Nothing else reads the params kind."""
+after the cut gives the same result. Nothing else reads the params kind.
+
+The one writer of such a row is measured_row (kind "measured", rev the Prior's: reader and writer agree by construction) over a rate_of
+(or another measurement with its own se); a Param of kind "measured" of a PRIORS name is built nowhere else."""
 from __future__ import annotations
 
+import datetime as dt
 import math
 import random
 import sys
@@ -22,11 +26,14 @@ from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
 from ffcore import rules
+from ffcore.clock import MADRID
 from ffcore.parse import snapshot_stamp
 from ffcore.records import Param, Run
 from ffcore.rules import PRIORS, Measurement, Name, Prior
 
-__all__ = ["Read", "fitted_before"]
+__all__ = ["Read", "Trial", "WILSON_Z", "fitted_before", "measured_row", "rate_of", "wilson"]
+
+WILSON_Z = 1.96
 
 
 class Read(NamedTuple):
@@ -70,6 +77,48 @@ def fitted_before(rows: Iterable[Param], runs: Iterable[Run], cut: str, *, table
 
     return {name: read(prior, *(newest[name][1], newest[name][0][0]) if name in newest else (None, 0.0))
             for name, prior in table.items() if prior.source == "store"}
+
+
+class Trial(NamedTuple):
+    """One yes-or-no fact of a rate: known_at the stamp from which it is known, hit whether it happened."""
+    known_at: str
+    hit: bool
+
+
+def wilson(hits: int, n: int, z: float = WILSON_Z) -> tuple[float, float]:
+    """The centre and the standard error of the Wilson interval of `hits` of `n` at `z`: the standard error is above 0 even at hits 0 or n."""
+    m = n + z * z
+    p = (hits + z * z / 2) / m
+    return p, math.sqrt(p * (1 - p) / m)
+
+
+def _day(stamp: str) -> dt.date:
+    at = snapshot_stamp(stamp)
+    if at is None:
+        raise ValueError("%r is not a stamp" % stamp)
+    return at.astimezone(MADRID).date()
+
+
+def rate_of(trials: Iterable[Trial], cut: str, window_days: int) -> tuple[float, float, int] | None:
+    """(value, se, n) of the trials known at cut (known_at at or before it) whose Madrid day is one of the window_days days ending with the day of cut:
+    value the observed rate hits / n (not the Wilson centre: the Prior shrinks), se the Wilson standard error (above 0 at 0 and at n of n), n the trials counted.
+    None when none counts. Pure, a function of the set of trials in any order; a trial known after cut changes nothing."""
+    cut_at, first = snapshot_stamp(cut), _day(cut) - dt.timedelta(days=window_days - 1)
+    if cut_at is None or window_days < 1:
+        raise ValueError("cut %r is not a stamp or window %r is below 1" % (cut, window_days))
+    seen = [t.hit for t in trials if (at := snapshot_stamp(t.known_at)) is not None and at <= cut_at and _day(t.known_at) >= first]
+    return (sum(seen) / len(seen), wilson(sum(seen), len(seen))[1], len(seen)) if seen else None
+
+
+def measured_row(run: int, name: Name, value: float, se: float, n: int, *, table: Mapping[Name, Prior] = PRIORS) -> Param:
+    """The params row of run that fitted_before reads as the evidence of name: kind "measured", rev the table's, with value, se and n as given. Refused (ValueError)
+    what the reader would ignore: a name that is no store name of table, a value that is not finite, an se that is not finite or is below 0, an n below 0."""
+    prior = table.get(name)
+    if prior is None or prior.source != "store":
+        raise ValueError("%s.%s is no store name" % name)
+    if not (math.isfinite(value) and math.isfinite(se) and se >= 0 and n >= 0):
+        raise ValueError("%s.%s: value %r, se %r, n %r cannot be read" % (name + (value, se, n)))
+    return Param(run, name[0], name[1], value, "measured", n, se, prior.rev)
 
 
 def _selftest() -> None:
@@ -172,7 +221,83 @@ def _selftest() -> None:
         finally:
             store.clear()
             os.environ.pop("FF_ROOT")
+    _selftest_writer(rng, live, exists)
     print("fitted.py selftest OK")
+
+
+def _selftest_writer(rng: random.Random, live: Mapping[Name, Prior], exists: Name) -> None:
+    cut = "2026-12-06T0904Z"
+    assert wilson(0, 40)[1] > 0 and wilson(40, 40)[1] > 0 and abs(wilson(20, 40)[0] - 0.5) < 1e-12 and wilson(10, 400)[0] < wilson(40, 400)[0]
+    assert wilson(343, 343)[1] > 0 and wilson(0, 1)[1] > 0
+
+    def stamps(k: int) -> list[str]:
+        return ["2026-11-%02dT%02d%02dZ" % (rng.randint(10, 30), rng.randint(0, 23), rng.randint(0, 59)) for _ in range(k)]
+
+    for _ in range(200):
+        trials = [Trial(s, rng.random() < 0.9) for s in stamps(rng.randint(1, 60))]
+        c = "2026-11-%02dT%02d%02dZ" % (rng.randint(10, 30), rng.randint(0, 23), rng.randint(0, 59))
+        got = rate_of(trials, c, 28)
+        assert got == rate_of(rng.sample(trials, len(trials)), c, 28), "order of trials changes nothing"
+        later = trials + [Trial(s, rng.random() < 0.5) for s in ("2026-12-%02dT0900Z" % rng.randint(1, 28), "2027-01-01T0000Z")]
+        assert rate_of(later, c, 28) == got, "no leak: trials known after the cut leave the rate unchanged"
+        if got is not None:
+            value, se, n = got
+            assert 0 <= value <= 1 and se > 0 and n >= 1, "a rate in [0, 1] with an se above 0"
+            assert math.isclose(value * n, round(value * n), abs_tol=1e-9)
+            flipped = [t._replace(hit=True) for t in trials]
+            assert rate_of(flipped, c, 28)[0] >= value, "monotone in hits"  # type: ignore[index]
+    assert rate_of([], cut, 28) is None and rate_of([Trial("2026-12-07T0900Z", True)], cut, 28) is None, "no trial counted: no rate"
+    assert rate_of([Trial(cut, True)], cut, 28) == (1.0, wilson(1, 1)[1], 1), "known_at equal to the cut counts"
+    edge = [Trial("2026-11-08T2259Z", True), Trial("2026-11-08T2300Z", False)]
+    assert rate_of(edge, cut, 28) == (0.0, wilson(0, 1)[1], 1), "Madrid day 11-09 starts at 2300Z of 11-08: the first of the 28 days ending 12-06 is in, the day before is out"
+    assert rate_of(edge, cut, 27) is None and rate_of(edge, cut, 29)[2] == 2, "the window is exactly window_days Madrid days"  # type: ignore[index]
+    assert rate_of([Trial("2026-12-06T0100Z", True)], "2026-12-06T0904Z", 1) is not None and rate_of([Trial("2026-12-05T2200Z", True)], "2026-12-06T0904Z", 1) is None
+    sure = rate_of([Trial("2026-12-01T0900Z", True)] * 343, cut, 28)
+    assert sure is not None and sure[0] == 1.0 and sure[1] > 0 and sure[2] == 343, "343 of 343: rate 1, se above 0"
+    for bad in ("nonsense", ""):
+        try:
+            rate_of([], bad, 28)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a cut that is no stamp is refused")
+    try:
+        rate_of([], cut, 0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a window below 1 is refused")
+
+    for _ in range(100):
+        value, se, n = rng.random(), rng.random() * 0.1, rng.randint(0, 500)
+        r = measured_row(7, exists, value, se, n, table=live)
+        assert r == Param(7, "offer", "exists", value, "measured", n, se, live[exists].rev), "kind measured, rev the Prior's"
+        run = Run(7, "2026-12-01T0900Z", "2026-12-01T0900Z", "service", "x", None, 1, 1.0)
+        read = fitted_before([r], [run], cut, table=live)[exists]
+        assert (read.measured, read.se, read.n, read.run_id) == (value, se, n, 7) and read.state != "prior-absent", "the reader reads what the writer wrote"
+        bumped = live | {exists: live[exists]._replace(rev=3)}
+        assert measured_row(7, exists, value, se, n, table=bumped).rev == 3 and fitted_before([measured_row(7, exists, value, se, n, table=bumped)], [run], cut, table=bumped)[exists].measured == value
+    for args in ((math.nan, 0.1, 5), (math.inf, 0.1, 5), (0.5, -0.1, 5), (0.5, math.nan, 5), (0.5, math.inf, 5), (0.5, 0.1, -1)):
+        try:
+            measured_row(1, exists, *args, table=live)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("refused: %r" % (args,))
+    world = live | {("sale", "estimate"): live[("sale", "estimate")]._replace(source="world")}
+    for name in (("no", "such"), ("sale", "estimate")):
+        try:
+            measured_row(1, name, 1.0, 0.1, 5, table=world)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a name with no store Prior is refused")
+    run = Run(7, "2026-12-01T0900Z", "2026-12-01T0900Z", "service", "x", None, 1, 1.0)
+    for k in range(20):
+        trials = [Trial("2026-11-%02dT0900Z" % (10 + k % 18), rng.random() < 0.9) for k in range(50)]
+        value, se, n = rate_of(trials, "2026-12-01T0900Z", 28)  # type: ignore[misc]
+        read = fitted_before([measured_row(7, exists, value, se, n, table=live)], [run], cut, table=live)[exists]
+        assert read.measured == value and read.n == n, "rate_of through measured_row through fitted_before"
 
 
 if __name__ == "__main__":
