@@ -43,10 +43,6 @@ class Standing(NamedTuple):
 Payoffs = tuple[float, ...] | Callable[[int], tuple[float, ...]]
 
 
-OfferDistribution = offers.OfferModel
-"""The offer model under its old name: a staged alias, removed at U9 of #152 when every reader names offers.OfferModel."""
-NO_OFFERS = offers.prior_model()
-
 
 class Context(NamedTuple):
     """What a rule reads: the positions, the Window a sale made now counts for, your cash, the offers seen and the
@@ -55,7 +51,7 @@ class Context(NamedTuple):
     pos: Mapping[str, str]
     window: Window
     cash: float
-    offers: OfferDistribution = NO_OFFERS
+    offers: offers.OfferModel = offers.prior_model()
     rate: float = hurdle.FALLBACK_LAMBDA
     squad: frozenset[str] = frozenset()
     cells: valuation.Cells = {}
@@ -78,18 +74,6 @@ class Verdict(NamedTuple):
 
 
 Rule = Callable[[Standing, Context], Verdict]
-
-
-def offer_ratio_distribution(ratios: Iterable[float], exists: float = NO_OFFERS.exists) -> OfferDistribution:
-    """The distribution of offer over value ratios: the ratios (one per offer, at its first sighting, as
-    current.offer_ratios gives them) sorted, with the chance `exists` an offer exists. Empty when there are none."""
-    return offers.OfferModel(tuple(sorted(ratios)), exists)
-
-
-def offer_percentile(dist: OfferDistribution, ratio: float) -> float | None:
-    """The share of the offers in dist with a ratio at or below ratio: the empirical distribution function, in [0, 1],
-    nondecreasing in ratio, 0 below every offer and 1 at or above the highest. None when dist is empty."""
-    return offers.percentile(dist, ratio)
 
 
 @lru_cache(maxsize=4)
@@ -120,29 +104,18 @@ def waiting_values(m: int, payoffs: Payoffs, hold: float, exists: float) -> tupl
     return tuple(out)
 
 
-def offer_price(ratio: float, value: float, drift: float, night: int) -> float:
-    """The offer of `ratio` over the value of a player worth `value` tonight whose value changes by `drift` (a fraction) a night, `night` nights
-    from now (hurdle.drifted): the one place an offer is priced."""
-    return offers.price(ratio, value, drift, night)
-
-
-def offers_at(ratios: Sequence[float], value: float, drift: float, night: int) -> tuple[float, ...]:
-    """The offers (offer) of each of `ratios` (ascending) at that night: ascending."""
-    return tuple(offer_price(r, value, drift, night) for r in ratios)
-
-
-def offer_reserve_ratio(m: int, drift: float, dist: OfferDistribution, hold: float) -> float:
+def offer_reserve_ratio(m: int, drift: float, dist: offers.OfferModel, hold: float) -> float:
     """The offer over tonight's value at which selling tonight and waiting are worth the same, with m nights left to wait and one offer a
     night drawn from dist, i.i.d., expiring at the next close, existing with probability dist.exists, and over the value as it drifts (`drift` a
-    night, offers_at: the offer k draws before the end is of the night m + 1 - k from now). hold is what the player is worth if no offer is
+    night, offers.prices: the offer k draws before the end is of the night m + 1 - k from now). hold is what the player is worth if no offer is
     taken (rho_0); rho_k is waiting_values over those offers with no other cost of waiting. m >= 0 and dist non-empty. Nondecreasing in m (with
     hold at most the lowest offer) and in the drift."""
     if not offers.observed(dist):
         raise ValueError("m must be >= 0 and dist non-empty")
-    return waiting_values(m, lambda k: offers_at(dist.ratios, 1.0, drift, m + 1 - k), hold, dist.exists)[m]
+    return waiting_values(m, lambda k: offers.prices(dist.ratios, 1.0, drift, m + 1 - k), hold, dist.exists)[m]
 
 
-def stopped(exit: hurdle.Exit, dist: OfferDistribution, m: int) -> hurdle.Exit:
+def stopped(exit: hurdle.Exit, dist: offers.OfferModel, m: int) -> hurdle.Exit:
     """The exit with its reserve set to the offer, in money, at which taking it now and waiting for a draw of dist at each of
     the m closes left are worth the same: value times offer_reserve_ratio at the exit's hurdle.drift and hold =
     hurdle.waited over value (the later price for a player with no fall, the draw drifted over the m nights for a faller), never below it; that
@@ -153,12 +126,12 @@ def stopped(exit: hurdle.Exit, dist: OfferDistribution, m: int) -> hurdle.Exit:
     return exit._replace(reserve=max(later, exit.value * offer_reserve_ratio(m, hurdle.drift(exit), dist, later / exit.value)))
 
 
-def waiting_reserve(standing: Standing, dist: OfferDistribution, m: int) -> float:
+def waiting_reserve(standing: Standing, dist: offers.OfferModel, m: int) -> float:
     """The reserve of stopped(standing.exit, dist, m): what the standing player is worth waiting for, in money."""
     return stopped(standing.exit, dist, m).reserve
 
 
-def sale_reserve(lost: float, n: int, rate: float, exit: hurdle.Exit, dist: OfferDistribution, closes: int) -> float:
+def sale_reserve(lost: float, n: int, rate: float, exit: hurdle.Exit, dist: offers.OfferModel, closes: int) -> float:
     """The least offer, in euros, at which selling a player of this exit is worth it when the sale loses `lost` points over n
     jornadas at rate with `closes` closes left before the lock (hurdle.reserve of his Stake). A sale that loses points (more than
     NO_LOSS) is taken at W + drift: the offer above which his yield, drift included, is under the rate's bar. One that loses
@@ -192,20 +165,20 @@ def take_now(ratio: float | None, share: float | None, funds: bool) -> bool:
     return funds or (ratio is not None and ratio >= TAKE_RATIO) or (share is not None and share >= TAKE_PERCENTILE)
 
 
-def _histogram(counts: Sequence[int], low: float, width: float) -> OfferDistribution:
-    return offer_ratio_distribution((low + width * (i + 0.5) for i, n in enumerate(counts) for _ in range(n)), offers.ASSUMED)
+def _histogram(counts: Sequence[int], low: float, width: float) -> offers.OfferModel:
+    return offers.from_ratios((low + width * (i + 0.5) for i, n in enumerate(counts) for _ in range(n)), offers.ASSUMED)
 
 
-def _waiting_payoff(m: int, drift: float, dist: OfferDistribution, hold: float, shift: float, seed: int, runs: int) -> float:
+def _waiting_payoff(m: int, drift: float, dist: offers.OfferModel, hold: float, shift: float, seed: int, runs: int) -> float:
     """The mean, over simulated waits of m nights, of what the player fetches (over tonight's value) when he takes the first offer of a night
     that reaches the waiting value of the nights left, moved by `shift`."""
     rng = random.Random(seed)
-    rho = waiting_values(m, lambda k: offers_at(dist.ratios, 1.0, drift, m + 1 - k), hold, dist.exists)
+    rho = waiting_values(m, lambda k: offers.prices(dist.ratios, 1.0, drift, m + 1 - k), hold, dist.exists)
     total = 0.0
     for _ in range(runs):
         payoff = hold
         for night in range(1, m + 1):
-            x = offer_price(rng.choice(dist.ratios), 1.0, drift, night)
+            x = offers.price(rng.choice(dist.ratios), 1.0, drift, night)
             if rng.random() < dist.exists and x >= rho[m - night] + shift:
                 payoff = x
                 break
@@ -215,10 +188,10 @@ def _waiting_payoff(m: int, drift: float, dist: OfferDistribution, hold: float, 
 
 def _selftest_option() -> None:
     study = _histogram((80, 80, 84, 82, 85, 72, 96, 71, 67, 33), 0.90, 0.021)
-    flat = offer_ratio_distribution((0.9 + 0.2 * (i + 0.5) / 400 for i in range(400)), 1.0)
+    flat = offers.from_ratios((0.9 + 0.2 * (i + 0.5) / 400 for i in range(400)), 1.0)
     mean = sum(study.ratios) / len(study.ratios)
-    assert offer_ratio_distribution([1.1, 0.9, 1.0]).ratios == (0.9, 1.0, 1.1), "the distribution is sorted"
-    assert offer_ratio_distribution([1.0]).exists == NO_OFFERS.exists and study.exists == 1.0, "the prior existence is the default"
+    assert offers.from_ratios([1.1, 0.9, 1.0]).ratios == (0.9, 1.0, 1.1), "the distribution is sorted"
+    assert offers.from_ratios([1.0]).exists == offers.prior_model().exists and study.exists == 1.0, "the prior existence is the default"
     for d in (0.0, -0.0017, -0.007, 0.004):
         assert abs(offer_reserve_ratio(1, d, study, 0.0) - mean * (1 + d)) < 1e-12, "one night: the mean offer at tomorrow's value"
         rhos = [offer_reserve_ratio(m, d, study, 0.0) for m in range(0, 12)]
@@ -231,14 +204,14 @@ def _selftest_option() -> None:
         assert abs(likely[0] - 0.5) < 1e-12, "no offer ever drawn: the hold"
     wild = random.Random(2)
     for _ in range(50):
-        dist = offer_ratio_distribution((wild.uniform(0.7, 1.4) for _ in range(wild.randint(1, 60))), 1.0)
+        dist = offers.from_ratios((wild.uniform(0.7, 1.4) for _ in range(wild.randint(1, 60))), 1.0)
         d, hold, m = wild.uniform(-0.03, 0.03), wild.uniform(0.0, 1.5), wild.randint(0, 8)
         rho = hold
         for night in range(m, 0, -1):
-            rho = sum(max(offer_price(x, 1.0, d, night), rho) for x in dist.ratios) / len(dist.ratios)
+            rho = sum(max(offers.price(x, 1.0, d, night), rho) for x in dist.ratios) / len(dist.ratios)
         assert abs(offer_reserve_ratio(m, d, dist, hold) - rho) < 1e-12, "the reserve is the plain recursion over the offers at their night's value"
     for _ in range(30):
-        dist = offer_ratio_distribution((wild.uniform(0.7, 1.4) for _ in range(wild.randint(1, 40))), 1.0)
+        dist = offers.from_ratios((wild.uniform(0.7, 1.4) for _ in range(wild.randint(1, 40))), 1.0)
         hold, m, may = wild.uniform(0.0, 1.5), wild.randint(0, 6), wild.uniform(0.0, 1.0)
         plain = waiting_values(m, dist.ratios, hold, offers.ASSUMED)
         assert waiting_values(m, dist.ratios, hold, offers.ASSUMED) == plain and waiting_values(m, lambda k: dist.ratios, hold, offers.ASSUMED) == plain, "exists 1 and payoffs given by step are the plain recursion"
@@ -247,16 +220,16 @@ def _selftest_option() -> None:
         assert all(a <= b + 1e-12 for a, b in zip(waiting_values(m, dist.ratios, floor, may), waiting_values(m, dist.ratios, floor, offers.ASSUMED))), "an offer that may not come is worth no more than one that does"
         assert all(b >= a - 1e-12 for a, b in zip(waiting_values(m, dist.ratios, 0.0, offers.ASSUMED), waiting_values(m, lambda k: tuple(x * (1 + 0.01 * k) for x in dist.ratios), 0.0, offers.ASSUMED))), "dearer offers at later draws never lower the value of waiting"
         assert offer_reserve_ratio(m, 0.0, dist._replace(exists=may), hold) == waiting_values(m, dist.ratios, hold, may)[m], "no drift: the recursion at the existence of the model"
-    hand = offer_ratio_distribution([1.0, 0.9, 1.1, 1.0, 0.95])
-    assert offer_percentile(NO_OFFERS, 1.0) is None, "no offers seen: no percentile"
-    assert [offer_percentile(hand, x) for x in (0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2)] == [0.0, 0.2, 0.4, 0.8, 0.8, 1.0, 1.0], "the empirical distribution function"
+    hand = offers.from_ratios([1.0, 0.9, 1.1, 1.0, 0.95])
+    assert offers.percentile(offers.prior_model(), 1.0) is None, "no offers seen: no percentile"
+    assert [offers.percentile(hand, x) for x in (0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2)] == [0.0, 0.2, 0.4, 0.8, 0.8, 1.0, 1.0], "the empirical distribution function"
     grid = [0.85 + 0.01 * i for i in range(40)]
     for dist in (hand, study, flat):
-        shares = [offer_percentile(dist, x) or 0.0 for x in grid]
+        shares = [offers.percentile(dist, x) or 0.0 for x in grid]
         assert all(0.0 <= g <= 1.0 for g in shares), "a share"
         assert all(a <= b for a, b in zip(shares, shares[1:])), "nondecreasing in the ratio"
-        assert (offer_percentile(dist, min(dist.ratios)) or 0.0) > 0.0 and offer_percentile(dist, max(dist.ratios)) == 1.0
-    point = offer_ratio_distribution([1.0] * 7, 1.0)
+        assert (offers.percentile(dist, min(dist.ratios)) or 0.0) > 0.0 and offers.percentile(dist, max(dist.ratios)) == 1.0
+    point = offers.from_ratios([1.0] * 7, 1.0)
     for m in (1, 2, 5):
         for d in (0.0, -0.0017, -0.01):
             assert abs(offer_reserve_ratio(m, d, point, 0.0) - (1.0 + d)) < 1e-12, "all ratios 1.0, all existing: tomorrow's value (waiting only for the first draw)"
@@ -266,7 +239,7 @@ def _selftest_option() -> None:
         v = (1 + v * v) / 2
     assert abs(offer_reserve_ratio(5, 0.0, flat, 0.0) - (0.9 + 0.2 * v)) < 0.005, "the flat band's closed form"
     try:
-        offer_reserve_ratio(1, 0.0, NO_OFFERS, 0.0)
+        offer_reserve_ratio(1, 0.0, offers.prior_model(), 0.0)
     except ValueError:
         pass
     else:
@@ -275,7 +248,7 @@ def _selftest_option() -> None:
     shelf = Standing("p", hurdle.Exit(1e7, 10, 9.5e6 / hurdle.draw(1e7) - 1))
     reserves = [waiting_reserve(shelf, study, m) for m in range(0, 8)]
     assert reserves[0] == shelf.later and all(a <= b + 1e-9 for a, b in zip(reserves, reserves[1:])), "more closes left never lowers the reserve"
-    assert all(r >= shelf.later for r in reserves) and waiting_reserve(shelf, NO_OFFERS, 5) == shelf.later, "never below later; no offers seen: later"
+    assert all(r >= shelf.later for r in reserves) and waiting_reserve(shelf, offers.prior_model(), 5) == shelf.later, "never below later; no offers seen: later"
 
     for m in (1, 3, 5):
         base = _waiting_payoff(m, -0.0017, study, 0.9, 0.0, 7, 20000)
@@ -284,7 +257,7 @@ def _selftest_option() -> None:
             assert _waiting_payoff(m, -0.0017, study, 0.9, shift, 7, 20000) <= base + 0.001, "no other threshold waits better"
 
     value = 1e7
-    held = _waiting_payoff(MAX_NIGHTS, 0.0, study, offers.mean(NO_OFFERS), 0.0, 11, 20000)
+    held = _waiting_payoff(MAX_NIGHTS, 0.0, study, offers.mean(offers.prior_model()), 0.0, 11, 20000)
     shape = {"POR": 1, "DEF": 4, "MED": 4, "DEL": 2}
     squad = {"%s%d" % (q, i): q for q, n in shape.items() for i in range(n)} | {"p": "DEF"}
     still = {1: {k: 1.0 for k in squad} | {"p": 0.0}}
@@ -292,7 +265,7 @@ def _selftest_option() -> None:
     stand = Standing("p", hurdle.Exit(value))
     reserve = waiting_reserve(stand, bench_ctx.offers, MAX_NIGHTS)
     assert abs(reserve / value - held) < 0.003, "the waiting reserve is the Monte Carlo waiting value"
-    assert waiting_reserve(stand, NO_OFFERS, MAX_NIGHTS) == stand.later, "no offers seen: the later price"
+    assert waiting_reserve(stand, offers.prior_model(), MAX_NIGHTS) == stand.later, "no offers seen: the later price"
     for drift in (-0.2, 0.0, 0.2):
         s = Standing("p", hurdle.Exit(value, 10, drift), 0.0)
         assert waiting_reserve(s, bench_ctx.offers, MAX_NIGHTS) >= s.later, "a waiting reserve is never below the later price"
@@ -306,7 +279,7 @@ def _selftest_option() -> None:
         idle = rent(stand._replace(exit=e, offer=1.0), bench_ctx)
         assert idle.reserve == hurdle.later(e) and waiting_reserve(stand._replace(exit=e), waits.offers, 0) == hurdle.later(e), "no closes left: the later price"
         assert hurdle.reserve(hurdle.stake(0.0, 1, waits.rate, stopped(e, waits.offers, MAX_NIGHTS))) == waiting_reserve(stand._replace(exit=e), waits.offers, MAX_NIGHTS), "sale reserve and buy proceeds read one exit"
-    assert Context({}, Window(), 0.0) == Context({}, Window(), 0.0, NO_OFFERS, hurdle.FALLBACK_LAMBDA, closes=0), "the new fields default"
+    assert Context({}, Window(), 0.0) == Context({}, Window(), 0.0, offers.prior_model(), hurdle.FALLBACK_LAMBDA, closes=0), "the new fields default"
     for ratio, share, funds in [(1.0, None, False), (0.9, 0.5, False), (0.9, 0.1, True), (None, None, True)]:
         assert take_now(ratio, share, funds), "a high ratio, a high percentile or a buy to fund: taken tonight"
     assert not take_now(0.99, 0.49, False) and not take_now(None, None, False), "else left listed"
@@ -328,7 +301,7 @@ def _selftest_hold() -> None:
             assert r >= sale_reserve(0.0, n, rate, e, study, closes) - 1e-6, "a hold never lowers the reserve below the capped sale's"
             assert r >= hurdle.held(held) - 1e-6, "a held player is not sold under what holding him fetches: the buy's price and the sale's agree"
             assert sale_reserve(0.0, n, rate, held, study, closes + 1) >= r - 1e-6, "more closes left never lowers it"
-            assert sale_reserve(0.0, n, rate, held, NO_OFFERS, closes) == max(hurdle.held(held), h * value, sale_reserve(0.0, n, rate, e, NO_OFFERS, closes)), "no offers seen: held or the capped sale's"
+            assert sale_reserve(0.0, n, rate, held, offers.prior_model(), closes) == max(hurdle.held(held), h * value, sale_reserve(0.0, n, rate, e, offers.prior_model(), closes)), "no offers seen: held or the capped sale's"
     for _ in range(200):
         value, fall = rng.uniform(1e6, 5e7), rng.uniform(-0.5, -0.01)
         e = hurdle.Exit(value, rng.randint(1, 7), rng.uniform(-hurdle.TREND_CAP, hurdle.TREND_CAP), 0.0, fall)
@@ -428,12 +401,12 @@ def _selftest_model() -> None:
     for n in sizes * 3:
         ratios = tuple(sorted(rng.choice((1.0, 0.9, 1.1)) if rng.random() < 0.4 else rng.uniform(0.7, 1.4) for _ in range(n)))
         exists = rng.choice((0.0, 1.0, rng.random()))
-        dist = offer_ratio_distribution(ratios, exists)
+        dist = offers.from_ratios(ratios, exists)
         assert dist == offers.OfferModel(ratios, exists) and offers.observed(dist) == bool(ratios)
         for ratio in (0.0, 0.9, 1.0, 1.1, 9.0, rng.uniform(0.6, 1.5)) + ratios + tuple(math.nextafter(r, 9.0) for r in ratios) + tuple(math.nextafter(r, 0.0) for r in ratios):
-            assert offer_percentile(dist, ratio) == old_percentile(ratios, ratio) == offers.percentile(dist, ratio)
+            assert offers.percentile(dist, ratio) == old_percentile(ratios, ratio)
         value, drift, night = rng.uniform(0.0, 5e7), rng.uniform(-0.05, 0.05), rng.randrange(6)
-        assert offer_price(0.97, value, drift, night) == 0.97 * drifted(value, drift, night) and offers_at(ratios, value, drift, night) == tuple(r * drifted(value, drift, night) for r in ratios)
+        assert offers.price(0.97, value, drift, night) == 0.97 * drifted(value, drift, night) and offers.prices(ratios, value, drift, night) == tuple(r * drifted(value, drift, night) for r in ratios)
         m, hold, e = rng.randrange(7), rng.uniform(0.0, 1.5), hurdle.Exit(rng.uniform(0.0, 3e7) * (rng.random() < 0.9), rng.randint(1, 7), rng.uniform(-0.05, 0.05))
         if ratios:
             assert offer_reserve_ratio(m, drift, dist, hold) == old_reserve_ratio(m, drift, ratios, exists, hold)
@@ -451,13 +424,13 @@ def _selftest_model() -> None:
         want = (hurdle.reserve(hurdle.stake(lost, k, rate, e)._replace(proceeds=0.0)) if lost > NO_LOSS else
                 max(hurdle.reserve(hurdle.stake(lost, k, rate, old_stopped(x, ratios, exists, closes))) for x in (e, hurdle.holding(e))))
         assert sale_reserve(lost, k, rate, e, dist, closes) == want
-    low = offer_ratio_distribution((0.5, 0.6), 1.0)
+    low = offers.from_ratios((0.5, 0.6), 1.0)
     for _ in range(3000):
         e = hurdle.Exit(rng.uniform(1e5, 3e7), rng.randint(1, 7), rng.uniform(-0.05, 0.05))
         m = rng.randrange(1, 7)
         assert stopped(e, low, m).reserve >= hurdle.waited(e, m), "never below the later price, to the last bit, whatever the offers"
-    assert NO_OFFERS == offers.prior_model() and offer_ratio_distribution([]).exists == offers.prior_model().exists
-    assert hurdle.draw(1e7) == offers.mean(NO_OFFERS) * 1e7 and statistics.fmean(offers.sample(NO_OFFERS)) - offers.mean(NO_OFFERS) < 1e-12
+    assert offers.prior_model() == offers.prior_model() and offers.from_ratios([]).exists == offers.prior_model().exists
+    assert hurdle.draw(1e7) == offers.mean(offers.prior_model()) * 1e7 and statistics.fmean(offers.sample(offers.prior_model())) - offers.mean(offers.prior_model()) < 1e-12
 
 
 def _selftest() -> None:

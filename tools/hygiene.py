@@ -31,7 +31,8 @@ PENDING_WRITERS = {
 }
 
 OFFER_OWNERS = ("src/offers.py", "src/ffcore/rules.py")
-OFFER_NAMES = {"SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS"}
+RETIRED_OFFER_NAMES = {"OfferDistribution", "NO_OFFERS", "offer_ratio_distribution", "offer_percentile", "offer_price", "offers_at"}
+OFFER_NAMES = {"SALE_ESTIMATE", "SALE_SD", "OFFER_EXISTS"} | RETIRED_OFFER_NAMES
 OFFER_LITERALS = {0.997, 0.057, 0.93}
 PENDING_READERS: dict[str, str] = {}
 
@@ -60,7 +61,7 @@ def _one(node: ast.expr) -> bool:
 
 
 def offer_spellings(text: str, positions: dict[str, int] | None = None) -> list[str]:
-    """What a source text spells of the offer model's own numbers: a name of rules.SALE_ESTIMATE, SALE_SD or OFFER_EXISTS (imported, read or attribute), the literal 0.997, 0.057 or 0.93,
+    """What a source text spells of the offer model's own numbers: a name of rules.SALE_ESTIMATE, SALE_SD or OFFER_EXISTS, or a retired name of the old offer API (RETIRED_OFFER_NAMES; imported, read, defined or attribute), the literal 0.997, 0.057 or 0.93,
     or the literal 1.0 as the assumed existence (offers.ASSUMED): an `exists=1.0` argument, an `exists = 1.0` assignment, an `exists: float = 1.0` parameter default, or a positional 1.0
     where `positions` (function name -> index of its parameter named exists, exists_positions) says the callee's exists is. A positional 1.0 to a method, a lambda or a callee not
     named in `positions` is not seen. Docstrings are not read."""
@@ -72,6 +73,8 @@ def offer_spellings(text: str, positions: dict[str, int] | None = None) -> list[
         elif isinstance(n, ast.Attribute) and n.attr in OFFER_NAMES:
             out.append(n.attr)
         elif isinstance(n, ast.alias) and n.name in OFFER_NAMES:
+            out.append(n.name)
+        elif isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in RETIRED_OFFER_NAMES:
             out.append(n.name)
         elif isinstance(n, ast.Constant) and isinstance(n.value, float) and n.value in OFFER_LITERALS:
             out.append(repr(n.value))
@@ -221,6 +224,7 @@ def _selftest() -> None:
     assert not offer_reader_problems(code, OFFER_OWNERS, PENDING_READERS, today), offer_reader_problems(code, OFFER_OWNERS, PENDING_READERS, today)
     assert all(not offer_spellings(code[f]) for f in ("src/worth.py", "src/hurdle.py")), "worth and hurdle read the model"
     assert sorted(offer_spellings("from ffcore.rules import SALE_SD\nx = rules.OFFER_EXISTS + 0.997\ny = 0.057\nz = 0.93\n")) == ["0.057", "0.93", "0.997", "OFFER_EXISTS", "SALE_SD"], "names, attributes, literals"
+    assert sorted(offer_spellings("import worth\nworth.NO_OFFERS\ndef offer_price(): pass\nclass OfferDistribution: pass\nfrom worth import offers_at\n")) == ["NO_OFFERS", "OfferDistribution", "offer_price", "offers_at"], "a retired name is a spelling wherever it appears"
     assert offer_spellings("f(x, exists=1.0)\ng(exists=offers.ASSUMED)\nh(exists=0.5)\n") == ["exists=1.0"], "a literal assumed existence is a spelling, a named or other one is not"
     spelt = offer_spellings("def f(a, exists: float = 1.0): pass\ndef g(*, exists=1.0): pass\nexists = 1.0\nk(2, 1.0)\nw.k(2, 1.0)\nk(1.0, 2)\nk(2, 0.5)\nk(2, A)\ndef m(exists=A, b=1.0): pass\n", {"k": 1})
     assert sorted(spelt) == ["def exists=1.0", "def exists=1.0", "exists = 1.0", "k(.., 1.0)", "k(.., 1.0)"], spelt

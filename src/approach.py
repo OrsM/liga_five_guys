@@ -23,7 +23,6 @@ from fixtures import random_cells, total_points
 from inflow import NONE, Inflow
 from recourse import COVERS, Recourse, Side, per_unit, recourse
 from recourse import cover as recourse_cover
-from worth import NO_OFFERS, offer_ratio_distribution
 
 __all__ = ["Club", "Rounds", "Approach", "Draft", "Plan", "Option", "Cover", "Role", "Reserve", "Atom", "Closer", "gains", "Pricing", "approach", "replacement", "Money", "Offer", "Bidding", "bidding", "plan", "secure", "prices", "won_club", "cover_cost", "pricing_of", "sold_at"]
 
@@ -355,14 +354,14 @@ MISSED = 4
 
 def sold_at(value: float, ratios: Sequence[float], least: Sequence[float], exists: float, drift: float = 0.0) -> list[Atom]:
     """The money one waiting player of `value` raises over the closes `least` names (the least offer accepted at each, one or more):
-    his first offer at or above that close's least, an offer being drawn afresh at each (worth.offers_at: a ratio of `ratios` over his value as it
+    his first offer at or above that close's least, an offer being drawn afresh at each (offers.prices: a ratio of `ratios` over his value as it
     drifts) and existing with probability `exists`; the last close's least is 0 or less. The Atoms' probabilities sum to 1 less the chance he is not
     sold."""
     n = len(ratios)
     out: list[Atom] = []
     reach = 1.0
     for close, need in enumerate(least):
-        taken = [price for price in worth.offers_at(ratios, value, drift, close) if price >= need]
+        taken = [price for price in offers.prices(ratios, value, drift, close) if price >= need]
         out += [Atom(reach * exists / n, price) for price in taken]
         reach *= 1.0 - exists * len(taken) / n
     return out
@@ -472,7 +471,7 @@ class Closer:
             seen: dict[int, tuple[float, ...]] = {}
             def payoffs(draws: int, k: str = k, payoff: Callable[[float], float] = payoff, seen: dict[int, tuple[float, ...]] = seen) -> tuple[float, ...]:
                 if draws not in seen:
-                    seen[draws] = tuple(payoff(price) for price in worth.offers_at(self.ratios, club.worth[k], self.drift[k], self.closes - draws))
+                    seen[draws] = tuple(payoff(price) for price in offers.prices(self.ratios, club.worth[k], self.drift[k], self.closes - draws))
                 return seen[draws]
             kept = self.fill(gone - {k}, plan, bucket_of(-rest))
             unsold = -UNFILLED if kept is None else kept.gain - kept.points
@@ -571,7 +570,7 @@ def secure(club: Club, found: Draft, side: Side, model: offers.OfferModel, n_clo
     best = seed
     squad = sorted(k for k in club.squad if judge.pricing[k].best > 0)
     last = judge.closes - 1
-    top = {k: max(judge.pricing[k].best, worth.offer_price(judge.ratios[-1], club.worth[k], judge.drift[k], last)) for k in club.squad}
+    top = {k: max(judge.pricing[k].best, offers.price(judge.ratios[-1], club.worth[k], judge.drift[k], last)) for k in club.squad}
     top_gain = gains(club, judge.rated, top)
     credit = {k: max(0.0, g) for k, g in top_gain.items()}
     expected = {k: max(0.0, g) for k, g in gains(club, judge.rated, judge.price).items()}
@@ -1367,7 +1366,7 @@ def _selftest_offer_model() -> None:
         closes = rng.randint(1, 5)
         atoms = sold_at(value, ratios, [0.0] * closes, e, d)
         assert abs(sum(a.p for a in atoms) - (1 - (1 - e) ** closes)) < 1e-9, "a player taking any offer is sold unless no offer exists at any close"
-        mean = sum(worth.offer_price(sum(ratios) / len(ratios), value, d, c) * e * (1 - e) ** c for c in range(closes))
+        mean = sum(offers.price(sum(ratios) / len(ratios), value, d, c) * e * (1 - e) ** c for c in range(closes))
         assert abs(sum(a.p * a.money for a in atoms) - mean) < 1e-3, "the money is the offers at each night's value, weighted by reaching that night"
         assert sum(a.p * a.money for a in sold_at(value, ratios, [0.0] * closes, e, d - 0.01)) <= sum(a.p * a.money for a in atoms) + 1e-6, "a faster fall never raises the money"
         need = rng.uniform(0.8, 1.2) * value
@@ -1405,7 +1404,7 @@ def _selftest_offer_model() -> None:
         secure(club, found, side, study._replace(exists=1.0), 3).options[0].points - 1e-6, "the secured option reads the existence"
 
 
-def _selftest_unsold(club: Club, side: Side, study: worth.OfferDistribution) -> None:
+def _selftest_unsold(club: Club, side: Side, study: offers.OfferModel) -> None:
     """Not selling is worth one thing (the unsold payoff: the player kept, no gain, not in the recourse's pool), whether no offer came, one came
     and was declined or the listing lapsed; the waiting recursion is translation and scale invariant, and at existence 1 the hold does not
     matter where it is at most the lowest payoff (the old rule, which held the lowest offer, agrees exactly there)."""
@@ -1435,7 +1434,7 @@ def _selftest_unsold(club: Club, side: Side, study: worth.OfferDistribution) -> 
         sure = Closer(club._replace(drift={"m07": d}), side, study._replace(exists=1.0), 3, hurdle.FALLBACK_LAMBDA)
         (reserve,), (ends,) = sure.money(frozenset(), frozenset({"m07"}))
         taken = sum(a.p for end in ends if end.sold for a in end.atoms)
-        lowest = worth.offer_price(sure.ratios[0], club.worth["m07"], d, 2)
+        lowest = offers.price(sure.ratios[0], club.worth["m07"], d, 2)
         assert reserve.least[-1] > lowest + 1e-9 or abs(taken - 1.0) < 1e-9, "at existence 1, where keeping him is worth no more than the lowest offer, every offer is taken: the old rule"
     step = bucket_of(5e6)
     lacks = [Closer(club, side, study._replace(exists=e), 3).fill(frozenset(), frozenset(), step) for e in (1.0, 0.93, 0.5, 0.2)]
@@ -1520,7 +1519,7 @@ class _Scenario(NamedTuple):
     wing: Side
     first: Draft
     closes: int
-    seen: worth.OfferDistribution
+    seen: offers.OfferModel
     rate: float
     lack: float
     quotes: Mapping[str, float]
@@ -1548,7 +1547,7 @@ def _search_scenarios() -> list[_Scenario]:
         assert first is not None
         if not first.feasible or not first.sells:
             continue
-        seen = rng.choice([NO_OFFERS, offer_ratio_distribution([0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1, 1.2])])
+        seen = rng.choice([offers.prior_model(), offers.from_ratios([0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1, 1.2])])
         rate = rng.choice([0.0, hurdle.FALLBACK_LAMBDA])
         found.append(_Scenario(crowd, wing, first, closes, seen, rate, lack, quotes))
     return found
@@ -1918,7 +1917,7 @@ def _selftest_rest() -> None:
         tfound = plan(tclub, approach(tclub, None, 0.0, 1.0, tflat), tflat, n, rate=hurdle.FALLBACK_LAMBDA)
         assert tfound is not None
         tside = Side(tclub.squad, town, tcells, tflat.arrives)
-        dist = rng.choice([NO_OFFERS, offer_ratio_distribution([0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1])])
+        dist = rng.choice([offers.prior_model(), offers.from_ratios([0.85, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1])])
         secured = secure(tclub, tfound, tside, dist, n)
         assert (secured.feasible, secured.short) == (tfound.feasible, tfound.short), "secure never changes what is feasible"
         if not secured.options:
@@ -1948,7 +1947,7 @@ def _selftest_rest() -> None:
     fclub = Club(frozenset(free), free, {k: 4e6 for k in free}, {"m13": 4.2e6}, -4e6, 5e7)
     fflat = Rounds(fcells, valuation.Window((1,)), valuation.Window((1,)))
     fside = Side(fclub.squad, free, fcells, fflat.arrives)
-    fjudge = Closer(fclub, fside, NO_OFFERS, 3, 0.0)
+    fjudge = Closer(fclub, fside, offers.prior_model(), 3, 0.0)
     taken, waited = fjudge.outcome(frozenset({"m13"}), frozenset()), fjudge.outcome(frozenset(), frozenset({"m13"}))
     assert taken is not None and waited is not None and waited.points <= taken.points + 1e-9, "with a fallback that costs nothing and money worth nothing, waiting is never worse than taking now"
     assert taken.gain == 0.0 and taken.net == taken.points, "at rate 0 money is worth nothing: the net is the points lost"
@@ -1956,11 +1955,11 @@ def _selftest_rest() -> None:
     lumpy = Club(frozenset(free), free, {**{k: 4e6 for k in free}, "m00": 40e6}, {}, -5e6, 5e7)
     lside = Side(lumpy.squad, free, fcells, fflat.arrives)
     for rate in (0.0, 0.2):
-        lump = Closer(lumpy, lside, NO_OFFERS, 3, rate).outcome(frozenset(), frozenset())
+        lump = Closer(lumpy, lside, offers.prior_model(), 3, rate).outcome(frozenset(), frozenset())
         assert lump is not None and lump.gain == 0.0 and lump.cash > 0, "a sale at the expected offer, even one far above the gap, gains nothing: the asset leaves with the cash"
-    cheap = Closer(fclub, fside, NO_OFFERS, 3, 0.2).outcome(frozenset({"m13"}), frozenset())
+    cheap = Closer(fclub, fside, offers.prior_model(), 3, 0.2).outcome(frozenset({"m13"}), frozenset())
     assert cheap is not None and cheap.gain > 0, "a standing offer above the expected one gains its excess"
-    assert Closer(fclub, fside, NO_OFFERS, 3, 0.2).outcome(frozenset(), frozenset({"m13"})) is not None
+    assert Closer(fclub, fside, offers.prior_model(), 3, 0.2).outcome(frozenset(), frozenset({"m13"})) is not None
     drawn = sold_at(4e6, (0.9, 1.0, 1.1), (4.4e6, 0.0), offers.ASSUMED)
     assert abs(sum(a.p for a in drawn) - 1.0) < 1e-12 and drawn[0] == Atom(1 / 3, 4.4e6) and sorted(a.money for a in drawn)[0] < 4.4e6, "the Atoms are a distribution"
     assert all(a.money >= 4.4e6 for a in sold_at(4e6, (0.9, 1.0, 1.1), (4.4e6,), offers.ASSUMED)), "the only close left takes offers at or above its least"
@@ -1971,7 +1970,7 @@ def _selftest_rest() -> None:
     tflat = Rounds(cells, valuation.Window((1,)), valuation.Window((1,)))
     cheapest = plan(tclub, approach(tclub, None, 0.0, 1.0, tflat), tflat, 3, rate=hurdle.FALLBACK_LAMBDA)
     assert cheapest is not None
-    bench = secure(tclub, cheapest, Side(tclub.squad, own, cells, tflat.arrives), NO_OFFERS, 3)
+    bench = secure(tclub, cheapest, Side(tclub.squad, own, cells, tflat.arrives), offers.prior_model(), 3)
     assert bench.feasible and bench.cost < 1e-6 and sum(worth_of[k] for k in bench.sold) >= 3e6, "players who cost no points are sold, not a starter"
     broke = Club(frozenset(own), own, worth_of, {}, -3e8, 5e7)
     lacking = plan(broke, approach(broke, None, 0.0, 1.0, tflat), tflat, 3, rate=hurdle.FALLBACK_LAMBDA)
