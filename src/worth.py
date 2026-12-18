@@ -429,7 +429,7 @@ def _selftest_model() -> None:
         e = hurdle.Exit(rng.uniform(1e5, 3e7), rng.randint(1, 7), rng.uniform(-0.05, 0.05))
         m = rng.randrange(1, 7)
         assert stopped(e, low, m).reserve >= hurdle.waited(e, m), "never below the later price, to the last bit, whatever the offers"
-    assert offers.prior_model() == offers.prior_model() and offers.from_ratios([]).exists == offers.prior_model().exists
+    assert offers.from_ratios([]).exists == offers.prior_model().exists
     assert hurdle.draw(1e7) == offers.mean(offers.prior_model()) * 1e7 and statistics.fmean(offers.sample(offers.prior_model())) - offers.mean(offers.prior_model()) < 1e-12
 
 

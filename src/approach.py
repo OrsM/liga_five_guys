@@ -1357,7 +1357,7 @@ def _selftest_reads_model() -> None:
 
 
 def _selftest_offer_model() -> None:
-    """The properties of the offer model the sale side reads: existence (OfferDistribution.exists) and drift (Club.drift)."""
+    """The properties of the offer model the sale side reads: existence (OfferModel.exists) and drift (Club.drift)."""
     study = _study()
     ratios = offers.sample(study)
     rng = random.Random(8)

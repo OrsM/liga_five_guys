@@ -147,6 +147,8 @@ def _selftest_prior() -> None:
     rng = random.Random(5)
     assert prior_model() == OfferModel((), PRIORS[EXISTS].value) and prior_model().exists == PRIORS[EXISTS].value
     assert mean(prior_model()) == SALE_ESTIMATE and spread(prior_model()) == SALE_SD
+    assert from_ratios([1.1, 0.9, 1.0]) == OfferModel((0.9, 1.0, 1.1), PRIORS[EXISTS].value) and from_ratios([], 0.5) == OfferModel((), 0.5), "sorted, the prior existence by default"
+    assert prices((0.9, 1.0, 1.1), 2e7, 0.01, 2) == tuple(r * drifted(2e7, 0.01, 2) for r in (0.9, 1.0, 1.1)) and prices((), 1.0, 0.0, 0) == (), "each ratio's price, in the order given"
     for m in _models(rng, 60):
         assert len(sample(m)) <= SPREAD and list(sample(m)) == sorted(sample(m))
         for r in (0.0, 0.5, 0.99, 1.0, 1.2, rng.random() * 1.3):
