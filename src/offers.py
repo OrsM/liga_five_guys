@@ -199,6 +199,8 @@ def _selftest_selectors() -> None:
         prices = [price(r, value, drift, night) for r in ratios_]
         assert prices == sorted(prices) and all(p >= 0.0 for p in prices), "nondecreasing in ratio"
         assert price(1.0, value, drift, night) <= price(1.0, value * 1.5, drift, night) and abs(price(1.0, value * k, drift, night) - k * price(1.0, value, drift, night)) <= 1e-9 * value * k
+    sure = with_exists(prior_model(), ASSUMED)
+    assert all(draw(sure, random.Random(s)) is not None for s in range(200)) and tail(sure, -1e9) == 1.0, "the assumed existence is a sure offer"
     for e in (0.0, 0.3, 0.93, 1.0):
         m = OfferModel(tuple(sorted(rng.uniform(0.9, 1.1) for _ in range(50))), e)
         absent = sum(draw(m, random.Random(s)) is None for s in range(2000))
