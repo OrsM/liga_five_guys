@@ -16,12 +16,12 @@ from collections.abc import Iterable
 from datetime import timedelta
 from typing import NamedTuple
 
+import offers
 from ffcore.auction import Curve, chance
 from ffcore.price_fold import BANDS, GRADE_HORIZONS, RATIO_MIN_N, Ratio, band_of
 from ffcore.records import DecOpportunity
 from ffcore.parse import snapshot_stamp, stamp
 from ffcore.pricing import drifted
-from ffcore.rules import SALE_ESTIMATE
 
 POOL_DAYS = 28
 MIN_DAYS = 5
@@ -205,8 +205,8 @@ def resale(exit: Exit) -> float:
 
 
 def draw(value: float) -> float:
-    """The expected offer, in euros, drawn for a player of this value on a night: SALE_ESTIMATE times value."""
-    return SALE_ESTIMATE * value
+    """The expected offer, in euros, drawn for a player of this value on a night: offers.mean of the prior model times value."""
+    return offers.mean(offers.prior_model()) * value
 
 
 def later(exit: Exit) -> float:
