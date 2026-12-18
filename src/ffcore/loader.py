@@ -49,7 +49,7 @@ from ffcore.records import DecOpportunity, Param, Run
 from ffcore.rules import PRIORS, Name, Prior
 
 __all__ = ["SNAPSHOT_FOLDED", "Loaded", "identity_in", "handles_once", "folded", "previous_opportunities", "daily_opportunities", "snapshots_in", "health_at", "load",
-           "loaded", "replay_cuts", "fitted_at", "runs_before", "estimate", "PRIOR_READS"]
+           "loaded", "replay_cuts", "fitted_at", "fitted_over", "runs_before", "estimate", "PRIOR_READS"]
 
 SNAPSHOT_FOLDED = ("lineups", "api_lineup", "api_standings")
 
@@ -94,6 +94,30 @@ def fitted_at(cut: str | None, table: Mapping[Name, Prior] = PRIORS) -> Mapping[
             if all(read.run_id is not None for read in fitted.fitted_before(rows, walked, cut, table=table).values()):
                 break
     return fitted.fitted_before(rows, walked, cut, table=table)
+
+
+def fitted_over(cuts: Iterable[str | None], table: Mapping[Name, Prior] = PRIORS) -> dict[str | None, Mapping[Name, Read]]:
+    """For every cut, exactly fitted_at(cut, table), the store walked once: store.runs() once and the measured rows of each run
+    inside the union of the cuts' windows decoded once. A cut reads only runs strictly before it, so a run or row at or after a
+    cut never influences it; a cut that is no stamp reads PRIOR_READS."""
+    cuts = list(cuts)
+    longest = max((p.max_age_days for p in table.values() if p.source == "store"), default=0.0)
+    stamped = {c: at for c in cuts if c is not None and (at := snapshot_stamp(c)) is not None}
+    if not stamped:
+        return {c: PRIOR_READS for c in cuts}
+    low, high = min(stamped.values()) - timedelta(days=longest), max(stamped.values())
+    window = sorted(((at, r) for r in store.runs() if (at := snapshot_stamp(r.as_of)) is not None and low <= at < high),
+                    key=lambda t: (t[0], t[1].run_id))
+    rows = {r.run_id: [p for p in store.run_records(r.run_id, "params", MEASURED) if p.kind == "measured"] for _, r in window}
+    out: dict[str | None, Mapping[Name, Read]] = {}
+    for c in cuts:
+        if c not in stamped:
+            out[c] = PRIOR_READS
+            continue
+        end = stamped[c]
+        seen = [r for at, r in window if end - timedelta(days=longest) <= at < end]
+        out[c] = fitted.fitted_before([p for r in seen for p in rows[r.run_id]], seen, c, table=table)
+    return out
 
 
 def estimate(loaded: Loaded, name: Name) -> float:
@@ -215,6 +239,7 @@ def _selftest() -> None:
     _selftest_previous()
     _selftest_fitted()
     _selftest_walk()
+    _selftest_over()
     print("ffcore.loader self-test OK")
 
 
@@ -446,6 +471,51 @@ def _selftest_walk() -> None:
                 assert any(r.run_id is None for r in before.values()), "the walk stops at the first run that completes the evidence"
             if any(r.run_id is None for r in full.values()):
                 assert opened == order, "a name with no evidence: the whole window is read"
+
+
+def _selftest_over() -> None:
+    """fitted_over(cuts) is fitted_at(cut) for every cut of random stores (empty, stale, thin, rows after the cut, several rows
+    per name, cuts that are no stamp), reads store.runs once and each run once, and a run at or after a cut never influences
+    that cut."""
+    import random
+    from unittest import mock
+
+    rng = random.Random(11)
+    names = [("a", "x"), ("b", "y"), ("c", "z")]
+    table = rules.priors([(n, Prior(0.5, 0.1, 0.0, 1.0, 5, 20.0 + 10 * i, 1, i != 1, "w")) for i, n in enumerate(names)])
+    stamp = "2026-%02d-%02dT%02d00Z"
+    for trial in range(40):
+        cuts = [stamp % (12, rng.randrange(1, 28), rng.randrange(24)) for _ in range(rng.randrange(0, 8))] + ["nonsense", None]
+        with _scratch_store():
+            for i in rng.sample(range(1, 40), rng.randrange(0, 25)):
+                at = stamp % (rng.choice((10, 11, 12)), rng.randrange(1, 28), rng.randrange(24))
+                rows = [Param(i, *rng.choice(names), rng.random(), rng.choice(("measured", "measured", "fitted")),
+                              rng.choice((1, 50)), rng.choice((None, 0.01, 0.2)), 1) for _ in range(rng.randrange(0, 5))]
+                store.publish(Run(i, at, at, "service", "c", None, 1, 1.0), params=rows)
+            want = {c: fitted_at(c, table) for c in cuts}
+            opened: list[int] = []
+            listed: list[int] = []
+            real_rr, real_runs = store.run_records, store.runs
+
+            def counting(run_id: int, kind: str, containing: bytes = b"") -> Iterator[Any]:
+                opened.append(run_id)
+                return real_rr(run_id, kind, containing)
+
+            def once() -> list[Run]:
+                listed.append(1)
+                return real_runs()
+            with mock.patch.object(store, "run_records", counting), mock.patch.object(store, "runs", once):
+                got = fitted_over(cuts, table)
+            assert got == want and set(got) == set(cuts), ("equal to the per-cut read", trial)
+            assert len(listed) <= 1 and len(opened) == len(set(opened)), "one listing, one decode per run"
+            latest = max((c for c in cuts if c and snapshot_stamp(c)), default=None)
+            if latest is not None:
+                rows = [Param(900 + k, *n, 0.123, "measured", 50, 0.01, 1) for k, n in enumerate(names)]
+                for k, at in enumerate((latest, "2026-12-31T2300Z")):
+                    store.publish(Run(900 + k, at, at, "service", "c", None, 1, 1.0), params=[r._replace(run_id=900 + k) for r in rows])
+                assert fitted_over(cuts, table) == want, "runs at or after every cut do not influence it"
+    with _scratch_store():
+        assert fitted_over([], table) == {} and fitted_over(["nonsense"]) == {"nonsense": PRIOR_READS}
 
 
 if __name__ == "__main__":
