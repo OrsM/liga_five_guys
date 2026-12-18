@@ -1225,6 +1225,7 @@ OFFER_QUANTILES = (0.10, 0.25, 0.50, 0.75, 0.90)
 OFFER_RESERVE_CLOSES = (1, 2, 3)
 OFFER_REGIME_FROM = "2026-11-22"
 OFFER_CLUSTER = 3
+OFFER_WINDOW_DAYS = hurdle.POOL_DAYS
 WILSON_Z = 1.96
 CERTAIN = 0.01
 OFFER_FOLDS = folds_of((current.OFFERS_MADE, current.TEAM_VALUES, *(state.latest_fact(t) for t in ("api_teams", "api_market", "api_offers"))))
@@ -1317,7 +1318,7 @@ def _dispersion_values(nights: Sequence[OfferNight]) -> dict[str, float]:
     var = sum(n.model.exists * (1 - n.model.exists) * len(n.outcomes) for n in graded)
     misses = [sum(o is None for o in n.outcomes) for n in graded]
     gap = sum((m - (1 - n.model.exists) * len(n.outcomes)) ** 2 for m, n in zip(misses, graded))
-    return {"nights": float(len(graded)), "nights_missed": float(sum(m >= OFFER_CLUSTER for m in misses)),
+    return {"nights": float(len(graded)), "max_misses": float(max(misses, default=0)), "nights_missed": float(sum(m >= OFFER_CLUSTER for m in misses)),
             "nights_missed_expected": sum(misses_at_least([1 - n.model.exists] * len(n.outcomes), OFFER_CLUSTER) for n in graded),
             "dispersion": gap / var if var > 0 else 1.0}
 
@@ -1359,17 +1360,30 @@ def _hit_values(nights: Sequence[OfferNight]) -> dict[str, float]:
     return out
 
 
+def trailing_nights(nights: Sequence[OfferNight]) -> list[OfferNight]:
+    """The nights of the OFFER_WINDOW_DAYS Madrid days ending with the day of the newest night (the day that many days before it is out), in the order given: what the
+    health line's alarms read, a function of the set of nights alone."""
+    if not nights:
+        return []
+    first = max(day_of(n.cut) for n in nights) - dt.timedelta(days=OFFER_WINDOW_DAYS - 1)
+    return [n for n in nights if day_of(n.cut) >= first]
+
+
 def offer_grade(nights: Sequence[OfferNight]) -> dict[str, float]:
     """The grade of the offer model against the market, flat keys of the measure_log (OFFER_MEASURE). Per span `@all|before|since` (OFFER_REGIME_FROM: the first day after the
     last night of unlisted misses, 2026-11-20; lfg-list lists automatically from 2026-11-21): existence listed, offered, rate, the Wilson centre and se (wilson: a standard
     error, above 0 even at 0 or all hits, where reliagrade._wilson gives an 80% interval of a rate), predicted, z, log loss, Brier. Over nights: nights, nights_missed (OFFER_CLUSTER
     or more misses) against nights_missed_expected (independent misses at the model's own existence), dispersion (the variance ratio of a night's misses, 1 for independent ones).
     Over realised offers: `pit@q` the share at or under the model's quantile q (OFFER_QUANTILES; expected q) with `pit_z`, mean_error. `hit_predicted@t` and `hit_realised@t`
-    the chance of an offer at or over t times the value, t the take ratio and the waiting reserve ratios of OFFER_RESERVE_CLOSES. A night is graded by the model read before it
+    the chance of an offer at or over t times the value, t the take ratio and the waiting reserve ratios of OFFER_RESERVE_CLOSES. `@window`: the existence and the night keys (nights, nights_missed, nights_missed_expected, dispersion, max_misses: the most misses of a night) of the
+    trailing_nights alone, which the health line's alarms read. A night is graded by the model read before it
     alone; the grade is a function of the set of nights. A chance is read as no less than CERTAIN from 0 or 1 in a z."""
     out: dict[str, float] = {}
     for span, chosen in (("all", nights), ("before", [n for n in nights if n.cut < OFFER_REGIME_FROM]), ("since", [n for n in nights if n.cut >= OFFER_REGIME_FROM])):
         out |= {"%s@%s" % (k, span): v for k, v in _exists_values(chosen).items()}
+    recent = trailing_nights(nights)
+    out |= {"%s@window" % k: v for k, v in _exists_values(recent).items()}
+    out |= {"%s@window" % k: v for k, v in _dispersion_values(recent).items()}
     return out | _dispersion_values(nights) | _ratio_values(nights) | _hit_values(nights)
 
 
@@ -2994,6 +3008,43 @@ def _synthetic_nights(rng: random.Random, model: offers.OfferModel, nights: int,
     return out
 
 
+def counted_nights(rng: random.Random, model: offers.OfferModel, days: Sequence[dt.date], misses: Sequence[int], players: int = 12) -> list[OfferNight]:
+    """One OfferNight over `model` on each day (its 20:45 UTC cut) with exactly misses[i] of its players without an offer, the others with a ratio drawn from the model's."""
+    return [OfferNight(d.strftime("%Y-%m-%dT2045Z"), model, tuple(None if j < m else rng.choice(model.ratios) for j in range(players))) for d, m in zip(days, misses)]
+
+
+def _selftest_offer_windows() -> None:
+    """The alarm windows of the offer grade are trailing: `@window` keys read the OFFER_WINDOW_DAYS days ending with the newest night, nothing older (the boundary day out, the day
+    before it in), whatever the order of the nights and however bad the older ones; a night with OFFER_CLUSTER or more misses shows as max_misses@window."""
+    rng = random.Random(21)
+    model = offers.OfferModel(tuple(sorted(rng.gauss(0.998, 0.058) for _ in range(100))), 0.97)
+    end = dt.date(2026, 12, 18)
+    span = dt.timedelta(days=OFFER_WINDOW_DAYS)
+    recent = [end - dt.timedelta(days=i) for i in range(OFFER_WINDOW_DAYS)]
+    clean = counted_nights(rng, model, recent, [0] * len(recent))
+    old = [end - span - dt.timedelta(days=1 + i) for i in range(40)]
+    worse = counted_nights(rng, model, old, [3 + i % 5 for i in range(40)])
+
+    def trailing(values: Mapping[str, float]) -> dict[str, float]:
+        return {k: v for k, v in values.items() if k.endswith("@window")}
+    base = offer_grade(clean)
+    assert base["nights@window"] == OFFER_WINDOW_DAYS and base["max_misses@window"] == 0.0 and base["listed@window"] == 12.0 * OFFER_WINDOW_DAYS and base["se@window"] > 0
+    mixed = offer_grade(clean + worse)
+    assert trailing(mixed) == trailing(base), "nights older than the window change nothing in it"
+    assert mixed["max_misses"] >= 7 and mixed["dispersion"] > 3 and mixed["nights_missed"] == len(worse), "the whole-history keys still see them"
+    assert offer_grade(worse)["nights@window"] == OFFER_WINDOW_DAYS, "the window ends with the newest night, wherever that is"
+    edge = counted_nights(rng, model, [end - span], [5])
+    inside = counted_nights(rng, model, [end - span + dt.timedelta(days=1)], [5])
+    assert trailing(offer_grade(clean + edge)) == trailing(base), "a night OFFER_WINDOW_DAYS before the newest is out"
+    assert offer_grade(clean + inside)["max_misses@window"] == 5.0 and offer_grade(clean + inside)["nights@window"] == OFFER_WINDOW_DAYS + 1, "the day after it is in"
+    for _ in range(5):
+        mixed_up = rng.sample(clean + worse + edge + inside, len(clean + worse + edge + inside))
+        assert offer_grade(mixed_up) == offer_grade(sorted(mixed_up, key=lambda n: n.cut)), "order of nights is irrelevant to the windowed keys too"
+    for count, expected in ((0, 0.0), (1, 1.0), (2, 2.0), (3, 3.0), (7, 7.0)):
+        one = offer_grade(counted_nights(rng, model, recent, [count] + [0] * (len(recent) - 1)))
+        assert one["max_misses@window"] == expected and one["nights_missed@window"] == float(count >= OFFER_CLUSTER), count
+
+
 def _offer_tables(money: Mapping[int, Mapping[int, float | None]], listed: Mapping[int, Sequence[int]]) -> dict[str, list[Any]]:
     """Rows of a squad of players 0..3 of `ann` at the cuts 2026-11-<24 + d>T2045Z, each worth 10M: at the day d the players listed[d] on the market and the offer money[d][p] on player p (None: no offer)."""
     rows: dict[str, list[Any]] = {"api_teams": [], "api_market": [], "api_offers": []}
@@ -3047,7 +3098,8 @@ def _selftest_offer_grade() -> None:
     random.Random(1).shuffle(shuffled)
     again = offer_grade(shuffled)
     assert again.keys() == offer_grade(nights).keys() and all(abs(again[k] - v) <= 1e-9 * max(1.0, abs(v)) for k, v in offer_grade(nights).items()), "the order of the nights is irrelevant"
-    assert offer_grade([]) == {"listed@all": 0.0, "listed@before": 0.0, "listed@since": 0.0, "nights": 0.0, "nights_missed": 0.0, "nights_missed_expected": 0.0, "dispersion": 1.0, "pit_n": 0.0}
+    assert offer_grade([]) == {"listed@all": 0.0, "listed@before": 0.0, "listed@since": 0.0, "listed@window": 0.0, "nights": 0.0, "nights_missed": 0.0, "nights_missed_expected": 0.0, "dispersion": 1.0,
+                               "max_misses": 0.0, "nights@window": 0.0, "nights_missed@window": 0.0, "nights_missed_expected@window": 0.0, "dispersion@window": 1.0, "max_misses@window": 0.0, "pit_n": 0.0}
     assert wilson(0, 40)[1] > 0 and wilson(40, 40)[1] > 0 and abs(wilson(20, 40)[0] - 0.5) < 1e-12 and wilson(10, 400)[0] < wilson(40, 400)[0]
     assert abs(misses_at_least([0.5, 0.5], 1) - 0.75) < 1e-12 and abs(misses_at_least([0.3] * 5, 0) - 1.0) < 1e-12 and misses_at_least([0.3] * 5, 6) == 0.0 and abs(misses_at_least([1.0] * 4, 4) - 1.0) < 1e-12
     each = offers.OfferModel(tuple(range(1, 101)), 0.5)
@@ -3123,6 +3175,7 @@ def _selftest() -> None:
     _selftest_holds()
     _selftest_cover_grades()
     _selftest_offer_grade()
+    _selftest_offer_windows()
     _selftest_replayed_cuts()
     _selftest_rule_scores()
     _selftest_measure_log()

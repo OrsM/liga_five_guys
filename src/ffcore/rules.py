@@ -168,7 +168,7 @@ def state_of(prior: Prior, m: Measurement | None) -> str:
 
 
 PRIORS: Mapping[Name, Prior] = priors([
-    (("offer", "exists"), Prior(OFFER_EXISTS, math.sqrt(OFFER_EXISTS * (1 - OFFER_EXISTS) / 716), 0.0, 1.0, 30, 60.0, 1, False, "grading.offer_grade")),
+    (("offer", "exists"), Prior(OFFER_EXISTS, math.sqrt(OFFER_EXISTS * (1 - OFFER_EXISTS) / 716), 0.0, 0.98, 30, 60.0, 1, False, "grading.offer_grade")),
     (("sale", "estimate"), Prior(SALE_ESTIMATE, 0.01, 0.5, 1.5, 30, 14.0, 1, False, "current.offer_ratios", "streaming", "world")),
     (("sale", "sd"), Prior(SALE_SD, 0.01, 0.0, 1.0, 30, 14.0, 1, False, "current.offer_ratios", "streaming", "world")),
     (("recourse", "reliability"), Prior(RELIABILITY, 0.05, 0.0, 1.0, 10, 120.0, 1, False, "conduct.reliability"))])
@@ -329,6 +329,15 @@ def _selftest_priors() -> None:
     assert PRIORS[("offer", "exists")].value == OFFER_EXISTS and PRIORS[("sale", "estimate")].value == SALE_ESTIMATE
     assert PRIORS[("sale", "sd")].value == SALE_SD and PRIORS[("recourse", "reliability")].value == RELIABILITY
     assert all(not p.live and p.writer and p.mode == "streaming" for p in PRIORS.values()), "no name is live: the old constants still decide"
+    held = PRIORS[EXISTS]
+    assert held.hi == 0.98 and held.value <= held.hi, "an offer is never certain: one night of lfg-list failing is not impossible"
+    for _ in range(300):
+        seen = Measurement(rng.uniform(-0.5, 1.5), rng.uniform(0.0005, 0.05), held.n_min + rng.randint(0, 500), rng.uniform(0, held.max_age_days))
+        for read in (blended(held, seen), shrunk(held._replace(live=True), seen), blended(held._replace(live=True), seen._replace(value=1.0)), shrunk(held._replace(live=True), seen._replace(se=0.0, value=1.0))):
+            assert read <= held.hi, "no measurement, however high, reads above the Prior's hi"
+        got = shrunk(held._replace(live=True), seen)
+        cap = min(seen.value, held.hi)
+        assert min(held.value, cap) - 1e-12 <= got <= max(held.value, cap) + 1e-12, "between the prior and the measurement, held to hi"
 
 
 def _selftest() -> None:

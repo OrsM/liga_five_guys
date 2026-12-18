@@ -131,25 +131,31 @@ def offer_line(values: Mapping[str, float]) -> str:
     """The standing line of the offer model against the market (grading.offer_grade): `offer_grade: ` the nights and player-nights, the existence rate of the newest regime that
     has OFFER_MIN_N player-nights (since lfg-list listed by itself, else all) with its standard error against the model's, the share of realised offers under the model's quantiles,
     the chance of an offer at the take ratio predicted and realised, the miss variance ratio (1 = independent; informative: the nights with 3 or more misses against those independence expects),
-    then `ok` or `off: ` the families whose evidence is beyond OFFER_Z with at least OFFER_MIN_N (the n_min of the existence Prior) to say it: existence only when it is BELOW the model's (an
-    overconfident model; above it the line adds `conservative: existence r vs p`, a note), coverage, hits (either sign), and clustered misses when the variance ratio of the nights' misses is above 1 by
-    OFFER_Z of its sd sqrt(2 / nights) (the usual overdispersion test, normal approximation: coarse for rare misses). No decision reads it."""
+    then the trailing window (grading.OFFER_WINDOW_DAYS, the alarms' only reading of nights: a regime fixed a window ago reads ok) and `ok` or `off: ` the families whose evidence is beyond OFFER_Z with at least OFFER_MIN_N (the n_min of the existence Prior) to say it: existence of the window only when it is BELOW the model's (an
+    overconfident model; above it the line adds `conservative: existence r vs p`, a note), coverage, hits (either sign), clustered misses when the window's variance ratio of the nights' misses is above 1 by
+    OFFER_Z of its sd sqrt(2 / nights) (the usual overdispersion test, normal approximation: coarse for rare misses), and `night with N misses` when any night of the window had OFFER_CLUSTER or more (N the most). No decision reads it."""
+    from grading import OFFER_CLUSTER, OFFER_WINDOW_DAYS
     if not values.get("listed@all"):
         return "offer_grade: no offer graded yet"
     span = "since" if values.get("listed@since", 0.0) >= OFFER_MIN_N else "all"
     pits = [k for k in values if k.startswith("pit@")]
     hits = [k for k in values if k.startswith("hit_z@")]
     expected = values["nights_missed_expected"]
+    nights = values.get("nights@window", 0.0)
+    worst = int(values.get("max_misses@window", 0.0))
     off = [name for name, bad in (
-        ("existence", values["listed@%s" % span] >= OFFER_MIN_N and values["z@%s" % span] < -OFFER_Z),
+        ("existence", values.get("listed@window", 0.0) >= OFFER_MIN_N and values["z@window"] < -OFFER_Z),
         ("coverage", values["pit_n"] >= OFFER_MIN_N and any(abs(values["pit_z@" + k.split("@")[1]]) > OFFER_Z for k in pits)),
         ("hits", any(values["hit_n@" + k.split("@")[1]] >= OFFER_MIN_N and abs(values[k]) > OFFER_Z for k in hits)),
-        ("clustered misses", values["listed@all"] >= OFFER_MIN_N and values["nights"] > 0 and values["dispersion"] > 1 + OFFER_Z * math.sqrt(2 / values["nights"]))) if bad]
+        ("clustered misses", values.get("listed@window", 0.0) >= OFFER_MIN_N and nights > 0 and values["dispersion@window"] > 1 + OFFER_Z * math.sqrt(2 / nights)),
+        ("night with %d misses" % worst, values.get("listed@window", 0.0) >= OFFER_MIN_N and worst >= OFFER_CLUSTER)) if bad]
     kind = "conservative: existence %.3f vs %.3f" % (values["rate@%s" % span], values["predicted@%s" % span]) if values["listed@%s" % span] >= OFFER_MIN_N and values["z@%s" % span] > OFFER_Z else ""
-    return "offer_grade: %d nights, %d player-nights; existence (%s) %.3f (se %.3f) against the model's %.3f; share of offers under the model's quantiles %s; offer at the take ratio predicted %.3f realised %.3f; miss variance ratio %.1f, %d nights with 3 or more misses (%.1f expected); %s" % (
+    trailing = "trailing %d days: %d nights, %d player-nights, existence %.3f, miss variance ratio %.1f, worst night %d misses" % (
+        OFFER_WINDOW_DAYS, nights, values.get("listed@window", 0.0), values.get("rate@window", math.nan), values.get("dispersion@window", math.nan), worst)
+    return "offer_grade: %d nights, %d player-nights; existence (%s) %.3f (se %.3f) against the model's %.3f; share of offers under the model's quantiles %s; offer at the take ratio predicted %.3f realised %.3f; miss variance ratio %.1f, %d nights with 3 or more misses (%.1f expected); %s; %s" % (
         values["nights"], values["listed@all"], span, values["rate@%s" % span], values["se@%s" % span], values["predicted@%s" % span],
         "/".join("%.2f" % values[k] for k in sorted(pits)) if pits else "-", values.get("hit_predicted@take", math.nan), values.get("hit_realised@take", math.nan),
-        values["dispersion"], values["nights_missed"], expected, "; ".join(x for x in ("off: " + ", ".join(off) if off else "ok", kind) if x))
+        values["dispersion"], values["nights_missed"], expected, trailing, "; ".join(x for x in ("off: " + ", ".join(off) if off else "ok", kind) if x))
 
 
 def capture_line(measures: Iterable[RunMeasure]) -> str:
@@ -368,6 +374,7 @@ def _selftest_offer_line() -> None:
     """The offer line is one line that says ok for a model that predicts the market and names the family that is off for one that does not, whatever the nights, and says
     nothing is off with too few player-nights to say it."""
     import random
+    from datetime import date, timedelta
 
     import grading
     import offers
@@ -379,13 +386,29 @@ def _selftest_offer_line() -> None:
         return grading.offer_grade([grading.OfferNight("2026-12-%02dT2045Z" % (i % 28 + 1), offers.with_exists(model, believed), tuple(
             None if lapsed[i] or rng.random() >= exists else rng.choice(model.ratios) + shift for _ in range(players))) for i in range(nights)])
     assert offer_line({}) == "offer_grade: no offer graded yet"
-    good = offer_line(graded(60, 10))
+    good = offer_line(graded(60, 10, exists=1.0, believed=0.99))
     assert "\n" not in good and good.startswith("offer_grade: 60 nights, 600 player-nights; existence (since)") and good.endswith("ok"), good
     for kwargs, family in (({"shift": 0.058}, "coverage"), ({"shift": -0.1}, "hits"), ({"shift": 0.1}, "hits"), ({"exists": 0.6}, "existence"), ({"exists": 1.0, "lapse": 0.03, "believed": 0.97}, "clustered misses")):
         flagged = offer_line(graded(600, 12, **kwargs))
         assert "off: " in flagged and family in flagged.split("off: ")[1], (kwargs, flagged)
     kind = offer_line(graded(120, 10, exists=0.99))
     assert "off: existence" not in kind and "existence," not in kind.split("off: ")[-1].split(";")[0] and "; conservative: existence 0.98" in kind and "conservative" not in good, "an existence above the model's is a note, not an alarm"
+    end = date(2026, 12, 18)
+    recent = [end - timedelta(days=i) for i in range(grading.OFFER_WINDOW_DAYS)]
+    old = [end - timedelta(days=grading.OFFER_WINDOW_DAYS + 1 + i) for i in range(60)]
+    trusting = offers.with_exists(model, 0.99)
+
+    def line_of(*parts: list[grading.OfferNight]) -> str:
+        return offer_line(grading.offer_grade([n for part in parts for n in part]))
+    bad_old = grading.counted_nights(rng, offers.with_exists(model, 0.81), old, [3 + i % 4 if i % 2 else 0 for i in range(60)])
+    assert "clustered misses" in line_of(bad_old) and "night with" in line_of(bad_old), "the old regime alone is alarming"
+    steady = grading.counted_nights(rng, trusting, recent, [0] * len(recent))
+    green = line_of(bad_old, steady)
+    assert "off: " not in green and "28 days" in green, ("a bad old regime followed by the window of clean nights reads ok", green)
+    for misses, alarmed in ((0, False), (1, False), (2, False), (3, True), (6, True)):
+        said = line_of(steady[:-1], grading.counted_nights(rng, trusting, recent[-1:], [misses]), bad_old)
+        assert ("night with %d misses" % misses in said.split("; ")[-1]) == alarmed and ("night with" in said) == alarmed, (misses, said)
+    assert "night with 3 misses" in line_of(grading.counted_nights(rng, trusting, recent[:1], [3]) + steady[1:]) and "night with 3 misses" not in line_of(bad_old, steady), "the worst night in the window is named, an older one is not"
     assert offer_line(graded(5, 5, shift=0.3, exists=1.0)).endswith("ok") and offer_line(graded(2, 5, shift=0.1, exists=0.2)).endswith("ok"), "with fewer than OFFER_MIN_N player-nights nothing is off"
     assert offer_values([MeasureLog("t", "c", "other", "listed@all", 5.0), MeasureLog("t", "c", "offer_grade", "listed@all", 7.0)]) == {"listed@all": 7.0}, "this run's offer_grade rows alone"
 

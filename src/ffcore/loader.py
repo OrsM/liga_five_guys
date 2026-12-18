@@ -399,6 +399,10 @@ def _selftest_fitted() -> None:
         assert estimate(load(cfg, cut, paths), exists) == PRIORS[exists].value, "every name is shadow: the value is the prior"
         shown = load(cfg, cut, paths)
         assert all(estimate(shown, n) == p.value for n, p in PRIORS.items() if p.source == "store")
+        store.publish(run(7, "2026-12-04T0900Z"), params=[row(7, 1.0)])
+        capped = {exists: PRIORS[exists]._replace(live=True)}
+        read = fitted_at(cut, capped)[exists]
+        assert read.measured == 1.0 and read.state == "fitted" and PRIORS[exists].value <= read.value <= PRIORS[exists].hi, "a loader read of offer.exists is held to the Prior's hi however high the measurement"
 
 
 def _selftest_walk() -> None:
