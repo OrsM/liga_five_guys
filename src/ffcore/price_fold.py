@@ -1131,6 +1131,22 @@ def _selftest_cells() -> None:
                 inner, outer = _cells_view(table, live, *narrow), _cells_view(table, live, *wide)
                 assert all(set(rows) <= set(outer[k]) and rows == [r for r in outer[k] if r in set(rows)] for k, rows in inner.items()), \
                     "a cut's view keeps the pairs of the table, in its order: the table is the same for any top and first"
+        stamps = sorted({r.observed_at for r in rows})
+        dense = sorted(set(stamps[::3]) | set(stamps[1::7]))
+
+        def seen(w: st.World) -> tuple[Any, ...]:
+            s_ = price_state(w)
+            days_ = sorted({c.day for c in price_series(s_)})
+            want = oracle(s_)
+            got_ = _cells(s_)
+            assert list(got_.items()) == list(want.items()), "incremental cells equal the from-scratch definition, whole dict in order"
+            assert price_grade(s_) == [_cell(*k, want[k]) for k in _cell_keys(want)], "the grade table of a cut"
+            return (list(got_.items()), price_grade(s_), price_ratios(s_), price_hmax(s_), days_[len(days_) // 4] if days_ else "", s_.level)
+        swept = st.sweep(obs, dense, seen, only)
+        assert swept == [seen(st.world_at(obs, c, only)) for c in dense], "a sweep over many cuts equals each cut alone"
+        assert len({x[3] for x in swept}) > 1 and len({x[4] for x in swept}) > 1 and len({x[5] for x in swept}) > 1, \
+            "top, first and the horizons held all change across the cuts"
+        assert any(not x[0] for x in swept) and any(x[0] for x in swept), "empty cells at the first cuts, pairs after"
 
 
 def _selftest() -> None:
