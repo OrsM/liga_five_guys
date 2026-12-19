@@ -49,6 +49,7 @@ price_momentum_of is the Prices of the state."""
 from __future__ import annotations
 
 import bisect
+import itertools
 import math
 import random
 from collections import defaultdict
@@ -549,9 +550,19 @@ def price_hmax(s: PriceState) -> int:
     return top
 
 
+def _closed_ends(s: PriceState) -> list[tuple[list[Change], Change]]:
+    """Each closed change with its player's closed changes (the starts a pair looks back on)."""
+    return [(ch, c) for ch in s.changes.values() for c in ch]
+
+
+def _live_ends(s: PriceState) -> list[tuple[list[Change], Change]]:
+    """Each live change with its player's closed changes."""
+    return [(s.changes.get(c.ff_id, []), c) for c in _live_changes(s)]
+
+
 def _ends(s: PriceState) -> list[tuple[list[Change], Change]]:
     """Each change, closed or live, with its player's closed changes (the starts a pair looks back on)."""
-    return [(ch, c) for ch in s.changes.values() for c in ch] + [(s.changes.get(c.ff_id, []), c) for c in _live_changes(s)]
+    return _closed_ends(s) + _live_ends(s)
 
 
 def price_ahead(s: PriceState) -> list[Ahead]:
@@ -816,37 +827,64 @@ def _cell(band: str, sign: str, h: int, rows: list[Predicted]) -> Grade:
                  overshoot(rows) if moved else None, overshoot(episodes(rows)) if moved else None)
 
 
+class CellPair(NamedTuple):
+    """One pair of the grade table: the band of its start and the sign of its fit (the cell it falls in, with its h) and the row."""
+    band: str
+    sign: str
+    row: Predicted
+
+
 @_held
-def _cells(s: PriceState) -> dict[tuple[str, str, int], list[Predicted]]:
-    """Momentum's forecast of a change over h updates, each day refitted on the pairs ended by it (from the day a quarter through the
-    change days), against what happened: the pairs of each value band of the pair's start (BANDS, then ROLLUPS), sign of its fit (SIGNS)
+def _fit_ends(s: PriceState) -> dict[int, list[str]]:
+    """The day each daily fit at each h in GRADE_HORIZONS ended, in order."""
+    return {h: [d.end_day for d in s.days.get(h, [])] for h in GRADE_HORIZONS}
+
+
+def _pairs_of_end(s: PriceState, ch: list[Change], b: Change) -> list[CellPair]:
+    """The pairs of the change b against its player's closed changes ch, one for each h in GRADE_HORIZONS (in order) with an h-th change
+    before it and a fit with a spread on the start's day: what momentum fitted on the pairs ended by then forecast, against what happened.
+    A function of s's closed days and b alone: what a cut keeps of it (top, first) is _cells_view's."""
+    ends_of = _fit_ends(s)
+    out = []
+    for h in GRADE_HORIZONS:
+        if h > b.i:
+            continue
+        a = ch[b.i - h]
+        at = bisect.bisect_right(ends_of[h], a.day) - 1
+        if at < 0 or s.cum[h][at].sxx == 0:
+            continue
+        fit = s.cum[h][at]
+        act = 100 * (b.value / a.value - 1) if a.value != 0 else None
+        p = fit.sxy / fit.sxx * a.x
+        out.append(CellPair(band_of(a.value), sign_of(p), Predicted(h, a.ff_id, a.day, a.value, p, act, h * _clip(a.step, s.k.clip))))
+    return out
+
+
+def _cells_view(table: Iterable[CellPair], live: Iterable[CellPair], top: int, first: str) -> dict[tuple[str, str, int], list[Predicted]]:
+    """The cells of the pairs table then live (in that order) that a cut keeps, those at h up to top and starting on the day first or
+    later, by band of the start (BANDS, then ROLLUPS, a roll-up the rows of its parts in the order of its parts), sign of the fit (SIGNS)
     and h in GRADE_HORIZONS (rule grade_partitions_the_pairs)."""
-    top = price_hmax(s)
-    changes = price_series(s)
-    days = sorted({c.day for c in changes})
-    first = days[len(days) // 4] if days else ""
     cells: dict[tuple[str, str, int], list[Predicted]] = defaultdict(list)
-    ends_of = {h: [d.end_day for d in s.days.get(h, [])] for h in GRADE_HORIZONS}
-    for ch, b in _ends(s):
-        for h in GRADE_HORIZONS:
-            if h > min(b.i, top):
-                continue
-            a = ch[b.i - h]
-            if a.day < first:
-                continue
-            at = bisect.bisect_right(ends_of[h], a.day) - 1
-            if at < 0 or s.cum[h][at].sxx == 0:
-                continue
-            fit = s.cum[h][at]
-            act = 100 * (b.value / a.value - 1) if a.value != 0 else None
-            p = fit.sxy / fit.sxx * a.x
-            cells[(band_of(a.value), sign_of(p), h)].append(Predicted(h, a.ff_id, a.day, a.value, p, act, h * _clip(a.step, s.k.clip)))
+    for p in itertools.chain(table, live):
+        if p.row.h <= top and p.row.day >= first:
+            cells[(p.band, p.sign, p.row.h)].append(p.row)
     for name, parts in ROLLUPS.items():
         for sign in SIGNS:
             for h in GRADE_HORIZONS:
                 if any(cells.get((part, sign, h)) for part in parts):
                     cells[(name, sign, h)] = [r for part in parts for r in cells.get((part, sign, h), [])]
     return cells
+
+
+@_held
+def _cells(s: PriceState) -> dict[tuple[str, str, int], list[Predicted]]:
+    """Momentum's forecast of a change over h updates, each day refitted on the pairs ended by it (from the day a quarter through the
+    change days), against what happened: the pairs of each value band of the pair's start (BANDS, then ROLLUPS), sign of its fit (SIGNS)
+    and h in GRADE_HORIZONS (rule grade_partitions_the_pairs); the pairs of every end (_pairs_of_end) kept by _cells_view."""
+    days = sorted({c.day for c in price_series(s)})
+    return _cells_view([p for ch, b in _closed_ends(s) for p in _pairs_of_end(s, ch, b)],
+                       [p for ch, b in _live_ends(s) for p in _pairs_of_end(s, ch, b)],
+                       price_hmax(s), days[len(days) // 4] if days else "")
 
 
 def _cell_keys(cells: Mapping[tuple[str, str, int], Any]) -> list[tuple[str, str, int]]:
@@ -1083,6 +1121,16 @@ def _selftest_cells() -> None:
         for c, g in zip(cuts, got):
             s = price_state(st.world_at(obs, c, only))
             assert g == list(oracle(s).items()) == list(_cells(s).items()), "the cells of a cut are the from-scratch definition, in order"
+            table = [p for ch, b in _closed_ends(s) for p in _pairs_of_end(s, ch, b)]
+            live = [p for ch, b in _live_ends(s) for p in _pairs_of_end(s, ch, b)]
+            assert all(p.row.h <= b.i for ch, b in _ends(s) for p in _pairs_of_end(s, ch, b)), "a pair looks back h changes that exist"
+            top = price_hmax(s)
+            assert _cells_view(table, live, top, "") != {} or not g
+            assert _cells_view(table, live, 0, "") == {}, "no h up to 0"
+            for narrow, wide in (((top, "2026-09-25"), (top, "")), ((1, ""), (top, ""))):
+                inner, outer = _cells_view(table, live, *narrow), _cells_view(table, live, *wide)
+                assert all(set(rows) <= set(outer[k]) and rows == [r for r in outer[k] if r in set(rows)] for k, rows in inner.items()), \
+                    "a cut's view keeps the pairs of the table, in its order: the table is the same for any top and first"
 
 
 def _selftest() -> None:
