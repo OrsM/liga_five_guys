@@ -1046,6 +1046,45 @@ def _selftest_grade() -> None:
         price_state(st.world_at(ob.of({"market": market(True)}), "2026-10-01T0900Z", {"price": FOLD}))), "the grade of a cut reads no later row"
 
 
+def _selftest_cells() -> None:
+    """The grade table's pairs of a cut, the whole dict (keys and lists in order, ROLLUPS included), equal the from-scratch definition on
+    several markets and cuts, in a sweep and alone, and the pairs are the same at every cut a market reaches."""
+    def oracle(s: PriceState) -> dict[tuple[str, str, int], list[Predicted]]:
+        top = price_hmax(s)
+        days = sorted({c.day for c in price_series(s)})
+        first = days[len(days) // 4] if days else ""
+        cells: dict[tuple[str, str, int], list[Predicted]] = defaultdict(list)
+        ends_of = {h: [d.end_day for d in s.days.get(h, [])] for h in GRADE_HORIZONS}
+        for ch, b in _ends(s):
+            for h in GRADE_HORIZONS:
+                if h > min(b.i, top) or ch[b.i - h].day < first:
+                    continue
+                a = ch[b.i - h]
+                at = bisect.bisect_right(ends_of[h], a.day) - 1
+                if at < 0 or s.cum[h][at].sxx == 0:
+                    continue
+                fit = s.cum[h][at]
+                p = fit.sxy / fit.sxx * a.x
+                cells[(band_of(a.value), sign_of(p), h)].append(
+                    Predicted(h, a.ff_id, a.day, a.value, p, 100 * (b.value / a.value - 1) if a.value != 0 else None, h * _clip(a.step, s.k.clip)))
+        for name, parts in ROLLUPS.items():
+            for sign in SIGNS:
+                for h in GRADE_HORIZONS:
+                    if any(cells.get((part, sign, h)) for part in parts):
+                        cells[(name, sign, h)] = [r for part in parts for r in cells.get((part, sign, h), [])]
+        return cells
+    only = {"price": FOLD}
+    for seed in (1, 2, 3):
+        rows = _market(random.Random(seed))
+        obs = ob.of({"market": rows})
+        cuts = ["2026-09-05T0900Z", "2026-09-20T0800Z", "2026-09-20T2100Z", "2026-10-09T2000Z", "2026-10-10T0000Z"]
+        got = st.sweep(obs, cuts[::-1], lambda w: list(_cells(price_state(w)).items()), only)[::-1]
+        assert any(g for g in got) and any(k[0] in ROLLUPS for g in got for k, _ in g), "the markets have pairs and roll-ups"
+        for c, g in zip(cuts, got):
+            s = price_state(st.world_at(obs, c, only))
+            assert g == list(oracle(s).items()) == list(_cells(s).items()), "the cells of a cut are the from-scratch definition, in order"
+
+
 def _selftest() -> None:
     """Later rows leave a cut unchanged; any subset or order of cuts gives each cut the same facts; one cut alone
     equals the cut inside a sweep; the incremental sums equal a recomputation from the pairs; the named
@@ -1299,6 +1338,7 @@ def _selftest() -> None:
         assert widest <= level <= max(seen[:i + 1]), "level bounded by the horizons in use"
         assert facts == read(st.world_at(obs, cuts_[i], only)), "a cut alone equals the cut inside a sweep"
     _selftest_grade()
+    _selftest_cells()
     print("ffcore.price_fold self-test OK")
 
 
