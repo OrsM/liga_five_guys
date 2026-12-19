@@ -327,8 +327,12 @@ class PriceState:
         self.closed_changes: list[list[tuple[str, int]]] = []
         self.days: dict[int, list[DayFit]] = defaultdict(list)
         self.cum: dict[int, list[Sums]] = defaultdict(list)
+        self.fit_ends: dict[int, list[str]] = defaultdict(list)
         self.memo: dict[str, Any] = {}
         self.trends = ClosedTrends(0)
+        self.pairs: dict[str, list[list[CellPair]]] = {}
+        self.pairs_level = 0
+        self.pairs_first = ""
 
 
 def _clip(v: float, lim: float) -> float:
@@ -382,6 +386,7 @@ def _quarter_median(counts: Iterable[int]) -> int:
 def _fit_days(s: PriceState, acc: list[Acc], day: str, lo: int) -> None:
     for h in range(lo, len(acc) + 1):
         s.days[h].append(DayFit(h, day, *acc[h - 1].sums()))
+        s.fit_ends[h].append(day)
         s.cum[h].append((s.cum[h][-1] if s.cum[h] else NO_SUMS) + acc[h - 1].sums())
 
 
@@ -834,29 +839,26 @@ class CellPair(NamedTuple):
     row: Predicted
 
 
-@_held
-def _fit_ends(s: PriceState) -> dict[int, list[str]]:
-    """The day each daily fit at each h in GRADE_HORIZONS ended, in order."""
-    return {h: [d.end_day for d in s.days.get(h, [])] for h in GRADE_HORIZONS}
-
-
-def _pairs_of_end(s: PriceState, ch: list[Change], b: Change) -> list[CellPair]:
+def _pairs_of_end(s: PriceState, ch: list[Change], b: Change, first: str = "") -> list[CellPair]:
     """The pairs of the change b against its player's closed changes ch, one for each h in GRADE_HORIZONS (in order) with an h-th change
     before it and a fit with a spread on the start's day: what momentum fitted on the pairs ended by then forecast, against what happened.
-    A function of s's closed days and b alone: what a cut keeps of it (top, first) is _cells_view's."""
-    ends_of = _fit_ends(s)
+    Only those starting on the day first or later are made, none dropped that a view at first or later keeps (the view's own top and first
+    are _cells_view's)."""
     out = []
+    clip, fit_ends, cum, i = s.k.clip, s.fit_ends, s.cum, b.i
     for h in GRADE_HORIZONS:
-        if h > b.i:
+        if h > i or h > s.level:
+            break
+        a = ch[i - h]
+        if a.day < first:
             continue
-        a = ch[b.i - h]
-        at = bisect.bisect_right(ends_of[h], a.day) - 1
-        if at < 0 or s.cum[h][at].sxx == 0:
+        at = bisect.bisect_right(fit_ends[h], a.day) - 1
+        if at < 0 or cum[h][at].sxx == 0:
             continue
-        fit = s.cum[h][at]
-        act = 100 * (b.value / a.value - 1) if a.value != 0 else None
+        fit = cum[h][at]
         p = fit.sxy / fit.sxx * a.x
-        out.append(CellPair(band_of(a.value), sign_of(p), Predicted(h, a.ff_id, a.day, a.value, p, act, h * _clip(a.step, s.k.clip))))
+        out.append(CellPair(band_of(a.value), sign_of(p), Predicted(h, a.ff_id, a.day, a.value, p, 100 * (b.value / a.value - 1) if a.value != 0 else None,
+                                                                    h * _clip(a.step, clip))))
     return out
 
 
@@ -876,15 +878,29 @@ def _cells_view(table: Iterable[CellPair], live: Iterable[CellPair], top: int, f
     return cells
 
 
+def _closed_pairs(s: PriceState, first: str) -> Iterable[CellPair]:
+    """The pairs of every closed change starting on the day first or later (_pairs_of_end), by player in the order of s.changes and by
+    change, the same as worked out afresh. Kept on s and extended by the changes closed since the last call, for as long as first does not
+    fall (it rises as days go on): a closed change's pairs never change, until the horizons held (s.level) widen, which gives every change
+    more pairs, or first falls, which wants the pairs before it; either starts the table again."""
+    if s.pairs_level != s.level or first < s.pairs_first:
+        s.pairs, s.pairs_level = {}, s.level
+    s.pairs_first = first
+    for ff, ch in s.changes.items():
+        mine = s.pairs.setdefault(ff, [])
+        mine.extend(_pairs_of_end(s, ch, b, first) for b in ch[len(mine):])
+    return itertools.chain.from_iterable(itertools.chain.from_iterable(s.pairs[ff] for ff in s.changes))
+
+
 @_held
 def _cells(s: PriceState) -> dict[tuple[str, str, int], list[Predicted]]:
     """Momentum's forecast of a change over h updates, each day refitted on the pairs ended by it (from the day a quarter through the
     change days), against what happened: the pairs of each value band of the pair's start (BANDS, then ROLLUPS), sign of its fit (SIGNS)
     and h in GRADE_HORIZONS (rule grade_partitions_the_pairs); the pairs of every end (_pairs_of_end) kept by _cells_view."""
+    top = price_hmax(s)
     days = sorted({c.day for c in price_series(s)})
-    return _cells_view([p for ch, b in _closed_ends(s) for p in _pairs_of_end(s, ch, b)],
-                       [p for ch, b in _live_ends(s) for p in _pairs_of_end(s, ch, b)],
-                       price_hmax(s), days[len(days) // 4] if days else "")
+    first = days[len(days) // 4] if days else ""
+    return _cells_view(_closed_pairs(s, first), [p for ch, b in _live_ends(s) for p in _pairs_of_end(s, ch, b, first)], top, first)
 
 
 def _cell_keys(cells: Mapping[tuple[str, str, int], Any]) -> list[tuple[str, str, int]]:
@@ -1113,7 +1129,9 @@ def _selftest_cells() -> None:
         return cells
     only = {"price": FOLD}
     for seed in (1, 2, 3):
-        rows = _market(random.Random(seed))
+        names = {"p%d" % i: "q%d" % j for i, j in enumerate(random.Random(seed).sample(range(8), 8))}
+        joined = {"q0": "2026-09-12", "q1": "2026-09-20"}
+        rows = [r for r in (r_._replace(ff_id=names.get(r_.ff_id, r_.ff_id)) for r_ in _market(random.Random(seed))) if r.observed_at >= joined.get(r.ff_id, "")]
         obs = ob.of({"market": rows})
         cuts = ["2026-09-05T0900Z", "2026-09-20T0800Z", "2026-09-20T2100Z", "2026-10-09T2000Z", "2026-10-10T0000Z"]
         got = st.sweep(obs, cuts[::-1], lambda w: list(_cells(price_state(w)).items()), only)[::-1]
@@ -1141,7 +1159,14 @@ def _selftest_cells() -> None:
             got_ = _cells(s_)
             assert list(got_.items()) == list(want.items()), "incremental cells equal the from-scratch definition, whole dict in order"
             assert price_grade(s_) == [_cell(*k, want[k]) for k in _cell_keys(want)], "the grade table of a cut"
-            return (list(got_.items()), price_grade(s_), price_ratios(s_), price_hmax(s_), days_[len(days_) // 4] if days_ else "", s_.level)
+            out = (list(got_.items()), price_grade(s_), price_ratios(s_), price_hmax(s_), days_[len(days_) // 4] if days_ else "", s_.level)
+            if len(s_.values) and w.cut[11:13] == "08" and w.cut[8:10] in ("10", "20"):
+                every = [p for ch, b in _closed_ends(s_) for p in _pairs_of_end(s_, ch, b)]
+                assert list(_closed_pairs(s_, "")) == every, "a first lower than the table's starts it again"
+                assert [p for p in _closed_pairs(s_, out[4]) if p.row.day >= out[4]] == [p for p in every if p.row.day >= out[4]], "the pairs from first on"
+                s_.memo.clear()
+                assert list(_cells(s_).items()) == list(got_.items()), "the cells are the same after the table was started again"
+            return out
         swept = st.sweep(obs, dense, seen, only)
         assert swept == [seen(st.world_at(obs, c, only)) for c in dense], "a sweep over many cuts equals each cut alone"
         assert len({x[3] for x in swept}) > 1 and len({x[4] for x in swept}) > 1 and len({x[5] for x in swept}) > 1, \
