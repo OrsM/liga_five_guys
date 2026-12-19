@@ -974,7 +974,7 @@ def _selftest_grade() -> None:
         + [rng.uniform(0, 1e8) for _ in range(2000)]
     assert all(band_of(v) == linear_band_of(v) for v in probes), "band_of is the first band whose top is at least the value, at every edge, just beside it and at the extremes"
     for bad in (math.nan, None):
-        outcomes = []
+        outcomes: list[type | None] = []
         for fn in (linear_band_of, band_of):
             try:
                 fn(bad)  # type: ignore[arg-type]
