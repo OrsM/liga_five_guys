@@ -264,8 +264,15 @@ def cells_at(world: state.World, identity: Identity, fc: forecast_facts.Inputs) 
     still to play plus, for a player whose club has played a match in a jornada that locks after the cut (the match advanced before the lock), the
     points that match gave him (season_facts.known_points, read through his current club), summed where a player has both. One Cell per
     (player, jornada); with nothing known the forecast's cells alone."""
-    return summed([*(Cell(c.player, c.jornada, c.e) for c in forecast_facts.cell(fc)),
-                   *(Cell(k.player, k.jornada, k.pts or 0.0) for k in season_facts.known_points(world, identity))])
+    total: dict[tuple[str, int], float] = {}
+    get = total.get
+    for c in forecast_facts.cell(fc):
+        key = (c.player, c.jornada)
+        total[key] = get(key, 0.0) + c.e
+    for k in season_facts.known_points(world, identity):
+        key = (k.player, k.jornada)
+        total[key] = get(key, 0.0) + (k.pts or 0.0)
+    return [Cell(p, j, e) for (p, j), e in total.items()]
 
 
 def inputs_at(world: state.World, identity: Identity, league: League, seen: Seen, fc: forecast_facts.Inputs) -> Inputs:

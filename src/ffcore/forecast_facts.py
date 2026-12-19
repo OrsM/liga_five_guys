@@ -148,10 +148,9 @@ class Inputs(NamedTuple):
     rate: Mapping[str, Rate]
     now: tuple[NowRow, ...]
     late: frozenset[Late]
-    used: tuple[Used, ...]
     spread: Spread
     held: frozenset[str]
-    pool: tuple[PoolCell, ...]
+    lazy: dict[str, Any]
 
 
 class _Point(NamedTuple):
@@ -370,31 +369,38 @@ class NowRow(NamedTuple):
     fit: float
 
 
-def _fixture_factor(pos: str, opp: ClubRating | None) -> float:
-    if opp is None:
-        return 1.0
-    return 1.0 / opp.attack if pos in ("POR", "DEF") else opp.defence
-
-
 def _now_rows(clubs: tuple[PlayerClub, ...], rate: Mapping[str, Rate], fixtures: Mapping[str, tuple[Fixture, ...]],
               prog: Mapping[str, Prognosis], nxt: Mapping[str, int], rating: Mapping[str, ClubRating], knobs: Knobs
               ) -> tuple[NowRow, ...]:
     """The rows of forecast_now, built once in inputs() (rules: fixture_by_position, pts_floor, one_row_per_fixture,
     coach_has_no_now)."""
-    out = []
+    out: list[NowRow] = []
+    add = out.append
+    make = NowRow._make
+    p_listing, p_decay, p_lift = knobs.p_listing, knobs.p_decay, knobs.p_lift
+    pw = math.pow
     for c in clubs:
         if c.pos == "" or c.club is None:
             continue
-        r = rate[c.player]
         games = fixtures.get(c.club, ())
-        first = min((f.jornada for f in games), default=0)
+        if not games:
+            continue
+        r = rate[c.player]
+        ppm, picked, record = r.ppm, r.picked, r.record
+        keeper = c.pos in ("POR", "DEF")
+        pg = prog.get(c.player)
+        nx = nxt[c.club]
+        first = min(f.jornada for f in games)
+        w_pick = 1.0 if r.listed_pct else None
         for f in games:
-            fit = fit_of(prog.get(c.player), nxt[c.club], f)
-            fixture = _fixture_factor(c.pos, rating.get(f.opp))
-            w = knobs.p_listing * math.pow(knobs.p_decay, f.jornada - first)
-            q = w * r.picked * (1.0 if r.listed_pct else fit) + (1.0 - w) * r.record * fit
-            p = min(1.0, q + knobs.p_lift * q * (1.0 - q))
-            out.append(NowRow(c.player, f.jornada, max(0.0, r.ppm * fixture), p, r.ppm, fixture, r.picked, fit))
+            fit = fit_of(pg, nx, f)
+            opp = rating.get(f.opp)
+            fixture = 1.0 if opp is None else (1.0 / opp.attack if keeper else opp.defence)
+            w = p_listing * pw(p_decay, f.jornada - first)
+            q = w * picked * (w_pick or fit) + (1.0 - w) * record * fit
+            p = min(1.0, q + p_lift * q * (1.0 - q))
+            pts = ppm * fixture
+            add(make((c.player, f.jornada, pts if pts > 0.0 else 0.0, p, ppm, fixture, picked, fit)))
     return tuple(out)
 
 
@@ -433,10 +439,34 @@ def _late(clubs: tuple[PlayerClub, ...], close: tuple[ListingClose, ...], games:
 
 def _used(now: tuple[NowRow, ...], late: frozenset[Late]) -> tuple[Used, ...]:
     """forecast_now with the late pairs zeroed in p and e, and plays the unzeroed chance of playing (rule late_zeroes_p_and_e_not_pts)."""
+    make = Used._make
+    return tuple([make((n.player, n.jornada, n.pts, p, n.pts * p, n.p))
+                  for n in now for p in (0.0 if (n.player, n.jornada) in late else n.p,)])
+
+
+def used_of(inp: Inputs) -> tuple[Used, ...]:
+    """The Used rows of the cut, built when first asked (rule late_zeroes_p_and_e_not_pts)."""
+    if "used" not in inp.lazy:
+        inp.lazy["used"] = _used(inp.now, inp.late)
+    return inp.lazy["used"]  # type: ignore[no-any-return]
+
+
+def pool_of(inp: Inputs) -> tuple[PoolCell, ...]:
+    """The PoolCell rows of the cut, built when first asked."""
+    if "pool" not in inp.lazy:
+        inp.lazy["pool"] = _pool(used_of(inp), inp.held, inp.clubs, inp.spread)
+    return inp.lazy["pool"]  # type: ignore[no-any-return]
+
+
+def _cells_of(inp: Inputs) -> tuple[Cell, ...]:
+    """The player rows of the pool, straight from the now rows: the Cells _player_cells(pool_of(inp)) gives, without the Used and PoolCell rows."""
+    m2 = inp.spread.m2
+    late = inp.late
     out = []
-    for n in now:
-        p = 0.0 if Late(n.player, n.jornada) in late else n.p
-        out.append(Used(n.player, n.jornada, n.pts, p, n.pts * p, n.p))
+    for n in inp.now:
+        p = 0.0 if (n.player, n.jornada) in late else n.p
+        e = n.pts * p
+        out.append(Cell(n.jornada, n.player, p, e, None if m2 is None else p * n.pts * n.pts * m2 - e * e, n.p))
     return tuple(out)
 
 
@@ -447,7 +477,7 @@ def late_arrivals(inp: Inputs) -> tuple[Late, ...]:
 
 def forecast_used(inp: Inputs) -> tuple[Used, ...]:
     """inp.used: the forecast_now rows with the late pairs zeroed (rule late_zeroes_p_and_e_not_pts)."""
-    return inp.used
+    return used_of(inp)
 
 
 def _spread(played: Iterable[PlayedPoints], knobs: Knobs) -> Spread:
@@ -509,19 +539,22 @@ def held(inp: Inputs) -> frozenset[str]:
 
 def cell_pool(inp: Inputs) -> tuple[PoolCell, ...]:
     """The player rows and the stand-in rows of one cut (rules standin_is_average_of_held, variance_formula)."""
-    return inp.pool
+    return pool_of(inp)
 
 
 def cell(inp: Inputs) -> tuple[Cell, ...]:
     """The player rows of cell_pool: each player's p, e and v for each jornada left."""
-    return _player_cells(inp.pool)
+    got = inp.lazy.get("cell")
+    if got is None:
+        got = inp.lazy["cell"] = _cells_of(inp)
+    return got  # type: ignore[no-any-return]
 
 
 def cell_total(inp: Inputs) -> tuple[Total, ...]:
     """One Total per player with a cell: his e summed, v summed over its non-None values, and his cell rows counted
     (rule cell_total_sums)."""
     by_player: dict[str, list[Cell]] = defaultdict(list)
-    for c in _player_cells(inp.pool):
+    for c in cell(inp):
         by_player[c.player].append(c)
     out = []
     for player, rows in by_player.items():
@@ -553,11 +586,10 @@ def inputs(world: state.World, identity: Identity, knobs: Knobs) -> Inputs:
     rate = _rate_map(clubs, status, record, last, prior, knobs)
     now = _now_rows(clubs, rate, by_club, prog, nxt, rating, knobs)
     late = _late(clubs, listing_close(world, identity), counting_games(world), jornada_calendar(world))
-    used = _used(now, late)
     spread = _spread(played_points(world, identity), knobs)
     held_players = _held(squads(world, identity), listings(world, identity))
-    return Inputs(knobs, clubs, status, record, last, value, prior, prog, nxt, rating, by_club, rate, now, late, used,
-                  spread, held_players, _pool(used, held_players, clubs, spread))
+    return Inputs(knobs, clubs, status, record, last, value, prior, prog, nxt, rating, by_club, rate, now, late,
+                  spread, held_players, {})
 
 
 D0, D1, D2, D3, D4, D5 =("2026-08-13T0000Z", "2026-08-14T1000Z", "2026-08-16T1000Z", "2026-08-20T1000Z",
@@ -920,18 +952,18 @@ def _selftest() -> None:
     assert m2 is not None and m2 >= 1.0 - 1e-12, "m2 >= 1 (Jensen)"
     pool1 = cell_pool(inp1)
     player_rows = [r for r in pool1 if r.player is not None]
-    assert [(r.jornada, r.player) for r in player_rows] == [(u.jornada, u.player) for u in inp1.used], \
+    assert [(r.jornada, r.player) for r in player_rows] == [(u.jornada, u.player) for u in used_of(inp1)], \
         "player rows are the used rows, in order"
-    for r, u in zip(player_rows, inp1.used):
+    for r, u in zip(player_rows, used_of(inp1)):
         assert r.p == u.p and r.e == u.e and r.pos is None and r.v == u.p * u.pts * u.pts * m2 - u.e * u.e, \
             "variance_formula: player rows"
         assert r.v is not None and r.v >= -1e-9, "v = p pts^2 (m2 - p) >= 0 for p in [0, 1] and m2 >= 1"
     standins = {(r.jornada, r.pos): r for r in pool1 if r.player is None}
     assert len(standins) == sum(1 for r in pool1 if r.player is None), "one stand-in per (jornada, position)"
-    keys = {(u.jornada, pos[u.player]) for u in inp1.used if u.player in inp1.held and pos.get(u.player, "") != ""}
+    keys = {(u.jornada, pos[u.player]) for u in used_of(inp1) if u.player in inp1.held and pos.get(u.player, "") != ""}
     assert set(standins) == keys, "standin_is_average_of_held: a stand-in per position a held player has in the jornada"
     for (j, ps), r in standins.items():
-        held_rows = [u for u in inp1.used if u.jornada == j and u.player in inp1.held and pos.get(u.player, "") == ps]
+        held_rows = [u for u in used_of(inp1) if u.jornada == j and u.player in inp1.held and pos.get(u.player, "") == ps]
         pts_m = sum(u.pts for u in held_rows) / len(held_rows)
         p_m = sum(u.p for u in held_rows) / len(held_rows)
         plays_m = sum(u.plays for u in held_rows) / len(held_rows)
@@ -940,7 +972,8 @@ def _selftest() -> None:
         assert near(r.v, p_m * pts_m * pts_m * m2 - (pts_m * p_m) ** 2, 1e-9), "variance_formula: stand-in rows"
 
     cells1 = cell(inp1)
-    assert sorted((c.player, c.jornada) for c in cells1) == sorted((u.player, u.jornada) for u in inp1.used), \
+    assert cells1 == _player_cells(pool_of(inp1)), "cell is the player rows of the pool, whole"
+    assert sorted((c.player, c.jornada) for c in cells1) == sorted((u.player, u.jornada) for u in used_of(inp1)), \
         "cell: used's (player, jornada) keys with multiplicity"
     now_p = {(n.player, n.jornada): n.p for n in now}
     assert all(c.plays == now_p[(c.player, c.jornada)] for c in cells1), "plays is the model's p, late or not"
