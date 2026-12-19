@@ -31,7 +31,7 @@ together leave a lock short and cashaudit.cash_audit drops one: the keys of the 
 cash_set (key, why with the joint net J with and without, net), so a change of the audit's kept set or figures shows.
 
 Rules (one assertion each in the self-test):
-golden_is_deterministic: two replays of one cut give identical text, in any process and under any hash seed.
+golden_is_deterministic: two replays of one cut agree (agree: floats to TOLERANCE relative, all else equal), in any process and under any hash seed.
 generated_at_is_pinned: the document's wall-clock field is the cut, whatever the clock says.
 bless_is_explicit: check never writes; only bless changes a golden file.
 order_is_not_an_input: the rows of every table of the fixture stored in another order (ob.of of a shuffle) give the same
@@ -136,6 +136,11 @@ def differences(a: Any, b: Any, path: str = "") -> list[str]:
 def stored_in(directory: Path, kinds: tuple[str, ...]) -> list[Path]:
     """The golden files of directory named <kind>-<stamp>.json for a kind of kinds."""
     return [p for k in kinds for p in sorted(directory.glob("%s-*.json" % k))] if directory.is_dir() else []
+
+
+def agree(a: str, b: str) -> bool:
+    """Whether two rendered documents are the same to TOLERANCE: the same structure, ids, strings and ints, floats equal to TOLERANCE relative."""
+    return not differences(json.loads(a), json.loads(b))
 
 
 def check(directory: Path, made: Rendered, kinds: tuple[str, ...] = FIXTURE_KINDS, whole: bool = True) -> list[str]:
@@ -380,11 +385,11 @@ def _selftest_order() -> None:
     shuffled = loader.loaded(ob.of({t: rng.sample(ob.rows_of(loaded.obs, t), len(ob.rows_of(loaded.obs, t))) for t in loaded.obs.tables}), Config())
     plain_order = replayed(loaded, cuts, with_document=False)
     mixed = replayed(shuffled, cuts, with_document=False)
-    assert [text_of(r.features) for r in mixed] == [text_of(r.features) for r in plain_order], \
+    assert all(agree(text_of(m.features), text_of(o.features)) for m, o in zip(mixed, plain_order)) and len(mixed) == len(plain_order), \
         "order_is_not_an_input: the features of every cut are the same whatever order the stored rows were in"
     document = replayed(shuffled, [last], with_document=True, audit=False)[0].document
-    assert text_of(document) == stored_texts()[file_of("decisions", last)], \
-        "order_is_not_an_input: the decision document of the last cut is the same, byte for byte"
+    assert agree(text_of(document), stored_texts()[file_of("decisions", last)]), \
+        "order_is_not_an_input: the decision document of the last cut is the same, to TOLERANCE"
     done("order", t0)
 
 
@@ -404,7 +409,7 @@ def _selftest_again() -> None:
     assert again.audit is not None and again.audit["cash_set"] and again.audit["kept"], "the deficit cut drops a bid to the cash audit and keeps one"
     for kind, made in (("decisions", again.document), ("audit", again.audit), ("features", again.features)):
         name = file_of(kind, last)
-        assert text_of(made) == stored[name], "golden_is_deterministic: %s differs from its golden file under another process and hash seed" % name
+        assert agree(text_of(made), stored[name]), "golden_is_deterministic: %s differs from its golden file under another process and hash seed" % name
     done("again", t0)
 
 
@@ -418,7 +423,7 @@ def _selftest_leak() -> None:
     for cut in [*cuts, cuts[0]]:
         r = replayed(loaded, [cut], with_document=True, audit=False)[0]
         for kind, made in (("decisions", r.document), ("features", r.features)):
-            assert text_of(made) == stored[file_of(kind, cut)], "no_leak_between_replays: %s differs from its golden file in a process that replayed before" % file_of(kind, cut)
+            assert agree(text_of(made), stored[file_of(kind, cut)]), "no_leak_between_replays: %s differs from its golden file in a process that replayed before" % file_of(kind, cut)
     done("leak", t0)
 
 

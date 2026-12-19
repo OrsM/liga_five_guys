@@ -61,6 +61,7 @@ import numpy as np
 
 from ffcore import observations as ob
 from ffcore import pricing
+from ffcore.price_columns import Columns
 from ffcore import state as st
 from ffcore.parse import snapshot_stamp, stamp
 
@@ -333,6 +334,7 @@ class PriceState:
         self.pairs: dict[str, list[list[CellPair]]] = {}
         self.pairs_level = 0
         self.pairs_first = ""
+        self.columns = Columns(GRADE_HORIZONS, [b.hi for b in BANDS[:-1]], EPISODE_FIT)
 
 
 def _clip(v: float, lim: float) -> float:
@@ -915,17 +917,23 @@ def price_grade(s: PriceState) -> list[Grade]:
     return [_cell(*key, cells[key]) for key in _cell_keys(cells)]
 
 
+@_held
 def price_ratios(s: PriceState) -> tuple[Ratio, ...]:
     """The Ratio of each fall and rise cell of the grade table that has episodes, in the order of price_grade: the realised over the fitted
     change (ratio_of) of the cell's episodes, the ratio its Grade.episodes states, without the interval. A function of the rows up to the
-    cut (rule ratios_read_no_later_row)."""
-    cells = _cells(s)
+    cut (rule ratios_read_no_later_row); read from the state's columns (price_columns), the same numbers as the cells give."""
+    top = price_hmax(s)
+    s.columns.sync(s.changes, s.days, s.cum)
+    bands = [b.name for b in BANDS]
+    names = bands + list(ROLLUPS)
+    got = s.columns.episode_ratios(_live_changes(s), top, len(bands), [[bands.index(p) for p in parts] for parts in ROLLUPS.values()])
     out = []
-    for band, sign, h in _cell_keys(cells):
-        eps = episodes(cells[(band, sign, h)]) if sign != "flat" else []
-        got = ratio_of(eps)
-        if got is not None:
-            out.append(Ratio(band, sign, h, len(eps), got))
+    for band, name in enumerate(names):
+        for sign, label in ((0, "fall"), (1, "rise")):
+            for k, h in enumerate(GRADE_HORIZONS):
+                found = got.get((band, sign, k))
+                if found is not None and found.ratio is not None:
+                    out.append(Ratio(name, label, h, found.n, found.ratio))
     return tuple(out)
 
 

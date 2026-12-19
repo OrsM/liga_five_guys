@@ -8,6 +8,7 @@ The contract of the concept, in the order it is built:
 Nothing here reads a Club, a plan or a board: a Side, a pool, its prices and a need go in; a Recourse comes out."""
 from __future__ import annotations
 
+import ctypes
 import random
 import sys
 from collections.abc import Iterable, Mapping, Sequence
@@ -19,69 +20,70 @@ from typing import NamedTuple
 import eleven
 import offers
 import valuation
+from ffcore import native
 from ffcore.rules import RELIABILITY
 from fixtures import random_cells, total_points
 
-__all__ = ["Side", "Round", "per_unit", "Covered", "covers", "cover", "Recourse", "Outcome", "first_available", "recourse", "COVERS", "UNCOVERED"]
+__all__ = ["Side", "per_unit", "Covered", "covers", "cover", "Recourse", "Outcome", "first_available", "recourse", "COVERS", "UNCOVERED"]
 
 COVERS = 6
 UNCOVERED = 0.01
 
 
-class Round:
-    """The best eleven's points of the squad that is left when a set of its players (a bitmask over the squad, `bit`) is
-    sold, in one jornada of forecast `value`, memoised on the set; None when no legal eleven is left. Only the first
-    `eleven.DEPTH` survivors of each position can field, so sets that leave the same ones share a value."""
-
-    def __init__(self, squad: frozenset[str], pos: Mapping[str, str], value: Mapping[str, float], bit: Mapping[str, int]):
-        self.pos, self.value, self.bit = pos, value, bit
-        self.points = eleven.points(squad, pos, value) or 0.0
-        ranked = eleven.rank(squad, pos, value)
-        self.lanes = tuple((p, reduce(or_, (bit[k] for k in ranked[p]), 0), ranked[p]) for p in eleven.POSITIONS)
-        self.lane_id: tuple[dict[int, int], ...] = tuple({} for _ in self.lanes)
-        self.depths: dict[tuple[str, tuple[float, ...]], int] = {}
-        self.lane_values: list[tuple[float, ...]] = []
-        self.shared: dict[tuple[int, ...], float | None] = {}
-
-    def survivors(self, i: int, mask: int) -> int:
-        """The id of the values of the first `eleven.DEPTH` players of position `i` (POSITIONS order) that `mask` leaves, memoised on
-        the part of `mask` inside the position's lane."""
-        position, lane, ranked = self.lanes[i]
-        fielding = tuple(k for k in ranked if not mask & self.bit[k])[:eleven.DEPTH[position]]
-        values = tuple(self.value.get(k, 0.0) for k in fielding)
-        got = self.lane_id[i][mask & lane] = self.depths.setdefault((position, values), len(self.lane_values))
-        if got == len(self.lane_values):
-            self.lane_values.append(values)
-        return got
-
-    def left_of(self, mask: int) -> float | None:
-        # four positions: eleven.points_of_lanes asserts it at import
-        (_, por, _), (_, defs, _), (_, med, _), (_, dels, _) = self.lanes
-        i_por, i_defs, i_med, i_dels = self.lane_id
-        key: tuple[int, ...]
-        try:
-            key = (i_por[mask & por], i_defs[mask & defs], i_med[mask & med], i_dels[mask & dels])
-        except KeyError:     # slow path: some lane has not seen this part of the mask yet
-            key = tuple([ids[mask & lane] if mask & lane in ids else self.survivors(i, mask)
-                         for i, ((_, lane, _), ids) in enumerate(zip(self.lanes, self.lane_id))])
-        if key not in self.shared:
-            self.shared[key] = eleven.points_of_lanes([self.lane_values[i] for i in key])
-        return self.shared[key]
+_LIB = native.library("cover")
+_LIB.side_new.restype = ctypes.c_void_p
+_LIB.side_new.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double]
+_LIB.side_free.argtypes = [ctypes.c_void_p]
+_LIB.side_cost.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p]
+_LIB.side_left.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint32, ctypes.c_void_p]
+_LIB.side_covers.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double, ctypes.c_int,
+                             ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+POOL_MAX = 32
+KEEP_MAX = 7
 
 
 class Side:
     """The points of a squad over a window (V_j of each jornada summed, the eleven picked afresh in each) and what it
-    costs to sell a set of its players, memoised on the set. A set of players is a bitmask over the squad (`bit`); `cost`
-    takes the players, `cost_of` the mask, both None when no legal eleven remains (in every jornada alike). The cost is the
-    points of the squad less those of what is left, summed over the window, nothing else."""
+    costs to sell a set of its players. A set of players is a bitmask over the squad (`bit`); `cost` takes the players, `cost_of` the mask,
+    both None when no legal eleven remains (in every jornada alike). The cost is the points of the squad less those of what is left, summed over
+    the window, nothing else. The values of the survivors of each position are read from tables that the native kernel (src/native/cover.c) fills
+    per set of a position's players as the sets are asked, so sets that leave the same survivors share a row; `rounds` is the window."""
 
     def __init__(self, squad: frozenset[str], pos: Mapping[str, str], cells: valuation.Cells, window: Iterable[int]):
         self.fields = eleven.points(squad, pos, {}) is not None
-        self.bit = {k: 1 << i for i, k in enumerate(sorted(squad))}
-        self.rounds = [Round(squad, pos, cells[j], self.bit) for j in window]
-        self.points = sum(r.points for r in self.rounds) if self.fields else 0.0
-        self.memo: dict[int, float | None] = {}
+        self.index = {k: i for i, k in enumerate(sorted(squad))}
+        self.bit = {k: 1 << i for k, i in self.index.items()}
+        self.rounds = tuple(window)
+        self.points = sum(eleven.points(squad, pos, cells[j]) or 0.0 for j in self.rounds) if self.fields else 0.0
+        ranked = [eleven.rank(squad, pos, cells[j]) for j in self.rounds]
+        lmax = max((len(r[p]) for r in ranked for p in eleven.POSITIONS), default=0)
+        lens = (ctypes.c_int * max(1, len(ranked) * 4))()
+        idx = (ctypes.c_int * max(1, len(ranked) * 4 * lmax))()
+        val = (ctypes.c_double * max(1, len(ranked) * 4 * lmax))()
+        for r, (j, by_position) in enumerate(zip(self.rounds, ranked)):
+            for p, position in enumerate(eleven.POSITIONS):
+                lens[r * 4 + p] = len(by_position[position])
+                for n, k in enumerate(by_position[position]):
+                    idx[(r * 4 + p) * lmax + n] = self.index[k]
+                    val[(r * 4 + p) * lmax + n] = cells[j].get(k, 0.0)
+        shapes = (ctypes.c_int * (4 * len(eleven.SHAPES)))(*[shape[p] for shape in eleven.SHAPES for p in eleven.POSITIONS])
+        depth = (ctypes.c_int * 4)(*[eleven.DEPTH[p] for p in eleven.POSITIONS])
+        handle = _LIB.side_new(len(ranked), len(eleven.SHAPES), depth, shapes, lmax, lens, idx, val, self.points)
+        assert handle, "a position holds at most 20 players"
+        self.handle = handle
         self.masks: dict[frozenset[str], int] = {}
+        self._out = (ctypes.c_double * 8)()
+        self._gone = (ctypes.c_uint32 * 8)()
+        self._credit = (ctypes.c_double * 8)()
+        self._bit = (ctypes.c_int * POOL_MAX)()
+        self._price = (ctypes.c_double * POOL_MAX)()
+        self._gain = (ctypes.c_double * POOL_MAX)()
+
+    def __del__(self) -> None:
+        handle = getattr(self, "handle", None)
+        if handle:
+            _LIB.side_free(handle)
+            self.handle = None
 
     def mask(self, players: Iterable[str]) -> int:
         """The bitmask of a set of players, memoised on the set."""
@@ -95,11 +97,11 @@ class Side:
         return frozenset(k for k, b in self.bit.items() if mask & b)
 
     def cost_of(self, mask: int) -> float | None:
-        if mask in self.memo:
-            return self.memo[mask]
-        left = [r.left_of(mask) for r in self.rounds]
-        got = self.memo[mask] = None if None in left else self.points - sum(x for x in left if x is not None)
-        return got
+        return self._out[0] if _LIB.side_cost(self.handle, mask, self._out) else None
+
+    def left_of(self, i: int, mask: int) -> float | None:
+        """The points of what is left of the squad after `mask` is sold in the i-th jornada of the window; None when no legal eleven is left."""
+        return self._out[0] if _LIB.side_left(self.handle, i, mask, self._out) == 1 else None
 
     def cost(self, gone: frozenset[str]) -> float | None:
         return self.cost_of(self.mask(gone))
@@ -107,13 +109,24 @@ class Side:
     def lapse(self, gone: frozenset[str]) -> float:
         """The points the first jornada of the window scores for what is left when `gone` is sold: lost when cash is below 0 at its lock (the
         jornada scores nothing). 0 when no eleven is left."""
-        return x if self.rounds and (x := self.rounds[0].left_of(self.mask(gone))) is not None else 0.0
+        return x if self.rounds and (x := self.left_of(0, self.mask(gone))) is not None else 0.0
 
     def forgone(self, gone: frozenset[str]) -> float:
         """The points the sale of `gone` costs when a jornada with no legal eleven left scores nothing: the points of the squad
         less those of what is left, a jornada with no eleven left counting 0. Equals `cost` where every jornada keeps one."""
         mask = self.mask(gone)
-        return self.points - sum(x for r in self.rounds if (x := r.left_of(mask)) is not None)
+        return self.points - sum(x for i in range(len(self.rounds)) if (x := self.left_of(i, mask)) is not None)
+
+    def search(self, held: int, items: Sequence[tuple[int, float, float]], need: float, keep: int, proper: bool, budget: int | None) -> list[tuple[float, int, float]]:
+        """The `keep` best sets of the pool `items` (index of the player in the squad, price, credit) on top of the mask `held` that raise `need`: their
+        (cost, mask, credit), best first, by the search of `covers`."""
+        assert len(items) <= POOL_MAX and 1 <= keep <= KEEP_MAX, "the search holds at most %d players and %d covers" % (POOL_MAX, KEEP_MAX)
+        for n, (i, price, credit) in enumerate(items):
+            self._bit[n], self._price[n], self._gain[n] = i, price, credit
+        got = _LIB.side_covers(self.handle, held, len(items), self._bit, self._price, self._gain, need, keep, int(proper), -1 if budget is None else budget,
+                               self._out, self._gone, self._credit)
+        assert got >= 0
+        return [(self._out[n], self._gone[n], self._credit[n]) for n in range(got)]
 
 
 def per_unit(cost: float | None, price: float) -> tuple[bool, float]:
@@ -133,22 +146,6 @@ class Covered(NamedTuple):
         return self.cost - self.credit
 
 
-class Branch(NamedTuple):
-    """A step of the search of `covers`: the players from index `i` of the order are still to decide, `gone` (a bitmask) are sold, raise `got`
-    and are credited `credit` points."""
-    i: int
-    gone: int
-    got: float
-    credit: float
-
-
-class Chosen(NamedTuple):
-    """A set `covers` has found: its `net`, the cost in points less the credit of its members, its `cost` and who is sold (`gone`, a bitmask)."""
-    net: float
-    cost: float
-    gone: int
-
-
 def covers(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mapping[str, float], need: float,
            gain: Mapping[str, float] | None = None, keep: int = 1, proper: bool = False, budget: int | None = None) -> list[Covered]:
     """The `keep` best sets of `pool` to sell, on top of `fixed`, raising at least `need` at `price`, best first: cheapest in points less the
@@ -162,33 +159,8 @@ def covers(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mappi
         free = side.cost_of(held)
         return [] if free is None else [Covered(free, frozenset())]
     credit = gain or {}
-    cost_of, memo = side.cost_of, side.memo
-    alone = {k: cost_of(held | side.bit[k]) for k in pool if price[k] > 0}
-    order = sorted(alone, key=lambda k: (per_unit(alone[k], price[k]), k))
-    bits = [side.bit[k] for k in order]
-    worth = [price[k] for k in order]
-    credits = [credit.get(k, 0.0) for k in order]
-    left = [sum(worth[i:]) for i in range(len(order) + 1)]
-    ahead = [sum(max(0.0, x) for x in credits[i:]) for i in range(len(order) + 1)]
-    best: list[Chosen] = []
-    stack = [Branch(0, 0, 0.0, 0.0)]
-    steps = 0
-    while stack and (budget is None or not best or steps < budget):
-        steps += bool(best)
-        step = stack.pop()
-        m = held | step.gone
-        c = memo[m] if m in memo else cost_of(m)
-        if c is None or len(best) == keep and c - step.credit - ahead[step.i] >= best[-1].net - 1e-12:
-            continue
-        if step.got >= need - 1e-6:
-            if not proper or all(step.got - w < need - 1e-6 for b, w in zip(bits, worth) if step.gone & b):
-                best = sorted([*best, Chosen(c - step.credit, c, step.gone)])[:keep]
-            continue
-        if step.i == len(order) or step.got + left[step.i] < need - 1e-6:
-            continue
-        stack.append(Branch(step.i + 1, step.gone, step.got, step.credit))
-        stack.append(Branch(step.i + 1, step.gone | bits[step.i], step.got + worth[step.i], step.credit + credits[step.i]))
-    return [Covered(x.cost, side.players(x.gone), x.cost - x.net) for x in best]
+    found = side.search(held, [(side.index[k], price[k], credit.get(k, 0.0)) for k in pool if price[k] > 0], need, keep, proper, budget)
+    return [Covered(cost, side.players(gone), credit_) for cost, gone, credit_ in found]
 
 
 def cover(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Mapping[str, float], need: float,
@@ -275,7 +247,7 @@ def recourse(side: Side, fixed: frozenset[str], pool: frozenset[str], price: Map
 
 
 def _selftest_cover() -> None:
-    """The properties of Side, Round, covers and first_available over random squads and windows."""
+    """The properties of Side, covers and first_available over random squads and windows."""
     rng = random.Random(9)
 
     for _ in range(40):
@@ -294,9 +266,10 @@ def _selftest_cover() -> None:
             paid = side.cost(gone)
             assert (paid is None) if left is None else paid is not None and abs(paid - (base - left)) < 1e-9
             mask = side.mask(gone)
-            for j, rnd in zip(window, side.rounds):
+            for i, j in enumerate(side.rounds):
                 want = eleven.points(squad - gone, own, cells[j])
-                assert rnd.left_of(mask) == want == Round(squad, own, cells[j], side.bit).left_of(mask), "a Round's memo gives what a fresh one and V give, bit for bit"
+                have = side.left_of(i, mask)
+                assert (have is None) if want is None else have is not None and abs(have - want) < 1e-9, "a round's left is V of what is left"
             kept = eleven.points(squad - gone, own, {})
             assert (paid is None) == (kept is None), "the cost is None exactly when no legal eleven is left"
         price = {k: rng.choice([1.0, 2.0, 3.0]) for k in squad}
