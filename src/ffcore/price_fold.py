@@ -176,6 +176,7 @@ class Band(NamedTuple):
 
 
 BANDS = (Band("<=10M", 10e6), Band("10-30M", 30e6), Band("30-60M", 60e6), Band(">60M", math.inf))
+_BAND_TOPS = [b.hi for b in BANDS]
 ROLLUPS = {">30M": ("30-60M", ">60M")}
 
 
@@ -731,8 +732,11 @@ def _root(xs: list[float]) -> float | None:
 
 
 def band_of(value: float) -> str:
-    """The name of the band of BANDS the value is in (up to its top)."""
-    return next(b.name for b in BANDS if value <= b.hi)
+    """The name of the band of BANDS the value is in (up to its top): the first whose hi is at least the value. A NaN is in none (StopIteration)."""
+    i = bisect.bisect_left(_BAND_TOPS, value)
+    if not value <= _BAND_TOPS[i]:
+        raise StopIteration(value)
+    return BANDS[i].name
 
 
 def sign_of(fit: float) -> str:
@@ -962,6 +966,22 @@ def _selftest_grade() -> None:
         for fit in (-1e3, -MOVE, -MOVE + 1e-9, 0.0, MOVE - 1e-9, MOVE, 1e3):
             assert sign_of(fit) in SIGNS and (sign_of(fit) == "fall") == (fit <= -MOVE) and (sign_of(fit) == "rise") == (fit >= MOVE), \
                 "every value is in one band and every fit has one sign"
+    def linear_band_of(value: float) -> str:
+        return next(b.name for b in BANDS if value <= b.hi)
+
+    rng = random.Random(11)
+    probes = [0.0, -1.0, -math.inf, math.inf, 1e300, 5e-324] + [x for b in BANDS if b.hi != math.inf for x in (b.hi, math.nextafter(b.hi, -math.inf), math.nextafter(b.hi, math.inf))] \
+        + [rng.uniform(0, 1e8) for _ in range(2000)]
+    assert all(band_of(v) == linear_band_of(v) for v in probes), "band_of is the first band whose top is at least the value, at every edge, just beside it and at the extremes"
+    for bad in (math.nan, None):
+        outcomes = []
+        for fn in (linear_band_of, band_of):
+            try:
+                fn(bad)  # type: ignore[arg-type]
+                outcomes.append(None)
+            except Exception as e:
+                outcomes.append(type(e))
+        assert outcomes[0] == outcomes[1] and outcomes[0] is not None, "NaN and None fail as the linear definition did"
     assert sorted(b.hi for b in BANDS) == [b.hi for b in BANDS] and all(name in {b.name for b in BANDS} for parts in ROLLUPS.values() for name in parts)
 
     def market(giveback: float) -> list[ob.Market]:
