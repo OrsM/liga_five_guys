@@ -364,13 +364,21 @@ def curves_of(inp: Inputs) -> dict[str, Curve]:
     return {k: tuple(v) for k, v in out.items()}
 
 
+_RISES: list[tuple[Any, int, dict[str, dict[int, float]]]] = []
+
+
 def rises_of(inp: Inputs) -> dict[str, dict[int, float]]:
     """The price forecast's rise (expected value over value, less 1), as a fraction, by player and horizon in nights, of the
-    rows with a value. The one place inp.prices is read."""
+    rows with a value. The one place inp.prices is read. Built once for a price list (the last one asked for is kept with its length,
+    and the dict it gives is not to be changed): exit_of asks it for every player."""
+    prices = inp.prices
+    if _RISES and _RISES[0][0] is prices and _RISES[0][1] == len(prices):
+        return _RISES[0][2]
     out: dict[str, dict[int, float]] = {}
-    for x in inp.prices:
+    for x in prices:
         if x.value:
             out.setdefault(x.player, {})[x.h] = x.expected_value / x.value - 1
+    _RISES[:] = [(prices, len(prices), out)]
     return out
 
 
