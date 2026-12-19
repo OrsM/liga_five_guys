@@ -38,8 +38,30 @@ class Fold(NamedTuple):
 
 
 class World(NamedTuple):
+    """The facts at a cut: the state of each fold, and `memo`, where the selectors marked per_cut keep what they computed in this world (None: none
+    is kept). A world is one cut's: its memo is empty when it is made and dies with it."""
     cut: str
     facts: Mapping[str, Any]
+    memo: dict[tuple[Any, ...], Any] | None = None
+
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def per_cut(f: F) -> F:
+    """f(world, *args) computed once in each world that has a memo, for the same args (the same objects): a selector that is a pure function of the
+    world, so asked again in the cut it gives the one value, which must not be changed by a caller (a tuple, say). The args are kept with the value,
+    so an object's id is not another's while the world lives."""
+    def once(world: World, *args: Any) -> Any:
+        if world.memo is None:
+            return f(world, *args)
+        key = (f.__qualname__, *map(id, args))
+        got = world.memo.get(key)
+        if got is None:
+            got = world.memo[key] = (args, f(world, *args))
+        return got[1]
+    once.__name__, once.__qualname__, once.__doc__ = f.__name__, f.__qualname__, f.__doc__
+    return once  # type: ignore[return-value]
 
 
 FOLDS: dict[str, Fold] = {}
@@ -119,7 +141,7 @@ def sweep(obs: ob.Observations, cuts: Iterable[str], read: Callable[[World], T],
     folds = FOLDS if folds is None else folds
     asked = list(cuts)
     if SHARED is not None and len(set(asked)) == 1:
-        got = read(World(asked[0], {name: _shared_fold(obs, f, asked[0]) for name, f in folds.items()}))
+        got = read(World(asked[0], {name: _shared_fold(obs, f, asked[0]) for name, f in folds.items()}, {}))
         return [got] * len(asked)
     states = {name: f.start() for name, f in folds.items()}
     done = dict.fromkeys(folds, 0)
@@ -127,13 +149,13 @@ def sweep(obs: ob.Observations, cuts: Iterable[str], read: Callable[[World], T],
     for cut in sorted(set(asked)):
         for name, f in folds.items():
             states[name], done[name] = _fold_to(obs, f, states[name], done[name], cut)
-        out[cut] = read(World(cut, states))
+        out[cut] = read(World(cut, states, {}))
     return [out[c] for c in asked]
 
 
 def world_at(obs: ob.Observations, cut: str, folds: Mapping[str, Fold] | None = None) -> World:
     """The World at cut: each fold's state after the rows with observed_at <= cut."""
-    return sweep(obs, [cut], lambda w: World(w.cut, dict(w.facts)), folds)[0]
+    return sweep(obs, [cut], lambda w: World(w.cut, dict(w.facts), {}), folds)[0]
 
 
 def latest_fact(table: str) -> str:

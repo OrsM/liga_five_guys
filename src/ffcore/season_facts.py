@@ -348,17 +348,20 @@ def _games(world: st.World, spans: Mapping[int, Span]) -> tuple[Game, ...]:
     return tuple(out)
 
 
+@st.per_cut
 def games(world: st.World) -> tuple[Game, ...]:
     """Each current match with a jornada: when it counts as played (its kickoff, else when its result was first seen; None
     with neither) and whether it counts for its jornada (`counts`)."""
     return _games(world, _spans(world))
 
 
+@st.per_cut
 def counting_games(world: st.World) -> tuple[Game, ...]:
     """The `games` that count for their jornada (`counts`): the matches the jornada's credit, squads, fixtures and state read."""
     return tuple(g for g in games(world) if g.counts)
 
 
+@st.per_cut
 def jornada_calendar(world: st.World) -> tuple[Calendar, ...]:
     """One row a jornada of the current matches, by jornada: its lock (the first kickoff of its main block, rules.main_block; None
     with a blind result: the freeze of the eleven and the valuation read it), its deadline (the earliest known kickoff, so not after
@@ -430,6 +433,7 @@ def _unfinished(world: st.World) -> tuple[Game, ...]:
     return tuple(g for g in counting_games(world) if state[g.jornada] != "done")
 
 
+@st.per_cut
 def clubs_played(world: st.World) -> tuple[ClubPlayed, ...]:
     """The clubs with a scored match that counts (`counts`) in each jornada not done, by jornada then club."""
     open_matches = _unfinished(world)
@@ -457,6 +461,7 @@ def jornadas_done(world: st.World) -> tuple[int, ...]:
     return tuple(c.jornada for c in jornada_calendar(world) if c.state == "done")
 
 
+@st.per_cut
 def club_games(world: st.World) -> tuple[ClubGame, ...]:
     """`games` seen per club: a row a club and game that has a time (`Game.at`), with the game's `counts`; the games with no
     time are not here."""
@@ -487,6 +492,7 @@ def _credit(games: list[Played], at: str, first: str) -> Played | None:
     return games[i - 1] if i else None
 
 
+@st.per_cut
 def _credited(world: st.World) -> tuple[Credited, ...]:
     seen = st.fact(world, POINTS_CHANGES)
     if not seen.first:
@@ -540,10 +546,16 @@ def _squads(world: st.World, identity: Identity, matches: Iterable[Game]) -> lis
     return out
 
 
+@st.per_cut
 def squad_minutes(world: st.World, identity: Identity) -> tuple[SquadMinutes, ...]:
     """Each starter or sub of a current starters row of a match with a jornada, and his minutes: a starter the
     whole match unless he came off, a sub none unless he came on."""
     return tuple(_squads(world, identity, games(world)))
+
+
+@st.per_cut
+def _counting_squads(world: st.World, identity: Identity) -> tuple[SquadMinutes, ...]:
+    return tuple(_squads(world, identity, counting_games(world)))
 
 
 def _played(squads: Iterable[SquadMinutes]) -> set[tuple[str, int]]:
@@ -552,7 +564,7 @@ def _played(squads: Iterable[SquadMinutes]) -> set[tuple[str, int]]:
 
 def appearances(world: st.World, identity: Identity) -> tuple[Appearance, ...]:
     """Each jornada a known player started or came on in, once, by player and jornada."""
-    return tuple(map(Appearance._make, sorted(_played(_squads(world, identity, games(world))))))
+    return tuple(map(Appearance._make, sorted(_played(squad_minutes(world, identity)))))
 
 
 def _total(values: Iterable[float | None]) -> float | None:
@@ -574,7 +586,7 @@ def _jornadas(rows: Iterable[Scored], squads: Iterable[SquadMinutes]) -> dict[tu
 def player_jornadas(world: st.World, identity: Identity) -> tuple[PlayerJornada, ...]:
     """Each scoring player's jornadas (scored in, or in the matchday squad) of the matches that count for them (`counted`) and
     his points there, by player and jornada: what the jornada's credit paid."""
-    points = _jornadas(counted(world), _squads(world, identity, counting_games(world)))
+    points = _jornadas(counted(world), _counting_squads(world, identity))
     return tuple(PlayerJornada(p, j, _total(v)) for (p, j), v in sorted(points.items()))
 
 
@@ -592,7 +604,7 @@ def known_points(world: st.World, identity: Identity) -> tuple[PlayerJornada, ..
 def played_points(world: st.World, identity: Identity) -> tuple[PlayedPoints, ...]:
     """Each (player, jornada) with a scored row and an appearance: his scored rows' points summed, by player and
     jornada (rule played_is_scored_and_appeared)."""
-    played = _played(_squads(world, identity, games(world)))
+    played = _played(squad_minutes(world, identity))
     points: dict[tuple[str, int], list[float | None]] = defaultdict(list)
     for s in scored(world):
         points[(s.player, s.jornada)].append(s.pts)
@@ -602,7 +614,7 @@ def played_points(world: st.World, identity: Identity) -> tuple[PlayedPoints, ..
 def season_record(world: st.World, identity: Identity) -> tuple[SeasonRecord, ...]:
     """Each scoring player's season so far: points, appearances and matchday squads (jornadas scored in or
     squadded), by player."""
-    squads = _squads(world, identity, games(world))
+    squads = squad_minutes(world, identity)
     played = _played(squads)
     by_player: dict[str, list[tuple[int, float | None]]] = defaultdict(list)
     for (p, j), v in _jornadas(scored(world), squads).items():
