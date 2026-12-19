@@ -1111,10 +1111,10 @@ def _selftest_grade() -> None:
 def _selftest_cells() -> None:
     """The grade table's pairs of a cut, the whole dict (keys and lists in order, ROLLUPS included), equal the from-scratch definition on
     several markets and cuts, in a sweep and alone, and the pairs are the same at every cut a market reaches."""
-    def oracle(s: PriceState) -> dict[tuple[str, str, int], list[Predicted]]:
+    def oracle(s: PriceState, at: int = 1) -> dict[tuple[str, str, int], list[Predicted]]:
         top = price_hmax(s)
         days = sorted({c.day for c in price_series(s)})
-        first = days[len(days) // 4] if days else ""
+        first = days[at * len(days) // 4] if days else ""
         cells: dict[tuple[str, str, int], list[Predicted]] = defaultdict(list)
         ends_of = {h: [d.end_day for d in s.days.get(h, [])] for h in GRADE_HORIZONS}
         for ch, b in _ends(s):
@@ -1180,6 +1180,18 @@ def _selftest_cells() -> None:
         assert len({x[3] for x in swept}) > 1 and len({x[4] for x in swept}) > 1 and len({x[5] for x in swept}) > 1, \
             "top, first and the horizons held all change across the cuts"
         assert any(not x[0] for x in swept) and any(x[0] for x in swept), "empty cells at the first cuts, pairs after"
+        pick = random.Random(seed)
+
+        def firsts(w: st.World) -> tuple[list[tuple[Any, Any]], list[tuple[Any, Any]]]:
+            s_ = price_state(w)
+            top = price_hmax(s_)
+            days_ = sorted({c.day for c in price_series(s_)})
+            at = pick.randrange(4)
+            first = days_[at * len(days_) // 4] if days_ else ""
+            live = [p for ch, b in _live_ends(s_) for p in _pairs_of_end(s_, ch, b, first)]
+            return list(_cells_view(_closed_pairs(s_, first), live, top, first).items()), list(oracle(s_, at).items())
+        for view, want in st.sweep(obs, dense, firsts, only):
+            assert view == want, "the cells at a first that falls (to a middle one above the table's lowest, or after a rise), whole dict in order, equal the from-scratch definition"
 
 
 def _selftest() -> None:
