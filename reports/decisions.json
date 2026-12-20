@@ -1,60 +1,60 @@
 {
- "generated_at": "2026-12-20T19:01Z",
- "market_at": "2026-12-20T19:00Z",
+ "generated_at": "2026-12-20T20:45Z",
+ "market_at": "2026-12-20T20:45Z",
  "sources": [
   {
    "src": "api_leagues",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offers",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_standings",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "lineups",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-20T19:00Z",
+   "at": "2026-12-20T20:45Z",
    "hours": 0.0,
    "status": "ok"
   }
  ],
  "lock_at": "2027-01-02T13:00:00+00:00",
  "cash": 5464091.0,
- "cash_locked": 0,
- "can_bid": 105864438.0,
+ "cash_locked": 4816453.0,
+ "can_bid": 101047985.0,
  "ping": "",
  "do": [
   {
@@ -72,8 +72,35 @@
    "done": false,
    "accepts": [],
    "needed": false,
-   "why": "buy Matias Dituro at 13.9 million (96% to win), funded by selling tonight Sergio Herrera: +2.0 points expected (+2.2 if won, -4.9 if lost); displaces Alvaro Valles. Cash at the lock 5.9 million if won, 19.8 million if lost; worst case -4.9 points. Place it now and make the sales before the lock (2027-01-02 14:00 CET): the cash at the lock is 0 or more only if they are made.",
+   "why": "buy Matias Dituro at 13.9 million (96% to win), funded by selling tonight Sergio Herrera: +2.0 points expected (+2.2 if won, -4.9 if lost); displaces Alvaro Valles. Cash at the lock 7.4 million if won, 21.3 million if lost; worst case -4.9 points. Place it now and make the sales before the lock (2027-01-02 14:00 CET): the cash at the lock is 0 or more only if they are made.",
    "act": []
+  },
+  {
+   "what": "raise",
+   "label": "raise Santiago Mouriño to 4.8 million by 20 Dec 22:24 CET",
+   "step": "raise",
+   "name": "Santiago Mouriño",
+   "key": "11678",
+   "pos": "DEF",
+   "amount": 4820011.0,
+   "win": 0.04622886661374584,
+   "gain": 0.0,
+   "net": null,
+   "until": "2026-12-20T21:24Z",
+   "done": false,
+   "accepts": [],
+   "needed": false,
+   "why": "Your bid of 4.8 million has a 5% chance, against a zero-net price of 6.2 million and a yield of 0.000 points per million per jornada. Counting its chance of winning it nets +0.0 points against the plan with no buy. A bid of 4.8 million has a 54% chance and nets +0.1 points: raise it to 4.8 million.",
+   "act": [
+    {
+     "player_team": null,
+     "player": "1959",
+     "market": "922562101",
+     "bid": "69993459",
+     "pos": "DEF",
+     "value": null
+    }
+   ]
   }
  ],
  "lineup": {
@@ -104,6 +131,153 @@
   "stale": true
  },
  "buys": [
+  {
+   "name": "Santiago Mouriño",
+   "pos": "DEF",
+   "what": "buy",
+   "label": "buy Santiago Mouriño",
+   "step": "placed",
+   "price": 4816453.0,
+   "asking": 4816453.0,
+   "amount": 4816453.0,
+   "win": 0.04622886661374584,
+   "advised": null,
+   "advised_win": null,
+   "advised_net": null,
+   "move": "raise",
+   "to": 4820011.0,
+   "to_win": 0.04622886661374584,
+   "closes": "2026-12-20T21:24Z",
+   "why": "Your bid of 4.8 million has a 5% chance, against a zero-net price of 6.2 million and a yield of 0.000 points per million per jornada. Counting its chance of winning it nets +0.0 points against the plan with no buy. A bid of 4.8 million has a 54% chance and nets +0.1 points: raise it to 4.8 million.",
+   "plan": false,
+   "done": true,
+   "key": "11678",
+   "gain": 0.0,
+   "net": 0.00821017880316847,
+   "net_alone": 0.00821017880316847,
+   "covered_by": null,
+   "net_label": null,
+   "per": "season",
+   "more": false,
+   "detail": null,
+   "trace": null,
+   "flip": null,
+   "replaces": "Ruben Vargas",
+   "per_million": 0.0,
+   "n": 21,
+   "yield": 0.0,
+   "walk_away": 6220011.0,
+   "reason": "net_not_positive",
+   "if_won_points": 0.177598531,
+   "if_lost_points": 0.0,
+   "displaces": [
+    "Ruben Vargas"
+   ],
+   "price_next": 0.013149388899466707,
+   "price_lock": 0.1450873174452807,
+   "facts": [
+    [
+     "asking",
+     4816453.0,
+     "money"
+    ],
+    [
+     "walk-away price",
+     6220011.0,
+     "money"
+    ],
+    [
+     "bid",
+     4816453.0,
+     "money"
+    ],
+    [
+     "chance to win",
+     0.04622886661374584,
+     "chance"
+    ],
+    [
+     "advised bid",
+     null,
+     "money"
+    ],
+    [
+     "chance at the advised bid",
+     null,
+     "chance"
+    ],
+    [
+     "points added",
+     0.0,
+     "points"
+    ],
+    [
+     "price expected after the hold",
+     5150358.554317581,
+     "money"
+    ],
+    [
+     "points the hold earns",
+     0.17759853105996823,
+     "points"
+    ]
+   ],
+   "bids": 2,
+   "auction": {
+    "yours": true,
+    "listings": 20,
+    "thin": false,
+    "cell": "1/2/*"
+   },
+   "funding": {
+    "feasible": true,
+    "short": 0.0,
+    "tonight": [],
+    "raises": 0,
+    "margin": 101047985.0,
+    "lock_margin": 8695278.68218917,
+    "lock_margin_low": 7572785.126083322,
+    "if_won": [],
+    "if_lost": [],
+    "held": [
+     "Dean Huijsen",
+     "Andres Castrin",
+     "Javier Hernandez",
+     "Ville Koski",
+     "Pablo Fornals",
+     "Mikel Oyarzabal",
+     "Rodri Hernandez",
+     "Alvaro Valles",
+     "Sergio Herrera",
+     "Aymeric Laporte",
+     "Eric Garcia",
+     "Aitor Paredes",
+     "Victor Chust",
+     "Martin Satriano",
+     "Ruben Vargas"
+    ],
+    "cash_if_lost": 13511731.68218917,
+    "not_listed": [],
+    "gain": 0.17759853105996823,
+    "points_lost_if_won": -2.2737367544323206e-13,
+    "points_lost_if_lost": -2.2737367544323206e-13,
+    "net": 0.00821017880316847,
+    "base": -2.2737367544323206e-13
+   },
+   "accepts": [],
+   "act": [
+    {
+     "player_team": null,
+     "player": "1959",
+     "market": "922562101",
+     "bid": "69993459",
+     "pos": "DEF",
+     "value": null
+    }
+   ],
+   "gain_with_better": 0.0,
+   "why_not_placed": null
+  },
   {
    "name": "Matias Dituro",
    "pos": "POR",
@@ -193,9 +367,9 @@
      }
     ],
     "raises": 7793984.0,
-    "margin": 98336996.2,
-    "lock_margin": 5905704.682189171,
-    "lock_margin_low": 4783211.126083322,
+    "margin": 93520543.2,
+    "lock_margin": 7405704.682189171,
+    "lock_margin_low": 6283211.126083322,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -214,7 +388,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 19805715.68218917,
+    "cash_if_lost": 21305715.68218917,
     "not_listed": [],
     "gain": 2.4451230160464092,
     "points_lost_if_won": 0.0,
@@ -224,7 +398,7 @@
    },
    "accepts": [],
    "act": [],
-   "line": "buy Matias Dituro at 13.9 million (96% to win), funded by selling tonight Sergio Herrera: +2.0 points expected (+2.2 if won, -4.9 if lost); displaces Alvaro Valles. Cash at the lock 5.9 million if won, 19.8 million if lost; worst case -4.9 points.",
+   "line": "buy Matias Dituro at 13.9 million (96% to win), funded by selling tonight Sergio Herrera: +2.0 points expected (+2.2 if won, -4.9 if lost); displaces Alvaro Valles. Cash at the lock 7.4 million if won, 21.3 million if lost; worst case -4.9 points.",
    "gain_with_better": 2.4451230160463737,
    "why_not_placed": "person"
   }
@@ -247,8 +421,8 @@
    "displaces": [
     "Alvaro Valles"
    ],
-   "cash_if_won": 5905704.682189171,
-   "cash_if_lost": 19805715.68218917,
+   "cash_if_won": 7405704.682189171,
+   "cash_if_lost": 21305715.68218917,
    "funding": {
     "feasible": true,
     "short": 0.0,
@@ -260,9 +434,9 @@
      }
     ],
     "raises": 7793984.0,
-    "margin": 98336996.2,
-    "lock_margin": 5905704.682189171,
-    "lock_margin_low": 4783211.126083322,
+    "margin": 93520543.2,
+    "lock_margin": 7405704.682189171,
+    "lock_margin_low": 6283211.126083322,
     "if_won": [],
     "if_lost": [],
     "held": [
@@ -281,7 +455,7 @@
      "Martin Satriano",
      "Ruben Vargas"
     ],
-    "cash_if_lost": 19805715.68218917,
+    "cash_if_lost": 21305715.68218917,
     "not_listed": [],
     "gain": 2.4451230160464092,
     "points_lost_if_won": 0.0,
@@ -289,7 +463,7 @@
     "net": 1.959049922725317,
     "base": -2.2737367544323206e-13
    },
-   "line": "buy Matias Dituro at 13.9 million (96% to win), funded by selling tonight Sergio Herrera: +2.0 points expected (+2.2 if won, -4.9 if lost); displaces Alvaro Valles. Cash at the lock 5.9 million if won, 19.8 million if lost; worst case -4.9 points."
+   "line": "buy Matias Dituro at 13.9 million (96% to win), funded by selling tonight Sergio Herrera: +2.0 points expected (+2.2 if won, -4.9 if lost); displaces Alvaro Valles. Cash at the lock 7.4 million if won, 21.3 million if lost; worst case -4.9 points."
   }
  ],
  "rejected": [
@@ -299,8 +473,8 @@
    "pos": "DEL",
    "asking": 57237249.0,
    "gain": 19.8113785056661,
-   "net": -1.9224598213940243,
-   "net_alone": -1.9224598213940243,
+   "net": -1.8960543258941767,
+   "net_alone": -1.8960543258941767,
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -1.9)"
@@ -328,18 +502,6 @@
    "covered_by": null,
    "reason": "net_not_positive",
    "why": "its funded net is not above the floor of 0.5 points (net -0.4)"
-  },
-  {
-   "name": "Santiago Mouriño",
-   "key": "11678",
-   "pos": "DEF",
-   "asking": 4816453.0,
-   "gain": 0.0,
-   "net": 0.051531008986027915,
-   "net_alone": 0.051531008986027915,
-   "covered_by": null,
-   "reason": "net_not_positive",
-   "why": "its funded net is not above the floor of 0.5 points (net +0.1)"
   },
   {
    "name": "Iker Luque",
@@ -391,18 +553,18 @@
   }
  ],
  "shadow": {
-  "s": 0.07974274808422571,
-  "per_jornada": 0.0037972737182964626,
+  "s": 0.07974274808422573,
+  "per_jornada": 0.003797273718296463,
   "bracket": [
-   0.07974274808422571,
+   0.07974274808422573,
    0.3502129434894359
   ],
   "binding": true,
-  "capacity": 12.01173168218917,
+  "capacity": 13.51173168218917,
   "used": 8.263812965599017,
-  "to_zero": 1.9637232470675707,
+  "to_zero": 0.46372324706756884,
   "slots": 9,
-  "cash_all_won": 0.9356936821891721,
+  "cash_all_won": 2.43569368218917,
   "all_won_short": false,
   "exact": true,
   "break": [
@@ -428,7 +590,7 @@
     "net": 0.051531008986027915,
     "need": 2.6699308457498083,
     "per_million": 0.019300503257625102,
-    "net_at_s": -0.16137661384890276,
+    "net_at_s": -0.1613766138489028,
     "bid": 4970011.0,
     "funded": true,
     "reason": null
@@ -436,19 +598,34 @@
   ],
   "candidates": [
    {
+    "key": "11678",
+    "name": "Santiago Mouriño",
+    "kind": "buy",
+    "net": 0.051531008986027915,
+    "need": 2.6699308457498083,
+    "per_million": 0.019300503257625102,
+    "net_at_s": -0.1613766138489028,
+    "bid": 4970011.0,
+    "funded": true,
+    "reason": null,
+    "rungs": 10,
+    "walk_away": 6220011.0,
+    "walk_away_at_s": 4478862.853666814
+   },
+   {
     "key": "9987",
     "name": "Roberto Fernandez",
     "kind": "buy",
-    "net": -1.9224598213940243,
-    "need": 0.2681691123801321,
-    "per_million": -7.168833891163873,
-    "net_at_s": -1.9438443633665237,
+    "net": -1.8960543258941767,
+    "need": 3.8607550374849158,
+    "per_million": -0.4911097201156173,
+    "net_at_s": -2.2039215422632417,
     "bid": 58400011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 2,
-    "walk_away": 45901777.585746504,
-    "walk_away_at_s": 47410379.03466488
+    "walk_away": 46073444.13633107,
+    "walk_away_at_s": 45940018.2730103
    },
    {
     "key": "9161",
@@ -485,30 +662,15 @@
     "name": "Dani Ceballos",
     "kind": "buy",
     "net": -0.36121962249188294,
-    "need": 4.548221394772838,
-    "per_million": -0.07941997346633654,
-    "net_at_s": -0.7239072954065391,
+    "need": 4.548221394772839,
+    "per_million": -0.07941997346633652,
+    "net_at_s": -0.7239072954065392,
     "bid": 4580011.0,
     "funded": false,
     "reason": "net_not_positive",
     "rungs": 1,
     "walk_away": 3896130.0084655834,
-    "walk_away_at_s": 3388158.665835882
-   },
-   {
-    "key": "11678",
-    "name": "Santiago Mouriño",
-    "kind": "buy",
-    "net": 0.051531008986027915,
-    "need": 2.6699308457498083,
-    "per_million": 0.019300503257625102,
-    "net_at_s": -0.16137661384890276,
-    "bid": 4970011.0,
-    "funded": true,
-    "reason": null,
-    "rungs": 10,
-    "walk_away": 6220011.0,
-    "walk_away_at_s": 4478862.853666815
+    "walk_away_at_s": 3388158.6658358816
    },
    {
     "key": "17130",
@@ -517,7 +679,7 @@
     "net": 0.016998697877002217,
     "need": 0.9421376731309965,
     "per_million": 0.0180426898974442,
-    "net_at_s": -0.05812994925214143,
+    "net_at_s": -0.05812994925214145,
     "bid": 944011.0,
     "funded": false,
     "reason": "displaced",
@@ -532,7 +694,7 @@
     "net": 0.0035000887691672565,
     "need": 0.7066331902351007,
     "per_million": 0.00495319044949298,
-    "net_at_s": -0.05284878370770312,
+    "net_at_s": -0.052848783707703136,
     "bid": 708011.0,
     "funded": false,
     "reason": "displaced",
@@ -545,15 +707,15 @@
     "name": "Rockson Yeboah",
     "kind": "buy",
     "net": 0.0027917472709814463,
-    "need": 0.7136064268971235,
-    "per_million": 0.003912166659036994,
-    "net_at_s": -0.05411319026036031,
+    "need": 0.7136064268971253,
+    "per_million": 0.003912166659036984,
+    "net_at_s": -0.05411319026036046,
     "bid": 715011.0,
     "funded": false,
     "reason": "displaced",
     "rungs": 1,
     "walk_away": 720270.1353099736,
-    "walk_away_at_s": 626362.4405219402
+    "walk_away_at_s": 626362.44052194
    },
    {
     "key": "13865",
@@ -562,7 +724,7 @@
     "net": 0.00014985698460001447,
     "need": 0.7385281182453781,
     "per_million": 0.00020291303864780413,
-    "net_at_s": -0.058742404701758434,
+    "net_at_s": -0.05874240470175844,
     "bid": 740011.0,
     "funded": false,
     "reason": "displaced",
@@ -574,7 +736,7 @@
   "sales": [],
   "base_sells": [],
   "lambda": 0.025327739530723526,
-  "line": "cash at the lock is worth 0.080 points per M (up to 0.350): 12.0M of capacity is used; Rodrigo Riquelme is refused; 2.0M more would stop it mattering",
+  "line": "cash at the lock is worth 0.080 points per M (up to 0.350): 13.5M of capacity is used; Rodrigo Riquelme is refused; 0.5M more would stop it mattering",
   "prices": {
    "locks": [
     [
@@ -582,13 +744,13 @@
     ]
    ],
    "capacity": [
-    12.01173168218917
+    13.51173168218917
    ],
    "used": [
     8.263812965599017
    ],
    "to_zero": [
-    1.9637232470675707
+    0.46372324706756884
    ],
    "per_million": {
     "none": [
@@ -598,22 +760,22 @@
      0.0
     ],
     "break": [
-     0.07974274808422574
+     0.07974274808422575
     ],
     "midpoint": [
-     0.07974274808422574
+     0.07974274808422575
     ],
     "ipdiff_chord": [
-     0.3141168904657407
+     1.3301870113366854
     ]
    },
    "per_jornada": [
-    0.003797273718296464
+    0.0037972737182964643
    ],
    "face": [
     [
-     0.07974274808422574,
-     0.07974274808422574
+     0.07974274808422575,
+     0.07974274808422575
     ]
    ],
    "place": {
@@ -635,9 +797,9 @@
   "short": 0.0,
   "tonight": [],
   "raises": 0,
-  "margin": 105864438.0,
-  "lock_margin": 12011731.68218917,
-  "lock_margin_low": 10889238.126083322,
+  "margin": 101047985.0,
+  "lock_margin": 13511731.68218917,
+  "lock_margin_low": 12389238.126083322,
   "if_won": [],
   "if_lost": [],
   "held": [
@@ -657,7 +819,7 @@
    "Martin Satriano",
    "Ruben Vargas"
   ],
-  "cash_if_lost": 12011731.68218917,
+  "cash_if_lost": 13511731.68218917,
   "not_listed": [],
   "gain": 0.0,
   "points_lost_if_won": -2.2737367544323206e-13,
@@ -667,7 +829,7 @@
   "cost": -2.2737367544323206e-13,
   "cash": 5464091.0,
   "risk": {
-   "low_inflow": 5425147.126083322,
+   "low_inflow": 6925147.126083322,
    "p_short": 0.0,
    "shortfall_if_low": 0.0,
    "below_points": 0.0
@@ -2675,7 +2837,7 @@
      },
      "gap": []
     },
-    "cash_after": 29431309.68218917,
+    "cash_after": 30931309.68218917,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2711,9 +2873,9 @@
       }
      ],
      "raises": 25859589.0,
-     "margin": 118033535.2,
-     "lock_margin": 29431309.68218917,
-     "lock_margin_low": 28308816.126083322,
+     "margin": 113217082.2,
+     "lock_margin": 30931309.68218917,
+     "lock_margin_low": 29808816.126083322,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2732,7 +2894,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 37871320.682189174,
+     "cash_if_lost": 39371320.682189174,
      "not_listed": [],
      "gain": 1.0125422599569447,
      "points_lost_if_won": 42.662197803086656,
@@ -2928,7 +3090,7 @@
      },
      "gap": []
     },
-    "cash_after": 53046909.682189174,
+    "cash_after": 54546909.682189174,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -2964,9 +3126,9 @@
       }
      ],
      "raises": 49475189.0,
-     "margin": 138055993.8,
-     "lock_margin": 53046909.682189174,
-     "lock_margin_low": 51924416.12608332,
+     "margin": 133239540.80000001,
+     "lock_margin": 54546909.682189174,
+     "lock_margin_low": 53424416.12608332,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -2985,7 +3147,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 61486920.682189174,
+     "cash_if_lost": 62986920.682189174,
      "not_listed": [],
      "gain": 1.0125422599569447,
      "points_lost_if_won": 57.224468280463725,
@@ -3181,7 +3343,7 @@
      },
      "gap": []
     },
-    "cash_after": 79805081.68218917,
+    "cash_after": 81305081.68218917,
     "feasible": true,
     "why_infeasible": null,
     "facts": [
@@ -3217,9 +3379,9 @@
       }
      ],
      "raises": 76233361.0,
-     "margin": 156780713.4,
-     "lock_margin": 79805081.68218917,
-     "lock_margin_low": 78682588.12608331,
+     "margin": 151964260.4,
+     "lock_margin": 81305081.68218917,
+     "lock_margin_low": 80182588.12608331,
      "if_won": [],
      "if_lost": [],
      "held": [
@@ -3238,7 +3400,7 @@
       "Martin Satriano",
       "Ruben Vargas"
      ],
-     "cash_if_lost": 88245092.68218917,
+     "cash_if_lost": 89745092.68218917,
      "not_listed": [],
      "gain": 1.0125422599569447,
      "points_lost_if_won": 68.17805229814871,
