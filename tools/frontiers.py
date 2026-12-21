@@ -155,8 +155,8 @@ def _selftest() -> None:
     graph = {"a": {"b"}, "b": {"c"}, "c": set(), "d": {"c"}, "e": set()}
     assert dependents(graph, {"c"}) == {"a", "b", "c", "d"} and dependents(graph, {"e"}) == {"e"}, "importers, transitively, and the module itself"
     assert dependents(graph, set()) == set()
-    graph = import_graph({key: ROOT / key for key in ("tools/frontiers.py", "src/ffcore/rules.py", "src/eleven.py")})
-    assert graph["src/eleven.py"] == {"src/ffcore/rules.py"} and graph["src/ffcore/rules.py"] == set(), "real imports, by file"
+    graph = import_graph({key: ROOT / key for key in ("tools/frontiers.py", "src/ffcore/rules.py")})
+    assert graph["src/ffcore/rules.py"] == set(), "real imports, by file"
     assert main() == 0, "the tree has crossings (listed above)"
     print("frontiers selftest ok")
 

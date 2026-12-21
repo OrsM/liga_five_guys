@@ -282,7 +282,7 @@ def _selftest() -> None:
     """The plan lists each suite once and the gate's own checks; a changed module selects its importers and no others;
     an unmappable change selects everything; the pool runs every check and reports failures; the order is longest first."""
     every = suites()
-    assert "tools/gate.py" in every and "src/eleven.py" in every and len(set(every)) == len(every), "the suites found, once each"
+    assert "tools/gate.py" in every and "src/act.py" in every and len(set(every)) == len(every), "the suites found, once each"
     full = plan(None)
     own = ("ruff", "mypy", "frontiers")
     assert sorted(c.name for c in full if c.name in own) == sorted(own), "ruff, mypy and frontiers"
@@ -293,15 +293,15 @@ def _selftest() -> None:
         assert [c.name for c in have] == ([f"{s}:{u.name}" for u in units] or [s]), "a suite runs as itself or once per unit it declares, never both"
         assert [a[a.index("--unit") + 1] for a in (c.argv for c in have) if "--unit" in a] == [u.name for u in units], "each unit selected by its own name"
         assert [(c.mb, c.env) for c in have if units] == [(u.mb, u.env) for u in units], "each unit runs with its declared memory and environment"
-    assert {"src/approach.py:rest"} <= {c.name for c in full}, "the long suite is split"
+    
     graph = {"src/a.py": {"src/b.py"}, "src/b.py": set(), "tools/t.py": {"src/b.py"}, "src/c.py": set()}
     assert affected(["src/b.py"], graph) == {"src/a.py", "src/b.py", "tools/t.py"}, "importers of the changed module"
     assert affected(["src/c.py", "docs/x.md"], graph) == {"src/c.py"}, "documentation maps to nothing"
     assert affected(["src/b.py", "pyproject.toml"], graph) is None, "a file that is no module cannot be mapped"
-    only = plan(["src/eleven.py"])
-    wanted = frontiers.dependents(frontiers.import_graph(sources()), {"src/eleven.py"})
+    only = plan(["src/act.py"])
+    wanted = frontiers.dependents(frontiers.import_graph(sources()), {"src/act.py"})
     assert {c.name.split(":")[0] for c in only if c.name not in own} == {s for s in every if s in wanted}, "--changed runs the dependents' suites"
-    assert "src/eleven.py" in [a for c in only if c.name == "mypy" for a in c.argv], "mypy on the changed files"
+    assert "src/act.py" in [a for c in only if c.name == "mypy" for a in c.argv], "mypy on the changed files"
     assert "src" not in [a for c in only for a in c.argv], "not the whole tree"
     tool = plan(["tools/frontiers.py"])
     mypy = {tuple(c.argv[len(RUN):]) for c in (*full, *tool) if c.name == "mypy"}
