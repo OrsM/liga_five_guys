@@ -22,9 +22,10 @@ from zoneinfo import ZoneInfo
 from typing import Any, NamedTuple
 
 from ffcore.auth import API_BASE, TokenStore
-from ffcore.decision_facts import TEAM_SELLER
 from ffcore.laliga_api import API_LEAGUES_URL, API_MARKET_URL, API_TEAMS_URL, parse_api_leagues, parse_api_market, parse_api_teams
 from ingest import HEADERS, TIMEOUT
+
+TEAM_SELLER = "marketPlayerTeam"
 
 # One call to the app: (method, url, JSON body or None) to (status, JSON reply).
 Call = Callable[[str, str, dict[str, Any] | None], tuple[int, Any]]
