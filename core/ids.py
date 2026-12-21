@@ -1,17 +1,18 @@
 """Link the app's players to futbolfantasy's by name: exact on the accent-free lowercase full name, else the one ff name whose words contain, or are contained in, the app's."""
+from typing import Any
 import unicodedata
 
-def norm(s):
+def norm(s: str) -> str:
     return unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower().replace("-", " ").strip()
 
-def _same(x, y):
+def _same(x: str, y: str) -> bool:
     """Two name words are the same word, or one is a nickname prefix of the other (javi, javier)."""
     return x == y or (min(len(x), len(y)) >= 4 and (x.startswith(y) or y.startswith(x)))
 
-def link(app_names, ff):
+def link(app_names: list[str], ff: dict[str, list[str]]) -> dict[str, str]:
     """{app name: ff_id} for the app names that find one ff player; ff is {ff_id: [names]} (several spellings each). A name finds the player whose spelling it equals, else the one whose words
     each match a word of its own (or its words each a word of his), so a short or a longer form of a name still finds him."""
-    spelled = {}
+    spelled: dict[str, set[str]] = {}
     for k, names in ff.items():
         for n in names:
             spelled.setdefault(norm(n), set()).add(k)
@@ -23,14 +24,14 @@ def link(app_names, ff):
             out[a] = next(iter(hit))
     return out
 
-def registry(d):
+def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     """({app player_id: ff_id}, {ff_id: team-page slug}) from the log alone, by name: each source's players are linked to futbolfantasy's points table (ff_id) with `link`."""
-    ff = {}
+    spellings: dict[str, set[str]] = {}
     for ks, ns in ((d["points"]["ff_id"], d["points"]["player_name_full"]), (d["market"]["ff_id"], d["market"]["name"])):
         for k, n in zip(ks, ns):
-            ff.setdefault(k, set()).add(n)
-    ff = {k: list(v) for k, v in ff.items()}
-    app = {}
+            spellings.setdefault(k, set()).add(n)
+    ff = {k: list(v) for k, v in spellings.items()}
+    app: dict[str, str] = {}
     for t in ("api_teams", "api_market"):
         app |= dict(zip(d[t]["player_id"], d[t]["player_name_full"]))
     by_app = link(list(app.values()), ff)

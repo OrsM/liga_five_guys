@@ -1,11 +1,12 @@
 """The service's one decision, from the log as it stood at a cut: account -> forecasts (points, values, auction prices) -> what is buyable -> the plan. `run` prints it and `backtest` scores it
 on what happened next, so the backtest tests exactly the code that serves."""
+from typing import Any
 import numpy as np
 from . import available, clearing, decide, forecast, ids, lineup, state
 
 POS = {"portero": "POR", "defensa": "DEF", "mediocampista": "MED", "delantero": "DEL"}
 
-def make(d, horizon=forecast.H, left=None):
+def make(d: dict[str, Any], horizon: int = forecast.H, left: int | None = None) -> dict[str, Any]:
     """A dict of everything the plan rests on: the account `acc`, my `squad`, standing `offers`, buyable `market` and on-show `shown` (rows of name, pos, e, sd, ff, app), the forecasts
     `e`, `end` (value at the horizon), the exchange rate `beta`, and the plan: `top` (all plans seen), `stand` (standing still) and `chosen`."""
     acc = state.account(d)
@@ -20,8 +21,8 @@ def make(d, horizon=forecast.H, left=None):
     app = {k: a for a, k in by_id.items()}
     league = [k for k in e if app.get(k) in now]
     beta = decide.rate([now[app[k]] for k in league], [sum(w * x for w, x in zip(weights, e[k])) for k in league])
-    def row(r):
-        k = by_id.get(r["player_id"])
+    def row(r: dict[str, Any]) -> dict[str, Any]:
+        k = by_id.get(r["player_id"], "")
         err = np.hypot(np.sqrt((sd.get(k, np.zeros(1)) ** 2).sum()), beta * rel.get(r["player_id"], 0.0) * now.get(r["player_id"], 0.0) / 1e6)
         return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(horizon)), sd=float(err), ff=k, app=r["player_id"])
     squad = [row(r) for r in acc["squad"] if r["player_id"]]

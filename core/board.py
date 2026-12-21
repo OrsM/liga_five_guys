@@ -1,15 +1,16 @@
 """The plan in the shape the service reads (`decisions.json`): cash, what to do now, the buys and sells with their reasons, and the squad with its best eleven. Nothing is decided here."""
+from typing import Any
 import datetime as dt
 from . import decide, lineup
 
-def _utc(s):
+def _utc(s: str) -> str:
     return dt.datetime.fromisoformat(s).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
-def make(p, stamp):
+def make(p: dict[str, Any], stamp: str) -> dict[str, Any]:
     """The board dict for plan `p` (from plan.make) generated at `stamp`."""
     acc, (_, (sold, bought)), w = p["acc"], p["chosen"], p["weights"]
     sq = [(r["name"], r["pos"], r["e"]) for r in p["squad"] if r["pos"]]
-    def gain(s, b):
+    def gain(s: Any, b: Any) -> float:
         got = decide.apply((frozenset(s), frozenset(b)), sq, p["offers"], p["market"], acc["cash"])
         return decide.worth(*got, w, p["end"], p["beta"]) - p["stand"] if got else 0.0
     listing = {m["player_name_full"]: m for m in acc["market"]}
@@ -24,6 +25,7 @@ def make(p, stamp):
                   gain=gain(sold ^ {r["name"]}, bought) if r["name"] in sold else gain(sold | {r["name"]}, bought)) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"]]
     pts, eleven = lineup.best([(n, q, float(e[0])) for n, q, e in sq])
     xi = {x[0] for x in eleven}
-    iso = lambda t: t[:13] + ":" + t[13:]
+    def iso(t: str) -> str:
+        return t[:13] + ":" + t[13:]
     return dict(generated_at=iso(stamp), market_at=iso(acc["cut"]), cash=acc["cash"], can_bid=acc["cash"], do=do, buys=buys, sells=sells, squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
                 lineup=dict(eleven=sorted(xi), points=pts, best=pts, unmapped=[r["name"] for r in p["squad"] if not r["pos"]]))

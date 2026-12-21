@@ -1,22 +1,23 @@
 """Recommendations as a search. A plan is a set of offers to accept and a set of market players to buy; its worth is the points of the best eleven of each round over the
 rounds left, from the per-round forecasts, plus `beta` points a million of the wealth it ends with (cash and the forecast value `ends` of each player kept). A beam search adds one
 action at a time and keeps the best plans that cash and squad size allow."""
+from typing import Any
 import numpy as np
 from . import lineup
 
-def apply(plan, squad, offers, market, cash):
+def apply(plan: tuple[Any, Any], squad: list[Any], offers: list[dict[str, Any]], market: list[dict[str, Any]], cash: float) -> tuple[list[Any], float] | None:
     """(squad, cash) after the plan, or None if it overspends or outgrows the squad."""
     sold, bought = plan
     sq = [x for x in squad if x[0] not in sold] + [(m["name"], m["pos"], m["e"]) for m in market if m["name"] in bought]
     c = cash + sum(o["money"] for o in offers if o["name"] in sold) - sum(m["price"] for m in market if m["name"] in bought)
     return (sq, c) if c >= 0 and len(sq) <= len(squad) else None
 
-def worth(sq, c, weights, ends, beta):
+def worth(sq: list[Any], c: float, weights: list[int], ends: dict[str, float], beta: float) -> float:
     return lineup.value(sq, weights) + beta * (c + sum(ends.get(x[0], 0.0) for x in sq)) / 1e6
 
-def search(squad, offers, market, cash, weights, ends=None, beta=0.0, beam=20, steps=8):
+def search(squad: list[Any], offers: list[dict[str, Any]], market: list[dict[str, Any]], cash: float, weights: list[int], ends: dict[str, float] | None = None, beta: float = 0.0, beam: int = 20, steps: int = 8) -> list[tuple[float, tuple[Any, Any]]]:
     """The plans seen, best first, each (worth, (sold, bought)); plans with no valid eleven are worth -inf and drop out."""
-    start = (frozenset(), frozenset())
+    start: tuple[Any, Any] = (frozenset(), frozenset())
     ends = ends or {}
     best = {start: worth(squad, cash, weights, ends, beta)}
     kept = dict(best)
@@ -35,7 +36,7 @@ def search(squad, offers, market, cash, weights, ends=None, beta=0.0, beam=20, s
 
 Z = 1.0
 
-def pick(plans, stand, spread, win):
+def pick(plans: list[tuple[float, tuple[Any, Any]]], stand: float, spread: dict[str, float], win: dict[str, float]) -> tuple[float, tuple[Any, Any]]:
     """The best plan whose expected gain over standing still (its gain times the chance that every bid in it wins) is at least its own standard error (the quadrature sum of the errors of every
     player it moves); standing still if none is."""
     for w, (sold, bought) in plans:
@@ -46,6 +47,6 @@ def pick(plans, stand, spread, win):
             return w, (sold, bought)
     return stand, (frozenset(), frozenset())
 
-def rate(value, points):
+def rate(value: list[float], points: list[float]) -> float:
     """Points a million: the slope of forecast points on market value across every player in the league (given as parallel lists), never below zero."""
     return max(0.0, float(np.polyfit(np.array(value) / 1e6, points, 1)[0]))
