@@ -1,0 +1,18 @@
+"""One run: log -> plan, printed as JSON."""
+import json
+import sys
+from . import board, data, plan, state
+
+def main(path, registry, cache):
+    d = data.load(path, state.TABLES, cache, history=("points", "team", "api_players_all", "calendario", "api_market", "api_activity"))
+    acc = state.account(d)
+    p = plan.make(d, json.load(open(registry)), left=acc["rounds_left"])
+    bid = {m["name"]: m for m in p["market"]}
+    if len(sys.argv) > 4:
+        json.dump(board.make(p, acc["cut"]), open(sys.argv[4], "w"), indent=1, ensure_ascii=False, default=float)
+    show = lambda w, x: dict(gain=round(w - p["stand"], 1), accept=sorted(x[0]), buy=[dict(name=n, bid=round(bid[n]["price"]), over_ask=round(bid[n]["bid"], 3), win=round(bid[n]["win"], 2)) for n in sorted(x[1])])
+    print(json.dumps(dict(cut=acc["cut"], cash=acc["cash"], rounds_left=acc["rounds_left"], beta=round(p["beta"], 3), unlinked=[r["name"] for r in p["squad"] if not r["pos"]],
+                          opponent_listings=sorted(m["name"] for m in p["shown"]), best=show(*p["chosen"]), next=[show(*t) for t in p["top"][1:6]]), indent=1, ensure_ascii=False))
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])
