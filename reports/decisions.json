@@ -2,75 +2,75 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-21T20:45Z",
-   "hours": 0.2,
+   "at": "2026-12-21T21:35Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-21T09:01Z",
-   "hours": 11.9,
+   "at": "2026-12-21T21:04Z",
+   "hours": 0.5,
    "status": "ok"
   },
   {
    "src": "api_lineup",
    "at": "2026-12-21T09:01Z",
-   "hours": 11.9,
+   "hours": 12.6,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-21T20:45Z",
-   "hours": 0.2,
+   "at": "2026-12-21T21:35Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-20T21:39Z",
-   "hours": 23.3,
+   "at": "2026-12-21T21:35Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2026-12-21T09:01Z",
-   "hours": 11.9,
+   "hours": 12.6,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-21T20:57Z",
+   "at": "2026-12-21T21:35Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2026-12-21T09:01Z",
-   "hours": 11.9,
+   "hours": 12.6,
    "status": "ok"
   },
   {
    "src": "market",
    "at": "2026-12-21T20:45Z",
-   "hours": 0.2,
+   "hours": 0.9,
    "status": "ok"
   },
   {
    "src": "points",
    "at": "2026-12-21T20:45Z",
-   "hours": 0.2,
+   "hours": 0.9,
    "status": "ok"
   },
   {
    "src": "team",
    "at": "2026-12-21T20:45Z",
-   "hours": 0.2,
+   "hours": 0.9,
    "status": "ok"
   }
  ],
- "generated_at": "2026-12-21T20:57Z",
- "market_at": "2026-12-21T20:57Z",
- "cash": 5464091.0,
- "can_bid": 5464091.0,
+ "generated_at": "2026-12-21T21:35Z",
+ "market_at": "2026-12-21T21:35Z",
+ "cash": 5664091.0,
+ "can_bid": 5664091.0,
  "do": [],
  "buys": [],
  "sells": [
@@ -80,12 +80,12 @@
    "what": "sell",
    "label": "sell Martín Satriano",
    "step": "take offer",
-   "offer": 13809632.0,
-   "amount": 13809632.0,
+   "offer": 15129736.0,
+   "amount": 15129736.0,
    "key": "3137",
    "done": false,
    "verdict": "keep",
-   "gain": -10.56533985002443
+   "gain": -8.93183716531712
   },
   {
    "name": "Pablo Fornals",
@@ -93,8 +93,8 @@
    "what": "sell",
    "label": "sell Pablo Fornals",
    "step": "take offer",
-   "offer": 43657938.0,
-   "amount": 43657938.0,
+   "offer": 41974591.0,
+   "amount": 41974591.0,
    "key": "3099",
    "done": false,
    "verdict": "keep",
@@ -106,12 +106,12 @@
    "what": "sell",
    "label": "sell Aitor Paredes",
    "step": "take offer",
-   "offer": 16821469.0,
-   "amount": 16821469.0,
+   "offer": 15489139.0,
+   "amount": 15489139.0,
    "key": "2315",
    "done": false,
    "verdict": "keep",
-   "gain": -2.262807109822461
+   "gain": 1.8458215699661196
   },
   {
    "name": "Mikel Oyarzabal",
@@ -119,12 +119,12 @@
    "what": "sell",
    "label": "sell Mikel Oyarzabal",
    "step": "take offer",
-   "offer": 52852666.0,
-   "amount": 52852666.0,
+   "offer": 52465106.0,
+   "amount": 52465106.0,
    "key": "3091",
    "done": false,
    "verdict": "keep",
-   "gain": -51.09581196009526
+   "gain": -60.74155507264322
   },
   {
    "name": "Dean Huijsen",
@@ -132,12 +132,12 @@
    "what": "sell",
    "label": "sell Dean Huijsen",
    "step": "take offer",
-   "offer": 64703887.0,
-   "amount": 64703887.0,
+   "offer": 71990048.0,
+   "amount": 71990048.0,
    "key": "2530",
    "done": false,
    "verdict": "keep",
-   "gain": -15.02686264710519
+   "gain": 9.968199023566285
   },
   {
    "name": "Aymeric Laporte",
@@ -145,12 +145,12 @@
    "what": "sell",
    "label": "sell Aymeric Laporte",
    "step": "take offer",
-   "offer": 35515063.0,
-   "amount": 35515063.0,
+   "offer": 38205433.0,
+   "amount": 38205433.0,
    "key": "3065",
    "done": false,
    "verdict": "keep",
-   "gain": -38.97965286945646
+   "gain": -57.60622599535964
   },
   {
    "name": "Álvaro Vallés",
@@ -158,12 +158,12 @@
    "what": "sell",
    "label": "sell Álvaro Vallés",
    "step": "take offer",
-   "offer": 36753747.0,
-   "amount": 36753747.0,
+   "offer": 37968363.0,
+   "amount": 37968363.0,
    "key": "2541",
    "done": false,
    "verdict": "keep",
-   "gain": -32.07265317979477
+   "gain": -78.66463999225357
   },
   {
    "name": "Victor Chust",
@@ -171,12 +171,12 @@
    "what": "sell",
    "label": "sell Victor Chust",
    "step": "take offer",
-   "offer": 7245054.0,
-   "amount": 7245054.0,
+   "offer": 7151428.0,
+   "amount": 7151428.0,
    "key": "2596",
    "done": false,
    "verdict": "keep",
-   "gain": 1.5469058932553708
+   "gain": -1.6048431914182402
   },
   {
    "name": "Javi Hernández",
@@ -184,8 +184,8 @@
    "what": "sell",
    "label": "sell Javi Hernández",
    "step": "take offer",
-   "offer": 26221370.0,
-   "amount": 26221370.0,
+   "offer": 29543151.0,
+   "amount": 29543151.0,
    "key": "3161",
    "done": false,
    "verdict": "keep",
@@ -197,12 +197,12 @@
    "what": "sell",
    "label": "sell Rubén Vargas",
    "step": "take offer",
-   "offer": 4836653.0,
-   "amount": 4836653.0,
+   "offer": 5582549.0,
+   "amount": 5582549.0,
    "key": "3117",
    "done": false,
    "verdict": "keep",
-   "gain": -16.516714026457294
+   "gain": -32.59852915674219
   },
   {
    "name": "Andrés Castrín",
@@ -210,12 +210,12 @@
    "what": "sell",
    "label": "sell Andrés Castrín",
    "step": "take offer",
-   "offer": 13582785.0,
-   "amount": 13582785.0,
+   "offer": 13291154.0,
+   "amount": 13291154.0,
    "key": "2680",
    "done": false,
    "verdict": "keep",
-   "gain": -4.672534325290599
+   "gain": -27.547022932129494
   },
   {
    "name": "Eric García",
@@ -223,12 +223,12 @@
    "what": "sell",
    "label": "sell Eric García",
    "step": "take offer",
-   "offer": 43804709.0,
-   "amount": 43804709.0,
+   "offer": 47562297.0,
+   "amount": 47562297.0,
    "key": "2354",
    "done": false,
    "verdict": "keep",
-   "gain": -28.125880682692014
+   "gain": -88.41310434344382
   },
   {
    "name": "Ville Koski",
@@ -236,12 +236,12 @@
    "what": "sell",
    "label": "sell Ville Koski",
    "step": "take offer",
-   "offer": 31344412.0,
-   "amount": 31344412.0,
+   "offer": 32084386.0,
+   "amount": 32084386.0,
    "key": "2938",
    "done": false,
    "verdict": "keep",
-   "gain": 6.2825808861312
+   "gain": -10.689659335803753
   },
   {
    "name": "Rodrigo Hernández Cascante",
@@ -249,8 +249,8 @@
    "what": "sell",
    "label": "sell Rodrigo Hernández Cascante",
    "step": "take offer",
-   "offer": 78006149.0,
-   "amount": 78006149.0,
+   "offer": 86308214.0,
+   "amount": 86308214.0,
    "key": "3208",
    "done": false,
    "verdict": "keep",
@@ -262,19 +262,19 @@
    "what": "sell",
    "label": "sell Sergio Herrera Pirón",
    "step": "take offer",
-   "offer": 7116669.0,
-   "amount": 7116669.0,
+   "offer": 6628233.0,
+   "amount": 6628233.0,
    "key": "644",
    "done": false,
    "verdict": "keep",
-   "gain": 1.639408310878025
+   "gain": 1.5234861158496642
   }
  ],
  "squad": [
   {
    "name": "Martín Satriano",
    "pos": "DEL",
-   "next": 5.437211967113579,
+   "next": 5.548781303897275,
    "xi": true,
    "best": true,
    "sold": false
@@ -282,7 +282,7 @@
   {
    "name": "Pablo Fornals",
    "pos": "MED",
-   "next": 2.8256760954673545,
+   "next": 3.2405571205471633,
    "xi": true,
    "best": true,
    "sold": false
@@ -290,23 +290,23 @@
   {
    "name": "Aitor Paredes",
    "pos": "DEF",
-   "next": 5.482217012918041,
-   "xi": true,
-   "best": true,
+   "next": 3.1949310105798916,
+   "xi": false,
+   "best": false,
    "sold": false
   },
   {
    "name": "Mikel Oyarzabal",
    "pos": "DEL",
-   "next": 5.987303317406952,
-   "xi": true,
-   "best": true,
+   "next": 3.87468798103556,
+   "xi": false,
+   "best": false,
    "sold": false
   },
   {
    "name": "Dean Huijsen",
    "pos": "DEF",
-   "next": 5.415802236483902,
+   "next": 4.542462108147653,
    "xi": true,
    "best": true,
    "sold": false
@@ -314,7 +314,7 @@
   {
    "name": "Aymeric Laporte",
    "pos": "DEF",
-   "next": 5.676935171333211,
+   "next": 4.730823520197633,
    "xi": true,
    "best": true,
    "sold": false
@@ -322,7 +322,7 @@
   {
    "name": "Álvaro Vallés",
    "pos": "POR",
-   "next": 7.415427996630259,
+   "next": 6.731614964273816,
    "xi": true,
    "best": true,
    "sold": false
@@ -330,7 +330,7 @@
   {
    "name": "Victor Chust",
    "pos": "DEF",
-   "next": 4.872222859109017,
+   "next": 3.644419329198878,
    "xi": false,
    "best": false,
    "sold": false
@@ -338,7 +338,7 @@
   {
    "name": "Javi Hernández",
    "pos": "MED",
-   "next": 5.033295389830116,
+   "next": 5.234276060487339,
    "xi": true,
    "best": true,
    "sold": false
@@ -346,23 +346,23 @@
   {
    "name": "Rubén Vargas",
    "pos": "DEL",
-   "next": 4.531196225919946,
-   "xi": false,
-   "best": false,
+   "next": 4.938476473320251,
+   "xi": true,
+   "best": true,
    "sold": false
   },
   {
    "name": "Andrés Castrín",
    "pos": "DEF",
-   "next": 4.914693083659587,
-   "xi": false,
-   "best": false,
+   "next": 4.818493074750377,
+   "xi": true,
+   "best": true,
    "sold": false
   },
   {
    "name": "Eric García",
    "pos": "DEF",
-   "next": 5.518015753464632,
+   "next": 6.737359407312161,
    "xi": true,
    "best": true,
    "sold": false
@@ -370,7 +370,7 @@
   {
    "name": "Ville Koski",
    "pos": "DEF",
-   "next": 5.4342680536060675,
+   "next": 5.400968553228032,
    "xi": true,
    "best": true,
    "sold": false
@@ -378,7 +378,7 @@
   {
    "name": "Rodrigo Hernández Cascante",
    "pos": "MED",
-   "next": 6.081638684953542,
+   "next": 7.058783841783377,
    "xi": true,
    "best": true,
    "sold": false
@@ -386,7 +386,7 @@
   {
    "name": "Sergio Herrera Pirón",
    "pos": "POR",
-   "next": 4.544831750422061,
+   "next": 3.146470111084791,
    "xi": false,
    "best": false,
    "sold": false
@@ -394,20 +394,20 @@
  ],
  "lineup": {
   "eleven": [
-   "Aitor Paredes",
+   "Andrés Castrín",
    "Aymeric Laporte",
    "Dean Huijsen",
    "Eric García",
    "Javi Hernández",
    "Martín Satriano",
-   "Mikel Oyarzabal",
    "Pablo Fornals",
    "Rodrigo Hernández Cascante",
+   "Rubén Vargas",
    "Ville Koski",
    "Álvaro Vallés"
   ],
-  "points": 60.307791679207654,
-  "best": 60.307791679207654,
+  "points": 58.982596427945076,
+  "best": 58.982596427945076,
   "unmapped": []
  }
 }
