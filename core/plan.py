@@ -43,4 +43,4 @@ def make(d: dict[str, Any], horizon: int = forecast.H, left: int | None = None) 
     lost = [r["name"] for r in squad + [row(m) for m in open_ + shown] if not r["ff"]]
     if [r for r in squad if not r["ff"]]:
         raise SystemExit("players not linked across the sources: %s" % lost)
-    return dict(acc=acc, unlinked=lost, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, weights=weights, top=top, stand=stand, chosen=chosen)
+    return dict(acc=acc, unlinked=lost, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, weights=weights, top=top, stand=stand, chosen=chosen, seen={t: str(max(c["observed_at"])) for t, c in d.items()})
