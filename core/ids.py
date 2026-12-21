@@ -1,6 +1,9 @@
 """Link the app's players to futbolfantasy's by name: exact on the accent-free lowercase full name, else the one ff name whose words contain, or are contained in, the app's."""
+from bisect import bisect_left
+from collections import Counter
 from typing import Any
 import unicodedata
+from . import data
 
 def norm(s: str) -> str:
     return unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower().replace("-", " ").strip()
@@ -26,18 +29,14 @@ def link(app_names: list[str], ff: dict[str, list[str]]) -> dict[str, str]:
 
 def by_value(d: dict[str, Any]) -> dict[str, str]:
     """{app player_id: ff_id}: an app id is the futbolfantasy player whose market value it equalled on the most distinct days, when that player is the one best match both ways and neither has a tie."""
+    def shown(t: str, key: str, value: str) -> set[tuple[str, str, float]]:
+        x, seen = d[t], data.fetches(d, t)
+        return {(s[:10], k, v) for a, b, k, v in zip(x["observed_at"], x["until"], x[key], x[value].tolist()) if v > 0 for s in seen[bisect_left(seen, a):bisect_left(seen, b)]}
     ff: dict[tuple[str, float], set[str]] = {}
-    for t, k, v in zip(d["market"]["observed_at"], d["market"]["ff_id"], d["market"]["value"]):
-        if v > 0:
-            ff.setdefault((t[:10], v), set()).add(k)
-    seen: set[tuple[str, str, float]] = set()
-    count: dict[tuple[str, str], int] = {}
-    for name in ("api_players_all", "api_teams", "api_market"):
-        for t, a, v in zip(d[name]["observed_at"], d[name]["player_id"], d[name]["market_value"]):
-            if v > 0 and (t[:10], a, v) not in seen:
-                seen.add((t[:10], a, v))
-                for k in ff.get((t[:10], v), ()):
-                    count[(a, k)] = count.get((a, k), 0) + 1
+    for day, k, v in shown("market", "ff_id", "value"):
+        ff.setdefault((day, v), set()).add(k)
+    app = set().union(*(shown(t, "player_id", "market_value") for t in ("api_players_all", "api_teams", "api_market")))
+    count = Counter((a, k) for day, a, v in app for k in ff.get((day, v), ()))
     best: dict[str, list[tuple[int, str]]] = {}
     rev: dict[str, list[tuple[int, str]]] = {}
     for (a, k), c in count.items():
@@ -58,10 +57,9 @@ def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
             spellings.setdefault(club.get(k, ""), {}).setdefault(k, set()).add(n)
     by_app = by_value(d)
     team = dict(zip(d["api_players_all"]["player_id"], d["api_players_all"]["team_id"]))
-    votes: dict[str, dict[str, int]] = {}
+    votes: dict[str, Counter[str]] = {}
     for a, k in by_app.items():
-        votes.setdefault(team.get(a, ""), {}).setdefault(club.get(k, ""), 0)
-        votes[team.get(a, "")][club.get(k, "")] += 1
+        votes.setdefault(team.get(a, ""), Counter())[club.get(k, "")] += 1
     names: dict[str, str] = {}
     for t in ("api_teams", "api_market"):
         names |= dict(zip(d[t]["player_id"], d[t]["player_name_full"]))
@@ -73,9 +71,7 @@ def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
                 by_app[a] = got[n]
     slug: dict[str, str] = {}
     people = {(t, s): n for t, s, n in zip(d["team"]["team_slug"], d["team"]["player_slug"], d["team"]["player_name"])}
-    rows: dict[str, int] = {}
-    for s in d["team"]["player_slug"]:
-        rows[s] = rows.get(s, 0) + 1
+    rows = Counter(d["team"]["player_slug"])
     for c, ff in spellings.items():
         mine = {s: n for (t, s), n in people.items() if t == c}
         got = link(list(mine.values()), {k: list(v) for k, v in ff.items()})

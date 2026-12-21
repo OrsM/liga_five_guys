@@ -2,7 +2,7 @@
 on what happened next, so the backtest tests exactly the code that serves."""
 from typing import Any
 import numpy as np
-from . import available, clearing, decide, forecast, ids, lineup, state
+from . import available, clearing, data, decide, forecast, ids, lineup, state
 
 POS = {"portero": "POR", "defensa": "DEF", "mediocampista": "MED", "delantero": "DEL"}
 
@@ -13,7 +13,7 @@ def make(d: dict[str, Any], horizon: int) -> dict[str, Any]:
     pos = {k: POS.get(p, "") for k, p in zip(d["market"]["ff_id"], d["market"]["position"])}
     by_id, slug = ids.registry(d)
     e, sd = forecast.expected(d, pos, slug, horizon)
-    ends, now, rel = forecast.values(d["api_players_all"], 7 * min(horizon, forecast.H))
+    ends, now, rel = forecast.values(d, 7 * min(horizon, forecast.H))
     prem = clearing.premiums(d["api_market"], d["api_activity"])
     app = {k: a for a, k in by_id.items()}
     league = [k for k in e if app.get(k) in now]
@@ -40,4 +40,4 @@ def make(d: dict[str, Any], horizon: int) -> dict[str, Any]:
     lost = [r["name"] for r in squad + [row(m) for m in open_ + shown] if not r["ff"]]
     if [r for r in squad if not r["ff"]]:
         raise SystemExit("players not linked across the sources: %s" % lost)
-    return dict(acc=acc, unlinked=lost, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, top=top, stand=stand, chosen=chosen, seen={t: str(max(c["observed_at"])) for t, c in d.items()})
+    return dict(acc=acc, unlinked=lost, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, top=top, stand=stand, chosen=chosen, seen={t: data.fetches(d, t)[-1] for t in d if t != "fetch"})

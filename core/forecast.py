@@ -4,31 +4,29 @@ last snapshot of each round, so every target is exactly one round's points. Noth
 from typing import Any
 import datetime as dt
 import numpy as np
+from . import data
 
 H, BACK, RIDGE, FLOOR = 6, 3, 3.0, 0.1
 POSITIONS = ("POR", "DEF", "MED", "DEL")
 
-def rounds(points: dict[str, Any], calendar: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, float]]]]:
+def rounds(d: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, float]]]]:
     """[(round, stamp, {ff_id: (points, games)})]: for each finished jornada (every match has a score), the first points snapshot taken after it and every earlier jornada finished (a postponed match merges the rounds it delays)."""
     done: dict[Any, str] = {}
     seen: dict[Any, dict[str, bool]] = {}
-    for t, j, m, sc in sorted(zip(calendar["observed_at"], calendar["jornada"], calendar["match_id"], calendar["score"])):
+    for t, j, m, sc in sorted(zip(*(d["calendario"][c] for c in ("observed_at", "jornada", "match_id", "score")))):
         seen.setdefault(j, {})[m] = sc != ""
         if all(seen[j].values()) and len(seen[j]) >= 10:
             done.setdefault(j, t)
-    m = points["season"] == max(points["season"])
-    by: dict[str, dict[str, tuple[float, float]]] = {}
-    for t, k, p, g in zip(points["observed_at"][m], points["ff_id"][m], np.nan_to_num(points["points"][m]).tolist(), np.nan_to_num(points["games"][m]).tolist()):
-        by.setdefault(t, {})[k] = (p, g)
-    out: list[tuple[Any, str, dict[str, tuple[float, float]]]] = []
-    c = ""
-    for j, d in sorted(done.items()):
-        c = max(c, d)
-        t = min((t for t in by if t >= c), default=None)
-        if t and out and t == out[-1][1]:
-            out.pop()
+    ends, c, out = {}, "", []
+    for j, end in sorted(done.items()):
+        c = max(c, end)
+        t = min((t for t in data.fetches(d, "points") if t >= c), default=None)
         if t:
-            out.append((j, t, by[t]))
+            ends[t] = j
+    for t, j in ends.items():
+        now = data.at(d, "points", t)
+        m = now["season"] == max(d["points"]["season"])
+        out.append((j, t, dict(zip(now["ff_id"][m], zip(np.nan_to_num(now["points"][m]).tolist(), np.nan_to_num(now["games"][m]).tolist())))))
     return out
 
 def team_series(team: dict[str, Any], stamps: list[str]) -> list[dict[str, Any]]:
@@ -44,19 +42,18 @@ def team_series(team: dict[str, Any], stamps: list[str]) -> list[dict[str, Any]]
     return out
 
 def fixtures(calendar: dict[str, Any]) -> dict[tuple[Any, str], tuple[str, float]]:
-    """{(jornada, club): (opponent, 1 at home or 0 away)} from the latest calendar."""
-    m = calendar["observed_at"] == max(calendar["observed_at"])
-    rows = list(zip(calendar["jornada"][m], calendar["home"][m], calendar["away"][m]))
+    """{(jornada, club): (opponent, 1 at home or 0 away)} of one calendar."""
+    rows = list(zip(calendar["jornada"], calendar["home"], calendar["away"]))
     return {(j, h): (a, 1.0) for j, h, a in rows} | {(j, a): (h, 0.0) for j, h, a in rows}
 
-def clubs(market: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], dict[str, float]]]:
+def clubs(d: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], dict[str, float]]]:
     """[({ff_id: club}, {club: strength})] one per stamp, from the last market snapshot by then: strength is the log of the club's total market value, less the mean club's."""
     out = []
     for t in stamps:
-        m = market["observed_at"] == max(market["observed_at"][market["observed_at"] <= t], default=min(market["observed_at"]))
-        names, j = np.unique(market["club"][m], return_inverse=True)
-        total = np.log(np.bincount(j, np.nan_to_num(market["value"][m])) + 1)
-        out.append((dict(zip(market["ff_id"][m], market["club"][m])), dict(zip(names, total - total.mean()))))
+        market = data.at(d, "market", max(t, data.fetches(d, "market")[0]))
+        names, j = np.unique(market["club"], return_inverse=True)
+        total = np.log(np.bincount(j, np.nan_to_num(market["value"])) + 1)
+        out.append((dict(zip(market["ff_id"], market["club"])), dict(zip(names, total - total.mean()))))
     return out
 
 def news_stamps(h: list[Any], calendar: dict[str, Any], now: str) -> list[str]:
@@ -96,9 +93,9 @@ def predict(x: Any, w: Any, v: Any, c: Any) -> tuple[Any, Any]:
 def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horizon: int = H) -> tuple[dict[str, Any], dict[str, Any]]:
     """({ff_id: expected points in each of the next `horizon` rounds}, {ff_id: the typical error of their sum}), each round on its own fixture, one further off than `H` otherwise as `H` is: one fit for the mean over every (round, rounds ahead) pair of the log `d` and a second
     on the size of that fit's errors. A player misjudged in one round tends to be misjudged in the next, so the error of the sum takes the covariance the out-of-sample errors of one forecast show."""
-    h = rounds(d["points"], d["calendario"])
-    last, ends, news = len(h) - 1, [t for _, t, _ in h], news_stamps(h, d["calendario"], max(d["team"]["observed_at"]))
-    S, N, C, fixture = team_series(d["team"], ends), team_series(d["team"], news), clubs(d["market"], news), fixtures(d["calendario"])
+    h = rounds(d)
+    last, ends, news = len(h) - 1, [t for _, t, _ in h], news_stamps(h, d["calendario"], data.fetches(d, "team")[-1])
+    S, N, C, fixture = team_series(d["team"], ends), team_series(d["team"], news), clubs(d, news), fixtures(data.at(d, "calendario"))
     def features(k: str, i: int) -> tuple[list[Any], float]:
         """(what is known of player k at round i, his start chance)"""
         R, _, now = h[i]
@@ -134,22 +131,23 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
         out[k], sd[k] = np.maximum(0.0, m), float(max(each - kept, 0.0) * (s @ s) + kept * s.sum() ** 2) ** 0.5
     return out, sd
 
-def values(prices: dict[str, Any], days: int, lags: tuple[int, ...] = (1, 3, 7)) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
+def values(d: dict[str, Any], days: int, lags: tuple[int, ...] = (1, 3, 7)) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
     """({app player_id: expected market value `days` days after the last snapshot}, {app player_id: value now}, {app player_id: typical relative error of the first}): one ridge on each player's own recent log changes, fitted on every
     earlier day that has `days` days after it."""
-    day = sorted({t[:10] for t in prices["observed_at"]})
-    di, ids = {x: i for i, x in enumerate(day)}, sorted(set(prices["player_id"]))
+    stamps, ids = data.fetches(d, "api_players_all"), sorted(set(d["api_players_all"]["player_id"]))
+    di = {x: i for i, x in enumerate(sorted({t[:10] for t in stamps}))}
     pi = {k: i for i, k in enumerate(ids)}
-    L = np.full((len(day), len(ids)), np.nan)
-    for t, k, v in zip(prices["observed_at"], prices["player_id"], prices["market_value"]):
-        L[di[t[:10]], pi[k]] = np.log(v)
+    L = np.full((len(di), len(ids)), np.nan)
+    for t in stamps:
+        now = data.at(d, "api_players_all", t)
+        L[di[t[:10]], [pi[k] for k in now["player_id"]]] = np.log(now["market_value"])
     def feats(t: int) -> Any:
         return np.column_stack([L[t] - L[t - g] for g in lags] + [L[t] - np.nansum(L[:t + 1], 0) / np.maximum(np.isfinite(L[:t + 1]).sum(0), 1), np.ones(len(ids))])
-    X = np.vstack([feats(t) for t in range(max(lags), len(day) - days)])
-    y = np.concatenate([L[t + days] - L[t] for t in range(max(lags), len(day) - days)])
-    g = np.repeat(np.arange(max(lags), len(day) - days), len(ids))
+    X = np.vstack([feats(t) for t in range(max(lags), len(di) - days)])
+    y = np.concatenate([L[t + days] - L[t] for t in range(max(lags), len(di) - days)])
+    g = np.repeat(np.arange(max(lags), len(di) - days), len(ids))
     ok = np.isfinite(X).all(1) & np.isfinite(y)
     w, v, c, _ = learn(X[ok], y[ok], g[ok])
-    now, f = L[-1], np.nan_to_num(feats(len(day) - 1))
-    live = {k: j for k, j in pi.items() if np.isfinite(now[j])}
-    return {k: float(np.exp(now[j] + predict(f[j], w, v, c)[0])) for k, j in live.items()}, {k: float(np.exp(now[j])) for k, j in live.items()}, {k: max(float(f[j] @ v), 0.0) for k, j in live.items()}
+    last, f = L[-1], np.nan_to_num(feats(len(di) - 1))
+    live = {k: j for k, j in pi.items() if np.isfinite(last[j])}
+    return {k: float(np.exp(last[j] + predict(f[j], w, v, c)[0])) for k, j in live.items()}, {k: float(np.exp(last[j])) for k, j in live.items()}, {k: max(float(f[j] @ v), 0.0) for k, j in live.items()}
