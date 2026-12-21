@@ -10,12 +10,13 @@ from datetime import date, datetime
 from lxml import html as lh
 
 from ffcore.clock import MADRID
-from ffcore.rules import XI_SIZE
 from ffcore.names import Name
 from ffcore.text import norm
 from ffcore.parse import Row, year_for
 
 from ffcore.source import Source, _once, _rebuild
+
+XI_SIZE = 11
 
 # An lxml element: lxml ships no usable types (see [tool.mypy] in pyproject).
 Element = Any

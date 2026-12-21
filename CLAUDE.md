@@ -6,7 +6,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 
 - The systemd timers run from this working tree and each run commits `report:` commits. Never leave it red or dirty.
 - Code changes are made in a git worktree and merged when green. Verify on a copy: `tools/lfg-dry-run board` (scratch under `~/.cache`, never `/tmp`, never `data/`). Delete scratch copies when done.
-- The record store (`store/`, beside `data/`) and the parse cache (`data/tidy/parsed.jsonl`, `snapindex.json`) are read through `ffcore.store` and `ffcore.parsed`; `tools/peek.py` looks things up in a store (`peek.py params`, `peek.py -i`). Nothing in the code opens a database; the old `data/lfg.db` is an archive.
+- The record store (`store/`, beside `data/`) is read through `ffcore.store` (`tools/peek.py` looks things up in it); the parse cache (`data/tidy/parsed.jsonl`, `snapindex.json`) is written by `ingest.parse` and read only by `core/data.py`. Nothing in the code opens a database; the old `data/lfg.db` is an archive.
 - Do not touch the account (bids, accepting offers) without Miguel's explicit go.
 
 ## Principles
@@ -14,7 +14,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 1. **Discuss before code.** Build when told to go. On a mathematical problem, the formulation is written and agreed first.
 2. **Structure and Interpretation of Computer Programs.**
    - Data has constructors and selectors. No reading a row by position (`r[1]`, `k, _, m, *_`); use a named type.
-   - Layers (every module of src/ is assigned): rules, ingest, forecast (with eleven), decision, board, grading (with health), run (act, run). A layer reads only what an earlier layer exports (`tools/frontiers.py` is an import-graph check: a module may not import a later layer; 0 crossings). Derived facts are Python selectors over the sweep's World (`ffcore/state.py`, one sweep over `ffcore/observations.py`). There is no SQL: the parse cache (`ffcore/parsed.py`) holds the raw observations and the store (`ffcore/store.py`, `ffcore/records.py`) holds the records (`runs`, `run_measures`, `params`, `measure_log`, `grade_cell`, `auction_*`, `dec_opportunity`).
+   - Layers (every module of src/ is assigned): rules, ingest, forecast (with eleven), decision, board, grading (with health), run (act, run). A layer reads only what an earlier layer exports (`tools/frontiers.py` is an import-graph check: a module may not import a later layer; 0 crossings). Derived facts are selectors over the log's rows, each held once with the span its page showed it (`core/data.py`). There is no SQL: the parse cache holds the raw observations and the store (`ffcore/store.py`, `ffcore/records.py`) the records of each run.
    - A procedure is a black box named for what it computes. Compose small general procedures.
    - A docstring states the contract (what goes in, what comes out, what must hold), nothing else. No other comments.
 3. **One concept, one place.** Extend the canonical code; no second copy, no ad-hoc script with its own matching. Win chance is computed only in `ffcore/auction.py`, from the fixed table `ffcore/auction_table.py` (regenerated only by `tools/auction_table.py`, blessed in the same commit); team quality is judged only by `eleven.py`; an optimisation has one objective in one place.

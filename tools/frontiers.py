@@ -15,8 +15,8 @@ from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["rules", "ingest", "forecast", "decision", "board", "grading", "run"]
-OWNS = {**dict.fromkeys(["rules", "pricing", "parse", "text", "names", "clock", "stats", "source", "publish", "selftest_units"], "rules"),
-        **dict.fromkeys(["ingest", "crosswalk", "league", "jornadas", "tidy", "observations", "parsed", "identity", "state", "current",
+OWNS = {**dict.fromkeys(["pricing", "parse", "text", "names", "clock", "stats", "source", "publish", "selftest_units"], "rules"),
+        **dict.fromkeys(["ingest", "crosswalk", "league", "jornadas", "tidy", "identity", "state", "current",
                          "season_facts", "ledger", "store", "records", "auction_facts", "conduct", "lockcheck", "auth", "sources", "footballdata", "futbolfantasy",
                          "laliga_api", "source_health", "fitted", "signals"], "ingest"),
         **dict.fromkeys(["forecast", "forecast_facts", "price_fold", "eleven"], "forecast"),
@@ -155,8 +155,8 @@ def _selftest() -> None:
     graph = {"a": {"b"}, "b": {"c"}, "c": set(), "d": {"c"}, "e": set()}
     assert dependents(graph, {"c"}) == {"a", "b", "c", "d"} and dependents(graph, {"e"}) == {"e"}, "importers, transitively, and the module itself"
     assert dependents(graph, set()) == set()
-    graph = import_graph({key: ROOT / key for key in ("tools/frontiers.py", "src/ffcore/rules.py")})
-    assert graph["src/ffcore/rules.py"] == set(), "real imports, by file"
+    graph = import_graph({key: ROOT / key for key in ("tools/frontiers.py", "src/ffcore/text.py")})
+    assert graph["src/ffcore/text.py"] == set(), "real imports, by file"
     assert main() == 0, "the tree has crossings (listed above)"
     print("frontiers selftest ok")
 

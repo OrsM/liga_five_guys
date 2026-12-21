@@ -2,16 +2,15 @@
 
     peek.py KIND [FIELD=VALUE ...] [--run N] [--limit n]    the rows of KIND of the latest run (run N), as a table
     peek.py runs [FIELD=VALUE ...] [--limit n]              the runs, the newest n
-    peek.py -i                                              a REPL with store, records and parsed bound
+    peek.py -i                                              a REPL with store and records bound
 
 KIND is one of the record kinds (ffcore.records.KINDS): runs, run_measures, measure_log, params, auction_calibration,
 auction_brier, grade_cell, dec_opportunity, dec_offer, sale_score, price_grade. A FIELD=VALUE keeps the rows whose field, written as text, is VALUE
 (an unknown field is an error). At most n rows (default 20) are printed, then how many matched. The store is the one
 beside FF_ROOT (default ./data), opened only to read.
 
--i binds: store (ffcore.store: runs(), latest_run(), records(kind, run_id), grade_cells(run_id)), records
-(ffcore.records: the row types, KINDS, latest()) and parsed (ffcore.parsed: paths_in(), read(paths) the observations
-of the parse cache)."""
+-i binds: store (ffcore.store: runs(), latest_run(), records(kind, run_id), grade_cells(run_id)) and records
+(ffcore.records: the row types, KINDS, latest())."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +20,7 @@ import sys
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from ffcore import parsed, records, store
+from ffcore import records, store
 
 LIMIT = 20
 
@@ -66,7 +65,7 @@ def main(argv: Sequence[str]) -> int:
     ap.add_argument("-i", dest="interactive", action="store_true")
     args = ap.parse_args(argv)
     if args.interactive:
-        code.interact(banner="store, records, parsed are bound", local={"store": store, "records": records, "parsed": parsed})
+        code.interact(banner="store, records are bound", local={"store": store, "records": records})
         return 0
     if args.kind is None:
         ap.error("a kind (%s) or -i" % ", ".join(records.KINDS))

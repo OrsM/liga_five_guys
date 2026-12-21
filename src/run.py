@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 import collections
-import gc
 import importlib
-import inspect
 import os
 import resource
 import subprocess
@@ -17,11 +15,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from ffcore import observations as ob
-from ffcore import parsed, state, store
+from ffcore import store
 from ffcore.clock import run_now
 from ffcore.parse import stamp
-from ffcore.clock import set_now
 from ffcore.store import RunRecords
 from ffcore.records import Run
 from publish import PUBLISHED
@@ -54,12 +50,11 @@ def with_publishes(stages: Sequence[Stage], published: Mapping[str, str] = PUBLI
 # is noted and the run goes on. The board goes out right after it is made and again after each later stage that writes
 # a published file, so the site shows this run's files, none of them waiting on a slower stage.
 STAGES: list[Stage] = with_publishes([
-    Stage("parse", "ffcore.parsed:parse", True),
+    Stage("parse", "ingest:parse", True),
     Stage("board", "corestage:main", True),
 ])
 
 COLLECTING: frozenset[str] = frozenset()  # the stages passed the run's RunRecords
-READING: frozenset[str] = frozenset()  # the stages passed the run's Observations (obs=)
 
 
 def call(spec: str) -> Callable[..., object]:
@@ -96,10 +91,9 @@ def _commit(repo: Path = Path(".")) -> str:
 
 
 def _start() -> tuple[RunRecords, Run]:
-    """The run begun: the id after the latest published one (the run lock is held), t set to its time (the wall clock,
-    LFG_NOW when pinned: every stage reads the league as of it), its RunRecords and its Run row so far."""
+    """The run begun: the id after the latest published one (the run lock is held), as of now (the wall clock,
+    LFG_NOW when pinned), its RunRecords and its Run row so far."""
     now = run_now()
-    set_now(now)
     records = RunRecords.after_latest(_commit())
     return records, Run(records.run, _utc(), stamp(now), os.environ.get("LFG_TRIGGER", "service"), records.commit_sha, None, None, None)
 
@@ -113,19 +107,16 @@ def _finished(begun: Run, ok: bool) -> Run:
     return begun._replace(finished=_utc(), ok=int(ok), peak_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
 
 
-def main(argv: list[str], every: Sequence[Stage] = STAGES, collecting: Collection[str] = COLLECTING,
-         reading: Collection[str] = READING) -> int:
+def main(argv: list[str], every: Sequence[Stage] = STAGES, collecting: Collection[str] = COLLECTING) -> int:
     """Run the stages argv names (all by default), collecting the run's records (run_measures for each stage, the rest
     from the stages named in collecting, which are passed the RunRecords) and publishing them once with the Run row at the end, ok only if every
-    stage was; a run killed before then leaves nothing in the store. The stages named in reading are passed the parse cache
-    read once, as it stands when the first of them starts (read again if the parse stage ran since). The run's status (runstatus)
+    stage was; a run killed before then leaves nothing in the store.  The run's status (runstatus)
     is published at its start, at each stage's start and end, and at its end. 1 if a stage that makes the report failed."""
     records, begun = _start()
     live = Live(begun, [s.name for s in _selected(argv, every)], _utc)
     failed: list[tuple[str, bool]] = [("", True)]
     try:
-        with state.run_scope():
-            failed = _stages(argv, every, records, collecting, reading, live.stage)
+        failed = _stages(argv, every, records, collecting, live.stage)
     finally:
         row = _finished(begun, not failed)
         live.end(row)
@@ -140,13 +131,12 @@ def _selected(argv: list[str], every: Sequence[Stage]) -> list[Stage]:
 
 
 def _stages(argv: list[str], every: Sequence[Stage], records: RunRecords, collecting: Collection[str],
-            reading: Collection[str], on_stage: Callable[[str, str, float | None], None] = lambda *_: None) -> list[tuple[str, bool]]:
+            on_stage: Callable[[str, str, float | None], None] = lambda *_: None) -> list[tuple[str, bool]]:
     """The stages that failed, each with whether it makes the report (the first such ends the run). on_stage(name, state, seconds)
     is told when a stage starts ("running") and when it ends ("done" or "failed", with its seconds)."""
     stages = _selected(argv, every)
 
     started, times, failed = time.time(), [], []
-    cache: ob.Observations | None = None
     for name, spec, makes in stages:
         t0 = time.time()
         on_stage(name, "running", None)
@@ -157,10 +147,7 @@ def _stages(argv: list[str], every: Sequence[Stage], records: RunRecords, collec
             hits, stop, threading.get_ident())).start()
         counts: object = None
         try:
-            if name in reading and cache is None:
-                cache = parsed.read(parsed.paths_in())
-                gc.freeze()
-            counts = call(spec)(*([records] if name in collecting else []), **({"obs": cache} if name in reading else {}))
+            counts = call(spec)(*([records] if name in collecting else []))
         except SystemExit as e:
             if e.code:
                 print("  FAILED: %s exited %s" % (name, e.code))
@@ -169,10 +156,6 @@ def _stages(argv: list[str], every: Sequence[Stage], records: RunRecords, collec
             traceback.print_exc()
             print("  FAILED: %s" % name)
             failed.append((name, makes))
-        if name == "parse":
-            cache = None
-            state.forget()
-        gc.collect()
         stop.set()
         on_stage(name, "failed" if failed and failed[-1][0] == name else "done", time.time() - t0)
         if failed and failed[-1][0] == name:
@@ -205,8 +188,6 @@ def _selftest_runs() -> None:
         raise SystemExit(1)
     fake.counted = lambda: {"rows": 7}  # type: ignore[attr-defined]
     fake.quiet = lambda records: {"run": records.run}  # type: ignore[attr-defined]
-    seen: list[object] = []
-    fake.saw = lambda obs=None: seen.append(obs)  # type: ignore[attr-defined]
     fake.boom = boom  # type: ignore[attr-defined]
     fake.killed = killed  # type: ignore[attr-defined]
     sys.modules["fake_stages"] = fake
@@ -222,24 +203,6 @@ def _selftest_runs() -> None:
                 code = _commit(Path(tmp))
         assert code != "?" and _commit(Path(tmp)) == code, \
             "the code's commit: a report, data or input commit does not change it"
-    reads: list[ob.Observations] = []
-    was = parsed.read
-    parsed.read = lambda paths, *a, **k: reads.append(ob.of({})) or reads[-1]  # type: ignore[assignment,func-returns-value]
-    try:
-        def passed(order: list[str]) -> tuple[int, list[object]]:
-            reads.clear()
-            seen.clear()
-            every = [Stage(n, "fake_stages:counted" if n == "parse" else "fake_stages:saw", True) for n in order]
-            _stages([], every, RunRecords(1, "c"), set(), {"one", "two"})
-            return len(reads), list(seen)
-        n, taken = passed(["parse", "one", "two"])
-        assert n == 1 and len(taken) == 2 and taken[0] is taken[1] is reads[0], "the stages that read are passed one read of the cache"
-        n, taken = passed(["one", "parse", "two"])
-        assert n == 2 and taken[0] is reads[0] and taken[1] is reads[1], "the cache is read again after the parse stage"
-        n, taken = passed(["parse"])
-        assert n == 0 and not taken, "a run of no reading stage reads nothing"
-    finally:
-        parsed.read = was
     asked = os.environ.pop("LFG_TRIGGER", None)  # the phone's button sets it: say what we want
     root = os.environ.get("FF_ROOT")
     try:
@@ -325,10 +288,7 @@ if __name__ == "__main__":
         _names = [st.name for st in STAGES]
         assert len(_names) == len(set(_names)), "duplicate stage"
         assert {"parse", "board", "publish"} <= set(_names), _names
-        assert COLLECTING <= set(_names) and READING <= set(_names), "every collecting and reading stage is a stage"
-        for _stage in STAGES:
-            _params = inspect.signature(call(_stage.spec)).parameters
-            assert ("obs" in _params) == (_stage.name in READING), "%s takes obs= if it is a reading stage" % _stage.name
+        assert COLLECTING <= set(_names), "every collecting stage is a stage"
         _pubs = [i for i, st in enumerate(STAGES) if st.spec == "publish:main"]
         _writer = {st.name: i for i, st in enumerate(STAGES)}
         for _file, _w in PUBLISHED.items():
