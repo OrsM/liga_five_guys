@@ -12,7 +12,7 @@ from pathlib import Path
 
 __all__ = ["PUBLISHED", "main", "notify"]
 
-PUBLISHED = {"decisions.json": "board", "odds.json": "odds"}  # each reports/ file lfg-publish copies, with the run stage that writes it
+PUBLISHED = {"decisions.json": "board"}  # each reports/ file lfg-publish copies, with the run stage that writes it
 PUBLISH = Path.home() / ".local/bin/lfg-publish"
 ACCESS_ENV = Path.home() / ".config/lemonworlds-capture.env"
 

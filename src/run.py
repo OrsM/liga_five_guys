@@ -55,15 +55,11 @@ def with_publishes(stages: Sequence[Stage], published: Mapping[str, str] = PUBLI
 # a published file, so the site shows this run's files, none of them waiting on a slower stage.
 STAGES: list[Stage] = with_publishes([
     Stage("parse", "ffcore.parsed:parse", True),
-    Stage("crosswalk", "crosswalk:main", True),
-    Stage("board", "board:main", True),
-    Stage("grade", "grading:record_grades", False),
-    Stage("odds", "odds:main", False),
-    Stage("health", "health:main", False),
+    Stage("board", "corestage:main", True),
 ])
 
-COLLECTING = frozenset({"board", "grade", "odds", "health"})  # the stages passed the run's RunRecords
-READING = frozenset({"crosswalk", "board", "grade", "odds", "health"})  # the stages passed the run's Observations (obs=)
+COLLECTING: frozenset[str] = frozenset()  # the stages passed the run's RunRecords
+READING: frozenset[str] = frozenset()  # the stages passed the run's Observations (obs=)
 
 
 def call(spec: str) -> Callable[..., object]:
@@ -333,8 +329,6 @@ if __name__ == "__main__":
         for _stage in STAGES:
             _params = inspect.signature(call(_stage.spec)).parameters
             assert ("obs" in _params) == (_stage.name in READING), "%s takes obs= if it is a reading stage" % _stage.name
-        assert not [st for st in STAGES if st.name == "odds"][0].makes and _names.index("odds") > _names.index("board"), \
-            "the odds follow the board and do not make the report"
         _pubs = [i for i, st in enumerate(STAGES) if st.spec == "publish:main"]
         _writer = {st.name: i for i, st in enumerate(STAGES)}
         for _file, _w in PUBLISHED.items():
@@ -348,8 +342,6 @@ if __name__ == "__main__":
             "lfg-publish copies every file in PUBLISHED"
         assert [st.makes for st in STAGES] == sorted((st.makes for st in STAGES), reverse=True), \
             "the stages that make the report come first"
-        assert [st.spec for st in STAGES if st.name == __import__("grading").CAPTURE_STAGE] == ["grading:record_grades"], \
-            "the capture is measured under the name of the stage that runs grading.record_grades"
         print("run.py selftest OK (%d stages)" % len(STAGES))
         raise SystemExit(0)
     raise SystemExit(main(sys.argv[1:]))
