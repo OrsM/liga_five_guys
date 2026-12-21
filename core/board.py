@@ -25,6 +25,5 @@ def make(p, stamp):
     pts, eleven = lineup.best([(n, q, float(e[0])) for n, q, e in sq])
     xi = {x[0] for x in eleven}
     iso = lambda t: t[:13] + ":" + t[13:]
-    return dict(generated_at=iso(stamp), market_at=iso(acc["cut"]), cash=acc["cash"], cash_locked=0, can_bid=acc["cash"], do=do, buys=buys, sells=sells, plans=[], targets=[], alerts=[],
-                squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
-                lineup=dict(eleven=sorted(xi), message="", unmapped=[r["name"] for r in p["squad"] if not r["pos"]], points=pts, best=pts, advice=[], stale=False))
+    return dict(generated_at=iso(stamp), market_at=iso(acc["cut"]), cash=acc["cash"], can_bid=acc["cash"], do=do, buys=buys, sells=sells, squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
+                lineup=dict(eleven=sorted(xi), points=pts, best=pts, unmapped=[r["name"] for r in p["squad"] if not r["pos"]]))
