@@ -31,8 +31,6 @@ data/tidy/parsed.json
 # parser signatures the tracked tidy tables were built from, and it has to
 # travel with them or a clone cannot tell whether they are current.
 data/tidy/parsed.jsonl
-# The typed cache (ffcore/parsed.py): read(paths) of the parse cache as plain tuples, keyed by its inputs; derived, disposable.
-data/tidy/typed.marshal*
 data/tidy/parsed_points.jsonl
 data/tidy/startcal.json
 
@@ -40,20 +38,15 @@ data/tidy/startcal.json
 .claude/
 data/tidy/.parse_spill/
 
-# The tables parse derives from data/raw live in data/lfg.db (ignored
-# below), not as CSVs here; any CSV under data/tidy is stale and must not be
+# The tables parse derives from data/raw are read by core/data.py, not
+# kept as CSVs here; any CSV under data/tidy is stale and must not be
 # committed (the report commit adds all of data/: 2026-10-11 it committed
 # seven stale tables).
 data/tidy/*.csv
 data/tidy/snapindex.json
 data/tidy/parse_state.json
 
-# The run database (docs/plan-datasette.md) and its kept answers (kept.py):
-# disposable, rebuilt from data/raw, git and replays, so never committed.
-data/lfg.db*
-/lfg.db*
-data/*.schema.lock
 *.egg-info/
 
-# The record store (store/runs/<id>/): immutable run directories written by the run, never committed.
+# The run log (store/runs.jsonl), never committed.
 store/
