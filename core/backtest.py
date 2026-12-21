@@ -25,14 +25,16 @@ def later(prices, ids, t, days):
             by.setdefault(k, []).append((s, v))
     return {k: v[max(bisect.bisect_right([s for s, _ in v], goal) - 1, 0)][1] for k, v in by.items()}
 
-def run(d, registry, cuts, ahead):
+def run(d, cuts, ahead):
     """[(stamp, round, realised gain, sold, bought, predicted gain)] for the plan `plan.make` gives at each cut in `cuts`, scored on the points and market values that followed."""
     hist = forecast.rounds(d["points"], d["calendario"])
     out, zero = [], np.zeros(ahead)
     for i in cuts:
         t = hist[i][1]
-        p = plan.make(upto(d, t), registry, ahead)
+        p = plan.make(upto(d, t), ahead)
         real = realised(hist, i, ahead)
+        if p["stand"] == float("-inf"):
+            continue
         best, (sold, bought) = p["chosen"]
         mine = [(r["name"], r["pos"], real.get(r["ff"], zero), r["app"]) for r in p["squad"] if r["pos"]]
         mk = {m["name"]: (m["name"], m["pos"], real.get(m["ff"], zero), m["app"]) for m in p["market"]}
