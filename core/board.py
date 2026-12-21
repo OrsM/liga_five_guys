@@ -9,11 +9,11 @@ def _utc(s: str) -> str:
 
 def make(p: dict[str, Any], stamp: str) -> dict[str, Any]:
     """The board dict for plan `p` (from plan.make) generated at `stamp`."""
-    acc, (_, (sold, bought)), w = p["acc"], p["chosen"], p["weights"]
+    acc, (_, (sold, bought)) = p["acc"], p["chosen"]
     sq = [(r["name"], r["pos"], r["e"]) for r in p["squad"] if r["pos"]]
     def gain(s: Any, b: Any) -> float | None:
         got = decide.apply((frozenset(s), frozenset(b)), sq, p["offers"], p["market"], acc["cash"])
-        g = decide.worth(*got, w, p["end"], p["beta"]) - p["stand"] if got else 0.0
+        g = decide.worth(*got, p["end"], p["beta"]) - p["stand"] if got else 0.0
         return g if math.isfinite(g) else None
     listing = {m["player_name_full"]: m for m in acc["market"]}
     buys = []

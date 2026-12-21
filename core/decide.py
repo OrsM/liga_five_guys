@@ -12,22 +12,22 @@ def apply(plan: tuple[Any, Any], squad: list[Any], offers: list[dict[str, Any]],
     c = cash + sum(o["money"] for o in offers if o["name"] in sold) - sum(m["price"] for m in market if m["name"] in bought)
     return (sq, c) if c >= 0 and len(sq) <= len(squad) else None
 
-def worth(sq: list[Any], c: float, weights: list[int], ends: dict[str, float], beta: float) -> float:
-    return lineup.value(sq, weights) + beta * (c + sum(ends.get(x[0], 0.0) for x in sq)) / 1e6
+def worth(sq: list[Any], c: float, ends: dict[str, float], beta: float) -> float:
+    return lineup.value(sq) + beta * (c + sum(ends.get(x[0], 0.0) for x in sq)) / 1e6
 
-def search(squad: list[Any], offers: list[dict[str, Any]], market: list[dict[str, Any]], cash: float, weights: list[int], ends: dict[str, float] | None = None, beta: float = 0.0, beam: int = 20, steps: int = 8) -> list[tuple[float, tuple[Any, Any]]]:
+def search(squad: list[Any], offers: list[dict[str, Any]], market: list[dict[str, Any]], cash: float, ends: dict[str, float] | None = None, beta: float = 0.0, beam: int = 20, steps: int = 8) -> list[tuple[float, tuple[Any, Any]]]:
     """The plans seen, best first, each (worth, (sold, bought)); plans with no valid eleven are worth -inf and drop out."""
     start: tuple[Any, Any] = (frozenset(), frozenset())
     ends = ends or {}
-    best = {start: worth(squad, cash, weights, ends, beta)}
+    best = {start: worth(squad, cash, ends, beta)}
     kept = dict(best)
     for _ in range(steps):
         grown = {}
         for (sold, bought) in kept:
             for p in [(sold | {o["name"]}, bought) for o in offers if o["name"] not in sold] + [(sold, bought | {m["name"]}) for m in market if m["name"] not in bought]:
                 got = apply(p, squad, offers, market, cash)
-                if got and p not in best and lineup.value(got[0], weights) > float("-inf"):
-                    w = worth(*got, weights, ends, beta)
+                if got and p not in best and lineup.value(got[0]) > float("-inf"):
+                    w = worth(*got, ends, beta)
                     grown[p] = best[p] = w
         if not grown:
             break

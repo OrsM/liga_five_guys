@@ -1,5 +1,5 @@
 """Does the plan beat standing still? At each past round end: the account as it was, forecasts and a plan from the data up to then, scored on the points each player really scored in
-each of the next `ahead` rounds (the best eleven of each, summed). `forecast_of(past, pos)` is the forecast under test."""
+each of the next `ahead` rounds (the best eleven of each, summed)."""
 from typing import Any
 import bisect
 import datetime as dt
@@ -45,8 +45,7 @@ def run(d: dict[str, Any], cuts: list[int], ahead: int) -> list[tuple[Any, ...]]
             return c + sum(real_end.get(app[n], 0.0) for n in names)
         keep = [m[0] for m in mine if m[0] not in sold] + [n for n in mk if n in bought]
         cash = p["acc"]["cash"] + sum(o["money"] for o in p["offers"] if o["name"] in sold) - sum(m["price"] for m in p["market"] if m["name"] in bought)
-        w = [1] * ahead
-        gain = lineup.value([m[:3] for m in mine if m[0] not in sold] + [v[:3] for n, v in mk.items() if n in bought], w) - lineup.value([m[:3] for m in mine], w) \
+        gain = lineup.value([m[:3] for m in mine if m[0] not in sold] + [v[:3] for n, v in mk.items() if n in bought]) - lineup.value([m[:3] for m in mine]) \
             + p["beta"] * (wealth(keep, cash) - wealth([m[0] for m in mine], p["acc"]["cash"])) / 1e6
         out.append((t, hist[i][0], gain, len(sold), len(bought), best - p["stand"]))
     return out
