@@ -39,10 +39,11 @@ Give a worktree its own `.venv`: `uv run` installs the project it runs in into t
 - `forecast`: every player's points in every round left (one ridge over all rounds ahead: his record, the team news as
   fresh as now, the fixture), his market value, and how wrong each can be. Nothing in it knows about the account.
 - `available`, `clearing`: what can be bought; the win chance and best bid, from the last closed auctions.
-- `decide`, `lineup`: the search over offers to accept and players to buy. Worth is the best eleven's points a round plus
-  wealth at the league's own points-per-million rate. It acts only when the gain clears its own error.
-- `plan`: the one plan, run by the service (`corestage`) and scored by `backtest` on what happened next. `board`: its shape
-  for the page.
+- `decide`, `lineup`: the search over offers to accept and players to bid on. A plan is worth its expected points over every
+  way its bids can win or lose: the best eleven's points up to a horizon, plus what the wealth held there still buys. The
+  only limits are the game's: 24 players, a legal eleven, debt to 20% of team value repaid before the lock.
+- `plan`: the one plan, run by the service (`corestage`) and tested by `tools/replay.py`. `board`: its shape for the page,
+  sales first, then bids by what each adds.
 
 Phone actions are `src/act.py`, which sends no bid. Run status is `src/runstatus.py`.
 
@@ -56,15 +57,19 @@ Phone actions are `src/act.py`, which sends no bid. Run status is `src/runstatus
 - **Each jornada pays 100,000 x the team's points**, about 04:40 Madrid after its last match. The other +100k or +200k
   credits are a daily bonus claimed by hand.
 - **Auctions close at 22:24**, and the game's offers come then, for listed players only, good until the next close. A
-  rival's direct offer lasts 48 h. Offers centre on market value (sd about 6%), so waiting for a better one gains nothing.
+  rival's direct offer lasts 48 h. Offers centre on market value (sd about 6%) and one night's
+  says nothing about the next, so waiting for a good one pays.
 - **Market values change once a day**, by the first morning snapshot.
 - **Bids** may total cash plus 20% of team value. The squad holds 24, bids counted.
 - **Clauses** are paid at once with no approval and no protection after a transfer. The tool does not use them.
 
-Not modelled yet: the jornada payment, the 24-player cap, and an auction that closes after the lock.
+Not modelled yet: the jornada payment, and holding out for a better offer. Release clauses are never recommended (decided).
 
 ## Checking a change
 
     tools/gate --changed    # per commit: ruff, frontiers, mypy, the self-tests of the changed modules
     tools/gate --full       # before a merge
     tools/locked-run CMD    # any other heavy job, behind the shared lock and memory cap
+    PYTHONPATH=src uv run python tools/replay.py TREE LOG CACHE    # plays the account forward a night at a time and counts the points
+
+An engine change goes in when it scores more points in the replay than the engine it replaces, on a copy of the log.

@@ -21,7 +21,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 4. **Simplest correct change.** Old code is not the spec; old numbers are a score to beat, not to match.
 5. **Tests assert general behaviour and invariants**, not one fixture's wording. Untested changes do not go live.
 6. **Profile before commit.** Time the board on a scratch copy; a slowdown is a regression.
-7. **Judge by decisions**, on `core/backtest.py`. A model change is for better buys, sales and elevens, not a narrower error.
+7. **Judge by decisions**, on `tools/replay.py`. A model change is for better buys, sales and elevens, not a narrower error.
 
 ## Working by issues
 
@@ -56,6 +56,6 @@ tools/gate --changed     # per commit: ruff, frontiers, mypy and the suites of t
 tools/gate --full        # before a merge: ruff, frontiers, mypy and every suite
 ```
 
-Run the gate bare: it takes the shared lock and the memory cap itself, and prints the flock wait, the run time and the peak memory. Any other heavy job goes through `tools/locked-run CMD`, at most two at once. The gate has no suite for `core/`: check a change there with `mypy --strict core` and `core/backtest.py`, and compare the board before and after.
+Run the gate bare: it takes the shared lock and the memory cap itself, and prints the flock wait, the run time and the peak memory. Any other heavy job goes through `tools/locked-run CMD`, at most two at once. The gate has no suite for `core/`: check a change there with `mypy --strict core` and `tools/replay.py`, and compare the board before and after.
 
 Run Python with `PYTHONPATH=src ~/.local/bin/uv run --frozen python <file> --selftest`.

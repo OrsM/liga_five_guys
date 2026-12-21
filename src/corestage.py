@@ -18,5 +18,5 @@ def main() -> None:
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     d = data.load(str(root / LOG), state.TABLES, str(CACHE))
     acc = state.account(d)
-    doc = board.make(plan.make(d, acc["rounds_left"]), acc["cut"])
+    doc = board.make(plan.make(d), acc["cut"])
     (root.parent / "reports/decisions.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False, default=float, allow_nan=False))
