@@ -1,5 +1,6 @@
 """The run-status record (#173): one record of a run's progress and result, the same shape whatever started it (timer, button, look,
-by hand); only its trigger differs. Published as run.json in the fantasy directory, which the report page reads. Stamps are UTC
+by hand); only its trigger differs. Published as run.json in the fantasy directory, which the report page reads; a finished run
+adds its record and peak memory as one line of store/runs.jsonl, beside data/. Stamps are UTC
 YYYY-MM-DDTHH:MM:SSZ, seconds are wall seconds. A stage is pending, running, done or failed (STATES). A run that is "running" and was
 last stamped less than LIVE_SECONDS ago is live (the report page's 15 minutes); an older "running" is a run that was killed.
 
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import resource
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
@@ -16,9 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from ffcore.records import Run
-
-__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "staged"]
+__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "history", "staged"]
 
 STATES = ("pending", "running", "done", "failed")
 LIVE_SECONDS = 15 * 60
@@ -32,8 +32,8 @@ class StageStatus(NamedTuple):
 
 
 class RunStatus(NamedTuple):
-    """trigger: what asked for the run (the Run row's); started, finished (none while running): stamps; outcome: "running" while
-    finished is none, then "done" if the run row is ok, else "failed"; commit: the code commit; stages: every stage of the run, in
+    """trigger: what asked for the run; started, finished (none while running): stamps; outcome: "running" while
+    finished is none, then "done" if every stage was, else "failed"; commit: the code commit; stages: every stage of the run, in
     order; at: the stamp of the last change, by which a reader ages a "running" it no longer believes."""
     trigger: str
     started: str
@@ -44,9 +44,9 @@ class RunStatus(NamedTuple):
     at: str
 
 
-def begun(run: Run, names: Sequence[str], at: str) -> RunStatus:
-    """The status of the run row `run` just started, every stage of names pending."""
-    return RunStatus(run.trigger, run.started, None, "running", run.commit_sha, tuple(StageStatus(n, "pending", None) for n in names), at)
+def begun(trigger: str, commit: str, names: Sequence[str], at: str) -> RunStatus:
+    """The status of a run started at `at`, every stage of names pending."""
+    return RunStatus(trigger, at, None, "running", commit, tuple(StageStatus(n, "pending", None) for n in names), at)
 
 
 def staged(status: RunStatus, name: str, state: str, seconds: float | None, at: str) -> RunStatus:
@@ -55,10 +55,9 @@ def staged(status: RunStatus, name: str, state: str, seconds: float | None, at: 
     return status._replace(stages=tuple(StageStatus(name, state, seconds) if s.name == name else s for s in status.stages), at=at)
 
 
-def finished(status: RunStatus, run: Run, at: str) -> RunStatus:
-    """status when the run row `run` has finished: its finish stamp, done if the row is ok, else failed; the stages as they stand."""
-    assert run.finished is not None, run
-    return status._replace(finished=run.finished, outcome="done" if run.ok else "failed", at=at)
+def finished(status: RunStatus, ok: bool, at: str) -> RunStatus:
+    """status when the run has finished at `at`: done if ok, else failed; the stages as they stand."""
+    return status._replace(finished=at, outcome="done" if ok else "failed", at=at)
 
 
 def abandoned(trigger: str, since: str, at: str) -> RunStatus:
@@ -88,9 +87,9 @@ class Live:
     temporary name renamed over it; nothing is written under LFG_NO_PUBLISH=1, and a write that fails is noted, never raised (the
     status is not the report). Holds the run's one status; `now` gives the stamp of a change."""
 
-    def __init__(self, run: Run, names: Sequence[str], now: Callable[[], str]) -> None:
+    def __init__(self, trigger: str, commit: str, names: Sequence[str], now: Callable[[], str]) -> None:
         self._now = now
-        self._status = begun(run, names, now())
+        self._status = begun(trigger, commit, names, now())
         self._write()
 
     def stage(self, name: str, state: str, seconds: float | None) -> None:
@@ -98,10 +97,11 @@ class Live:
         self._status = staged(self._status, name, state, seconds, self._now())
         self._write()
 
-    def end(self, run: Run) -> None:
-        """Record that the run row `run` has finished."""
-        self._status = finished(self._status, run, self._now())
+    def end(self, ok: bool) -> None:
+        """Record that the run has finished, and log it."""
+        self._status = finished(self._status, ok, self._now())
         self._write()
+        _log(self._status)
 
     def _write(self) -> None:
         _publish(self._status)
@@ -120,6 +120,22 @@ def _publish(status: RunStatus) -> None:
         os.replace(tmp, path)
     except OSError as e:
         print("  run status not written: %s" % e, file=sys.stderr)
+
+
+def history() -> Path:
+    """The log of finished runs, one JSON object a line, beside the data directory FF_ROOT names (default ./data)."""
+    return Path(os.environ.get("FF_ROOT", "./data")).parent / "store/runs.jsonl"
+
+
+def _log(status: RunStatus) -> None:
+    """status and the process's peak memory appended to history(); a write that fails is noted, never raised."""
+    line = json.dumps({**json.loads(encode(status)), "peak_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)})
+    try:
+        history().parent.mkdir(parents=True, exist_ok=True)
+        with history().open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError as e:
+        print("  run not logged: %s" % e, file=sys.stderr)
 
 
 def _now() -> str:
@@ -159,9 +175,8 @@ def _selftest() -> None:
     def blanked(r: RunStatus) -> RunStatus:
         return r._replace(trigger="", started="", finished=None, commit="", at="", stages=tuple(s._replace(seconds=None) for s in r.stages))
 
-    row = Run(3, "2026-12-16T10:00:00Z", "2026-12-16T10:00:00Z", "service", "abc1234", None, None, None)
     names = ["parse", "board", "publish"]
-    first = begun(row, names, "2026-12-16T10:00:01Z")
+    first = begun("service", "abc1234", names, "2026-12-16T10:00:01Z")
     assert first.outcome == "running" and first.finished is None and first.trigger == "service" and first.commit == "abc1234"
     assert [(s.name, s.state, s.seconds) for s in first.stages] == [(n, "pending", None) for n in names], \
         "every stage of the run is listed from the start, pending"
@@ -169,11 +184,10 @@ def _selftest() -> None:
     assert [s.state for s in mid.stages] == ["pending", "running", "pending"] and mid.at == "2026-12-16T10:00:05Z", \
         "a stage change touches that stage and the stamp, nothing else"
     assert mid._replace(stages=first.stages, at=first.at) == first
-    ended = row._replace(finished="2026-12-16T10:03:00Z", ok=1)
-    done = finished(staged(mid, "board", "done", 2.5, "t"), ended, "2026-12-16T10:03:00Z")
-    assert (done.outcome, done.finished) == ("done", "2026-12-16T10:03:00Z"), "done iff the run row is ok"
-    assert finished(mid, ended._replace(ok=0), "t").outcome == "failed", "a run row that is not ok is failed, the one truth"
-    assert finished(mid, ended._replace(ok=0), "t").stages == mid.stages, "a stage that never ran stays pending"
+    done = finished(staged(mid, "board", "done", 2.5, "t"), True, "2026-12-16T10:03:00Z")
+    assert (done.outcome, done.finished) == ("done", "2026-12-16T10:03:00Z"), "done iff the run is ok"
+    assert finished(mid, False, "t").outcome == "failed"
+    assert finished(mid, False, "t").stages == mid.stages, "a stage that never ran stays pending"
     assert staged(first, "parse", "running", None, "t").stages[0].state == "running", "a stage is found by name"
     assert staged(first, "nope", "done", 1.0, "t") == first._replace(at="t"), "an unknown stage changes nothing"
 
@@ -182,9 +196,8 @@ def _selftest() -> None:
     assert shape["stages"][0] == {"name": "parse", "state": "pending", "seconds": None}
     assert decode(encode(done)) == done, "what is written reads back as the record"
 
-    timer = finished(begun(row, names, "t"), ended, "t")
-    button = finished(begun(row._replace(trigger="button", started="2026-12-16T11:00:00Z", commit_sha="def5678"), names, "u"),
-                      ended._replace(finished="2026-12-16T11:03:00Z", trigger="button"), "u")
+    timer = finished(begun("service", "abc1234", names, "t"), True, "t")
+    button = finished(begun("button", "def5678", names, "u"), True, "u")
     assert timer != button and button.trigger == "button" and blanked(timer) == blanked(button), \
         "a timer run and a button run differ only in trigger (and the times and commit)"
 
@@ -193,45 +206,51 @@ def _selftest() -> None:
         "a run that failed before its stages is the same record, failed, with no stages"
     assert sorted(json.loads(encode(gone))) == sorted(shape), "one shape"
 
-    saved = {k: os.environ.pop(k, None) for k in ("LFG_NO_PUBLISH", "LFG_PUBLISH_DEST", "LIST_DATA_DIR")}
+    saved = {k: os.environ.pop(k, None) for k in ("LFG_NO_PUBLISH", "LFG_PUBLISH_DEST", "LIST_DATA_DIR", "FF_ROOT")}
     try:
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "fantasy"
             os.environ["LFG_PUBLISH_DEST"] = str(dest)
-            live = Live(row, names, now=clock("2026-12-16T10:00:09Z"))
+            os.environ["FF_ROOT"] = str(Path(tmp) / "data")
+            live = Live("service", "abc1234", names, now=clock("2026-12-16T10:00:09Z"))
             assert decode((dest / "run.json").read_text()).outcome == "running", "written at the start, the directory made"
             live.stage("parse", "running", None)
             assert [s.state for s in decode((dest / "run.json").read_text()).stages] == ["running", "pending", "pending"]
             live.stage("parse", "done", 1.5)
-            live.end(ended)
+            assert not history().exists(), "a run is logged when it ends"
+            live.end(True)
+            logged = json.loads(history().read_text())
+            assert logged.pop("peak_mb") > 0 and logged == json.loads((dest / "run.json").read_text()), "the log line is the record and the peak"
             got = decode((dest / "run.json").read_text())
             assert got.outcome == "done" and got.stages[0] == StageStatus("parse", "done", 1.5) and got.at == "2026-12-16T10:00:09Z"
             assert sorted(p.name for p in dest.iterdir()) == ["run.json"], "written through a temporary name that is renamed away"
             def saved_record() -> RunStatus:
                 return decode((dest / "run.json").read_text())
 
-            def put(trigger: str, started: str, stamp: str, end: Run | None) -> RunStatus:
-                made = Live(row._replace(trigger=trigger, started=started), names, now=clock(stamp))
-                if end is not None:
-                    made.end(end._replace(trigger=trigger, started=started))
+            def put(trigger: str, started: str, stamp: str, ended: bool) -> RunStatus:
+                stamps = iter([started])
+                made = Live(trigger, "abc1234", names, now=lambda: next(stamps, stamp))
+                made.stage("parse", "running", None)
+                if ended:
+                    made.end(True)
                 return saved_record()
 
             since = "2026-12-16T10:30:00Z"
             fail_at = clock("2026-12-16T10:31:00Z")
-            own = put("button", "2026-12-16T10:30:05Z", "2026-12-16T10:30:06Z", None)
+            own = put("button", "2026-12-16T10:30:05Z", "2026-12-16T10:30:06Z", False)
             assert not record_abandoned("button", since, fail_at) and saved_record() == own, "the run's own record, even running, is kept"
-            put("button", "2026-12-16T10:30:05Z", "2026-12-16T10:30:30Z", ended)
+            put("button", "2026-12-16T10:30:05Z", "2026-12-16T10:30:30Z", True)
             assert not record_abandoned("button", since, fail_at), "the run's own finished record is kept"
-            timer_live = put("service", "2026-12-16T10:20:00Z", "2026-12-16T10:30:50Z", None)
+            timer_live = put("service", "2026-12-16T10:20:00Z", "2026-12-16T10:30:50Z", False)
             assert not record_abandoned("button", since, fail_at) and saved_record() == timer_live, \
                 "another trigger's live run, started before the wait, is not overwritten"
-            timer_new = put("service", "2026-12-16T10:30:40Z", "2026-12-16T10:30:50Z", None)
+            timer_new = put("service", "2026-12-16T10:30:40Z", "2026-12-16T10:30:50Z", False)
             assert not record_abandoned("button", since, fail_at) and saved_record() == timer_new, \
                 "another trigger's live run, started after the wait began, does not hide a failure by being taken for the run's own"
-            put("service", "2026-12-16T10:30:40Z", "2026-12-16T10:30:50Z", ended)
+            put("service", "2026-12-16T10:30:40Z", "2026-12-16T10:30:50Z", True)
             assert record_abandoned("button", since, fail_at), "another run's finished record is replaced: this failure is the latest event"
             assert (saved_record().trigger, saved_record().outcome, saved_record().stages) == ("button", "failed", ())
-            put("service", "2026-12-16T09:00:00Z", "2026-12-16T09:05:00Z", None)
+            put("service", "2026-12-16T09:00:00Z", "2026-12-16T09:05:00Z", False)
             assert record_abandoned("button", since, fail_at), "a killed run's old running record is replaced"
             assert not record_abandoned("button", since, fail_at), "an abandoned record is the run's own: written once"
             (dest / "run.json").write_text("not json")
@@ -239,12 +258,12 @@ def _selftest() -> None:
             assert sorted(p.name for p in dest.iterdir()) == ["run.json"], "no temporary file is left"
             os.environ["LFG_NO_PUBLISH"] = "1"
             (dest / "run.json").unlink()
-            Live(row, names, now=clock("t")).end(ended)
+            Live("service", "abc1234", names, now=clock("t")).end(True)
             assert not dest.joinpath("run.json").exists(), "LFG_NO_PUBLISH=1 writes nothing"
             del os.environ["LFG_NO_PUBLISH"]
             (Path(tmp) / "blocked").write_text("a file, not a directory")
             os.environ["LFG_PUBLISH_DEST"] = str(Path(tmp) / "blocked" / "fantasy")
-            Live(row, names, now=clock("t")).end(ended)
+            Live("service", "abc1234", names, now=clock("t")).end(True)
             del os.environ["LFG_PUBLISH_DEST"]
             os.environ["LIST_DATA_DIR"] = tmp
             assert destination() == Path(tmp) / "fantasy", "the same directory lfg-publish copies the board to"

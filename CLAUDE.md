@@ -6,7 +6,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 
 - The systemd timers run from this working tree and each run commits `report:` commits. Never leave it red or dirty.
 - Code changes are made in a git worktree and merged when green. Verify on a copy: `tools/lfg-dry-run board` (scratch under `~/.cache`, never `/tmp`, never `data/`). Delete scratch copies when done.
-- The record store (`store/`, beside `data/`) is read through `ffcore.store` (`tools/peek.py` looks things up in it); the parse cache (`data/tidy/parsed.jsonl`, `snapindex.json`) is written by `ingest.parse` and read only by `core/data.py`. Nothing in the code opens a database; the old `data/lfg.db` is an archive.
+- Each finished run adds one line to `store/runs.jsonl` beside `data/` (trigger, outcome, seconds a stage, peak memory; `src/runstatus.py`); `store/runs/` is the old engine's record store, an archive nothing reads. The parse cache (`data/tidy/parsed.jsonl`, `snapindex.json`) is written by `ingest.parse` and read only by `core/data.py`. Nothing in the code opens a database; the old `data/lfg.db` is an archive.
 - Do not touch the account (bids, accepting offers) without Miguel's explicit go.
 
 ## Principles
@@ -14,7 +14,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 1. **Discuss before code.** Build when told to go. On a mathematical problem, the formulation is written and agreed first.
 2. **Structure and Interpretation of Computer Programs.**
    - Data has constructors and selectors. No reading a row by position (`r[1]`, `k, _, m, *_`); use a named type.
-   - Layers (every module of src/ is assigned): rules, ingest, forecast (with eleven), decision, board, grading (with health), run (act, run). A layer reads only what an earlier layer exports (`tools/frontiers.py` is an import-graph check: a module may not import a later layer; 0 crossings). Derived facts are selectors over the log's rows, each held once with the span its page showed it (`core/data.py`). There is no SQL: the parse cache holds the raw observations and the store (`ffcore/store.py`, `ffcore/records.py`) the records of each run.
+   - Layers (every module of src/ is assigned): rules, ingest, forecast (with eleven), decision, board, grading (with health), run (act, run). A layer reads only what an earlier layer exports (`tools/frontiers.py` is an import-graph check: a module may not import a later layer; 0 crossings). Derived facts are selectors over the log's rows, each held once with the span its page showed it (`core/data.py`). There is no SQL: the parse cache holds the raw observations.
    - A procedure is a black box named for what it computes. Compose small general procedures.
    - A docstring states the contract (what goes in, what comes out, what must hold), nothing else. No other comments.
 3. **One concept, one place.** Extend the canonical code; no second copy, no ad-hoc script with its own matching. Win chance is computed only in `ffcore/auction.py`, from the fixed table `ffcore/auction_table.py` (regenerated only by `tools/auction_table.py`, blessed in the same commit); team quality is judged only by `eleven.py`; an optimisation has one objective in one place.
@@ -43,7 +43,6 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 - On a copy run `tools/lfg-dry-run board grade health`, not `parse`: a copy reparses every snapshot (9 minutes).
 - Every heavy or long job that is not `lfg.service` runs bare through `tools/gate` or `tools/locked-run CMD` (the shared lock and `tools/capped`, `LFG_CAP`, default 1500M; `tools/lfg-dry-run` already caps itself): never an uncapped job, and never your own `flock` or `capped` chain around the gate. The box has 3.8 GB: on 2026-11-17 an uncapped sweep run made the OOM killer take down the Remote Control server and archive the phone session. Run at most two heavy jobs at once.
 - Report the lock wait apart from the run time (the gate, `tools/locked-run` and `golden.py` print both): a slow run behind another job is not a slow change.
-- Read-only agents look at a scratch store with `tools/peek.py`, never at the live `data/` or `store/`.
 - Never run a tool against the live `data/` or `store/`: agents run on scratch copies of `store/` and the tidy files, with `FF_ROOT` and `LFG_SCRATCH` under `~/.cache`. (2026-11-17: a tool that migrated the old SQLite schema dropped live tables; no code opens a database now.)
 - Three levels. Small models do the issues, in swarms. A mid-size pickup agent reads their reports and diffs against the brief and the principles and sorts each issue: good, another small-model turn (it writes the corrected brief), or blocked. The main session writes the briefs, merges what is good, and takes what is blocked to Miguel.
 - Before a brief is posted, the main session runs its verify command on main and checks every fact it names (a name exists, a file is where it says). A wrong brief costs a whole turn.

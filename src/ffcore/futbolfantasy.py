@@ -6,10 +6,10 @@ import re
 from collections.abc import Callable
 from typing import Any
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from lxml import html as lh
 
-from ffcore.clock import MADRID
 from ffcore.names import Name
 from ffcore.text import norm
 from ffcore.parse import Row, year_for
@@ -17,6 +17,7 @@ from ffcore.parse import Row, year_for
 from ffcore.source import Source, _once, _rebuild
 
 XI_SIZE = 11
+MADRID = ZoneInfo("Europe/Madrid")
 
 # An lxml element: lxml ships no usable types (see [tool.mypy] in pyproject).
 Element = Any

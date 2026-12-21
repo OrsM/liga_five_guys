@@ -15,9 +15,9 @@ from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["rules", "ingest", "forecast", "decision", "board", "grading", "run"]
-OWNS = {**dict.fromkeys(["pricing", "parse", "text", "names", "clock", "stats", "source", "publish", "selftest_units"], "rules"),
+OWNS = {**dict.fromkeys(["pricing", "parse", "text", "names", "stats", "source", "publish", "selftest_units"], "rules"),
         **dict.fromkeys(["ingest", "crosswalk", "league", "jornadas", "tidy", "identity", "state", "current",
-                         "season_facts", "ledger", "store", "records", "auction_facts", "conduct", "lockcheck", "auth", "sources", "footballdata", "futbolfantasy",
+                         "season_facts", "ledger", "auction_facts", "conduct", "lockcheck", "auth", "sources", "footballdata", "futbolfantasy",
                          "laliga_api", "source_health", "fitted", "signals"], "ingest"),
         **dict.fromkeys(["forecast", "forecast_facts", "price_fold", "eleven"], "forecast"),
         **dict.fromkeys(["auction", "auction_table", "inflow", "decision", "hurdle", "offers", "valuation", "worth", "approach", "recourse", "fixtures", "cashaudit", "cashloss", "decision_facts",

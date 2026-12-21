@@ -3,25 +3,20 @@ from __future__ import annotations
 
 import collections
 import importlib
+import json
 import os
-import resource
 import subprocess
 import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from ffcore import store
-from ffcore.clock import run_now
-from ffcore.parse import stamp
-from ffcore.store import RunRecords
-from ffcore.records import Run
 from publish import PUBLISHED
-from runstatus import Live, RunStatus, decode
+from runstatus import Live, RunStatus, decode, history
 
 
 class Stage(NamedTuple):
@@ -54,7 +49,6 @@ STAGES: list[Stage] = with_publishes([
     Stage("board", "corestage:main", True),
 ])
 
-COLLECTING: frozenset[str] = frozenset()  # the stages passed the run's RunRecords
 
 
 def call(spec: str) -> Callable[..., object]:
@@ -90,37 +84,15 @@ def _commit(repo: Path = Path(".")) -> str:
         return "?"
 
 
-def _start() -> tuple[RunRecords, Run]:
-    """The run begun: the id after the latest published one (the run lock is held), as of now (the wall clock,
-    LFG_NOW when pinned), its RunRecords and its Run row so far."""
-    now = run_now()
-    records = RunRecords.after_latest(_commit())
-    return records, Run(records.run, _utc(), stamp(now), os.environ.get("LFG_TRIGGER", "service"), records.commit_sha, None, None, None)
-
-
-def _measure(records: RunRecords, stage: str, seconds: float, counts: object) -> None:
-    got = {**(counts if isinstance(counts, Mapping) else {}), "seconds": seconds}
-    records.add("run_measures", [{"stage": stage, "measure": k, "value": float(v)} for k, v in got.items()])
-
-
-def _finished(begun: Run, ok: bool) -> Run:
-    return begun._replace(finished=_utc(), ok=int(ok), peak_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
-
-
-def main(argv: list[str], every: Sequence[Stage] = STAGES, collecting: Collection[str] = COLLECTING) -> int:
-    """Run the stages argv names (all by default), collecting the run's records (run_measures for each stage, the rest
-    from the stages named in collecting, which are passed the RunRecords) and publishing them once with the Run row at the end, ok only if every
-    stage was; a run killed before then leaves nothing in the store.  The run's status (runstatus)
-    is published at its start, at each stage's start and end, and at its end. 1 if a stage that makes the report failed."""
-    records, begun = _start()
-    live = Live(begun, [s.name for s in _selected(argv, every)], _utc)
+def main(argv: list[str], every: Sequence[Stage] = STAGES) -> int:
+    """Run the stages argv names (all by default). The run's status (runstatus) is published at its start, at each stage's start
+    and end, and at its end, when it is logged: done only if every stage was. 1 if a stage that makes the report failed."""
+    live = Live(os.environ.get("LFG_TRIGGER", "service"), _commit(), [s.name for s in _selected(argv, every)], _utc)
     failed: list[tuple[str, bool]] = [("", True)]
     try:
-        failed = _stages(argv, every, records, collecting, live.stage)
+        failed = _stages(argv, every, live.stage)
     finally:
-        row = _finished(begun, not failed)
-        live.end(row)
-        records.publish(row)
+        live.end(not failed)
     return 1 if any(made for _n, made in failed) else 0
 
 
@@ -130,7 +102,7 @@ def _selected(argv: list[str], every: Sequence[Stage]) -> list[Stage]:
     return sorted((s for s in every if s.name in want), key=lambda s: want.index(s.name)) if want else list(every)
 
 
-def _stages(argv: list[str], every: Sequence[Stage], records: RunRecords, collecting: Collection[str],
+def _stages(argv: list[str], every: Sequence[Stage],
             on_stage: Callable[[str, str, float | None], None] = lambda *_: None) -> list[tuple[str, bool]]:
     """The stages that failed, each with whether it makes the report (the first such ends the run). on_stage(name, state, seconds)
     is told when a stage starts ("running") and when it ends ("done" or "failed", with its seconds)."""
@@ -145,9 +117,8 @@ def _stages(argv: list[str], every: Sequence[Stage], records: RunRecords, collec
         stop = threading.Event()
         threading.Thread(target=_sample, daemon=True, args=(
             hits, stop, threading.get_ident())).start()
-        counts: object = None
         try:
-            counts = call(spec)(*([records] if name in collecting else []))
+            call(spec)()
         except SystemExit as e:
             if e.code:
                 print("  FAILED: %s exited %s" % (name, e.code))
@@ -163,7 +134,6 @@ def _stages(argv: list[str], every: Sequence[Stage], records: RunRecords, collec
                 return failed
             continue
         times.append((time.time() - t0, name))
-        _measure(records, name, times[-1][0], counts)
         if times[-1][0] > float(os.environ.get("LFG_SLOW_S", 8)):
             print("  slow %s, where: %s" % (name, "  ".join(
                 "%d%% %s" % (100 * v // sum(hits.values()), k)
@@ -183,11 +153,10 @@ def _selftest_runs() -> None:
     def boom() -> None:
         raise RuntimeError("stage broke")
 
-    def killed(records: RunRecords) -> None:
-        records.add("params", [{"component": "c", "term": "t", "value": 1.0, "kind": "constant", "n": None}])
+    def killed() -> None:
         raise SystemExit(1)
     fake.counted = lambda: {"rows": 7}  # type: ignore[attr-defined]
-    fake.quiet = lambda records: {"run": records.run}  # type: ignore[attr-defined]
+    fake.quiet = lambda: None  # type: ignore[attr-defined]
     fake.boom = boom  # type: ignore[attr-defined]
     fake.killed = killed  # type: ignore[attr-defined]
     sys.modules["fake_stages"] = fake
@@ -214,61 +183,37 @@ def _selftest_runs() -> None:
                 statuses.append(decode((Path(tmp) / "fantasy" / "run.json").read_text()))
                 return statuses[-1]
             ok_stages = [Stage("count", "fake_stages:counted", True), Stage("quiet", "fake_stages:quiet", False)]
-            assert main([], ok_stages, {"quiet"}) == 0
+            assert main([], ok_stages) == 0
             timer_run = last_status()
             assert timer_run.outcome == "done" and [(s.name, s.state) for s in timer_run.stages] == [("count", "done"), ("quiet", "done")]
             assert all(s.seconds is not None for s in timer_run.stages) and timer_run.finished is not None
             assert main([], [Stage("count", "fake_stages:counted", True),
                              Stage("boom", "fake_stages:boom", True),
-                             Stage("quiet", "fake_stages:quiet", False)], {"quiet"}) == 1
+                             Stage("quiet", "fake_stages:quiet", False)]) == 1
             stopped = last_status()
             assert (stopped.trigger, stopped.outcome, [(s.name, s.state) for s in stopped.stages]) == (
                 "service", "failed", [("count", "done"), ("boom", "failed"), ("quiet", "pending")]), \
                 "a stage that makes the report failing ends the run: the later stages stay pending"
             os.environ["LFG_TRIGGER"] = "button"
             assert main([], [Stage("boom", "fake_stages:boom", False),
-                             Stage("quiet", "fake_stages:quiet", False)], {"quiet"}) == 0, \
+                             Stage("quiet", "fake_stages:quiet", False)]) == 0, \
                 "a stage after the report failing does not fail the run's exit"
             ended_status = last_status()
             assert (ended_status.trigger, ended_status.outcome, [(s.name, s.state) for s in ended_status.stages]) == (
                 "button", "failed", [("boom", "failed"), ("quiet", "done")]), "the run's status says what failed, and it is the run's"
-            assert main([], [Stage("killed", "fake_stages:killed", False)], {"killed"}) == 0
-            def publish_fails(self: RunRecords, run: Run) -> Path:
-                raise OSError("store full")
-            published = RunRecords.publish
-            RunRecords.publish = publish_fails  # type: ignore[method-assign]
-            try:
-                main([], ok_stages, {"quiet"})
-                raise AssertionError("the store's failure is the run's")
-            except OSError:
-                pass
-            finally:
-                RunRecords.publish = published  # type: ignore[method-assign]
-            assert last_status().outcome == "done" and last_status().finished is not None, \
-                "the run's status is ended before the store is written, so a store that fails leaves no run running for ever"
-            assert main([], ok_stages, {"quiet"}) == 0
+            assert main([], [Stage("killed", "fake_stages:killed", False)]) == 0 and last_status().outcome == "failed"
+            assert main([], ok_stages) == 0
             button_run = last_status()
             assert button_run.trigger == "button" and timer_run.trigger == "service" and \
                 timer_run._replace(trigger="", started="", finished=None, commit="", at="", stages=()) == \
                 button_run._replace(trigger="", started="", finished=None, commit="", at="", stages=()) and \
                 [(s.name, s.state) for s in timer_run.stages] == [(s.name, s.state) for s in button_run.stages], \
                 "a timer run and a button run of the same stages differ only in trigger, times and commit"
-            runs = store.runs()
-            assert [(r.run_id, r.ok, r.finished is not None, r.trigger) for r in runs] == [
-                (1, 1, True, "service"), (2, 0, True, "service"), (3, 0, True, "button"), (4, 0, True, "button"), (5, 1, True, "button")], \
-                "the trigger is how the run was asked for: LFG_TRIGGER, else the service; ids follow the store's latest"
-            assert all(r.commit_sha and r.as_of and r.peak_mb for r in runs), "commit, clock and memory recorded"
-            got = {(m.run_id, m.stage, m.measure): m.value for m in store.records("run_measures")}
-            assert got[(1, "count", "rows")] == 7, "a stage's returned counts are measures"
-            assert {k[1:] for k in got if k[0] == 1} == {
-                ("count", "rows"), ("count", "seconds"), ("quiet", "run"), ("quiet", "seconds")}, got
-            assert got[(1, "quiet", "run")] == 1, "a stage is passed the run's records and knows its run"
-            assert {k[1:] for k in got if k[0] == 2} == {("count", "rows"), ("count", "seconds")}, \
-                "a failed stage records nothing; the ones before it stay; one that makes the report ends the run"
-            assert {k[1:] for k in got if k[0] == 3} == {("quiet", "run"), ("quiet", "seconds")}, \
-                "after the report, the run goes on past a failed stage (the run is not ok)"
-            assert [p.run_id for p in store.records("params")] == [4], "what a failed stage collected is published with its run"
-            store.clear()
+            runs = [json.loads(line) for line in history().read_text().splitlines()]
+            assert [(r["outcome"], r["trigger"]) for r in runs] == [
+                ("done", "service"), ("failed", "service"), ("failed", "button"), ("failed", "button"), ("done", "button")], \
+                "every run is logged once, in order, with how it was asked for: LFG_TRIGGER, else the service"
+            assert all(r["commit"] and r["peak_mb"] for r in runs), "commit and memory recorded"
     finally:
         os.environ.pop("LFG_PUBLISH_DEST", None)
         os.environ.pop("LFG_TRIGGER", None)
@@ -288,7 +233,6 @@ if __name__ == "__main__":
         _names = [st.name for st in STAGES]
         assert len(_names) == len(set(_names)), "duplicate stage"
         assert {"parse", "board", "publish"} <= set(_names), _names
-        assert COLLECTING <= set(_names), "every collecting stage is a stage"
         _pubs = [i for i, st in enumerate(STAGES) if st.spec == "publish:main"]
         _writer = {st.name: i for i, st in enumerate(STAGES)}
         for _file, _w in PUBLISHED.items():

@@ -160,7 +160,6 @@ Sources: LaLiga Fantasy help ([clauses](https://laligafantasy.zendesk.com/hc/en-
     tools/lfg-dry-run [stage ... | --compare CUT...]  # the full run against a scratch copy, or a pinned before/after vs main; nothing published
     uv run mypy src tools                         # strict: every function annotated, no bare
                                                   # dict/list; gates selftests (pyproject [tool.mypy])
-    python tools/peek.py params                   # the latest run's rows of a kind in the store (peek.py -i: a REPL)
 
 Run them with `PYTHONPATH=src FF_ROOT=<a copy of data>`; rehearse boards on a
 copy of `data/`, never the live one. A change goes in when the backtest
@@ -176,8 +175,7 @@ rather than reaching through them; ruff flags reads of private members.
     src/            run, ingest, sources, crosswalk, decision (the
                     inputs and the opportunities), board, approach, shadow (the price of lock cash, #156), eleven, valuation, worth,
                     publish, grading, salegrade, odds (the title odds, #164), act, health, stats
-    src/ffcore/     parsed (the parse cache), store and records (the record store),
-                    tidy (paths, rows with their numbers parsed), clock (now, t, stamps),
+    src/ffcore/     tidy (paths, rows with their numbers parsed), clock (now, t, stamps),
                     observations (the rows, read once), state (the World and
                     its sweep), loader (storage to a Loaded, replay_cuts),
                     current, season_facts, ledger, auction_facts, price_fold,
@@ -188,7 +186,7 @@ rather than reaching through them; ruff flags reads of private members.
                     PlayerKey, AppId), source, futbolfantasy, footballdata,
                     laliga_api, parse, text, auth, league
     tools/          gate, selftests.sh, frontiers.py, golden.py (and golden/),
-                    auction_table.py, lfg-rules, lfg-dry-run, capped, locked-run, peek.py,
+                    auction_table.py, lfg-rules, lfg-dry-run, capped, locked-run,
                     cases.py (and cases/), lfg-raise (DRY RUN ONLY bid raiser: `act.py raise`; cannot send a bid, mode file
                     default off, unit files in tools/systemd/ not installed; see docs/notes/lfg.md "Bid raiser")
     inputs/         league.ini

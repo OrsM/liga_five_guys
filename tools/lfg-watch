@@ -43,8 +43,8 @@ trap 'rm -f "$LOCK"' EXIT
 : > "$LOG"
 echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  starting" >> "$LOG"
 
-# LFG_TRIGGER is all this adds to the run: the run's status (run.json, src/runstatus.py) and its row in the
-# store are written by the run itself, the same for every run, and say the button asked for it.
+# LFG_TRIGGER is all this adds to the run: the run's status (run.json) and its line in
+# store/runs.jsonl (src/runstatus.py) are written by the run itself, the same for every run, and say the button asked for it.
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 if LFG_TRIGGER=button "$HOME/.local/bin/lfg-run" >> "$LOG" 2>&1; then
     echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  done" >> "$LOG"
