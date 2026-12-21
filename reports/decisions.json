@@ -1,198 +1,78 @@
 {
- "generated_at": "2026-12-21T20:45Z",
- "market_at": "2026-12-21T20:45Z",
+ "sources": [
+  {
+   "src": "api_activity",
+   "at": "2026-12-21T20:45Z",
+   "hours": 0.2,
+   "status": "ok"
+  },
+  {
+   "src": "api_leagues",
+   "at": "2026-12-21T09:01Z",
+   "hours": 11.9,
+   "status": "ok"
+  },
+  {
+   "src": "api_lineup",
+   "at": "2026-12-21T09:01Z",
+   "hours": 11.9,
+   "status": "ok"
+  },
+  {
+   "src": "api_market",
+   "at": "2026-12-21T20:45Z",
+   "hours": 0.2,
+   "status": "ok"
+  },
+  {
+   "src": "api_offer",
+   "at": "2026-12-20T21:39Z",
+   "hours": 23.3,
+   "status": "ok"
+  },
+  {
+   "src": "api_players_all",
+   "at": "2026-12-21T09:01Z",
+   "hours": 11.9,
+   "status": "ok"
+  },
+  {
+   "src": "api_teams",
+   "at": "2026-12-21T20:57Z",
+   "hours": 0.0,
+   "status": "ok"
+  },
+  {
+   "src": "calendario",
+   "at": "2026-12-21T09:01Z",
+   "hours": 11.9,
+   "status": "ok"
+  },
+  {
+   "src": "market",
+   "at": "2026-12-21T20:45Z",
+   "hours": 0.2,
+   "status": "ok"
+  },
+  {
+   "src": "points",
+   "at": "2026-12-21T20:45Z",
+   "hours": 0.2,
+   "status": "ok"
+  },
+  {
+   "src": "team",
+   "at": "2026-12-21T20:45Z",
+   "hours": 0.2,
+   "status": "ok"
+  }
+ ],
+ "generated_at": "2026-12-21T20:57Z",
+ "market_at": "2026-12-21T20:57Z",
  "cash": 5464091.0,
  "can_bid": 5464091.0,
  "do": [],
- "buys": [
-  {
-   "name": "Sergio Camello",
-   "pos": "DEL",
-   "what": "buy",
-   "label": "buy Sergio Camello",
-   "step": "bid",
-   "price": 36993424.0,
-   "asking": 36993424.0,
-   "amount": 37491996,
-   "win": 0.0,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "2387",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Asier Bonel",
-   "pos": "DEL",
-   "what": "buy",
-   "label": "buy Asier Bonel",
-   "step": "bid",
-   "price": 709989.0,
-   "asking": 709989.0,
-   "amount": 709989,
-   "win": 0.36666666666666664,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "3235",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Miguel Rodríguez",
-   "pos": "DEL",
-   "what": "buy",
-   "label": "buy Miguel Rodríguez",
-   "step": "bid",
-   "price": 722331.0,
-   "asking": 722331.0,
-   "amount": 712944,
-   "win": 0.05,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "3153",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Iván Martín",
-   "pos": "MED",
-   "what": "buy",
-   "label": "buy Iván Martín",
-   "step": "bid",
-   "price": 3203554.0,
-   "asking": 3203554.0,
-   "amount": 3246729,
-   "win": 0.0,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "3205",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Izei Hernandez",
-   "pos": "MED",
-   "what": "buy",
-   "label": "buy Izei Hernandez",
-   "step": "bid",
-   "price": 708901.0,
-   "asking": 708901.0,
-   "amount": 708901,
-   "win": 0.36666666666666664,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "2886",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Ángel Pérez",
-   "pos": "MED",
-   "what": "buy",
-   "label": "buy Ángel Pérez",
-   "step": "bid",
-   "price": 64553876.0,
-   "asking": 64553876.0,
-   "amount": 73180498,
-   "win": 0.9,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "2932",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Dani Martinez",
-   "pos": "DEF",
-   "what": "buy",
-   "label": "buy Dani Martinez",
-   "step": "bid",
-   "price": 706720.0,
-   "asking": 706720.0,
-   "amount": 706720,
-   "win": 0.36666666666666664,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "2881",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Facundo Bernal",
-   "pos": "MED",
-   "what": "buy",
-   "label": "buy Facundo Bernal",
-   "step": "bid",
-   "price": 1993302.0,
-   "asking": 1993302.0,
-   "amount": 2020166,
-   "win": 0.0,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "3199",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Marc Santos",
-   "pos": "DEF",
-   "what": "buy",
-   "label": "buy Marc Santos",
-   "step": "bid",
-   "price": 707634.0,
-   "asking": 707634.0,
-   "amount": 707634,
-   "win": 0.36666666666666664,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "3165",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Natan Bernardo de Souza",
-   "pos": "DEF",
-   "what": "buy",
-   "label": "buy Natan Bernardo de Souza",
-   "step": "bid",
-   "price": 44031622.0,
-   "asking": 44031622.0,
-   "amount": 44625050,
-   "win": 0.0,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "2543",
-   "plan": false,
-   "done": false
-  },
-  {
-   "name": "Pablo Martínez",
-   "pos": "MED",
-   "what": "buy",
-   "label": "buy Pablo Martínez",
-   "step": "bid",
-   "price": 1832273.0,
-   "asking": 1832273.0,
-   "amount": 2077128,
-   "win": 0.9,
-   "gain": 0.0,
-   "net": 0.0,
-   "closes": "2026-12-21T21:24Z",
-   "key": "3207",
-   "plan": false,
-   "done": false
-  }
- ],
+ "buys": [],
  "sells": [
   {
    "name": "Martín Satriano",
@@ -218,7 +98,7 @@
    "key": "3099",
    "done": false,
    "verdict": "keep",
-   "gain": -Infinity
+   "gain": null
   },
   {
    "name": "Aitor Paredes",
@@ -309,7 +189,7 @@
    "key": "3161",
    "done": false,
    "verdict": "keep",
-   "gain": -Infinity
+   "gain": null
   },
   {
    "name": "Rubén Vargas",
@@ -374,7 +254,7 @@
    "key": "3208",
    "done": false,
    "verdict": "keep",
-   "gain": -Infinity
+   "gain": null
   },
   {
    "name": "Sergio Herrera Pirón",
