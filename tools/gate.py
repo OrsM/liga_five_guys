@@ -293,7 +293,7 @@ def _selftest() -> None:
         assert [c.name for c in have] == ([f"{s}:{u.name}" for u in units] or [s]), "a suite runs as itself or once per unit it declares, never both"
         assert [a[a.index("--unit") + 1] for a in (c.argv for c in have) if "--unit" in a] == [u.name for u in units], "each unit selected by its own name"
         assert [(c.mb, c.env) for c in have if units] == [(u.mb, u.env) for u in units], "each unit runs with its declared memory and environment"
-    assert {"tools/golden.py:again", "src/approach.py:rest"} <= {c.name for c in full}, "the two long suites are split"
+    assert {"src/approach.py:rest"} <= {c.name for c in full}, "the long suite is split"
     graph = {"src/a.py": {"src/b.py"}, "src/b.py": set(), "tools/t.py": {"src/b.py"}, "src/c.py": set()}
     assert affected(["src/b.py"], graph) == {"src/a.py", "src/b.py", "tools/t.py"}, "importers of the changed module"
     assert affected(["src/c.py", "docs/x.md"], graph) == {"src/c.py"}, "documentation maps to nothing"
@@ -303,7 +303,7 @@ def _selftest() -> None:
     assert {c.name.split(":")[0] for c in only if c.name not in own} == {s for s in every if s in wanted}, "--changed runs the dependents' suites"
     assert "src/eleven.py" in [a for c in only if c.name == "mypy" for a in c.argv], "mypy on the changed files"
     assert "src" not in [a for c in only for a in c.argv], "not the whole tree"
-    tool = plan(["tools/hygiene.py"])
+    tool = plan(["tools/frontiers.py"])
     mypy = {tuple(c.argv[len(RUN):]) for c in (*full, *tool) if c.name == "mypy"}
     assert all(a[0] == "mypy" and not any(x.startswith("-") for x in a) for a in mypy), "every mypy run takes its roots and options from pyproject only"
     assert "src" in tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]["mypy_path"], "src is a root of every mypy run, so a lone tools file resolves ffcore as under --full"

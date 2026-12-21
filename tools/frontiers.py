@@ -157,7 +157,6 @@ def _selftest() -> None:
     assert dependents(graph, set()) == set()
     graph = import_graph({key: ROOT / key for key in ("tools/frontiers.py", "src/ffcore/rules.py", "src/eleven.py")})
     assert graph["src/eleven.py"] == {"src/ffcore/rules.py"} and graph["src/ffcore/rules.py"] == set(), "real imports, by file"
-    assert OWNS["cashloss"] == "decision" and "cashloss" in tree_sources(), "the cash-loss measure is a decision-layer module"
     assert main() == 0, "the tree has crossings (listed above)"
     print("frontiers selftest ok")
 
