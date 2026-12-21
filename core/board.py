@@ -1,4 +1,4 @@
-"""The plan in the shape the service reads (`decisions.json`): cash, what to do now, the buys and sells with their reasons, and the squad with its best eleven. Nothing is decided here."""
+"""The plan in the shape the service reads (`decisions.json`): cash, what to do now, the buys and sells with their reasons, and the squad with its best eleven in the next round most of it has still to play. Nothing is decided here."""
 from typing import Any
 import datetime as dt
 import math
@@ -26,11 +26,11 @@ def make(p: dict[str, Any], stamp: str) -> dict[str, Any]:
                gain=m["gain"], net=m["net"], until=m["closes"], done=False, accepts=[]) for m in buys if m["plan"]]
     sells = [dict(name=r["name"], pos=r["pos"], what="sell", label="sell " + r["name"], step="take offer", offer=o["money"], amount=o["money"], key=r["app"], done=False, verdict="sell" if r["name"] in sold else "keep",
                   gain=gain(sold ^ {r["name"]}, bought) if r["name"] in sold else gain(sold | {r["name"]}, bought)) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"]]
-    pts, eleven = lineup.best([(n, q, float(e[0])) for n, q, e in sq])
-    xi = {x[0] for x in eleven}
+    nxt = next((r for r in range(len(sq[0][2])) if 2 * sum(e[r] > 0 for _, _, e in sq) > len(sq)), 0)
+    pts, xi = (lambda b: (b[0], {x[0] for x in b[1]}))(lineup.best([(n, q, float(e[nxt])) for n, q, e in sq]))
     def iso(t: str) -> str:
         return t[:13] + ":" + t[13:]
     now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     sources = [dict(src=t, at=iso(a), hours=round((now - dt.datetime.strptime(a, "%Y-%m-%dT%H%MZ")).total_seconds() / 3600, 1), status="ok" if now - dt.datetime.strptime(a, "%Y-%m-%dT%H%MZ") < dt.timedelta(hours=26) else "stale") for t, a in sorted(p["seen"].items())]
-    return dict(sources=sources, generated_at=iso(stamp), market_at=iso(acc["cut"]), cash=acc["cash"], can_bid=acc["cash"], do=do, buys=buys, sells=sells, squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
+    return dict(sources=sources, generated_at=iso(stamp), market_at=iso(acc["cut"]), cash=acc["cash"], can_bid=acc["cash"], do=do, buys=buys, sells=sells, squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][nxt]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
                 lineup=dict(eleven=sorted(xi), points=pts, best=pts, unmapped=[r["name"] for r in p["squad"] if not r["pos"]]))

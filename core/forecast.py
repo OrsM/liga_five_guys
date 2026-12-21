@@ -41,10 +41,10 @@ def team_series(team: dict[str, Any], stamps: list[str]) -> list[dict[str, Any]]
         out.append(dict(cur))
     return out
 
-def fixtures(calendar: dict[str, Any]) -> dict[tuple[Any, str], tuple[str, float]]:
-    """{(jornada, club): (opponent, 1 at home or 0 away)} of one calendar."""
-    rows = list(zip(calendar["jornada"], calendar["home"], calendar["away"]))
-    return {(j, h): (a, 1.0) for j, h, a in rows} | {(j, a): (h, 0.0) for j, h, a in rows}
+def fixtures(calendar: dict[str, Any]) -> dict[tuple[Any, str], tuple[str, float, bool]]:
+    """{(jornada, club): (opponent, 1 at home or 0 away, still to be played)} of one calendar."""
+    rows = list(zip(calendar["jornada"], calendar["home"], calendar["away"], calendar["score"] == ""))
+    return {(j, h): (a, 1.0, s) for j, h, a, s in rows} | {(j, a): (h, 0.0, s) for j, h, a, s in rows}
 
 def clubs(d: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], dict[str, float]]]:
     """[({ff_id: club}, {club: strength})] one per stamp, from the last market snapshot by then: strength is the log of the club's total market value, less the mean club's."""
@@ -91,7 +91,7 @@ def predict(x: Any, w: Any, v: Any, c: Any) -> tuple[Any, Any]:
     return np.column_stack([m, s, np.ones(len(np.atleast_1d(m)))]) @ c if np.ndim(m) else np.array([m, s, 1.0]) @ c, np.maximum(s, FLOOR)
 
 def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horizon: int = H) -> tuple[dict[str, Any], dict[str, Any]]:
-    """({ff_id: expected points in each of the next `horizon` rounds}, {ff_id: the typical error of their sum}), each round on its own fixture, one further off than `H` otherwise as `H` is: one fit for the mean over every (round, rounds ahead) pair of the log `d` and a second
+    """({ff_id: expected points in each of the next `horizon` rounds}, {ff_id: the typical error of their sum}), each round on its own fixture (none once it is played), one further off than `H` otherwise as `H` is: one fit for the mean over every (round, rounds ahead) pair of the log `d` and a second
     on the size of that fit's errors. A player misjudged in one round tends to be misjudged in the next, so the error of the sum takes the covariance the out-of-sample errors of one forecast show."""
     h = rounds(d)
     last, ends, news = len(h) - 1, [t for _, t, _ in h], news_stamps(h, d["calendario"], data.fetches(d, "team")[-1])
@@ -107,7 +107,7 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
     def ahead(f: tuple[list[Any], float], k: str, i: int, r: int) -> list[Any]:
         """`features` f of player k at round i, with the fixture of r rounds later scaled by his start chance."""
         (x, start), club, power = f, C[i][0].get(k, ""), C[i][1]
-        rival, home = fixture.get((h[i][0] + r, club), ("", 0.5))
+        rival, home, _ = fixture.get((h[i][0] + r, club), ("", 0.5, True))
         return [*x, min(r, H), start * home, start * power.get(club, 0.0), start * power.get(rival, 0.0)]
     X, y, g, who = [], [], [], []
     for i in range(BACK, last):
@@ -128,7 +128,7 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
     for k in [k for k in h[last][2] if pos.get(k)]:
         f1 = features(k, last)
         m, s = predict(np.array([ahead(f1, k, last, r) for r in range(1, horizon + 1)], float), w, v, c)
-        out[k], sd[k] = np.maximum(0.0, m), float(max(each - kept, 0.0) * (s @ s) + kept * s.sum() ** 2) ** 0.5
+        out[k], sd[k] = np.maximum(0.0, m) * [fixture.get((h[last][0] + r, C[last][0].get(k, "")), ("", 0.5, True))[2] for r in range(1, horizon + 1)], float(max(each - kept, 0.0) * (s @ s) + kept * s.sum() ** 2) ** 0.5
     return out, sd
 
 def values(d: dict[str, Any], days: int, lags: tuple[int, ...] = (1, 3, 7)) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
