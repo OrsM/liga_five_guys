@@ -7,8 +7,8 @@ import numpy as np
 from . import forecast, lineup, plan
 
 def upto(d: dict[str, Any], t: str) -> dict[str, Any]:
-    """The log as it stood at stamp t: every table cut to the rows seen by then, except `market`, the player list (positions), which is not a history."""
-    return {n: cols if n == "market" else {c: v[cols["observed_at"] <= t] for c, v in cols.items()} for n, cols in d.items()}
+    """The log as it stood at stamp t: every table cut to the rows seen by then."""
+    return {n: {c: v[cols["observed_at"] <= t] for c, v in cols.items()} for n, cols in d.items()}
 
 def realised(hist: list[Any], i: int, ahead: int) -> dict[str, Any]:
     """{ff_id: array of his points in each of the next `ahead` rounds}, for the players present in every one of them."""

@@ -10,7 +10,7 @@ from core import board, data, plan, state  # noqa: E402
 
 LOG = "tidy/parsed.jsonl"
 CACHE = Path.home() / ".cache/lfg-core/cols.pkl"
-HISTORY = ("points", "team", "api_players_all", "calendario", "api_market", "api_activity")
+HISTORY = ("points", "team", "api_players_all", "calendario", "api_market", "api_activity", "market")
 
 
 def main() -> None:

@@ -40,4 +40,7 @@ def make(d: dict[str, Any], horizon: int = forecast.H, left: int | None = None) 
     top = decide.search(sq, offers, market, acc["cash"], weights, end, beta)
     stand = decide.worth(sq, acc["cash"], weights, end, beta)
     chosen = decide.pick(top, stand, {m["name"]: m["sd"] for m in squad + market}, {m["name"]: m["win"] for m in market})
-    return dict(acc=acc, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, weights=weights, top=top, stand=stand, chosen=chosen)
+    lost = [r["name"] for r in squad + [row(m) for m in open_ + shown] if not r["ff"]]
+    if [r for r in squad if not r["ff"]]:
+        raise SystemExit("players not linked across the sources: %s" % lost)
+    return dict(acc=acc, unlinked=lost, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, weights=weights, top=top, stand=stand, chosen=chosen)

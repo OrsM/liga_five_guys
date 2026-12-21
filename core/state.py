@@ -7,7 +7,7 @@ TABLES = {"api_teams": ("manager", "player_id", "player_name_full", "market_valu
           "api_market": ("market_id", "player_id", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at"),
           "api_activity": ("kind", "player_id", "at", "amount"),
           "api_lineup": ("slot", "player_id"), "points": ("ff_id", "points", "games", "season", "player_name_full"),
-          "market": ("ff_id", "name", "position"), "team": ("player_slug", "player_name", "role", "start_pct", "status"), "calendario": ("match_id", "jornada", "score"), "api_players_all": ("player_id", "market_value")}
+          "market": ("ff_id", "name", "position", "value", "club"), "team": ("team_slug", "player_slug", "player_name", "role", "start_pct", "status"), "calendario": ("match_id", "jornada", "score"), "api_players_all": ("player_id", "team_id", "market_value")}
 
 def latest(t: dict[str, Any]) -> dict[str, Any]:
     o = t["observed_at"]
