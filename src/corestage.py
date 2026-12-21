@@ -20,4 +20,4 @@ def main() -> None:
     d = data.load(str(root / LOG), state.TABLES, str(CACHE), history=HISTORY)
     acc = state.account(d)
     doc = board.make(plan.make(d, left=acc["rounds_left"]), acc["cut"])
-    (root.parent / "reports/decisions.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False, default=float))
+    (root.parent / "reports/decisions.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False, default=float, allow_nan=False))

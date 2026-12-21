@@ -1,6 +1,7 @@
 """The plan in the shape the service reads (`decisions.json`): cash, what to do now, the buys and sells with their reasons, and the squad with its best eleven. Nothing is decided here."""
 from typing import Any
 import datetime as dt
+import math
 from . import decide, lineup
 
 def _utc(s: str) -> str:
@@ -10,17 +11,19 @@ def make(p: dict[str, Any], stamp: str) -> dict[str, Any]:
     """The board dict for plan `p` (from plan.make) generated at `stamp`."""
     acc, (_, (sold, bought)), w = p["acc"], p["chosen"], p["weights"]
     sq = [(r["name"], r["pos"], r["e"]) for r in p["squad"] if r["pos"]]
-    def gain(s: Any, b: Any) -> float:
+    def gain(s: Any, b: Any) -> float | None:
         got = decide.apply((frozenset(s), frozenset(b)), sq, p["offers"], p["market"], acc["cash"])
-        return decide.worth(*got, w, p["end"], p["beta"]) - p["stand"] if got else 0.0
+        g = decide.worth(*got, w, p["end"], p["beta"]) - p["stand"] if got else 0.0
+        return g if math.isfinite(g) else None
     listing = {m["player_name_full"]: m for m in acc["market"]}
     buys = []
     for m in p["market"]:
         g = gain(sold, bought) if m["name"] in bought else gain((), {m["name"]})
-        buys.append(dict(name=m["name"], pos=m["pos"], what="buy", label="buy " + m["name"], step="bid", price=m["ask"], asking=m["ask"], amount=round(m["price"]), win=m["win"], gain=g, net=g * m["win"],
+        if g and g > 0:
+            buys.append(dict(name=m["name"], pos=m["pos"], what="buy", label="buy " + m["name"], step="bid", price=m["ask"], asking=m["ask"], amount=round(m["price"]), win=m["win"], gain=g, net=None if g is None else g * m["win"],
                          closes=_utc(listing[m["name"]]["expires_at"]), key=m["app"], plan=m["name"] in bought, done=False))
-    do = [dict(what="bid", label="bid %.1f million on %s by %s" % (m["amount"] / 1e6, m["name"], m["closes"]), step="bid", name=m["name"], key=m["key"], pos=m["pos"], amount=m["amount"], win=m["win"],
-               gain=m["gain"], net=m["net"], until=m["closes"], done=False, accepts=sorted(sold), needed=True, act=[]) for m in buys if m["plan"]]
+    do = [dict(what="bid", label="bid %.1f million on %s by %s%s" % (m["amount"] / 1e6, m["name"], m["closes"], "; accept the offers for " + ", ".join(sorted(sold)) if sold else ""), step="bid", name=m["name"], key=m["key"], pos=m["pos"], amount=m["amount"], win=m["win"],
+               gain=m["gain"], net=m["net"], until=m["closes"], done=False, accepts=[]) for m in buys if m["plan"]]
     sells = [dict(name=r["name"], pos=r["pos"], what="sell", label="sell " + r["name"], step="take offer", offer=o["money"], amount=o["money"], key=r["app"], done=False, verdict="sell" if r["name"] in sold else "keep",
                   gain=gain(sold ^ {r["name"]}, bought) if r["name"] in sold else gain(sold | {r["name"]}, bought)) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"]]
     pts, eleven = lineup.best([(n, q, float(e[0])) for n, q, e in sq])
