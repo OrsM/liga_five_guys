@@ -369,6 +369,26 @@ def _selftest_board() -> None:
     assert not [r for r in made(close, [n.swapcase() for n in sorted(best)])["do"] if r["what"] == "field"], "the best is set"
 
 
+def _selftest_search() -> None:
+    """The plan keeps no move that it is better without, on made-up squads where adding moves alone ends in one that does."""
+    import corestage  # noqa: F401 -- puts core/ on the path
+    from random import Random
+    import numpy as np
+    from core import decide
+
+    for seed in (53, 233, 234):
+        r = Random(seed)
+        squad = [("%s%d" % (p, i), p, np.array([r.uniform(2, 7), r.uniform(2, 7)])) for i, p in enumerate(["POR"] + ["DEF"] * 5 + ["MED"] * 5 + ["DEL"] * 3)]
+        offers = {x[0]: r.uniform(5, 40) * 1e6 for x in squad[1:]}
+        market = [dict(name="new%d" % i, pos=p, e=np.array([r.uniform(3, 9), r.uniform(3, 9)]), price=r.uniform(5, 60) * 1e6, win=r.uniform(.3, 1))
+                  for i, p in enumerate(["DEF", "MED", "DEL", "MED", "DEF", "DEL", "MED"])]
+        ends = offers | {str(m["name"]): float(str(m["price"])) * .95 for m in market}
+        search = decide.Search(squad, [dict(name=n, money=m) for n, m in offers.items()], market, 2e6, ends, .1, ends, 40e6, True)
+        worth, (sold, bids) = search.best()[0]
+        less = [p for n in sold | bids for p in [(sold - {n}, bids - {n})] if search.allowed(p)]
+        assert less and max(search.worths(less)) <= worth + 1e-9, "a move that the plan is better without is dropped"
+
+
 def _made_up_season(folder: Path) -> Any:
     """The log of a season of 12 jornadas, one a week from 15 August, six clubs of twelve men, seen every day at 20:45 UTC, an hour after the kickoffs. One match of jornada 7 never gets its score; one of
     jornada 9 is moved to December on 20 September; one of jornada 10 is played ahead of its time, on 23 September, and one of jornada 11 has no date from then on."""
@@ -465,6 +485,7 @@ if __name__ == "__main__":
         _selftest_unlike()
         _selftest_account()
         _selftest_board()
+        _selftest_search()
         _selftest_season()
         for _stage in STAGES:
             assert callable(call(_stage.spec)), _stage.name

@@ -81,7 +81,7 @@ class Search:
         return [sum(p * w for (p, _), w in zip(self.wins[bids], worth)) for _, bids in plans]
 
     def best(self, beam: int = 5) -> list[tuple[float, Plan]]:
-        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain on the start. It starts from the squad as it is, less the sales that pay a debt at the last close before the lock (`owed`), with, when no later close can, each smallest set of bids that makes it eleven, since no one of them gains alone."""
+        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, while a step adds more than the share STEP of the plan's gain on the start, or one is dropped, while the plan is better without it. It starts from the squad as it is, less the sales that pay a debt at the last close before the lock (`owed`), with, when no later close can, each smallest set of bids that makes it eleven, since no one of them gains alone."""
         none, sold = frozenset[str](), self.owed()
         paid = ([p for men in itertools.combinations(self.market, k) for p in [(sold, frozenset(men))] if self.allowed(p)] for k in range(0 if self.later else 12))
         full = ([p for p, plays in zip(ps, lineup.best(self.pos, self.e[:, :1], self.mine ^ self.among([sum(self.names[n] for n in s | b) for s, b in ps]), False)[1]) if plays.any()] for ps in paid if ps)
@@ -91,12 +91,13 @@ class Search:
         least = found[kept[0]]
         while kept:
             grown: dict[Plan, float] = {}
-            steps = [((sold, bids), (sold | s, bids), (sold, bids | b), (sold | s, bids | b)) for sold, bids in kept
+            steps: list[tuple[Plan, ...]] = [((sold, bids), (sold | s, bids), (sold, bids | b), (sold | s, bids | b)) for sold, bids in kept
                      for s, b in itertools.product([none] + [frozenset({n}) for n in self.offers if n not in sold], [none] + [frozenset({n}) for n in self.market.keys() - bids])]
+            steps += [((sold, bids), (sold - {n}, bids - {n})) for sold, bids in kept for n in sold | bids]
             plans = [p for p in {p for *_, p in steps} if p not in found and self.allowed(p)]
             new = dict(zip(plans, self.worths(plans)))
             for *parts, plan in steps:
-                if plan in new and plan not in grown and new[plan] - max(found.get(q, grown.get(q, -np.inf)) for q in parts if q != plan) > STEP * max(new[plan] - least, 0.0):
+                if plan in new and plan not in grown and new[plan] - max(found.get(q, grown.get(q, -np.inf)) for q in parts if q != plan) > (len(parts) > 1) * STEP * max(new[plan] - least, 0.0):
                     grown[plan] = new[plan]
             kept = sorted(grown, key=lambda p: -grown[p])[:beam]
             found |= grown
