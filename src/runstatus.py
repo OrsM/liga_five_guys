@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "history", "staged"]
+__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "history", "staged", "stamp"]
 
 STATES = ("pending", "running", "done", "failed")
 LIVE_SECONDS = 15 * 60
@@ -138,7 +138,8 @@ def _log(status: RunStatus) -> None:
         print("  run not logged: %s" % e, file=sys.stderr)
 
 
-def _now() -> str:
+def stamp() -> str:
+    """Now, as a status is stamped."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -277,6 +278,6 @@ def _selftest() -> None:
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["abandoned"]:
-        record_abandoned(sys.argv[2], sys.argv[3], _now)
+        record_abandoned(sys.argv[2], sys.argv[3], stamp)
     else:
         _selftest()

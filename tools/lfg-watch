@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the report when the report page asks for it.
+# Run the report when the report page asks for it, and once when a lock is near.
 #
 # The button on the report does not call anything here: the API leaves a
 # request file (rerun.json) in the fantasy data directory, and this picks it up
@@ -17,7 +17,12 @@ STATE="$HOME/.local/state/lfg"
 LOG="$STATE/run.log"
 mkdir -p "$STATE" "$DEST"
 
-"${LFG_REPO:-$HOME/claude_projects/liga_five_guys}/tools/lfg-accept"
+# Near a lock, one run of the service, which sends the message (src/publish.py says when).
+REPO="${LFG_REPO:-$HOME/claude_projects/liga_five_guys}"
+if /usr/bin/python3 "$REPO/src/publish.py" due; then
+    echo "a lock is near: starting lfg.service"
+    systemctl --user start --no-block lfg.service
+fi
 
 # A run already in flight: leave it alone rather than stacking a second one on
 # top of it. The lock is the pid file, and a stale one is ignored.
@@ -34,9 +39,6 @@ REQ=$(mv "$DEST/rerun.json" "$DEST/rerun.taken" 2>/dev/null && cat "$DEST/rerun.
 [ -n "$REQ" ] || exit 0
 echo "requested: $REQ"
 
-# A request that says "quick" only re-plans (the data as it is), not the whole chain.
-case "$REQ" in *'"quick"'*) export LFG_STAGES="board publish" ;; esac
-
 echo $$ > "$LOCK"
 trap 'rm -f "$LOCK"' EXIT
 
@@ -51,7 +53,7 @@ if LFG_TRIGGER=button "$HOME/.local/bin/lfg-run" >> "$LOG" 2>&1; then
 else
     echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  FAILED — see journalctl on the box" >> "$LOG"
     # a run that failed before its own record (the fetch, the self-tests) is recorded failed, by the same writer
-    (cd "${LFG_REPO:-$HOME/claude_projects/liga_five_guys}" && PYTHONPATH=src "$HOME/.local/bin/uv" run --frozen python src/runstatus.py abandoned button "$SINCE") >> "$LOG" 2>&1 || true
+    (cd "$REPO" && PYTHONPATH=src "$HOME/.local/bin/uv" run --frozen python src/runstatus.py abandoned button "$SINCE") >> "$LOG" 2>&1 || true
 fi
 
 rm -f "$LOCK"
