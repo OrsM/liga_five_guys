@@ -7,9 +7,8 @@ from typing import Any
 from datetime import date, datetime, timezone
 from functools import lru_cache
 
-__all__ = ["INSTANTS", "Row", "money", "ratio", "pct100", "count", "text", "snapshot_stamp"]
+__all__ = ["INSTANTS", "Row", "ratio", "count", "text", "snapshot_stamp"]
 
-_DOT_GROUPED = re.compile(r"\d{1,3}(?:\.\d{3})+$")
 _CLEAN = str.maketrans({"\u00a0": "", " ": "", "\u202f": ""})
 
 
@@ -29,31 +28,6 @@ def _strip(v: object) -> tuple[str, bool]:
     return t, neg
 
 
-def money(v: object) -> float | None:
-    t, neg = _strip(v)
-    if not t:
-        return None
-    mult = 1.0
-    if t[-1:].upper() in ("M", "K"):
-        mult = 1e6 if t[-1].upper() == "M" else 1e3
-        t = t[:-1]
-    dot, com = "." in t, "," in t
-    if dot and com:
-        degrouped = (t.replace(".", "").replace(",", ".")
-                    if t.rfind(",") > t.rfind(".") else t.replace(",", ""))
-    elif com:
-        degrouped = t.replace(",", "") if t.count(",") > 1 else t.replace(",", ".")
-    elif dot and _DOT_GROUPED.fullmatch(t):
-        degrouped = t.replace(".", "")
-    else:
-        degrouped = t
-    try:
-        x = float(degrouped) * mult
-    except ValueError:
-        return None
-    return -x if neg else x
-
-
 def ratio(v: object) -> float | None:
     t, neg = _strip(v)
     if not t:
@@ -66,13 +40,6 @@ def ratio(v: object) -> float | None:
     except ValueError:
         return None
     return -x if neg else x
-
-
-def pct100(v: object) -> float | None:
-    x = ratio(v)
-    if x is None:
-        return None
-    return x * 100.0 if 0.0 <= x <= 1.0 else x
 
 
 def text(row: Mapping[str, Any], col: str, default: str = "") -> str:
@@ -126,29 +93,12 @@ def _selftest() -> None:
                               ("num", "", "7")]:
         assert text(row, col, default) == out, (col, out)
     assert count("8") == count("8.0") == 8 and count("8.5") is None and count("") is None
-    cases_money = {
-        "2.050.000": 2050000, "35.276.000": 35276000, "700.000": 700000,
-        "49.991.863\u20ac": 49991863, "6892898": 6892898, "80.000.000": 80000000,
-        "1.5M": 1500000, "700K": 700000, "-468693": -468693,
-        "(468693)": -468693, "-12345.0": -12345.0, "1.234,56": 1234.56,
-        "1,234,567": 1234567, "": None, None: None, "n/a": None,
-    }
-    for raw, want in cases_money.items():
-        got = money(raw)
-        assert got == want or (want is None and got is None), \
-            f"money({raw!r}) -> {got!r}, wanted {want!r}"
-
     cases_ratio = {"2.37": 2.37, "4,59": 4.59, "72%": 72.0, "-3.5": -3.5,
                    "\u2014": None, "": None}
     for raw, want in cases_ratio.items():
         got = ratio(raw)
         assert got == want or (want is None and got is None), \
             f"ratio({raw!r}) -> {got!r}, wanted {want!r}"
-
-    for raw, want in {"0.72": 72.0, "72": 72.0, "1": 100.0, "0": 0.0,
-                      "95.5": 95.5}.items():
-        got = pct100(raw)
-        assert got == want, f"pct100({raw!r}) -> {got!r}, wanted {want!r}"
 
     print("ffcore.parse self-test OK")
 

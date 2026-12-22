@@ -94,7 +94,8 @@ One message (`publish.message`): what is still open before the next deadline, to
 - **Bids** may total cash plus 20% of team value. The squad holds 24, bids counted.
 - **Clauses** are paid at once with no approval and no protection after a transfer. The tool does not use them.
 
-Not modelled yet: the jornada payment, and holding out for a better offer. Release clauses are never recommended (decided).
+Measured and left out: the jornada payment (about 0.5% of the points term) and holding out for a better offer (loses points in the season
+that ends). Release clauses are never recommended (decided).
 
 ## Checking a change
 

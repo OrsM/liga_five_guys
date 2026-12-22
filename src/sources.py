@@ -1,10 +1,9 @@
 """What to fetch, and which parser reads each page. The parsers live with
-their provider: ffcore.futbolfantasy, ffcore.footballdata, ffcore.laliga_api."""
+their provider: ffcore.futbolfantasy, ffcore.laliga_api."""
 from __future__ import annotations
 
 from functools import lru_cache
 
-from ffcore.footballdata import fd_sources
 from ffcore.futbolfantasy import (CAL_KEY, FF_CAL_URL, MARKET_URL, POINTS_URL,
                                   TEAM_URL, TEAMS, match_source,
                                   parse_calendar, parse_market, parse_points,
@@ -35,7 +34,6 @@ def sources(enabled_only: bool = True) -> list[Source]:
     out += [Source(f"team_{s}", "lineups", TEAM_URL.format(slug=s),
                    parse_team, cadence="twice_daily")
             for s in TEAMS]
-    out += fd_sources()
     out += [Source(CAL_KEY, "matches", FF_CAL_URL, parse_calendar,
                    cadence="daily", follow=_played_matches)]
     out += [Source(API_LEAGUES_KEY, "api_leagues", API_LEAGUES_URL,
@@ -63,14 +61,12 @@ def source(key: str) -> Source:
 
 
 def _selftest() -> None:
-    from ffcore.footballdata import FD_SEASONS_BACK, _FD_CUR, parse_fd_results
     from ffcore.futbolfantasy import (_CAL_FIXTURE, _FIXTURE, _MARKET_FIXTURE,
                                       _POINTS_FIXTURE, parse_starters)
     from ffcore.laliga_api import (_API_LEAGUES_FIXTURE, _API_PLAYERS_ALL_FIXTURE,
                                    parse_api_market,
                                    parse_api_offer)
 
-    assert source("fd_2627").parse is parse_fd_results
     for k in ("api_market", "api_teams", "api_activity_0", "api_activity_1"):
             assert source(k).table == ("api_activity"
                                        if "activity" in k else k), k
@@ -100,7 +96,7 @@ def _selftest() -> None:
                if s.key not in (CAL_KEY, API_LEAGUES_KEY))
 
     reg = sources()
-    assert len(reg) == 5 + len(TEAMS) + FD_SEASONS_BACK + 1 == 29, len(reg)
+    assert len(reg) == 5 + len(TEAMS) == 25, len(reg)
     assert {s.cadence for s in reg if s.key.startswith("team_")} \
         == {"twice_daily"}
     assert {s.cadence for s in reg if s.key in ("market", "points")} \
@@ -109,7 +105,7 @@ def _selftest() -> None:
     assert len({s.key for s in reg}) == len(reg)
     assert {s.table for s in reg} == {"market", "points", "lineups",
                                       "matches",
-                                      "api_leagues", "results_history",
+                                      "api_leagues",
                                       "api_players_all"}
     assert source("team_celta").parse is parse_team
     assert source_for("gone") is None
@@ -117,8 +113,6 @@ def _selftest() -> None:
     samples = {"market": _MARKET_FIXTURE, "points": _POINTS_FIXTURE,
                CAL_KEY: _CAL_FIXTURE, API_LEAGUES_KEY: _API_LEAGUES_FIXTURE,
                "api_players_all": _API_PLAYERS_ALL_FIXTURE}
-    for s in fd_sources():
-        samples[s.key] = _FD_CUR
     for s in reg:
         html = samples.get(s.key, _FIXTURE)
         assert s.parse(html, "2026-01-01T0000Z", s.key), s.key

@@ -1,55 +1,21 @@
-token.json
 .runtime/
-*.duckdb
 __pycache__/
 *.pyc
 .venv/
+*.egg-info/
 .env
 
-# The Odds API key (the-odds-api.com) -- a real credential, never committed.
-# Read once at fetch time by ingest.py's odds source.
+# A key nothing reads any more; ignored for as long as the file is there.
 .odds_api_key
 
-# Quarto renders of reports/latest.md. Every workflow does `git add -A reports`,
-# so without this a local render gets committed by the next bot run.
-reports/latest.html
-reports/latest_files/
+# Derived from data/raw by the parse, rebuilt on demand (the report commit adds all of data/).
+data/tidy/
 
-# Today's market slate, pasted into the `seen` workflow input. Scratch, not
-# state: every workflow does `git add -A inputs`, and a committed slate would
-# be read by tomorrow's run as if it were still current.
-inputs/seen.txt
-
-# The parse cache: rows keyed by page CONTENT, so lxml runs only over
-# documents it has not seen. Derived from data/raw, rebuilt on demand, and
-# invalidated whole when sources.py changes — nothing here is evidence.
-data/tidy/parsed.json
-# The parse cache, now line-oriented so a tail append can read a few entries
-# out of it without loading 89MB. Derived from data/raw and rebuilt on
-# demand, so it is ignored exactly as its single-blob predecessor was.
-# parse_state.json is NOT ignored: it records which snapshots and which
-# parser signatures the tracked tidy tables were built from, and it has to
-# travel with them or a clone cannot tell whether they are current.
-data/tidy/parsed.jsonl
-data/tidy/parsed_points.jsonl
-data/tidy/startcal.json
-
-# Claude Code worktrees and session state -- never part of the repo.
-.claude/
-data/tidy/.parse_spill/
-
-# The tables parse derives from data/raw are read by core/data.py, not
-# kept as CSVs here; any CSV under data/tidy is stale and must not be
-# committed (the report commit adds all of data/: 2026-10-11 it committed
-# seven stale tables).
-data/tidy/*.csv
-data/tidy/snapindex.json
-data/tidy/parse_state.json
-
-*.egg-info/
-
-# The run log (store/runs.jsonl), never committed.
+# The run log (store/runs.jsonl).
 store/
 
 # What a killed run leaves half written: parsed.tmp is over the 100 MB GitHub takes, and one such commit stops every push after it.
 data/**/*.tmp
+
+# Claude Code worktrees and session state.
+.claude/
