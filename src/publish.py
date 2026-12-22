@@ -1,13 +1,11 @@
-"""The publish stage: the board to the phone's page (~/.local/bin/lfg-publish), and the one message of the service (LFG_NOTIFY=1): what is
-still open before the next deadline. LFG_NO_PUBLISH=1 sends nothing. A message never fails a run. Standard library only, so that
-`/usr/bin/python3 src/publish.py due` (exit 0 when a lock is near and no run was started for it) and `... failed` (tell that lfg.service failed)
-work when the environment does not."""
+"""The two stages after the board is made: `main` copies it to the page (~/.local/bin/lfg-publish), and `tell` sends the one message of the
+service (LFG_NOTIFY=1), what is still open before the next deadline, through the site's API on this machine. LFG_NO_PUBLISH=1 does neither.
+Standard library only, so that src/runstatus.py can tell of a failed run when the environment is broken."""
 from __future__ import annotations
 
 import json
 import os
 import subprocess
-import sys
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
@@ -16,54 +14,41 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 
-__all__ = ["due", "failure", "main", "message", "notify"]
+__all__ = ["PAGES", "board_path", "due", "failure", "last_board", "main", "message", "say", "tell"]
 
 PUBLISH = Path.home() / ".local/bin/lfg-publish"
-ACCESS_ENV = Path.home() / ".config/lemonworlds-capture.env"
+NOTIFY = "http://127.0.0.1:3000/api/fantasy-notify"
+HOST = "notes.lemonworlds.com"  # the site answers /api/ for this name only
 MADRID = ZoneInfo("Europe/Madrid")
 LEAD = timedelta(hours=3)  # how long before a deadline the message is always sent
 ELEVEN = 11
+# the account's tables on the board, in words
+PAGES = {"api_leagues": "your cash", "api_market": "the market", "api_teams": "your squad", "api_lineup": "your eleven", "api_offer": "your offers"}
 
-Post = Callable[[str, dict[str, str], bytes | None], str]
+Post = Callable[[str], str]
 Board = dict[str, Any]
 
 
-def _access(env: Path) -> dict[str, str]:
-    """Headers for the notes host: Access's service token (KEY=VALUE file)."""
-    got = {}
-    if env.is_file():
-        for line in env.read_text(encoding="utf-8").splitlines():
-            k, eq, v = line.strip().partition("=")
-            if eq and not k.startswith("#"):
-                got[k] = v.strip().strip("'\"")
-    return {"CF-Access-Client-Id": got.get("CF_ACCESS_CLIENT_ID", ""),
-            "CF-Access-Client-Secret": got.get("CF_ACCESS_CLIENT_SECRET", ""),
-            # Cloudflare refuses Python's own User-Agent (error 1010: 403 before Access)
-            "User-Agent": "liga_five_guys/lfg-run"}
+def _post(text: str, url: str = NOTIFY) -> str:
+    """The site's answer to the message; it waits for Telegram, so the wait is long: a message given up on may still have gone."""
+    request = urllib.request.Request(url, data=json.dumps({"text": text}).encode(), headers={"Host": HOST, "Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=60) as answer:  # noqa: S310 -- a fixed http address on this machine
+        return str(answer.read().decode("utf-8", "replace"))
 
 
-def _post(url: str, headers: dict[str, str], body: bytes | None) -> str:
-    req = urllib.request.Request(url, data=body if body is not None else b"", headers=headers,
-                                 method="POST")
-    with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 -- a fixed https host
-        return str(r.read().decode("utf-8", "replace"))
-
-
-def notify(text: str, env: Path = ACCESS_ENV, post: Post = _post) -> bool:
-    """Send text; True only on {"sent": true}."""
-    if os.environ.get("LFG_NO_PUBLISH") == "1":
-        print("  (no message: LFG_NO_PUBLISH=1)")
-        return False
-    host = os.environ.get("LFG_NOTES_HOST", "notes.lemonworlds.com")
-    headers = {**_access(env), "Content-Type": "application/json"}
+def say(text: str, post: Post = _post) -> None:
+    """Send text, when there is one and this run is to send (LFG_NOTIFY=1, not LFG_NO_PUBLISH=1); a message not sent fails the stage."""
+    if not text or os.environ.get("LFG_NOTIFY") != "1" or os.environ.get("LFG_NO_PUBLISH") == "1":
+        print("  (no message)")
+        return
     try:
-        answer = post("https://%s/api/fantasy-notify" % host, headers, json.dumps({"text": text}).encode())
+        answer = post(text)
         sent = json.loads(answer).get("sent") is True
     except (OSError, ValueError, AttributeError) as e:
-        print("  notify failed: %s (the report is still live, just no message)" % e)
-        return False
-    print("  message sent" if sent else "  notify failed: %s" % answer[:200])
-    return sent
+        raise SystemExit("message not sent: %s" % e) from e
+    if not sent:
+        raise SystemExit("message not sent: %s" % answer[:200])
+    print("  message sent")
 
 
 def _at(stamp: str) -> datetime:
@@ -130,7 +115,7 @@ def _at_close(board: Board, now: datetime) -> list[str]:
     cash, lock = "Cash " + _money(board["cash"]), _at(board["lock"])
     if sales or bids:
         cash += ", %s %s" % (_money(after), "if every bid wins" if bids else "after the sales")
-        cash += "; 0 or more by " + _day(lock) if after < 0 and lock > now else ""
+    cash += "; 0 or more by " + _day(lock) if after < 0 and lock > now else ""
     return [("%d to do before %s (points lost if skipped)" % (len(todo), _before(board, now))) if todo
             else "Nothing %sto do before %s." % ("more " if placed else "", _before(board, now)),
             *(_todo(r, bool(bids)) for r in todo),
@@ -144,15 +129,13 @@ def _scores(board: Board) -> bool:
 
 
 def _at_lock(board: Board, now: datetime) -> list[str]:
-    """What the round needs before the lock: no debt, and the best eleven."""
+    """What the round needs before the lock: no debt, paid by the sales that cost least, and the best eleven."""
     when, cash = _day(_at(board["lock"])), board["cash"]
     swaps = ["Field %s%s." % (r["name"], " for " + r["out"] if r["out"] else "") for r in _open(board, "field", now)]
     if _scores(board):
-        return ["Jornada %d locks %s. Cash %s, eleven set." % (board["jornada"], when, _money(cash)), *(swaps or ["Nothing to do."])]
-    sales = _open(board, "sell", now)
-    after = cash + sum(r["amount"] for r in sales)
-    pay = ": accept " + ", ".join("%s for %s" % (_money(r["amount"]), r["name"]) for r in sales) if sales else ""
-    debt = ["Cash is %s%s%s." % (_money(cash), pay, "" if after >= 0 else "; that leaves " + _money(after) if sales else " and no offer covers it")]
+        return ["Jornada %d locks %s. Cash %s, eleven set%s" % (board["jornada"], when, _money(cash), ", a better one:" if swaps else "."), *(swaps or ["Nothing to do."])]
+    pay = ", ".join("%s for %s" % (_money(r["amount"]), r["name"]) for r in _open(board, "sell", now) if r["pays"])
+    debt = ["Cash is %s%s." % (_money(cash), ": accept " + pay if pay else " and the offers do not cover it")]
     return ["Jornada %d scores 0 as it stands. It locks %s." % (board["jornada"], when), *(debt if cash < 0 else []), *_short(board), *swaps]
 
 
@@ -164,7 +147,8 @@ def message(board: Board, now: datetime) -> str:
     if when - now > LEAD and not (lock and (board["unread"] or not _scores(board))):
         return ""
     if board["unread"]:
-        return "Could not read %s in the app: no advice from old data. Look in the app before %s." % (", ".join(board["unread"]), _before(board, now))
+        *some, page = (PAGES.get(p, p) for p in board["unread"])
+        return "Could not read %s in the app: no advice from old data. Look in the app before %s." % (" and ".join([", ".join(some)] * bool(some) + [page]), _before(board, now))
     both = timedelta(0) < _at(board["lock"]) - now <= LEAD
     return "\n".join(_at_lock(board, now) if lock else _at_close(board, now) + (_short(board) if both else []))
 
@@ -181,53 +165,31 @@ def failure(board: Board | None, now: datetime, started: datetime) -> str:
     return "The %s run failed: no advice from it. %s" % (started.astimezone(MADRID).strftime("%H:%M"), look)
 
 
-def _board_path() -> Path:
-    """The board that corestage writes."""
+def board_path() -> Path:
+    """Where the board is: corestage writes it, `tell` and the page's copy read it."""
     return Path(os.environ.get("FF_ROOT") or Path(__file__).resolve().parents[1] / "data").parent / "reports/decisions.json"
 
 
-def _last_board() -> Board | None:
+def last_board() -> Board | None:
     """The last board made, None when there is none that gives its deadlines."""
     try:
-        got = json.loads(_board_path().read_text(encoding="utf-8"))
+        got = json.loads(board_path().read_text(encoding="utf-8"))
         return got if {"close", "lock"} <= got.keys() else None
     except (OSError, ValueError, AttributeError):
         return None
 
 
-def _last_start() -> datetime | None:
-    """When lfg.service was last started, None if not since the box did."""
-    got = subprocess.run(["systemctl", "--user", "show", "lfg.service", "-p", "ExecMainStartTimestamp", "--value", "--timestamp=unix"],
-                         capture_output=True, text=True, check=False).stdout.strip()
-    return datetime.fromtimestamp(int(got[1:]), timezone.utc) if got.startswith("@") and got != "@0" else None
-
-
-def _say(text: str, post: Post) -> int:
-    """Send text when this run is asked to (LFG_NOTIFY=1) and there is one: how many were sent."""
-    return int(notify(text, post=post)) if text and os.environ.get("LFG_NOTIFY") == "1" else 0
-
-
-def _copy() -> None:
-    if subprocess.run([str(PUBLISH)], check=False).returncode != 0:
+def main() -> None:
+    """Copy the board to the page."""
+    if os.environ.get("LFG_NO_PUBLISH") == "1":
+        print("  (skipped: LFG_NO_PUBLISH=1)")
+    elif subprocess.run([str(PUBLISH)], check=False).returncode != 0:
         raise SystemExit("publish failed: the report is still in the repo")
 
 
-def main(copy: Callable[[], None] = _copy, post: Post = _post) -> dict[str, int]:
-    """Publish the board, then send its message, whether or not the copy worked."""
-    if os.environ.get("LFG_NO_PUBLISH") == "1":
-        print("  (skipped: LFG_NO_PUBLISH=1)")
-        return {"published": 0}
-    try:
-        copy()
-    finally:
-        sent = _say(message(json.loads(_board_path().read_text(encoding="utf-8")), datetime.now(timezone.utc)), post)
-    return {"published": 1, "messages": sent}
-
-
-def _failed(post: Post = _post) -> None:
-    """Tell that the service's run failed."""
-    now = datetime.now(timezone.utc)
-    _say(failure(_last_board(), now, _last_start() or now), post)
+def tell(post: Post = _post) -> None:
+    """Send the message of the board just made, whether or not it was copied."""
+    say(message(json.loads(board_path().read_text(encoding="utf-8")), datetime.now(timezone.utc)), post)
 
 
 def _selftest_message() -> None:
@@ -241,8 +203,8 @@ def _selftest_message() -> None:
     def bid(name: str, amount: float, win: float, gain: float | None, placed: float = 0.0, placed_win: float | None = None, settled: bool = False) -> Board:
         return dict(what="bid", name=name, amount=amount, until="2026-12-22T21:24Z", win=win, gain=gain, placed=placed, placed_win=placed_win, settled=settled, plan=True)
 
-    def sale(name: str, amount: float, gain: float | None, until: str = "2026-12-22T21:24Z") -> Board:
-        return dict(what="sell", name=name, amount=amount, until=until, gain=gain, plan=True)
+    def sale(name: str, amount: float, gain: float | None, until: str = "2026-12-22T21:24Z", pays: bool = False) -> Board:
+        return dict(what="sell", name=name, amount=amount, until=until, gain=gain, plan=True, pays=pays)
 
     best = [*"ABCDEFGHI", "Andrés Castrín", "Dean Huijsen"]
 
@@ -298,29 +260,30 @@ def _selftest_message() -> None:
     assert message(board(**late, cash=3.2e6), at("2027-01-02 10:59")) == "" == message(board(**late, cash=3.2e6), at("2027-01-01 22:37")), "earlier only at risk"
     ten = {"set": [*best[:-2], "Martín Satriano"]}
     swaps = [dict(what="field", name="Dean Huijsen", out="Martín Satriano", until=late["lock"]), dict(what="field", name="Andrés Castrín", out=None, until=late["lock"])]
-    assert message(board(**late, cash=3.2e6, do=swaps[:1]), at("2027-01-02 11:01")) == legal + "\nField Dean Huijsen for Martín Satriano.", "a legal eleven that is not the best"
-    koski = sale("Ville Koski", 32.08e6, None, "2027-01-02T21:24Z")
+    assert message(board(**late, cash=3.2e6, do=swaps[:1]), at("2027-01-02 11:01")) == legal[:-1] + ", a better one:\nField Dean Huijsen for Martín Satriano.", "a legal eleven that is not the best"
+    koski, other = sale("Ville Koski", 32.08e6, None, late["close"], True), sale("Dean Huijsen", 72e6, 3.0, late["close"])
     for now in ("2027-01-01 22:37", "2027-01-02 10:03", "2027-01-02 11:01"):
-        assert message(board(**late, cash=-5e6, do=[koski, *swaps], lineup=ten), at(now)) == lines(
+        assert message(board(**late, cash=-5e6, do=[other, koski, *swaps], lineup=ten), at(now)) == lines(
         "Jornada 18 scores 0 as it stands. It locks Sat 2 Jan 14:00.",
         "Cash is -5.0M: accept 32.1M for Ville Koski.",
         "Only 10 of 11 set.",
         "Field Dean Huijsen for Martín Satriano.",
-        "Field Andrés Castrín."), "no close left before the lock: whatever the hour"
+        "Field Andrés Castrín."), "no close left before the lock: whatever the hour, and only the sale that pays"
     assert message(board(**late, lineup=ten), at("2027-01-02 10:03")).splitlines()[1] == "Only 10 of 11 set.", "no word of cash that is not owed"
-    assert message(board(**late, cash=-5e6), at("2027-01-02 10:03")).splitlines()[1:] == ["Cash is -5.0M and no offer covers it."]
-    assert message(board(**late, cash=-40e6, do=[koski]), at("2027-01-02 10:03")).splitlines()[1:] == ["Cash is -40.0M: accept 32.1M for Ville Koski; that leaves -7.9M."]
+    assert message(board(**late, cash=-5e6), at("2027-01-02 10:03")).splitlines()[1:] == ["Cash is -5.0M and the offers do not cover it."]
     assert message(board(**late, cash=-5e6, do=[bids[0], koski, *swaps]), at("2027-01-02 14:00")) == "", "a lock that has come is past, and the close is far"
     after = message(board(**late, cash=-5e6, do=[koski, *swaps, dict(bids[0], until="2027-01-02T21:24Z")]), at("2027-01-02 21:47"))
     assert after.splitlines()[-1] == "Cash -5.0M, -71.4M if every bid wins" and "14:00" not in after, "a lock already past is not named"
     soon = board(close="2026-08-21T20:24Z", lock="2026-08-21T20:30Z", lineup=ten)
     assert message(soon, at("2026-08-21 21:47")) == nothing + "\nOnly 10 of 11 set.", "a close just before the lock: men missing are said too"
 
-    assert message(board(unread=["api_market"], do=bids), night) == "Could not read api_market in the app: no advice from old data. Look in the app before 22:24."
+    assert message(board(cash=-5e6), night) == lines("Nothing to do before 22:24.", "Cash -5.0M; 0 or more by Sat 2 Jan 14:00"), "a debt with nothing to do about it tonight"
+    assert message(board(unread=["api_market"], do=bids), night) == "Could not read the market in the app: no advice from old data. Look in the app before 22:24."
     assert message(board(unread=["api_market"]), at("2026-12-22 10:03")) == "", "nothing is urgent yet"
     assert message(board(**late, unread=["api_teams", "api_offer"]), at("2027-01-01 22:37")) == \
-        "Could not read api_teams, api_offer in the app: no advice from old data. Look in the app before Sat 2 Jan 14:00.", "the round may score 0: said while it can be mended"
+        "Could not read your squad and your offers in the app: no advice from old data. Look in the app before Sat 2 Jan 14:00.", "the round may score 0: said while it can be mended"
 
+    assert "read your cash, the market and your squad in" in message(board(unread=["api_leagues", "api_market", "api_teams"]), night)
     assert failure(board(), at("2026-12-22 21:49"), at("2026-12-22 21:45")) == "The 21:45 run failed: no advice from it. Look in the app before 22:24."
     assert failure(board(**late), at("2027-01-02 11:03"), at("2027-01-02 11:00")).endswith("Look in the app before Sat 2 Jan 14:00.")
     assert failure(None, night, at("2026-12-22 21:45")) == "The 21:45 run failed: no advice from it. Look in the app."
@@ -331,66 +294,67 @@ def _selftest_message() -> None:
     assert due(lock, at("2027-01-02 13:00"), None), "none since the box started"
 
 
-def _selftest() -> None:
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        env = Path(tmp) / "a.env"
-        env.write_text("# a comment\nCF_ACCESS_CLIENT_ID='abc'\nCF_ACCESS_CLIENT_SECRET=\"xyz\"\nOTHER=1\n")
-        assert _access(env) == {"CF-Access-Client-Id": "abc", "CF-Access-Client-Secret": "xyz",
-                                "User-Agent": "liga_five_guys/lfg-run"}, "Python's own User-Agent is refused"
-        assert _access(Path(tmp) / "none")["CF-Access-Client-Id"] == ""
-        seen: list[tuple[str, dict[str, str], bytes | None]] = []
+def _selftest_say(tmp: Path) -> None:
+    """What is sent and to whom, on a server of the test's own; when nothing is; and that a message not sent fails."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    seen: list[tuple[str, str | None, Any]] = []
+    reply: list[Any] = [200, b'{"sent": true}']
 
-        def answer(said: str) -> Callable[[str, dict[str, str], bytes | None], str]:
-            def post(url: str, headers: dict[str, str], body: bytes | None) -> str:
-                seen.append((url, headers, body))
-                return said
-            return post
-        assert notify("hi", env, answer('{"sent": true}'))
-        url, headers, body = seen[-1]
-        assert url.endswith("/api/fantasy-notify") and headers["CF-Access-Client-Id"] == "abc"
-        assert body is not None and json.loads(body) == {"text": "hi"}
-        assert not notify("hi", env, answer('{"sent": false}')), "a 200 that did not send"
-        assert not notify("hi", env, answer("<html>login</html>")), "Access's login page"
+    class Site(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            seen.append((self.path, self.headers["Host"], json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            self.send_response(reply[0])
+            self.end_headers()
+            self.wfile.write(reply[1])
 
-        def down(url: str, headers: dict[str, str], body: bytes | None) -> str:
-            raise OSError("no route")
-        assert not notify("hi", env, down), "a network failure is no message, never a crash"
-        _selftest_main(Path(tmp), answer('{"sent": true}'), seen)
-    _selftest_message()
-    print("publish self-test OK")
+        def log_message(self, *_: Any) -> None:
+            pass
 
-
-def _selftest_main(tmp: Path, post: Post, seen: list[tuple[str, dict[str, str], bytes | None]]) -> None:
-    """The message goes out whether the copy worked or not, once, and only when asked for."""
-    saved = {k: os.environ.pop(k, None) for k in ("FF_ROOT", "LFG_NOTIFY", "LFG_NO_PUBLISH")}
-    soon = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
-
-    def broken() -> None:
-        raise SystemExit("publish failed")
-    try:
-        os.environ["FF_ROOT"] = str(tmp / "data")
-        assert _last_board() is None
-        (tmp / "reports").mkdir()
-        _board_path().write_text("{}")
-        assert _last_board() is None, "a board of another shape gives no deadline"
-        _board_path().write_text(json.dumps({"close": soon, "lock": "2000-01-01T00:00Z", "unread": [], "cash": 1e6, "do": [], "lineup": {"set": []}}))
-        seen.clear()
-        assert main(lambda: None, post) == {"published": 1, "messages": 0} and not seen, "not asked to: silence"
-        os.environ["LFG_NOTIFY"] = "1"
-        assert main(lambda: None, post) == {"published": 1, "messages": 1} and len(seen) == 1
+    def fails(act: Callable[[], None]) -> bool:
         try:
-            main(broken, post)
-            raise AssertionError("a failed copy fails the stage")
+            act()
         except SystemExit as e:
-            assert e.code == "publish failed"
-        assert len(seen) == 2 and seen[0][2] == seen[1][2] and b"Nothing to do" in (seen[1][2] or b""), "the same message without the copy"
-        _failed(post)
-        assert b"run failed: no advice from it. Look in the app before" in (seen[2][2] or b"")
+            return str(e).startswith("message not sent")
+        return False
+
+    site = HTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d/api/fantasy-notify" % site.server_port
+
+    def post(text: str) -> str:
+        return _post(text, url)
+    saved = {k: os.environ.pop(k, None) for k in ("FF_ROOT", "LFG_NOTIFY", "LFG_NO_PUBLISH")}
+    try:
+        say("hi", post)
+        assert not seen, "not asked to: silence"
+        os.environ["LFG_NOTIFY"] = "1"
+        say("", post)
+        assert not seen, "nothing to say"
+        say("ñ\nb", post)
+        assert seen == [("/api/fantasy-notify", HOST, {"text": "ñ\nb"})]
+        for answer in ([502, b'{"sent": false}'], [200, b'{"sent": false}'], [200, b"<html>"], [404, b""]):
+            reply[:] = answer
+            assert fails(lambda: say("hi", post)), "a message not sent fails: %r" % answer
+        reply[:] = [200, b'{"sent": true}']
+        os.environ["FF_ROOT"] = str(tmp / "data")
+        assert last_board() is None
+        (tmp / "reports").mkdir()
+        board_path().write_text("{}")
+        assert last_board() is None, "a board of another shape gives no deadline"
+        soon = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        board_path().write_text(json.dumps({"close": soon, "lock": "2000-01-01T00:00Z", "unread": [], "cash": 1e6, "do": [], "lineup": {"set": []}}))
+        seen.clear()
+        tell(post)
+        assert len(seen) == 1 and seen[0][2]["text"].startswith("Nothing to do"), "the message of the board as it is on disk"
         os.environ["LFG_NO_PUBLISH"] = "1"
-        assert main(broken, post) == {"published": 0} and len(seen) == 3
-        _failed(post)
-        assert len(seen) == 3, "LFG_NO_PUBLISH=1 sends nothing"
+        tell(post)
+        main()
+        assert len(seen) == 1, "LFG_NO_PUBLISH=1 sends nothing"
+        del os.environ["LFG_NO_PUBLISH"]
+        site.shutdown()
+        site.server_close()
+        assert fails(lambda: say("hi", post)), "no site"
     finally:
         for k, v in saved.items():
             os.environ.pop(k, None)
@@ -398,11 +362,13 @@ def _selftest_main(tmp: Path, post: Post, seen: list[tuple[str, dict[str, str], 
                 os.environ[k] = v
 
 
+def _selftest() -> None:
+    import tempfile
+    _selftest_message()
+    with tempfile.TemporaryDirectory() as tmp:
+        _selftest_say(Path(tmp))
+    print("publish self-test OK")
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["due"]:
-        last = _last_board()
-        raise SystemExit(0 if last and due(last, datetime.now(timezone.utc), _last_start()) else 1)
-    if sys.argv[1:] == ["failed"]:
-        _failed()
-    else:
-        _selftest()
+    _selftest()

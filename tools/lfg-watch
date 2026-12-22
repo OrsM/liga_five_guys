@@ -17,9 +17,9 @@ STATE="$HOME/.local/state/lfg"
 LOG="$STATE/run.log"
 mkdir -p "$STATE" "$DEST"
 
-# Near a lock, one run of the service, which sends the message (src/publish.py says when).
+# Near a lock, one run of the service, which sends the message (publish.due says when).
 REPO="${LFG_REPO:-$HOME/claude_projects/liga_five_guys}"
-if /usr/bin/python3 "$REPO/src/publish.py" due; then
+if /usr/bin/python3 "$REPO/src/runstatus.py" due; then
     echo "a lock is near: starting lfg.service"
     systemctl --user start --no-block lfg.service
 fi

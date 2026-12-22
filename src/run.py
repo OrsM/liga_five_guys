@@ -12,7 +12,7 @@ import time
 import traceback
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from runstatus import Live, RunStatus, decode, history, stamp
 
@@ -31,7 +31,11 @@ STAGES = [
     Stage("parse", "ingest:parse", True),
     Stage("board", "corestage:main", True),
     Stage("publish", "publish:main", False),
+    Stage("message", "publish:tell", False),
 ]
+
+
+LATE = 3
 
 
 def call(spec: str) -> Callable[..., object]:
@@ -65,14 +69,15 @@ def _commit(repo: Path = Path(".")) -> str:
 
 def main(argv: list[str], every: Sequence[Stage] = STAGES) -> int:
     """Run the stages argv names (all by default). The run's status (runstatus) is published at its start, at each stage's start
-    and end, and at its end, when it is logged: done only if every stage was. 1 if a stage that makes the report failed."""
+    and end, and at its end, when it is logged: done only if every stage was. 1 if a stage that makes the report
+    failed, LATE if only one after it did (the report is made, to be committed before the caller fails)."""
     live = Live(os.environ.get("LFG_TRIGGER", "service"), _commit(), [s.name for s in _selected(argv, every)], stamp)
     failed: list[tuple[str, bool]] = [("", True)]
     try:
         failed = _stages(argv, every, live.stage)
     finally:
         live.end(not failed)
-    return 1 if any(made for _n, made in failed) else 0
+    return 1 if any(made for _n, made in failed) else LATE if failed else 0
 
 
 def _selected(argv: list[str], every: Sequence[Stage]) -> list[Stage]:
@@ -175,12 +180,12 @@ def _selftest_runs() -> None:
                 "a stage that makes the report failing ends the run: the later stages stay pending"
             os.environ["LFG_TRIGGER"] = "button"
             assert main([], [Stage("boom", "fake_stages:boom", False),
-                             Stage("quiet", "fake_stages:quiet", False)]) == 0, \
-                "a stage after the report failing does not fail the run's exit"
+                             Stage("quiet", "fake_stages:quiet", False)]) == LATE, \
+                "a stage after the report failing lets the rest go on, and is told apart"
             ended_status = last_status()
             assert (ended_status.trigger, ended_status.outcome, [(s.name, s.state) for s in ended_status.stages]) == (
                 "button", "failed", [("boom", "failed"), ("quiet", "done")]), "the run's status says what failed, and it is the run's"
-            assert main([], [Stage("killed", "fake_stages:killed", False)]) == 0 and last_status().outcome == "failed"
+            assert main([], [Stage("killed", "fake_stages:killed", False)]) == LATE and last_status().outcome == "failed"
             assert main([], ok_stages) == 0
             button_run = last_status()
             assert button_run.trigger == "button" and timer_run.trigger == "service" and \
@@ -204,6 +209,26 @@ def _selftest_runs() -> None:
             os.environ["FF_ROOT"] = root
 
 
+def _selftest_account() -> None:
+    """Of two standing offers for a player the higher counts, whichever is listed last."""
+    import corestage  # noqa: F401 -- puts core/ on the path
+    import numpy as np
+    from core import state
+
+    def table(page: str, **cols: list[Any]) -> dict[str, Any]:
+        n = len(next(iter(cols.values())))
+        text: Any = object
+        return {k: np.array(v, text if isinstance(v[0], str) else float) for k, v in {"observed_at": ["1"] * n, "until": ["9"] * n, "page": [page] * n, **cols}.items()}
+    pages = ("api_teams", "api_leagues", "api_offer", "api_market", "api_lineup", "calendario")
+    log = {"fetch": {"observed_at": np.array(["1"] * 6, object), "table": np.array(pages, object), "page": np.array(pages, object)},
+           "api_teams": table("api_teams", manager=[state.ME], player_id=["1"], player_name_full=["A"], market_value=[1.0], player_team_id=["7"]),
+           "api_leagues": table("api_leagues", money=[5.0]), "api_lineup": table("api_lineup", player_id=["1"]), "calendario": table("calendario", jornada=[1.0], score=[""]),
+           "api_offer": table("api_offer", player_team_id=["7", "7", "7", "8"], money=[3e6, 4e6, 2e6, 9e6], status=["pending"] * 4, expires_at=["x"] * 4),
+           "api_market": table("api_market", player_id=["2"], player_name_full=["B"], market_value=[1.0], sale_price=[1.0], seller=["s"], status=["sold"], expires_at=["x"], bid_money=[0.0])}
+    account = state.account(log)
+    assert [o["money"] for o in account["offers"]] == [4e6] and account["eleven"] == ["A"], account
+
+
 def _selftest_board() -> None:
     """The board of a small plan: one row a move, whether a bid stands, one meaning of gain, and the swaps only once the squad can no longer change."""
     import corestage  # noqa: F401 -- puts core/ on the path
@@ -225,6 +250,12 @@ def _selftest_board() -> None:
 
     def made(lock: datetime, eleven: list[str]) -> dict[str, list[dict[str, object]]]:
         return board.make(dict(acc=dict(cash=5e6, eleven=eleven), search=search, chosen=(search.worths([chosen])[0], chosen), squad=squad, offers=offers, market=market, close=close, lock=lock, jornada=18.0))
+    def debt(cash: float, offered: dict[str, float], chosen: tuple[frozenset[str], frozenset[str]]) -> dict[str, list[dict[str, object]]]:
+        """The board of a squad of 14 when no close is left before the lock, its eleven the best one."""
+        men = [*squad, *(dict(name="spare%d" % i, pos="MED", e=np.array([1.0, 1.0])) for i in range(2))]
+        up = [dict(name=n, money=m, expires_at=close.isoformat()) for n, m in offered.items()]
+        bank = decide.Search([(r["name"], r["pos"], r["e"]) for r in men], up, [], cash, {}, 0.1, {}, 0.0)
+        return board.make(dict(acc=dict(cash=cash, eleven=names[:11]), search=bank, chosen=(bank.worths([chosen])[0], chosen), squad=men, offers=up, market=[], close=close, lock=close - timedelta(hours=9), jornada=18.0))
     first = made(close + timedelta(days=9), names[1:11])
     rows = {str(r["name"]): r for r in first["buys"]}
     assert {n: r["settled"] for n, r in rows.items()} == {"same": True, "low": False, "none": False, "off": True}, "88% is not below 88%, 87% is; no bid stands for nothing"
@@ -237,22 +268,32 @@ def _selftest_board() -> None:
         gap = search.worths([chosen])[0] - search.worths([other])[0]
         assert r["gain"] == ((gap if r["plan"] else -gap) if search.allowed(other) else None), "the plan with the move less without it"
     assert first["sells"][0]["gain"] is None, "without that sale the bids cannot be paid"
+    sale = (frozenset({names[1], names[2]}), frozenset[str]())
+    calm = debt(1.0, {names[1]: 9e6, names[2]: 9e6}, sale)
+    assert not [r for r in calm["do"] if r["what"] == "field"] and all(r["xi"] for r in calm["squad"][:11]), "nothing owed: a sale can wait for after the lock, so nobody leaves the best eleven"
+    owing = debt(-5e6, {names[1]: 9e6, names[2]: 9e6, "spare0": 6e6}, sale)
+    assert [r["name"] for r in owing["do"] if r.get("pays")] == ["spare0"] and not [r for r in owing["do"] if r["what"] == "field"], "a debt is paid by the sale that costs least, though the plan makes others"
+    owing = debt(-5e6, {names[1]: 9e6}, (frozenset({names[1]}), frozenset()))
+    assert [(r["name"], r["out"]) for r in owing["do"] if r["what"] == "field"] == [(names[11], names[1])], "the swaps are for the sales that pay"
+    assert [r["label"] for r in owing["do"] if r["what"] == "field"] == ["Field %s for %s" % (names[11], names[1])]
+    assert not [r for r in debt(-5e6, {names[1]: 1e6}, (frozenset(), frozenset()))["sells"] if r["pays"]], "offers that do not cover it pay nothing"
+
     last = made(close - timedelta(hours=9), names[1:11])
     swaps = [r for r in last["do"] if r["what"] == "field"]
     best = {str(r["name"]) for r in last["squad"] if r["xi"]}
-    assert len(best) == 11 and names[1] not in best, "no close left: the eleven is of the men the plan keeps"
     assert (set(names[1:11]) - {r["out"] for r in swaps}) | {r["name"] for r in swaps} == best, "the swaps lead from the eleven set to the best"
-    assert len(swaps) == 2 and swaps[-1]["out"] is None and {r["label"] for r in swaps} == {"Field %s for %s" % (swaps[0]["name"], names[1]), "Field %s" % swaps[1]["name"]}, swaps
+    assert [(r["name"], r["out"], r["label"]) for r in swaps] == [(names[0], None, "Field " + names[0])], "a man missing is only put in"
     assert not [r for r in made(close, sorted(best))["do"] if r["what"] == "field"], "the best is set"
 
 
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         _selftest_runs()
+        _selftest_account()
         _selftest_board()
         for _stage in STAGES:
             assert callable(call(_stage.spec)), _stage.name
-        assert [st.name for st in STAGES] == ["parse", "board", "publish"], "the board goes out once, after it is made"
+        assert [st.name for st in STAGES] == ["parse", "board", "publish", "message"], "the board goes out once it is made, then its message"
         _script = Path.home() / ".local/bin/lfg-publish"
         assert not _script.is_file() or "decisions.json" in _script.read_text(), "lfg-publish copies the board"
         assert [st.makes for st in STAGES] == sorted((st.makes for st in STAGES), reverse=True), \

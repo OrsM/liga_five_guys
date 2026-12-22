@@ -5,12 +5,16 @@ YYYY-MM-DDTHH:MM:SSZ, seconds are wall seconds. A stage is pending, running, don
 last stamped less than LIVE_SECONDS ago is live (the report page's 15 minutes); an older "running" is a run that was killed.
 
 A run whose own record says done but whose wrapper then exits non-zero (the report commit or push step of lfg-run) shows done: the
-record is the run's, and the wrapper's failure after the report is out is in the journal."""
+record is the run's, and the wrapper's failure after the report is out is in the journal.
+
+Commands, with the standard library only: `abandoned TRIGGER SINCE` (record_abandoned), `due` (exit 0 when lfg-watch is to start lfg.service
+for a lock) and `failed` (lfg.service ended badly: say so unless its run got as far as its message)."""
 from __future__ import annotations
 
 import json
 import os
 import resource
+import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
@@ -18,7 +22,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "history", "staged", "stamp"]
+import publish
+
+__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "history", "last_start", "spoke", "staged", "stamp", "tell_failed"]
 
 STATES = ("pending", "running", "done", "failed")
 LIVE_SECONDS = 15 * 60
@@ -122,6 +128,14 @@ def _publish(status: RunStatus) -> None:
         print("  run status not written: %s" % e, file=sys.stderr)
 
 
+def _published() -> RunStatus | None:
+    """The record in destination()/run.json, None when there is none to read."""
+    try:
+        return decode((destination() / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def history() -> Path:
     """The log of finished runs, one JSON object a line, beside the data directory FF_ROOT names (default ./data)."""
     return Path(os.environ.get("FF_ROOT", "./data")).parent / "store/runs.jsonl"
@@ -153,11 +167,7 @@ def record_abandoned(trigger: str, since: str, now: Callable[[], str]) -> bool:
     run's that is live (running, stamped less than LIVE_SECONDS before now(); lfg-run waits for the run lock, so a run already going
     is not this one). A finished record of another run, a killed run's or an unreadable one is replaced: this failure is the latest
     event. True if it published."""
-    try:
-        seen = decode((destination() / "run.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError, KeyError, TypeError):
-        seen = None
-    at = now()
+    seen, at = _published(), now()
     if seen is not None:
         if seen.trigger == trigger and seen.started >= since:
             return False
@@ -165,6 +175,28 @@ def record_abandoned(trigger: str, since: str, now: Callable[[], str]) -> bool:
             return False
     _publish(abandoned(trigger, since, at))
     return True
+
+
+def last_start() -> datetime | None:
+    """When lfg.service was last started, None if not since the box did."""
+    got = subprocess.run(["systemctl", "--user", "show", "lfg.service", "-p", "ExecMainStartTimestamp", "--value", "--timestamp=unix"],
+                         capture_output=True, text=True, check=False).stdout.strip()
+    return datetime.fromtimestamp(int(got[1:]), timezone.utc) if got.startswith("@") and got != "@0" else None
+
+
+def spoke(status: RunStatus | None, started: datetime) -> bool:
+    """Whether the run of the service that began at `started` got as far as its message, `status` being the record published: then what the
+    board says stands, and if the message was not sent the run's failure is the sign of it."""
+    return status is not None and status.trigger == "service" and datetime.fromisoformat(status.started) >= started and \
+        any(s.name == "message" and s.state != "pending" for s in status.stages)
+
+
+def tell_failed(now: datetime, started: datetime, say: Callable[[str], None] = publish.say) -> None:
+    """Say that the service's run begun at `started` failed, unless it spoke."""
+    if spoke(_published(), started):
+        print("  the run failed after its message: nothing to add")
+    else:
+        say(publish.failure(publish.last_board(), now, started))
 
 
 def _selftest() -> None:
@@ -254,7 +286,23 @@ def _selftest() -> None:
             put("service", "2026-12-16T09:00:00Z", "2026-12-16T09:05:00Z", False)
             assert record_abandoned("button", since, fail_at), "a killed run's old running record is replaced"
             assert not record_abandoned("button", since, fail_at), "an abandoned record is the run's own: written once"
+            begun_at = datetime.fromisoformat("2026-12-16T10:30:00Z")
+            said: list[str] = []
+
+            def after(trigger: str, started: str, state: str) -> int:
+                """How many failures are told of when the published run had its message in `state`."""
+                run = Live(trigger, "abc1234", [*names, "message"], now=clock(started))
+                run.stage("message", state, None)
+                said.clear()
+                tell_failed(begun_at, begun_at, said.append)
+                return len(said)
+            soon = "2026-12-16T10:30:05Z"
+            assert [after("service", soon, state) for state in STATES] == [1, 0, 0, 0], "silent once the run got to its message, sent or not"
+            assert after("service", "2026-12-16T09:00:00Z", "done") == 1 and after("button", soon, "done") == 1, "the record of another run says nothing of this one"
+            assert said == ["The 11:30 run failed: no advice from it. Look in the app."]
             (dest / "run.json").write_text("not json")
+            tell_failed(begun_at, begun_at, said.append)
+            assert len(said) == 2, "no record: the run failed before its stages"
             assert record_abandoned("button", since, fail_at), "an unreadable record is none"
             assert sorted(p.name for p in dest.iterdir()) == ["run.json"], "no temporary file is left"
             os.environ["LFG_NO_PUBLISH"] = "1"
@@ -279,5 +327,10 @@ def _selftest() -> None:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["abandoned"]:
         record_abandoned(sys.argv[2], sys.argv[3], stamp)
+    elif sys.argv[1:] == ["due"]:
+        last = publish.last_board()
+        raise SystemExit(0 if last and publish.due(last, datetime.now(timezone.utc), last_start()) else 1)
+    elif sys.argv[1:] == ["failed"]:
+        tell_failed(datetime.now(timezone.utc), last_start() or datetime.now(timezone.utc))
     else:
         _selftest()

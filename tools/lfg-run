@@ -2,7 +2,7 @@
 # liga_five_guys end to end, on this box (lfg.service,
 # lfg-watch): self-tests alongside the fetch, then src/run.py (every stage:
 # STAGES there), then the report committed and, with LFG_PUSH=1, pushed.
-# Exit 1 if a step that makes the report failed. Why each step is as it is:
+# Exit 1 if a step that makes the report failed, 3 if only the copy or the message did, once the report is committed. Why each step is as it is:
 # the first version of this file (git log -p tools/lfg-run).
 
 set -euo pipefail
@@ -83,7 +83,9 @@ fi
 
 log "run"
 # shellcheck disable=SC2086  # STAGES is a list of words
-"$UV" run --frozen python src/run.py $STAGES || { log "FAILED: run"; exit 1; }
+RC=0; "$UV" run --frozen python src/run.py $STAGES || RC=$?
+# 3 (run.LATE): the report is made and a later stage failed, so it is committed before this fails.
+[ "$RC" = 0 ] || [ "$RC" = 3 ] || { log "FAILED: run"; exit 1; }
 mark run
 
 log "commit"
@@ -106,4 +108,6 @@ else
     log "  nothing changed"
 fi
 mark commit
+[ "$RC" = 0 ] || log "FAILED: a stage after the report (publish or message)"
 log "done ($(( $(date +%s) - RUN_T0 ))s total)"
+exit "$RC"

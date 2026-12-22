@@ -65,6 +65,10 @@ class Search:
             owing = owing[cash[owing] < 0]
         return has, cash
 
+    def owed(self) -> frozenset[str]:
+        """The sales, at the offers standing, that pay a debt when no close is left before the lock to pay it later; none when nothing is owed or the offers do not cover it."""
+        return frozenset() if self.credit else frozenset(x[0] for x, kept in zip(self.squad, self.settle(self.mine[None], np.array([self.cash]), self.bids)[0][0]) if not kept)
+
     def worths(self, plans: list[Plan]) -> list[float]:
         """The expected worth of each plan over which of its bids win; the plans are valued together."""
         for bids in {b for _, b in plans} - self.wins.keys():
@@ -74,10 +78,9 @@ class Search:
         return [sum(p * w for (p, _), w in zip(self.wins[bids], worth)) for _, bids in plans]
 
     def best(self, beam: int = 5) -> list[tuple[float, Plan]]:
-        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain. Owing money at the last close before the lock, it starts from the sales that pay it."""
-        kept_on = self.mine if self.credit else self.settle(self.mine[None], np.array([self.cash]), self.bids)[0][0]
+        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain. Owing money at the last close before the lock, it starts from the sales that pay it (`owed`)."""
         none = frozenset[str]()
-        kept = [(frozenset(x[0] for x, k in zip(self.squad, kept_on) if not k), none)]
+        kept = [(self.owed(), none)]
         found = dict(zip([(none, none), *kept], self.worths([(none, none), *kept])))
         while kept:
             grown: dict[Plan, float] = {}
