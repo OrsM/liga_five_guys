@@ -349,7 +349,7 @@ def _selftest_board() -> None:
     pending = [dict(on_sale("keeper", 3.65e6, 0.876), pos="POR"), on_sale("placed", 3.65e6, 0.876)]
     after = decide.Search([(r["name"], r["pos"], r["e"]) for r in short], offers, pending, 8e6, {}, 0.1, {}, 0.0)
     assert after.best()[0][1] == (frozenset(), frozenset({"keeper", "placed"})), "the sales made, the bids placed that complete the eleven stand, though neither does it alone"
-    ten = [(r["name"], r["pos"], r["e"]) for r in squad if r["name"] not in names[2:4]]
+    ten: list[tuple[Any, ...]] = [(r["name"], r["pos"], r["e"]) for r in squad if r["name"] not in names[2:4]]
     nobody = (frozenset[str](), frozenset[str]())
     now, later = (decide.Search(ten, [], [], 0.0, {}, 0.1, {}, credit).worths([nobody])[0] for credit in (0.0, 1.0))
     assert now == 50.0 and round(later - now, 6) == round(sum(float(e[0]) for _, _, e in ten), 6), "a man short loses the first round only when no later close comes before its lock, and never the rounds after"
