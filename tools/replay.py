@@ -3,7 +3,8 @@ first STARTS closes, EVERY few closes apart, that have WARM closes of log behind
 the log as it stood at the last look before the close and of the account, and what it says holds here: the close and the lock ahead, the prices bid, the sales made. Only what the log cannot say of a played account is
 made up here: a player who had no offer gets one drawn from the real offers over value (by rank, so the same for every engine that evening, and nearly so when the log gains or loses a few), from the second evening
 after he was bought (his first offer comes at the next close). Then the world answers: a bid wins if it reaches what the auction really went for, each round fields the best eleven of the men held at its lock, a lock
-in debt scores 0, and every point pays 100,000. Standing still is the same play with nothing on sale and no offers.
+in debt scores 0, and every point pays 100,000. The same elevens are also counted `fair`: each man who played gets his mean points a game over the season
+instead of that match's, which leaves out most of the luck of a single match and none of the choice of men. Standing still is the same play with nothing on sale and no offers.
 The engine works out what an evening says of the league once, for the first account asked, and every other finds it.
 
     python tools/replay.py TREE LOG CACHE OUT         # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
@@ -35,7 +36,7 @@ Plays = dict[tuple[str, str], dict[int, Any]]
 def main(log: str, cache: str, out: str, season: str = "") -> None:
     d = data.load(log, state.TABLES, cache)
     hist, listings, looks = forecast.rounds(d), clearing.closed(d), data.fetches(d, "api_market")
-    points = {b[0]: {k: p - a[2].get(k, (0.0, 0.0))[0] for k, (p, _) in b[2].items()} for a, b in zip(hist, hist[1:])}
+    points = {b[0]: {k: (p - was, (g - games) * hist[-1][2].get(k, (p, g))[0] / max(1.0, hist[-1][2].get(k, (p, g))[1])) for k, (p, g) in b[2].items() for was, games in [a[2].get(k, (0.0, 0.0))]} for a, b in zip(hist, hist[1:])}
     paid, last = {(m.player, m.end): m.over for m in listings}, max(points) if season == "end" else max(d["calendario"]["jornada"])
     ratios = sorted(m / v for t in data.fetches(d, "api_offer") for q in [data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
                     for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
@@ -62,10 +63,10 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
             held, money = (men + won, x["cash"]) if p["close"] < p["lock"] else (men, cash)
             plays = lineup.best(np.array([r["pos"] for r in held]), np.array([r["e"] for r in held]), np.array([[bool(r["pos"]) for r in held]]), False)[1][0] if money >= 0 else [False] * len(held)
             eleven = [r["ff"] for r, on in zip(held, plays) if on]
-            got = sum(points[p["jornada"]].get(k, 0.0) for k in eleven)
+            got, fair = (sum(points[p["jornada"]].get(k, (0.0, 0.0))[i] for k in eleven) for i in (0, 1))
             x["cash"] += 1e5 * got
             x["elevens"].append(eleven)
-            x["trace"].append((int(p["jornada"]), got, (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6))
+            x["trace"].append((int(p["jornada"]), got, (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6, fair))
         return x
 
     for (day, look), (_, following) in itertools.pairwise(warm):
@@ -101,15 +102,15 @@ def stamp(t: dt.datetime) -> str:
 
 
 def report(name: str, old: Plays, new: Plays) -> None:
-    """Prints what the plays `new` ({(start, squad): {jornada: (points, millions)}}) gain on `old`: the mean points and millions of each jornada, then the points of a play and the millions
-    it ends with, with the standard error between squads."""
+    """Prints what the plays `new` ({(start, squad): {jornada: (points, millions, fair)}}) gain on `old`: the mean of each in every jornada, then the points of a play, drawn and `fair`,
+    and the millions it ends with, with the standard error between squads."""
     gain = {k: {j: np.subtract(new[k][j], old[k][j]) for j in sorted(new[k].keys() & old[k].keys())} for k in new.keys() & old.keys()}
     jornadas = sorted({j for g in gain.values() for j in g})
     means = np.array([np.mean([g[j] for g in gain.values() if j in g], 0) for j in jornadas])
     print("%s\n  %-9s" % (name, "jornada") + "".join("%7d" % j for j in jornadas))
-    for label, xs in zip(("points", "millions"), means.T):
+    for label, xs in zip(("points", "millions", "fair"), means.T):
         print("  %-9s" % label + "".join("%+7.1f" % x for x in xs))
-    for label, of in (("points a play", {k: sum(points for points, _ in g.values()) for k, g in gain.items()}), ("millions at the end", {k: g[max(g)][1] for k, g in gain.items()})):
+    for label, of in (("points a play", {k: sum(x[0] for x in g.values()) for k, g in gain.items()}), ("fair points a play", {k: sum(x[2] for x in g.values()) for k, g in gain.items()}), ("millions at the end", {k: g[max(g)][1] for k, g in gain.items()})):
         squads = [np.mean([x for (_, who), x in of.items() if who == w]) for w in sorted({who for _, who in of})]
         print("  %s %+.1f (se %.1f)" % (label, np.mean(squads), np.std(squads, ddof=1) / len(squads) ** 0.5))
 
@@ -119,7 +120,7 @@ def compare(old: str, new: str) -> None:
     was, now = ([json.loads(x) for x in Path(p).read_text().splitlines()] for p in (old, new))
 
     def plays(rows: list[dict[str, Any]], act: bool) -> Plays:
-        return {(x["start"], x["who"]): {j: (points, millions) for j, points, millions in x["trace"]} for x in rows if x["act"] == act}
+        return {(x["start"], x["who"]): {j: tuple(rest) for j, *rest in x["trace"]} for x in rows if x["act"] == act}
 
     report("old over standing still", plays(was, False), plays(was, True))
     report("new over standing still", plays(now, False), plays(now, True))
