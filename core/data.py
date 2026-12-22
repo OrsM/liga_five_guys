@@ -61,9 +61,7 @@ def fetches(d: dict[str, Any], t: str) -> list[str]:
 def at(d: dict[str, Any], t: str, when: str | None = None) -> dict[str, Any]:
     """Table t as it stood at stamp `when`; by default its last fetch, only the pages seen in that fetch."""
     x, f, end = d[t], d["fetch"], when or fetches(d, t)[-1]
-    m = (x["observed_at"] <= end) & (x["until"] > end)
-    if when is None:
-        m &= np.isin(x["page"].astype(str), f["page"][(f["table"] == t) & (f["observed_at"] == end)].astype(str))
+    m = (x["observed_at"] <= end) & (x["until"] > end) & (True if when else np.isin(x["page"].astype(str), f["page"][(f["table"] == t) & (f["observed_at"] == end)].astype(str)))
     return {c: v[m] for c, v in x.items()}
 
 def upto(d: dict[str, Any], when: str) -> dict[str, Any]:

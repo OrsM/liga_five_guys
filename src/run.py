@@ -278,6 +278,11 @@ def _selftest_board() -> None:
     assert [r["label"] for r in owing["do"] if r["what"] == "field"] == ["Field %s for %s" % (names[11], names[1])]
     assert not [r for r in debt(-5e6, {names[1]: 1e6}, (frozenset(), frozenset()))["sells"] if r["pays"]], "offers that do not cover it pay nothing"
 
+    short = [r for r in squad if r["name"] not in (names[0], names[8], names[11])]
+    pending = [dict(on_sale("keeper", 3.65e6, 0.876), pos="POR"), on_sale("placed", 3.65e6, 0.876)]
+    after = decide.Search([(r["name"], r["pos"], r["e"]) for r in short], offers, pending, 8e6, {}, 0.1, {}, 0.0)
+    assert after.best()[0][1] == (frozenset(), frozenset({"keeper", "placed"})), "the sales made, the bids placed that complete the eleven stand, though neither does it alone"
+
     last = made(close - timedelta(hours=9), names[1:11])
     swaps = [r for r in last["do"] if r["what"] == "field"]
     best = {str(r["name"]) for r in last["squad"] if r["xi"]}

@@ -45,11 +45,9 @@ def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
         spellings.setdefault(club.get(k, ""), {}).setdefault(k, set()).add(n)
     by_app = by_value(d)
     team = dict(zip(d["api_players_all"]["player_id"], d["api_players_all"]["team_id"]))
-    votes: dict[str, Counter[str]] = {}
-    for a, k in by_app.items():
-        votes.setdefault(team.get(a, ""), Counter())[club.get(k, "")] += 1
+    votes = Counter((team.get(a, ""), club.get(k, "")) for a, k in by_app.items())
     for a, n in {a: n for t in ("api_teams", "api_market") for a, n in zip(d[t]["player_id"], d[t]["player_name_full"]) if a not in by_app}.items():
-        c = max(votes[team[a]], key=lambda c: votes[team[a]][c]) if team.get(a) in votes else None
+        c = max((c for t, c in votes if t == team.get(a)), key=lambda c: votes[team[a], c], default=None)
         by_app |= {a: k for k in link([n], {k: list(v) for c2, g in spellings.items() if c in (None, c2) for k, v in g.items()}).values()}
     slug: dict[str, str] = {}
     people = {(t, s): n for t, s, n in zip(d["team"]["team_slug"], d["team"]["player_slug"], d["team"]["player_name"])}

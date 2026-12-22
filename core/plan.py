@@ -34,8 +34,8 @@ def make(d: dict[str, Any], horizon: int = forecast.H) -> dict[str, Any]:
     end = {r["name"]: ends.get(r["app"], 0.0) for r in squad + market}
     sq = [(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]]
     for m in market:
-        gain = lineup.value(sq + [(m["name"], m["pos"], m["e"])]) - lineup.value(sq) + beta * end[m["name"]] / 1e6
-        others = rivals(m["app"], m["expires_at"][:10])
+        rest, others = sq + [(o["name"], o["pos"], o["e"]) for o in market if o["placed"] and o is not m], rivals(m["app"], m["expires_at"][:10])
+        gain = lineup.value(rest + [(m["name"], m["pos"], m["e"])]) - lineup.value(rest) + beta * end[m["name"]] / 1e6
         m["placed_win"] = clearing.chance(others, m["placed"] / m["ask"]) if m["placed"] else None
         m["bid"], m["win"] = clearing.best_bid(others, lambda q: gain - beta * m["ask"] * q / 1e6)
         m["price"] = m["ask"] * m["bid"]
