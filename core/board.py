@@ -1,35 +1,33 @@
-"""The plan in the shape the service reads (`decisions.json`): cash, what to do now (sales first, then bids by what each adds), the buys and sells with their reasons, and the squad with its best eleven. Nothing is decided here."""
+"""The plan in the shape the service reads (`decisions.json`): cash, the next deadlines, one row for each player on sale and each standing offer, what to do now (the rows of the plan, sales first, then
+bids by what each adds, the placed bids to withdraw, and once no close is left before the lock the swaps from the eleven set to the best one), and the squad with its best eleven. Nothing is decided here."""
 from typing import Any
 import datetime as dt
-from . import lineup
+import math
+from . import decide, lineup
 
-def _utc(s: str) -> str:
-    return dt.datetime.fromisoformat(s).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+def utc(t: dt.datetime) -> str:
+    """An aware moment as the board writes it."""
+    return t.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%MZ")
 
 def make(p: dict[str, Any]) -> dict[str, Any]:
-    """The board dict for plan `p` (from plan.make)."""
-    acc, (_, (sold, bought)) = p["acc"], p["chosen"]
-    sq = [(r["name"], r["pos"], r["e"]) for r in p["squad"] if r["pos"]]
-    def gain(s: Any, b: Any) -> float | None:
-        """The expected gain of a plan over standing still, None when it is not allowed."""
-        plan = (frozenset(s), frozenset(b))
-        return p["search"].worths([plan])[0] - p["stand"] if p["search"].allowed(plan) else None
-    buys, all_in = [], gain(sold, bought) or 0.0
-    for m in p["market"]:
-        g = all_in - (gain(sold, bought - {m["name"]}) or 0.0) if m["name"] in bought else gain((), {m["name"]})
-        if g and g > 0:
-            buys.append(dict(name=m["name"], pos=m["pos"], what="buy", label="buy " + m["name"], step="bid", price=m["ask"], asking=m["ask"], amount=round(m["price"]), win=m["win"], gain=g, net=g,
-                         closes=_utc(m["expires_at"]), key=m["app"], plan=m["name"] in bought, done=False))
-    do = [dict(what="sell", label="accept %.1f million for %s by %s" % (o["money"] / 1e6, r["name"], _utc(o["expires_at"])), step="take offer", name=r["name"], key=r["app"], pos=r["pos"], amount=o["money"], win=1.0,
-               gain=None if (g := gain(sold - {r["name"]}, bought)) is None else all_in - g, net=None, until=_utc(o["expires_at"]), done=False, accepts=[]) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"] and r["name"] in sold]
-    do += [dict(what="bid", label="bid %.1f million on %s by %s" % (m["amount"] / 1e6, m["name"], m["closes"]), step="bid", name=m["name"], key=m["key"], pos=m["pos"], amount=m["amount"], win=m["win"],
-               gain=m["gain"], net=m["net"], until=m["closes"], done=False, accepts=[]) for m in sorted(buys, key=lambda m: -m["gain"]) if m["plan"]]
-    sells = [dict(name=r["name"], pos=r["pos"], what="sell", label="sell " + r["name"], step="take offer", offer=o["money"], amount=o["money"], key=r["app"], done=False, verdict="sell" if r["name"] in sold else "keep",
-                  gain=gain(sold ^ {r["name"]}, bought) if r["name"] in sold else gain(sold | {r["name"]}, bought)) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"]]
-    pts, xi = (lambda b: (b[0], {x[0] for x in b[1]}))(lineup.best([(n, q, float(e[0])) for n, q, e in sq]))
-    def iso(t: str) -> str:
-        return t[:13] + ":" + t[13:]
-    now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
-    sources = [dict(src=t, at=iso(a), hours=round((now - dt.datetime.strptime(a, "%Y-%m-%dT%H%MZ")).total_seconds() / 3600, 1), status="ok" if now - dt.datetime.strptime(a, "%Y-%m-%dT%H%MZ") < dt.timedelta(hours=26) else "stale") for t, a in sorted(p["seen"].items())]
-    return dict(sources=sources, generated_at=iso(acc["cut"]), market_at=iso(acc["cut"]), cash=acc["cash"], can_bid=acc["cash"] + p["search"].credit, do=do, buys=buys, sells=sells, squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
-                lineup=dict(eleven=sorted(xi), points=pts, best=pts, unmapped=[r["name"] for r in p["squad"] if not r["pos"]]))
+    """The board dict for plan `p` (from plan.make). An amount to bid is rounded up to 0.01 million; `placed` is our bid as it stands, `settled` when its chance, in whole percent, is not below the advised one. The eleven is of the players the plan keeps once nobody more can be won before the lock."""
+    acc, search, (worth, (sold, bought)) = p["acc"], p["search"], p["chosen"]
+    def gain(other: decide.Plan, plan: bool) -> float | None:
+        """The worth of the chosen plan with a move less without it, the other moves unchanged, `other` being the plan on the other side of the move; None when that is not allowed."""
+        return (worth - search.worths([other])[0]) * (1 if plan else -1) if search.allowed(other) else None
+    def row(what: str, label: str, name: str, amount: float, until: str) -> dict[str, Any]:
+        return dict(what=what, name=name, amount=amount, until=utc(dt.datetime.fromisoformat(until)), label=label % (amount / 1e6, name))
+    buys = [dict(row("bid", "bid %.2f million on %s", m["name"], math.ceil(round(m["price"]) / 1e4) * 10000, m["expires_at"]), pos=m["pos"], asking=m["ask"], win=m["win"], placed=m["placed"], placed_win=m["placed_win"],
+                 settled=m["placed"] > 0 and round(100 * m["placed_win"]) >= round(100 * m["win"]), plan=m["name"] in bought, gain=gain((sold, bought ^ {m["name"]}), m["name"] in bought)) for m in p["market"]]
+    sells = [dict(row("sell", "accept %.2f million for %s", r["name"], o["money"], o["expires_at"]), pos=r["pos"], offer=o["money"], plan=r["name"] in sold, verdict="sell" if r["name"] in sold else "keep",
+                  gain=gain((sold ^ {r["name"]}, bought), r["name"] in sold)) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"]]
+    do = [r for r in (*sells, *sorted(buys, key=lambda r: -(r["gain"] or 0.0))) if r["plan"]]
+    do += [row("withdraw", "withdraw %.2f million on %s", m["name"], m["placed"], m["expires_at"]) for m in p["market"] if m["placed"] and m["name"] not in bought]
+    last, men, old = p["close"] >= p["lock"], sorted(p["squad"], key=lambda r: str(r["pos"])), acc["eleven"]
+    points, eleven = lineup.best([(r["name"], r["pos"], float(r["e"][0])) for r in men if r["pos"] and not (last and r["name"] in sold)])
+    xi = {x[0] for x in eleven}
+    enter, leave = ([r["name"] for r in men if r["name"] in ours and r["name"] not in other] for ours, other in ((xi, old), (old, xi)))
+    do += [dict(what="field", name=n, out=out, until=utc(p["lock"]), label="Field " + n + (" for " + out if out else "")) for n, out in zip(enter, [*leave, *[None] * len(enter)]) if last]
+    return dict(close=utc(p["close"]), lock=utc(p["lock"]), jornada=int(p["jornada"]), cash=acc["cash"], can_bid=acc["cash"] + search.credit, do=do, buys=buys, sells=sells,
+                squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi) for r in p["squad"]],
+                lineup=dict(points=points, set=old, unmapped=[r["name"] for r in p["squad"] if not r["pos"]]))

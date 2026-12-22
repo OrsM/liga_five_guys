@@ -10,13 +10,11 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime, timezone
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from publish import PUBLISHED
-from runstatus import Live, RunStatus, decode, history
+from runstatus import Live, RunStatus, decode, history, stamp
 
 
 class Stage(NamedTuple):
@@ -27,28 +25,13 @@ class Stage(NamedTuple):
     makes: bool
 
 
-def with_publishes(stages: Sequence[Stage], published: Mapping[str, str] = PUBLISHED) -> list[Stage]:
-    """stages with a publish stage after each stage that writes a published file (published: file -> writer stage): named
-    "publish" after the first writer, "publish-<writer>" after any other. A later one repeats the earlier copy (idempotent)
-    and adds what its writer made."""
-    writers = set(published.values())
-    out: list[Stage] = []
-    for st in stages:
-        out.append(st)
-        if st.name in writers:
-            first = not any(o.spec == "publish:main" for o in out)
-            out.append(Stage("publish" if first else "publish-" + st.name, "publish:main", False))
-    return out
-
-
 # Every run, in order. A stage that makes the report stops the run when it fails; one after it (the report is out)
-# is noted and the run goes on. The board goes out right after it is made and again after each later stage that writes
-# a published file, so the site shows this run's files, none of them waiting on a slower stage.
-STAGES: list[Stage] = with_publishes([
+# is noted and the run goes on.
+STAGES = [
     Stage("parse", "ingest:parse", True),
     Stage("board", "corestage:main", True),
-])
-
+    Stage("publish", "publish:main", False),
+]
 
 
 def call(spec: str) -> Callable[..., object]:
@@ -68,10 +51,6 @@ def _sample(hits: collections.Counter[str], stop: threading.Event, tid: int) -> 
         hits[at] += 1
 
 
-def _utc() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def _commit(repo: Path = Path(".")) -> str:
     """The last commit that changed the code: the report, data and input
     commits every run makes do not count."""
@@ -87,7 +66,7 @@ def _commit(repo: Path = Path(".")) -> str:
 def main(argv: list[str], every: Sequence[Stage] = STAGES) -> int:
     """Run the stages argv names (all by default). The run's status (runstatus) is published at its start, at each stage's start
     and end, and at its end, when it is logged: done only if every stage was. 1 if a stage that makes the report failed."""
-    live = Live(os.environ.get("LFG_TRIGGER", "service"), _commit(), [s.name for s in _selected(argv, every)], _utc)
+    live = Live(os.environ.get("LFG_TRIGGER", "service"), _commit(), [s.name for s in _selected(argv, every)], stamp)
     failed: list[tuple[str, bool]] = [("", True)]
     try:
         failed = _stages(argv, every, live.stage)
@@ -225,25 +204,57 @@ def _selftest_runs() -> None:
             os.environ["FF_ROOT"] = root
 
 
+def _selftest_board() -> None:
+    """The board of a small plan: one row a move, whether a bid stands, one meaning of gain, and the swaps only once the squad can no longer change."""
+    import corestage  # noqa: F401 -- puts core/ on the path
+    from datetime import datetime, timedelta, timezone
+    import numpy as np
+    from core import board, decide
+
+    close = datetime(2026, 12, 22, 21, 24, tzinfo=timezone.utc)
+    places = ["POR"] + ["DEF"] * 4 + ["MED"] * 4 + ["DEL"] * 3
+    squad = [dict(name="%s%d" % (pos, i), pos=pos, e=np.array([5.0 - i / 10, 5.0])) for i, pos in enumerate(places)]
+    names = [str(r["name"]) for r in squad]
+    offers = [dict(name=names[1], money=8e6, expires_at=close.isoformat()), dict(name=names[2], money=1e6, expires_at=close.isoformat())]
+
+    def on_sale(name: str, placed: float, chance: float | None) -> dict[str, object]:
+        return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, expires_at=close.isoformat())
+    market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.874), on_sale("none", 0.0, None), on_sale("off", 3.7e6, 0.9)]
+    search = decide.Search([(r["name"], r["pos"], r["e"]) for r in squad], offers, market, 5e6, {}, 0.1, {}, 0.0)
+    chosen = (frozenset({names[1]}), frozenset({"same", "low", "none"}))
+
+    def made(lock: datetime, eleven: list[str]) -> dict[str, list[dict[str, object]]]:
+        return board.make(dict(acc=dict(cash=5e6, eleven=eleven), search=search, chosen=(search.worths([chosen])[0], chosen), squad=squad, offers=offers, market=market, close=close, lock=lock, jornada=18.0))
+    first = made(close + timedelta(days=9), names[1:11])
+    rows = {str(r["name"]): r for r in first["buys"]}
+    assert {n: r["settled"] for n, r in rows.items()} == {"same": True, "low": False, "none": False, "off": True}, "88% is not below 88%, 87% is; no bid stands for nothing"
+    assert rows["none"]["amount"] == 3650000, "rounded up to 0.01 million, never under the price"
+    assert [r["what"] for r in first["do"]] == ["sell", "bid", "bid", "bid", "withdraw"] and first["do"][-1]["name"] == "off", "no swap while a close is left"
+    assert all(any(r is x for x in (*first["buys"], *first["sells"])) for r in first["do"][:-1]), "a move is one row"
+    for r in (*first["buys"], *first["sells"]):
+        sold, bought = chosen
+        other = (sold ^ {str(r["name"])}, bought) if r["what"] == "sell" else (sold, bought ^ {str(r["name"])})
+        gap = search.worths([chosen])[0] - search.worths([other])[0]
+        assert r["gain"] == ((gap if r["plan"] else -gap) if search.allowed(other) else None), "the plan with the move less without it"
+    assert first["sells"][0]["gain"] is None, "without that sale the bids cannot be paid"
+    last = made(close - timedelta(hours=9), names[1:11])
+    swaps = [r for r in last["do"] if r["what"] == "field"]
+    best = {str(r["name"]) for r in last["squad"] if r["xi"]}
+    assert len(best) == 11 and names[1] not in best, "no close left: the eleven is of the men the plan keeps"
+    assert (set(names[1:11]) - {r["out"] for r in swaps}) | {r["name"] for r in swaps} == best, "the swaps lead from the eleven set to the best"
+    assert len(swaps) == 2 and swaps[-1]["out"] is None and {r["label"] for r in swaps} == {"Field %s for %s" % (swaps[0]["name"], names[1]), "Field %s" % swaps[1]["name"]}, swaps
+    assert not [r for r in made(close, sorted(best))["do"] if r["what"] == "field"], "the best is set"
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         _selftest_runs()
+        _selftest_board()
         for _stage in STAGES:
             assert callable(call(_stage.spec)), _stage.name
-        _names = [st.name for st in STAGES]
-        assert len(_names) == len(set(_names)), "duplicate stage"
-        assert {"parse", "board", "publish"} <= set(_names), _names
-        _pubs = [i for i, st in enumerate(STAGES) if st.spec == "publish:main"]
-        _writer = {st.name: i for i, st in enumerate(STAGES)}
-        for _file, _w in PUBLISHED.items():
-            assert any(_writer[_w] < i for i in _pubs), "%s: a publish stage runs after its writer %s" % (_file, _w)
-            assert _writer[_w] < _pubs[-1], "%s: its writer %s does not run after the last publish" % (_file, _w)
-        assert len({STAGES[i].name for i in _pubs}) == len(_pubs), "publish stages have distinct names"
-        assert [st.name for st in with_publishes(STAGES[:1] + [Stage("x", "m:f", False)], {"a": "x", "b": "parse"})] == [
-            "parse", "publish", "x", "publish-x"], "one publish stage after each writer, derived from the mapping"
+        assert [st.name for st in STAGES] == ["parse", "board", "publish"], "the board goes out once, after it is made"
         _script = Path.home() / ".local/bin/lfg-publish"
-        assert not _script.is_file() or all(f in _script.read_text() for f in PUBLISHED), \
-            "lfg-publish copies every file in PUBLISHED"
+        assert not _script.is_file() or "decisions.json" in _script.read_text(), "lfg-publish copies the board"
         assert [st.makes for st in STAGES] == sorted((st.makes for st in STAGES), reverse=True), \
             "the stages that make the report come first"
         print("run.py selftest OK (%d stages)" % len(STAGES))

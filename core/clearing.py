@@ -48,8 +48,12 @@ def rivals(listings: list[Listing], trend: Callable[[str, str], Any]) -> Callabl
         return over, w / w.sum()
     return of
 
+def chance(r: tuple[Any, Any], bid: float) -> float:
+    """The chance that `bid` over the lowest wins, as others would pay no more."""
+    return float(r[1][r[0] <= bid].sum())
+
 def best_bid(r: tuple[Any, Any], gain: Callable[[float], float]) -> tuple[float, float]:
     """(bid over the lowest, the chance it wins as others would pay no more) that maximises win chance times `gain(bid over the lowest)`; a candidate whose gain is never positive gets the lowest bid that wins as often as not."""
-    bids = [(q, float(r[1][r[0] <= q].sum())) for q in np.unique(np.maximum(1.0, r[0])).tolist()]
+    bids = [(q, chance(r, q)) for q in np.unique(np.maximum(1.0, r[0])).tolist()]
     best = max(bids, key=lambda b: b[1] * gain(b[0]))
     return best if gain(best[0]) > 0 else next(b for b in bids if b[1] >= 0.5)
