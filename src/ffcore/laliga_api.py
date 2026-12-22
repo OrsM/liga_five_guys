@@ -221,8 +221,10 @@ API_PLAYERS_ALL_URL = "{base}/v1/competition/1/players?x-lang=es"
 def _player_all_row(p: dict[str, Any]) -> list[Row]:
     if not p.get("id"):
         return []
+    weeks = sorted((int(w["weekNumber"]), w["points"]) for w in p.get("weekPoints") or [])
     return [{"team_id": str(p.get("teamId") or ""), **_player_identity(p),
-            "player_status": p.get("playerStatus") or ""}]
+            "player_status": p.get("playerStatus") or "",
+            "weeks": " ".join("%d:%s" % w for w in weeks)}]
 
 
 def parse_api_players_all(text: str, observed_at: str,
@@ -361,7 +363,8 @@ _API_PLAYERS_ALL_FIXTURE = """[
  {"id":"1191","positionId":"3","nickname":"Hugo Duro","playerStatus":"ok",
   "marketValue":"8534068","points":12,"teamId":"12"},
  {"id":"68","positionId":"1","nickname":"Unai Simón","playerStatus":"ok",
-  "marketValue":"49195828","points":34,"teamId":"3"}]"""
+  "marketValue":"49195828","points":34,"teamId":"3",
+  "weekPoints":[{"weekNumber":23,"points":-1},{"weekNumber":1,"points":10}]}]"""
 
 _API_ACTIVITY_FIXTURE = """[
  {"id":"a1","activityTypeId":31,"amount":58220110,"playerMasterId":1337,
@@ -540,6 +543,7 @@ def _selftest() -> None:
     assert pa[0]["team_id"] == "12", pa
     assert pa[0]["market_value"] == "8534068", pa
     assert pa[0]["player_status"] == "ok", pa
+    assert [r["weeks"] for r in pa] == ["", "1:10 23:-1"], "the points of each jornada, one played ahead of its time too"
     assert pa[1]["player_id"] == "68" and pa[1]["player_name"] == "Unai Simón", pa
     assert parse_api_players_all("<html>", "t") == []
     _rev = _json.dumps(list(reversed(_json.loads(_API_PLAYERS_ALL_FIXTURE))))

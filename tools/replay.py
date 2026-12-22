@@ -40,20 +40,20 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
     sold_for = {(p, at[:10]): float(m) for k, p, at, m in zip(*(d["api_activity"][c] for c in ("kind", "player_id", "at", "amount"))) if k == "buy"}
     ours = {(m.player, m.end[:10]) for m in clearing.closed(d["api_market"], d["api_activity"], data.fetches(d, "api_activity")[-1]) if m.over == 0}
     sold_for = {k: m for k, m in sold_for.items() if k not in ours}
-    account, tonight = state.account, dict[Any, Any]()
-    beyond = int(max(d["calendario"]["jornada"]) - max(points)) if season == "end" else 0
-
-    def real_account(q: Any) -> dict[str, Any]:
-        """The account as the log `q` leaves it, in a season without the jornadas `beyond` its end."""
-        a: dict[str, Any] = account(q)
-        return dict(a, rounds_left=a["rounds_left"] - beyond)
+    real_account, tonight = state.account, dict[Any, Any]()
+    last = max(points) if season == "end" else max(d["calendario"]["jornada"])
 
     for f, name in ((forecast, "history"), (forecast, "rounds"), (forecast, "expected"), (forecast, "values"), (ids, "registry"), (clearing, "closed"), (forecast, "trends"), (clearing, "rivals")):
         if hasattr(f, name):
             setattr(f, name, _once(getattr(f, name), tonight))
     ratios = [m / v for t in data.fetches(d, "api_offer") for q in [data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
               for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0]
-    past = functools.lru_cache(1)(lambda day: data.upto(d, evening[day]))
+
+    @functools.lru_cache(1)
+    def past(day: str) -> dict[str, Any]:
+        """The log as it stood that evening, its calendar without the jornadas after the `last`."""
+        q = data.upto(d, evening[day])
+        return dict(q, calendario={c: v[q["calendario"]["jornada"] <= last] for c, v in q["calendario"].items()})
 
     def value(day: str) -> dict[str, float]:
         v = data.at(past(day), "api_players_all")
@@ -94,7 +94,7 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
         """What the evening holds whatever the account: the next `jornada` to lock after its close and, when that one's points are known, the `field` ({player_id: (ff_id, position, points forecast for it)}))
         and all else the engine works out (`kept`, by `_once`'s keys)."""
         q = past(day)
-        jornada = state.lock(q, dt.datetime.fromisoformat(day + "T" + CLOSE + "Z"))[0]
+        jornada = state.lock(data.upto(d, evening[day]), dt.datetime.fromisoformat(day + "T" + CLOSE + "Z"))[0]
         if jornada > max(points):
             return dict(jornada=jornada)
         tonight.clear()

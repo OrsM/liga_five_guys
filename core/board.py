@@ -9,7 +9,7 @@ def utc(t: dt.datetime) -> str:
     return t.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%MZ")
 
 def make(p: dict[str, Any]) -> dict[str, Any]:
-    """The board dict for plan `p` (from plan.make). An amount to bid is rounded up to 0.01 million; `placed` is our bid as it stands, `settled` when its chance, in whole percent, is not below the advised one. Once no close is left before the lock, an offer that `pays` is one of the sales that clear the debt at the least cost: only those leave the eleven, any other can wait for after the lock."""
+    """The board dict for plan `p` (from plan.make). An amount to bid is rounded up to 0.01 million; `placed` is our bid as it stands, `settled` when its chance, in whole percent, is not below the advised one. Once no close is left before the lock, an offer that `pays` is one of the sales that clear the debt at the least cost: only those leave the eleven, any other can wait for after the lock. With no points ahead of anybody, the season over, no swap is made."""
     acc, search, last, (worth, (sold, bought)) = p["acc"], p["search"], p["close"] >= p["lock"], p["chosen"]
     pays = search.owed() if last else frozenset[str]()
     def gain(other: decide.Plan, plan: bool) -> float | None:
@@ -25,7 +25,7 @@ def make(p: dict[str, Any]) -> dict[str, Any]:
     do += [row("withdraw", "withdraw %.2f million on %s", m["name"], m["placed"], m["expires_at"]) for m in p["market"] if m["placed"] and m["name"] not in bought]
     xi = {x[0] for x in lineup.best([(r["name"], r["pos"], float(r["e"][0])) for r in p["squad"] if r["pos"] and r["name"] not in pays])[1]}
     enter, leave = ([r["name"] for r in sorted(p["squad"], key=lambda r: str(r["pos"])) if r["name"] in ours and r["name"] not in other] for ours, other in ((xi, acc["eleven"]), (acc["eleven"], xi)))
-    do += [dict(what="field", name=n, out=out, until=utc(p["lock"]), label="Field " + n + (" for " + out if out else "")) for n, out in zip(enter, [*leave, *[None] * len(enter)]) if last]
+    do += [dict(what="field", name=n, out=out, until=utc(p["lock"]), label="Field " + n + (" for " + out if out else "")) for n, out in zip(enter, [*leave, *[None] * len(enter)]) if last and any(r["e"][0] for r in p["squad"])]
     return dict(close=utc(p["close"]), lock=utc(p["lock"]), jornada=int(p["jornada"]), cash=acc["cash"], can_bid=acc["cash"] + search.credit, do=do, buys=buys, sells=sells,
                 squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi) for r in p["squad"]],
                 lineup=dict(points=sum(float(r["e"][0]) for r in p["squad"] if r["name"] in xi), set=acc["eleven"], unmapped=[r["name"] for r in p["squad"] if not r["pos"]]))

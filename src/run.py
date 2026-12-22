@@ -219,10 +219,10 @@ def _selftest_account() -> None:
         n = len(next(iter(cols.values())))
         text: Any = object
         return {k: np.array(v, text if isinstance(v[0], str) else float) for k, v in {"observed_at": ["1"] * n, "until": ["9"] * n, "page": [page] * n, **cols}.items()}
-    pages = ("api_teams", "api_leagues", "api_offer", "api_market", "api_lineup", "calendario")
-    log = {"fetch": {"observed_at": np.array(["1"] * 6, object), "table": np.array(pages, object), "page": np.array(pages, object)},
+    pages = ("api_teams", "api_leagues", "api_offer", "api_market", "api_lineup")
+    log = {"fetch": {"observed_at": np.array(["1"] * 5, object), "table": np.array(pages, object), "page": np.array(pages, object)},
            "api_teams": table("api_teams", manager=[state.ME], player_id=["1"], player_name_full=["A"], market_value=[1.0], player_team_id=["7"]),
-           "api_leagues": table("api_leagues", money=[5.0]), "api_lineup": table("api_lineup", player_id=["1"]), "calendario": table("calendario", jornada=[1.0], score=[""]),
+           "api_leagues": table("api_leagues", money=[5.0]), "api_lineup": table("api_lineup", player_id=["1"]),
            "api_offer": table("api_offer", player_team_id=["7", "7", "7", "8"], money=[3e6, 4e6, 2e6, 9e6], status=["pending"] * 4, expires_at=["x"] * 4),
            "api_market": table("api_market", player_id=["2"], player_name_full=["B"], market_value=[1.0], sale_price=[1.0], seller=["s"], status=["sold"], expires_at=["x"], bid_money=[0.0])}
     account = state.account(log)
@@ -286,11 +286,94 @@ def _selftest_board() -> None:
     assert not [r for r in made(close, sorted(best))["do"] if r["what"] == "field"], "the best is set"
 
 
+def _made_up_season(folder: Path) -> dict[str, Any]:
+    """The log of a season of 12 jornadas, one a week from 15 August, six clubs of twelve men, seen every day at 20:45 UTC, an hour after the kickoffs. One match of jornada 7 never gets its score; one of
+    jornada 9 is moved to December on 20 September; one of jornada 10 is played ahead of its time, on 23 September, and one of jornada 11 has no date from then on."""
+    import corestage  # noqa: F401 -- puts core/ on the path
+    from datetime import date, datetime, timedelta, timezone
+    from random import Random
+    from core import data, state
+
+    men = [(c, i) for c in range(6) for i in range(12)]
+    places = ["portero"] * 2 + ["defensa"] * 4 + ["mediocampista"] * 4 + ["delantero"] * 2
+    mine = [(0, 0), (0, 2), (0, 6), (1, 2), (1, 6), (1, 10), (2, 3), (2, 7), (2, 10), (3, 3), (3, 7), (4, 2), (4, 10), (5, 6)]
+    first, off, moved = datetime(2026, 8, 15, 19, tzinfo=timezone.utc), date(2026, 9, 20), datetime(2026, 9, 23, 19, tzinfo=timezone.utc)
+    rows: list[dict[str, Any]] = []
+    for day in (first - timedelta(days=20) + timedelta(days=n) for n in range(110)):
+        now = day.strftime("%Y-%m-%dT2045Z")
+        matches, weeks = [], dict[tuple[int, int], dict[int, int]]()
+        for j in range(1, 13):
+            wheel = [0, *(1 + (n + j) % 5 for n in range(5))]
+            for n in range(3):
+                kick: datetime | None = first + timedelta(weeks=j - 1)
+                if n == 0 and day.date() >= off:
+                    kick = {9: datetime(2026, 12, 20, 19, tzinfo=timezone.utc), 10: moved, 11: None}.get(j, kick)
+                played = kick is not None and kick <= day
+                sides = wheel[n], wheel[5 - n]
+                matches.append(dict(match_id="%d-%d" % (j, n), jornada=j, home="club%d" % sides[0], away="club%d" % sides[1],
+                                    score="1-0" if played and (j, n) != (7, 0) else "", kickoff="" if played and (j, n) != (7, 0) or kick is None else kick.isoformat()))
+                if played:
+                    for m in men:
+                        if m[0] in sides:
+                            weeks.setdefault(m, {})[j] = Random("%s %d" % (m, j)).randrange(12)
+        worth = {m: 4000000 + 100000 * n + n + 1000 * ((7 * n + 3 * day.toordinal()) % 11) for n, m in enumerate(men)}
+        name = {m: "Man%s%s Of%s" % (chr(97 + m[0]), chr(97 + m[1]), chr(97 + m[0])) for m in men}
+        end = day.strftime("%Y-%m-%dT21:24:00+00:00")
+        free = [m for m in men if m not in mine]
+        sale = [free[(day.toordinal() * 5 + n) % len(free)] for n in range(4)]
+        pages: dict[str, list[dict[str, Any]]] = {"calendario": matches,
+                 "market": [dict(ff_id="f%d-%d" % m, name=name[m], position=places[m[1]], value=worth[m], club="club%d" % m[0]) for m in men],
+                 "points": [dict(ff_id="f%d-%d" % m, points=sum(weeks.get(m, {}).values()), games=len(weeks.get(m, {})), season="2026/27", player_name_full=name[m]) for m in men],
+                 "api_players_all": [dict(player_id="%d%02d" % m, team_id=str(m[0]), market_value=worth[m], weeks=" ".join("%d:%d" % w for w in weeks.get(m, {}).items())) for m in men],
+                 "api_teams": [dict(manager=state.ME, player_id="%d%02d" % m, player_name_full=name[m], market_value=worth[m], player_team_id="7%d%02d" % m) for m in mine],
+                 "api_leagues": [dict(money=5e6)], "api_lineup_38": [dict(player_id="%d%02d" % m) for m in mine[:11]],
+                 "api_offer_7000": [dict(player_team_id="7%d%02d" % mine[-1], money=worth[mine[-1]], status="pending", expires_at=end)],
+                 "api_activity_0": [dict(kind="buy", player_id="%d%02d" % sale[0], at=end, amount=worth[sale[0]] * 1.1)],
+                 "api_market": [dict(market_id=now + str(n), player_id="%d%02d" % m, player_name_full=name[m], market_value=worth[m], sale_price=worth[m], seller="marketPlayerLeague", status="on_sale", expires_at=end,
+                                     bids=int(n == 0), bid_money=0.0) for n, m in enumerate(sale)],
+                 **{"team_club%d" % c: [dict(team_slug="club%d" % c, player_slug="s%d-%d" % m, player_name=name[m], role="starter", start_pct=80, status="ok") for m in men if m[0] == c] for c in range(6)}}
+        rows += [{"k": "%s:%s:x" % (page, now), "r": [{"observed_at": now, **r} for r in of]} for page, of in pages.items()]
+    (folder / "parsed.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (folder / "snapindex.json").write_text('{"snaps": {}}')
+    return data.load(str(folder / "parsed.jsonl"), state.TABLES, str(folder / "rows.pkl"))
+
+
+def _selftest_season() -> None:
+    """The plan through a made-up season to the days after it: which jornada comes next, what each match pays, what money is worth at the end, and silence once it is over."""
+    import tempfile
+    import corestage  # noqa: F401 -- puts core/ on the path
+    from datetime import datetime, timezone
+    from core import board, data, forecast, plan
+    from publish import message
+
+    with tempfile.TemporaryDirectory() as tmp:
+        log = _made_up_season(Path(tmp))
+
+    def points(p: dict[str, Any], club: int, jornada: int) -> list[float]:
+        """What the plan expects of the men of a club in a jornada."""
+        return [float(p["e"]["f%d-%d" % (club, i)][jornada - int(p["jornada"])]) for i in range(12)]
+    early = plan.make(data.upto(log, "2026-09-30T2045Z"))
+    assert (early["jornada"], len(early["squad"][0]["e"]), early["beta"]) == (8, 5, 0.0), "five jornadas left: all are planned and no money is worth keeping for after them"
+    ahead, late, dateless = ((0, 1 + (4 + j) % 5) for j in (10, 9, 11))
+    known = {r: dict(w.split(":") for w in ws.split()).get("10") for r, ws in zip(*(data.at(log, "api_players_all", "2026-09-30T2045Z")[c] for c in ("player_id", "weeks")))}
+    assert all(points(early, c, 10) == [float(known["%d%02d" % (c, i)] or 0) for i in range(12)] for c in ahead), "a match played ahead of its jornada pays what it gave"
+    assert not any(sum(points(early, c, 9)) for c in late), "a match moved after its jornada pays nothing"
+    assert all(sum(points(early, c, j)) > 0 for c, j in ((late[1], 8), (dateless[1], 11))), "a match without a date is still expected"
+    assert [j for j, *_ in forecast.rounds(data.upto(log, "2026-10-12T2045Z"))] == [1, 2, 3, 4, 5, 6, 7, 8, 9], "neither a score that never comes nor a match moved away holds a jornada back"
+    end = plan.make(data.upto(log, "2026-10-30T2045Z"))
+    assert (end["jornada"], len(end["squad"][0]["e"]), end["beta"]) == (12, 1, 0.0) and sum(points(end, 0, 12)) > 0, "the last jornada"
+    over = plan.make(data.upto(log, "2026-11-01T2045Z"))
+    made = {"generated_at": "2026-11-01T20:46Z", "unread": [], "sources": [], **board.make(over)}
+    assert over["chosen"] == (0.0, (frozenset(), frozenset())) and made["do"] == [], "the season over, nothing to do"
+    assert message(made, datetime(2026, 11, 1, 20, 47, tzinfo=timezone.utc)) == "", "nor to say"
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         _selftest_runs()
         _selftest_account()
         _selftest_board()
+        _selftest_season()
         for _stage in STAGES:
             assert callable(call(_stage.spec)), _stage.name
         assert [st.name for st in STAGES] == ["parse", "board", "publish", "message"], "the board goes out once it is made, then its message"

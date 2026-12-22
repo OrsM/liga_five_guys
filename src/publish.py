@@ -153,7 +153,9 @@ def _old(board: Board) -> list[str]:
 def message(board: Board, now: datetime) -> str:
     """What is still open before the next deadline, the close of the market or the lock, whichever is first; "" is silence. Within LEAD of it there is
     always a message, even with nothing to do. Earlier only when no close is left before the lock and the round would score 0, or may
-    (pages of the app not read: then no advice is given, only that)."""
+    (pages of the app not read: then no advice is given, only that). Always silent after the season: a board made after its own lock knows of no other."""
+    if _at(board["lock"]) <= _at(board["generated_at"]):
+        return ""
     when, lock = _deadline(board, now)
     if when - now > LEAD and not (lock and (board["unread"] or not _scores(board))):
         return ""
@@ -220,7 +222,7 @@ def _selftest_message() -> None:
 
     def board(**but: Any) -> Board:
         """Nothing to do, 12.8M, the best eleven set, tonight's close far before the lock."""
-        return {"close": "2026-12-22T21:24Z", "lock": "2027-01-02T13:00Z", "jornada": 18, "unread": [], "sources": [], "cash": 12.8e6, "do": [],
+        return {"generated_at": "2026-08-01T09:00Z", "close": "2026-12-22T21:24Z", "lock": "2027-01-02T13:00Z", "jornada": 18, "unread": [], "sources": [], "cash": 12.8e6, "do": [],
                 "lineup": {"set": best}, **but}
 
     sales = [sale("Dean Huijsen", 71.99e6, 3.87), sale("Ville Koski", 32.08e6, 7.21)]
@@ -283,6 +285,7 @@ def _selftest_message() -> None:
     assert message(board(**late, cash=-5e6), at("2027-01-02 10:03")).splitlines()[1:] == ["Cash is -5.0M and the offers do not cover it."]
     assert message(board(**late, cash=-5e6, do=[bids[0], koski, *swaps]), at("2027-01-02 14:00")) == "", "a lock that has come is past, and the close is far"
     after = message(board(**late, cash=-5e6, do=[koski, *swaps, dict(bids[0], until="2027-01-02T21:24Z")]), at("2027-01-02 21:47"))
+    assert message(board(generated_at="2027-05-31T19:45Z", close="2027-05-31T20:24Z", lock="2027-05-30T19:00Z", cash=-5e6, do=bids, unread=["api_market"]), at("2027-05-31 21:46")) == "", "the season is over"
     assert after.splitlines()[-1] == "Cash -5.0M, -71.4M if every bid wins" and "14:00" not in after, "a lock already past is not named"
     soon = board(close="2026-08-21T20:24Z", lock="2026-08-21T20:30Z", lineup=ten)
     assert message(soon, at("2026-08-21 21:47")) == nothing + "\nOnly 10 of 11 set.", "a close just before the lock: men missing are said too"
@@ -356,7 +359,7 @@ def _selftest_say(tmp: Path) -> None:
         board_path().write_text("{}")
         assert last_board() is None, "a board of another shape gives no deadline"
         soon = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
-        board_path().write_text(json.dumps({"close": soon, "lock": "2000-01-01T00:00Z", "unread": [], "sources": [], "cash": 1e6, "do": [], "lineup": {"set": []}}))
+        board_path().write_text(json.dumps({"generated_at": "1999-12-31T21:00Z", "close": soon, "lock": "2000-01-01T00:00Z", "unread": [], "sources": [], "cash": 1e6, "do": [], "lineup": {"set": []}}))
         seen.clear()
         tell(post)
         assert len(seen) == 1 and seen[0][2]["text"].startswith("Nothing to do"), "the message of the board as it is on disk"

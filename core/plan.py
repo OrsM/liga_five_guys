@@ -14,9 +14,9 @@ def make(d: dict[str, Any], horizon: int = forecast.H) -> dict[str, Any]:
     jornada, lock = state.lock(d, dt.datetime.strptime(acc["cut"] + "+0000", "%Y-%m-%dT%H%MZ%z"))
     pos = {k: POS.get(p, "") for k, p in zip(d["market"]["ff_id"], d["market"]["position"])}
     by_id, slug = ids.registry(d)
-    left, skip = acc["rounds_left"], int(jornada - forecast.rounds(d)[-1][0] - 1)
-    horizon = min(horizon, left - skip)
-    e = {k: v[skip:] for k, v in forecast.expected(d, pos, slug, left).items()}
+    left, skip = max(1, int(max(d["calendario"]["jornada"]) - jornada + 1)), int(jornada - forecast.rounds(d)[-1][0] - 1)
+    horizon = min(horizon, left)
+    e = {k: v[skip:] for k, v in forecast.expected(d, pos, slug, skip + left).items()}
     now, ends = forecast.values(d, (0, 7 * horizon))
     rivals = clearing.rivals(clearing.closed(d["api_market"], d["api_activity"], data.fetches(d, "api_activity")[-1]), forecast.trends(d))
     app = {k: a for a, k in by_id.items()}
@@ -24,7 +24,7 @@ def make(d: dict[str, Any], horizon: int = forecast.H) -> dict[str, Any]:
     beta = max(0.0, float(np.polyfit([now[app[k]] / 1e6 for k in league], [float(e[k][horizon:].sum()) for k in league], 1)[0]))
     def row(r: dict[str, Any]) -> dict[str, Any]:
         k = by_id.get(r["player_id"], "")
-        return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(left))[:horizon], ff=k, app=r["player_id"])
+        return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(horizon))[:horizon], ff=k, app=r["player_id"])
     squad = [row(r) for r in acc["squad"]]
     offers = [dict(name=r["player_name_full"], money=o["money"], expires_at=o.get("expires_at", "")) for o in acc["offers"] for r in acc["squad"] if r["player_team_id"] == o["player_team_id"]]
     market = [dict(row(m), ask=min(m["sale_price"], m["market_value"]), placed=m["bid_money"] if m["bid_money"] > 0 else 0.0, expires_at=m["expires_at"], closes=dt.datetime.fromisoformat(m["expires_at"])) for m in acc["market"] if m["player_id"] not in {r["player_id"] for r in acc["squad"]}]

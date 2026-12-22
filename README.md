@@ -67,8 +67,11 @@ One message (`publish.message`): what is still open before the next deadline, to
 ## The game's rules, as measured
 
 - **The lock** is the start of the jornada's main block of matches; a match moved more than about 4 days away does not
-  count for it (seen once: a postponed match paid nothing). Who joins after the lock cannot play that jornada; who is sold
-  after it still scores.
+  move it (17 of 17 jornadas: the app's week changes at that kickoff, and did not on 2 December when two matches of
+  jornada 23 were played). Who joins after the lock cannot play that jornada; who is sold after it still scores.
+- **A match played ahead of its jornada** pays its points to who fields the player at that jornada's lock, even one bought
+  after the match (jornada 6). The points are in the app already and are planned as known. **A match moved after its jornada**
+  pays nobody (jornada 6: 55 points before and after it was played).
 - **Points are paid only with cash at 0 or more at the lock and a full legal eleven**; otherwise the jornada scores 0.
 - **No automatic substitutions** (12 of 12 jornadas): a starter who does not play scores 0.
 - **Each jornada pays 100,000 x the team's points**, about 04:40 Madrid after its last match. The other +100k or +200k
