@@ -2,9 +2,9 @@
 lose: the best eleven of each round up to the horizon, plus `beta` points a million of the wealth held there (cash and the forecast value `ends` of each player kept), which is what buys the rounds
 after it. The sales stand whether or not the bids win, since an offer lapses at the close that decides the bids. The only limits are the game's: the squad size, a legal eleven, and money: bids may
 run into debt by `credit`, and what is owed is paid before the lock by selling the players it costs least to lose at their value `worths`; with no close left for that, debt loses the round."""
-from collections.abc import Iterable
 from typing import Any
 import itertools
+import math
 import numpy as np
 from . import lineup
 
@@ -23,9 +23,6 @@ class Search:
         self.mine, self.moves = np.arange(len(rows)) < len(squad), self.bids - asked
         self.codes = np.array([[(x[1] == p) * 2.0 ** sum(y[1] == p for y in rows[:i]) for p in lineup.MOST] for i, x in enumerate(rows)])
         self.seen, self.wins = dict[int, float](), dict[frozenset[str], list[tuple[float, int]]]()
-
-    def group(self, names: Iterable[str]) -> int:
-        return sum(self.names[n] for n in names)
 
     def allowed(self, plan: Plan) -> bool:
         """Every bid can be paid with the sales made, and the squad and the bids fit the squad size."""
@@ -71,28 +68,25 @@ class Search:
     def worths(self, plans: list[Plan]) -> list[float]:
         """The expected worth of each plan over which of its bids win; the plans are valued together."""
         for bids in {b for _, b in plans} - self.wins.keys():
-            ways = [(1.0, 0)]
-            for n in bids:
-                ways = [(p * q, won | more) for p, won in ways for q, more in ((self.market[n]["win"], self.names[n]), (1 - self.market[n]["win"], 0)) if q > 0]
-            self.wins[bids] = ways
-        worth = iter(self.outcomes([gone | won for sold, bids in plans for gone in [self.group(sold)] for _, won in self.wins[bids]]))
+            ways = itertools.product(*(((self.market[n]["win"], self.names[n]), (1 - self.market[n]["win"], 0)) for n in bids))
+            self.wins[bids] = [(p, sum(g for _, g in way)) for way in ways for p in [math.prod(q for q, _ in way)] if p > 0]
+        worth = iter(self.outcomes([gone | won for sold, bids in plans for gone in [sum(self.names[n] for n in sold)] for _, won in self.wins[bids]]))
         return [sum(p * w for (p, _), w in zip(self.wins[bids], worth)) for _, bids in plans]
 
     def best(self, beam: int = 5) -> list[tuple[float, Plan]]:
         """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain. Owing money at the last close before the lock, it starts from the sales that pay it."""
         kept_on = self.mine if self.credit else self.settle(self.mine[None], np.array([self.cash]), self.bids)[0][0]
-        start = frozenset(x[0] for x, k in zip(self.squad, kept_on) if not k), frozenset[str]()
-        first = [(frozenset[str](), frozenset[str]()), start]
-        found = dict(zip(first, self.worths(first)))
-        still, kept = found[first[0]], [start]
+        none = frozenset[str]()
+        kept = [(frozenset(x[0] for x, k in zip(self.squad, kept_on) if not k), none)]
+        found = dict(zip([(none, none), *kept], self.worths([(none, none), *kept])))
         while kept:
             grown: dict[Plan, float] = {}
-            steps = [((sold, bids), (sold | s, bids), (sold, bids | b), (sold | s, bids | b)) for sold, bids in kept for none in [frozenset[str]()]
+            steps = [((sold, bids), (sold | s, bids), (sold, bids | b), (sold | s, bids | b)) for sold, bids in kept
                      for s, b in itertools.product([none] + [frozenset({n}) for n in self.offers if n not in sold], [none] + [frozenset({n}) for n in self.market.keys() - bids])]
             plans = [p for p in {p for *_, p in steps} if p not in found and self.allowed(p)]
             new = dict(zip(plans, self.worths(plans)))
             for *parts, plan in steps:
-                if plan in new and plan not in grown and new[plan] - max(found.get(q, grown.get(q, -np.inf)) for q in parts if q != plan) > STEP * max(new[plan] - still, 0.0):
+                if plan in new and plan not in grown and new[plan] - max(found.get(q, grown.get(q, -np.inf)) for q in parts if q != plan) > STEP * max(new[plan] - found[none, none], 0.0):
                     grown[plan] = new[plan]
             kept = sorted(grown, key=lambda p: -grown[p])[:beam]
             found |= grown

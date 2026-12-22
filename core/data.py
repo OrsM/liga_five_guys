@@ -32,9 +32,8 @@ def load(path: str, tables: dict[str, tuple[str, ...]], cache: str) -> dict[str,
         os.remove(cache)
         return load(path, tables, cache)
     live: dict[str, dict[Any, Any]] = {}
-    for t in {n[2] for n in new}:
-        for x in [x for x in rows.setdefault(t, []) if x[1] == OPEN]:
-            live.setdefault(x[2], {})[tuple(x[3:])] = x
+    for x in [x for t in {n[2] for n in new} for x in rows.setdefault(t, []) if x[1] == OPEN]:
+        live.setdefault(x[2], {})[tuple(x[3:])] = x
     for when, page, t, got in sorted(new, key=lambda n: n[:2]):
         was = live.get(page, {})
         live[page] = {r: was.get(r) or [when, OPEN, page, *r] for r in got}

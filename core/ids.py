@@ -15,17 +15,10 @@ def _same(x: str, y: str) -> bool:
 def link(app_names: list[str], ff: dict[str, list[str]]) -> dict[str, str]:
     """{app name: ff_id} for the app names that find one ff player; ff is {ff_id: [names]} (several spellings each). A name finds the player whose spelling it equals, else the one whose words
     each match a word of its own (or its words each a word of his), so a short or a longer form of a name still finds him."""
-    spelled: dict[str, set[str]] = {}
-    for k, names in ff.items():
-        for n in names:
-            spelled.setdefault(norm(n), set()).add(k)
-    out = {}
-    for a in set(app_names):
-        w = norm(a).split()
-        hit = spelled.get(norm(a)) or {k for n, ks in spelled.items() for v in [n.split()] if all(any(_same(x, y) for y in v) for x in w) or all(any(_same(x, y) for y in w) for x in v) for k in ks}
-        if len(hit) == 1:
-            out[a] = next(iter(hit))
-    return out
+    spelled = {(k, norm(n)) for k, names in ff.items() for n in names}
+    hits = {a: {k for k, n in spelled if n == norm(a)} or {k for k, n in spelled for v in [n.split()] if all(any(_same(x, y) for y in v) for x in w) or all(any(_same(x, y) for y in w) for x in v)}
+            for a in set(app_names) for w in [norm(a).split()]}
+    return {a: k for a, ks in hits.items() if len(ks) == 1 for k in ks}
 
 def by_value(d: dict[str, Any]) -> dict[str, str]:
     """{app player_id: ff_id}: an app id is the futbolfantasy player whose market value it equalled on the most distinct days, when that player is the one best match both ways and neither has a tie."""
@@ -37,33 +30,27 @@ def by_value(d: dict[str, Any]) -> dict[str, str]:
         ff.setdefault((day, v), set()).add(k)
     app = set().union(*(shown(t, "player_id", "market_value") for t in ("api_players_all", "api_teams", "api_market")))
     count = Counter((a, k) for day, a, v in app for k in ff.get((day, v), ()))
-    def clear(side: int) -> dict[str, str]:
-        rows: dict[str, list[tuple[int, str]]] = {}
-        for pair, c in count.most_common():
-            rows.setdefault(pair[side], []).append((c, pair[1 - side]))
-        return {x: r[0][1] for x, r in rows.items() if len(r) == 1 or r[0][0] > r[1][0]}
-    back = clear(1)
-    return {a: k for a, k in clear(0).items() if back.get(k) == a}
+    rows: dict[tuple[int, str], list[int]] = {}
+    for pair, c in count.most_common():
+        for side in enumerate(pair):
+            rows.setdefault(side, []).append(c)
+    return {a: k for (a, k), c in count.items() if all(x[0] == c and x[1:2] != [c] for x in (rows[0, a], rows[1, k]))}
 
 def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     """({app player_id: ff_id}, {ff_id: team-page slug}) from the log alone. App ids link by market value (`by_value`); one that has no value match yet links by name within his club, the club being
     the futbolfantasy club most of his app team's value-linked players have. Team-page slugs link by name within the club (`link` over that club's players)."""
     club = dict(zip(d["market"]["ff_id"], d["market"]["club"]))
     spellings: dict[str, dict[str, set[str]]] = {}
-    for ks, ns in ((d["points"]["ff_id"], d["points"]["player_name_full"]), (d["market"]["ff_id"], d["market"]["name"])):
-        for k, n in zip(ks, ns):
-            spellings.setdefault(club.get(k, ""), {}).setdefault(k, set()).add(n)
+    for k, n in {*zip(d["points"]["ff_id"], d["points"]["player_name_full"]), *zip(d["market"]["ff_id"], d["market"]["name"])}:
+        spellings.setdefault(club.get(k, ""), {}).setdefault(k, set()).add(n)
     by_app = by_value(d)
     team = dict(zip(d["api_players_all"]["player_id"], d["api_players_all"]["team_id"]))
     votes: dict[str, Counter[str]] = {}
     for a, k in by_app.items():
         votes.setdefault(team.get(a, ""), Counter())[club.get(k, "")] += 1
-    for a, n in {a: n for t in ("api_teams", "api_market") for a, n in zip(d[t]["player_id"], d[t]["player_name_full"])}.items():
-        if a not in by_app:
-            c = max(votes[team[a]], key=lambda c: votes[team[a]][c]) if team.get(a) in votes else None
-            got = link([n], {k: list(v) for c2, g in spellings.items() if c in (None, c2) for k, v in g.items()})
-            if n in got:
-                by_app[a] = got[n]
+    for a, n in {a: n for t in ("api_teams", "api_market") for a, n in zip(d[t]["player_id"], d[t]["player_name_full"]) if a not in by_app}.items():
+        c = max(votes[team[a]], key=lambda c: votes[team[a]][c]) if team.get(a) in votes else None
+        by_app |= {a: k for k in link([n], {k: list(v) for c2, g in spellings.items() if c in (None, c2) for k, v in g.items()}).values()}
     slug: dict[str, str] = {}
     people = {(t, s): n for t, s, n in zip(d["team"]["team_slug"], d["team"]["player_slug"], d["team"]["player_name"])}
     rows = Counter(d["team"]["player_slug"])

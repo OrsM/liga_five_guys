@@ -5,11 +5,16 @@ from collections.abc import Callable
 from typing import Any
 import datetime as dt
 import numpy as np
-from . import data
+from . import data, ids
 
 H, BACK, RIDGE, WEEK = 6, 3, 3.0, 7
 POSITIONS, STATUS = ("POR", "DEF", "MED", "DEL"), ("ok", "injured", "suspended")
 OFF = np.zeros(3 + len(STATUS))
+
+def record(d: dict[str, Any], t: str) -> dict[str, tuple[float, float]]:
+    """{ff_id: (points, games)} of the season as shown at stamp t."""
+    now, season = data.at(d, "points", t), max(d["points"]["season"])
+    return {k: (p, g) for k, s, p, g in zip(now["ff_id"], now["season"], np.nan_to_num(now["points"]).tolist(), np.nan_to_num(now["games"]).tolist()) if s == season}
 
 def rounds(d: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, float]]]]:
     """[(round, stamp, {ff_id: (points, games)})]: for each finished jornada, the first points snapshot after it. A jornada is finished when most of its matches have a score and none without one is
@@ -26,9 +31,7 @@ def rounds(d: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, flo
     for j, end in sorted(done.items()):
         t = min((t for t in data.fetches(d, "points") if t >= end), default="")
         if all(t > x[1] for x in out) and t:
-            now = data.at(d, "points", t)
-            m = now["season"] == max(d["points"]["season"])
-            out.append((j, t, dict(zip(now["ff_id"][m], zip(np.nan_to_num(now["points"][m]).tolist(), np.nan_to_num(now["games"][m]).tolist())))))
+            out.append((j, t, record(d, t)))
     return out
 
 def team_news(d: dict[str, Any], stamps: list[str]) -> list[dict[str, Any]]:
@@ -106,32 +109,36 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
     return {k: np.maximum(0.0, np.array([ahead(f, k, last, r) for r in range(1, horizon + 1)], float) @ w) * [fixture.get((h[last][0] + r, C[last][0].get(k, "")), ("", 0.5, True))[2] for r in range(1, horizon + 1)]
             for k in h[last][2] if pos.get(k) for f in [features(k, last)]}
 
-def history(d: dict[str, Any], lags: tuple[int, ...] = (1, 3, 7)) -> tuple[dict[str, int], dict[str, int], Any, Any]:
-    """(row of each day, column of each app player_id, log market values, each day's features of every player: his recent log changes, his value against his mean so far, and one)."""
+def history(d: dict[str, Any]) -> tuple[dict[str, int], dict[str, int], Any, Any]:
+    """(row of each day, column of each app player_id, market values, each day's features of every player): what moves a price, namely how far his log value and his record of points and games have moved in the
+    last day, the last three and the last week, his start chance, and one."""
+    by, slug = ids.registry(d)
     days = {t[:10]: dict(zip(now["player_id"], now["market_value"])) for t in data.fetches(d, "api_players_all") for now in [data.at(d, "api_players_all", t)]}
     di, pi = ({x: i for i, x in enumerate(xs)} for xs in (days, sorted(set().union(*days.values()))))
-    L = np.log([[now.get(k, np.nan) for k in pi] for now in days.values()])
-    mean = np.nancumsum(L, 0) / np.maximum(np.isfinite(L).cumsum(0), 1)
-    return di, pi, L, np.array([np.column_stack([L[t] - (L[t - g] if t >= g else np.nan) for g in lags] + [L[t] - mean[t], np.ones(len(pi))]) for t in range(len(L))])
+    V, stamps = np.array([[now.get(k, np.nan) for k in pi] for now in days.values()]), [day + "T2359Z" for day in days]
+    S = np.dstack([np.log(V), [[now.get(by.get(k, ""), (0.0, 0.0)) for k in pi] for now in (record(d, t) for t in stamps)]])
+    start = [[now.get(slug.get(by.get(k, ""), ""), OFF)[:1] for k in pi] for now in team_news(d, stamps)]
+    return di, pi, V, np.concatenate([*(S - np.concatenate([S[:g] * np.nan, S[:-g]]) for g in (1, 3, WEEK)), start, np.ones(V.shape + (1,))], 2)
 
-def values(d: dict[str, Any], days: int) -> tuple[dict[str, float], dict[str, float]]:
-    """({app player_id: expected market value `days` days, whole weeks, after the last snapshot}, {app player_id: value now}), week after week: one ridge on every week of the log gives the log change
-    over a week and `history`'s features at its end, from those at its start and what is above zero of each, since falls go on where rises flatten."""
-    _, pi, L, F = history(d)
-    x = np.column_stack([L[-1], np.nan_to_num(F[-1])])
-    X, Y = np.concatenate([F, np.maximum(F, 0)], 2)[:-WEEK], np.concatenate([(L[WEEK:] - L[:-WEEK])[..., None], F[WEEK:]], 2)
+def values(d: dict[str, Any], days: tuple[int, ...]) -> list[dict[str, float]]:
+    """{app player_id: expected market value} each of `days` days, whole weeks, after the last snapshot (0: now), week after week: one ridge on every week of the log, each player counting by his value, gives
+    the share his value changes by in a week and `history`'s features at its end, from those at its start. All the values together stay as they are, as the game's do: what one gains others lose."""
+    _, pi, V, F = history(d)
+    X, Y = F[:-WEEK], np.concatenate([(V[WEEK:] / V[:-WEEK] - 1)[..., None], F[WEEK:]], 2)
     ok = np.isfinite(X).all(2) & np.isfinite(Y).all(2)
-    w = np.linalg.solve(X[ok].T @ X[ok] + RIDGE * np.eye(X.shape[2]), X[ok].T @ Y[ok])
-    for _ in range(days // WEEK):
-        x = np.column_stack([x[:, :1], np.zeros_like(x[:, 1:])]) + np.hstack([x[:, 1:], np.maximum(x[:, 1:], 0)]) @ w
-    then, now = ({k: float(np.exp(v[j])) for k, j in pi.items() if np.isfinite(L[-1, j])} for v in (x[:, 0], L[-1]))
-    return then, now
+    A = X[ok] * V[:-WEEK][ok][:, None] / 1e6
+    w, x, path = np.linalg.solve(A.T @ X[ok] + RIDGE * np.eye(X.shape[2]), A.T @ Y[ok]), np.nan_to_num(F[-1]), [V[-1]]
+    for _ in range(max(days) // WEEK):
+        change, x = np.split(x @ w, [1], 1)
+        then = path[-1] * (1 + change[:, 0])
+        path.append(then * np.nansum(path[-1]) / np.nansum(then))
+    return [{k: float(path[n // WEEK][j]) for k, j in pi.items() if np.isfinite(V[-1, j])} for n in days]
 
 def trends(d: dict[str, Any]) -> Callable[[str, str], Any]:
     """(app player_id, day) -> `history`'s features of him that day and his log value, None when any is not known; a day after the last is the last."""
-    di, pi, L, feats = history(d)
+    di, pi, V, feats = history(d)
     def trend(k: str, day: str) -> Any:
         t, j = di.get(min(day, max(di))), pi.get(k)
-        x = None if t is None or j is None else np.append(feats[t][j], L[t, j])
+        x = None if t is None or j is None else np.append(feats[t][j], np.log(V[t, j]))
         return x if x is not None and np.isfinite(x).all() else None
     return trend

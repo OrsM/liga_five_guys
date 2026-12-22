@@ -1,6 +1,6 @@
 """The test of the engine: play real squads forward from past evenings, one plan a night, and count the points. An account is any of the five managers' squads as it stood on one of the evenings EVERY few
 days apart, with the owner's cash or none if he owed; it is played for as many jornadas as the engine plans ahead. Everything is decided on the log as it stood that evening. A bid wins if it reaches what the
-auction really went for (or nobody bought), only free players are bought, a sale takes the offer that stood, or for a player who had none one drawn from the real offers over value (the same for every
+auction really went for (or nobody bought, or we did), only free players are bought, a sale takes the offer that stood, or for a player who had none one drawn from the real offers over value (the same for every
 engine that evening), from the second evening after he was bought (his first offer comes at the next close), each round fields the eleven the forecast picks at the last close before its lock, a lock in debt scores 0, and every point pays 100,000.
 
     python tools/replay.py TREE LOG CACHE OUT      # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
@@ -33,6 +33,8 @@ def main(log: str, cache: str, out: str) -> None:
     points = {b[0]: {k: p - a[2].get(k, (0.0, 0.0))[0] for k, (p, _) in b[2].items()} for a, b in zip(hist, hist[1:])}
     evening = {s[:10]: s for s in data.fetches(d, "api_market") if s[11:15] <= CLOSE and s >= data.fetches(d, "api_players_all")[0]}
     sold_for = {(p, at[:10]): float(m) for k, p, at, m in zip(*(d["api_activity"][c] for c in ("kind", "player_id", "at", "amount"))) if k == "buy"}
+    ours = {(m.player, m.end[:10]) for m in clearing.closed(d["api_market"], d["api_activity"], data.fetches(d, "api_activity")[-1]) if m.over == 0}
+    sold_for = {k: m for k, m in sold_for.items() if k not in ours}
     real_account, tonight = state.account, dict[Any, Any]()
     for f, name in ((forecast, "history"), (forecast, "rounds"), (forecast, "expected"), (forecast, "values"), (ids, "registry"), (clearing, "closed"), (forecast, "trends"), (clearing, "rivals")):
         if hasattr(f, name):
