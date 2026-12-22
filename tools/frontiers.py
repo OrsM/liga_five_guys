@@ -12,8 +12,8 @@ from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["rules", "ingest", "run"]
-OWNS = {**dict.fromkeys(["parse", "text", "names", "source", "auth", "publish"], "rules"),
-        **dict.fromkeys(["ingest", "league", "tidy", "sources", "futbolfantasy", "laliga_api"], "ingest"),
+OWNS = {**dict.fromkeys(["parse", "text", "names", "source", "auth", "tidy", "publish"], "rules"),
+        **dict.fromkeys(["ingest", "sources", "futbolfantasy", "laliga_api"], "ingest"),
         **dict.fromkeys(["act", "unlike", "corestage", "run", "runstatus"], "run")}
 
 
@@ -88,12 +88,12 @@ def dependents(graph: Mapping[str, set[str]], changed: set[str]) -> set[str]:
 
 def _selftest() -> None:
     """A later layer's import is a crossing, in any form and lazily; an earlier or same layer's is not; a clean graph has none."""
-    clean = {"parse": "x = 1\n", "text": "from ffcore import parse\n", "tidy": "from ffcore.text import f\n", "ingest": "import ffcore.tidy\nfrom ffcore import parse\n",
+    clean = {"parse": "x = 1\n", "text": "from ffcore import parse\n", "laliga_api": "from ffcore.text import f\n", "ingest": "import ffcore.laliga_api\nfrom ffcore import parse\n",
              "run": "import ingest\n", "mystery": "import run\n"}
     assert crossings(clean) == [], "earlier and same layers, and a module in no layer, cross nothing"
-    seeded = {**clean, "parse": "def f():\n    from ffcore import tidy\n", "text": "import ffcore.tidy\n", "tidy": "from run import g\n"}
-    assert {(c.file, c.layer, c.line) for c in crossings(seeded)} == {("parse", "rules", 2), ("text", "rules", 1), ("tidy", "ingest", 1)}, "a lazy import is found, at its line"
-    assert [(c.file, c.line) for c in crossings({**clean, "tidy": "def _selftest():\n    import run\n\nX = 1\n"})] == [("tidy", 2)], \
+    seeded = {**clean, "parse": "def f():\n    from ffcore import laliga_api\n", "text": "import ffcore.laliga_api\n", "laliga_api": "from run import g\n"}
+    assert {(c.file, c.layer, c.line) for c in crossings(seeded)} == {("parse", "rules", 2), ("text", "rules", 1), ("laliga_api", "ingest", 1)}, "a lazy import is found, at its line"
+    assert [(c.file, c.line) for c in crossings({**clean, "laliga_api": "def _selftest():\n    import run\n\nX = 1\n"})] == [("laliga_api", 2)], \
         "a self-test's import of a later layer is a crossing, at its line"
     assert crossings({**clean, "parse": "import mystery\n"}) == [], "a module in no layer is not a crossing"
     graph = {"a": {"b"}, "b": {"c"}, "c": set(), "d": {"c"}, "e": set()}

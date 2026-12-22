@@ -22,8 +22,7 @@ from urllib.parse import urlparse
 
 
 from ffcore.auth import API_BASE, TokenStore
-from ffcore.league import load_config
-from ffcore.tidy import ROOT, TIDY, csv_string
+from ffcore.tidy import TIDY, csv_string, root
 from ffcore.futbolfantasy import MATCH_KEY_RE
 from sources import source, source_for, sources
 
@@ -33,7 +32,7 @@ from ffcore.source import Source
 __all__ = ["snapshots", "state", "doc_keys", "documents", "due",
           "fetch", "parse"]
 
-RAW = ROOT / "raw"
+RAW = root() / "raw"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
@@ -251,7 +250,6 @@ def fetch(only: tuple[str, ...] | None = None) -> Path:
         last: dict[str, float] = {}
         down: collections.Counter[str] = collections.Counter()
         again: set[str] = set()
-        context = {"me": load_config().me}
         while queue:
             src = queue.pop(0)
             if not requested(src, prev, stamp, only):
@@ -294,7 +292,7 @@ def fetch(only: tuple[str, ...] | None = None) -> Path:
                 continue
             fails.pop(src.key, None)
             if src.follow:
-                more = src.follow(r.text, context)
+                more = src.follow(r.text)
                 queue += more
                 if more:
                     print(f"  {src.key}: leads to {len(more)} page(s)")
@@ -362,7 +360,6 @@ def parse() -> dict[str, int]:
     parsed = rows_out = market_rows = 0
     for i in range(0, len(walk), CHUNK):
         need: dict[str, set[str]] = {}
-        home: dict[str, str] = {}
         for _stamp, docs in walk[i:i + CHUNK]:
             for page, (ck, origin) in docs.items():
                 if not source_for(page):
@@ -372,12 +369,11 @@ def parse() -> dict[str, int]:
                 if key not in cached:
                     cached.add(key)
                     need.setdefault(origin, set()).add(page)
-                    home[key] = source(page).table
         fresh = _parse_all(need)
         origins.update(origin for origin, pages in need.items() if pages)
         parsed += len(fresh)
         rows_out += sum(len(rows) for rows in fresh.values())
-        market_rows += sum(len(rows) for key, rows in fresh.items() if home[key] == "market")
+        market_rows += sum(len(rows) for key, rows in fresh.items() if key.startswith("market:"))
         TIDY.mkdir(parents=True, exist_ok=True)
         with (TIDY / _CACHE).open("a", encoding="utf-8") as fh:
             for key, rows in fresh.items():
@@ -397,6 +393,11 @@ CHUNK = 25
 _CACHE = "parsed.jsonl"
 
 
+def _key_of(record: bytes) -> str:
+    """The key of a record of the parse cache, without reading its rows."""
+    return record[7:record.find(b'"', 7)].decode()
+
+
 def _keys_held() -> list[str]:
     """The key of each record of the parse cache, in order (none without one). A last record left half written, by a run that was killed or a
     full disk, is cut off: the next would be written onto it."""
@@ -405,7 +406,7 @@ def _keys_held() -> list[str]:
         with (TIDY / _CACHE).open("rb+") as fh:
             for line in fh:
                 if line.endswith(b"\n"):
-                    keys.append(line[7:line.find(b'"', 7)].decode())
+                    keys.append(_key_of(line))
                     whole += len(line)
             fh.truncate(whole)
     except FileNotFoundError:
@@ -416,9 +417,8 @@ def _keys_held() -> list[str]:
 def _keep_cache(keys: set[str]) -> None:
     path = TIDY / _CACHE
     tmp = path.with_suffix(".tmp")
-    with path.open(encoding="utf-8") as src, tmp.open("w", encoding="utf-8") as dst:
-        dst.writelines(line for line in src
-                       if line[7:line.find('"', 7)] in keys)
+    with path.open("rb") as src, tmp.open("wb") as dst:
+        dst.writelines(line for line in src if _key_of(line) in keys)
     tmp.replace(path)
 
 
@@ -542,11 +542,9 @@ def _fetch_selftest() -> None:
         def bearer(self) -> str:
             return "stub"
 
-    me = types.SimpleNamespace(me="stub")
     with tempfile.TemporaryDirectory() as tmp, \
             mock.patch.object(sys.modules[__name__], "RAW", Path(tmp) / "raw"), \
             mock.patch.object(sys.modules[__name__], "TokenStore", Tokens), \
-            mock.patch.object(sys.modules[__name__], "load_config", lambda: me), \
             mock.patch.object(httpx, "Client", Client), \
             mock.patch.object(time, "sleep", lambda _s: None):
         import contextlib
@@ -711,15 +709,15 @@ def _selftest() -> None:
 
     from ffcore.futbolfantasy import parse_market
     from ffcore.source import Source
-    every = Source("m", "market", "u", parse_market, cadence="every_run")
-    daily = Source("m", "market", "u", parse_market, cadence="daily")
+    every = Source("m", "u", parse_market, cadence="every_run")
+    daily = Source("m", "u", parse_market, cadence="daily")
     seen_today = {"m": {"seen": "2026-08-15T0940Z"}}
     assert due(every, seen_today, "2026-08-15")
     assert not due(daily, seen_today, "2026-08-15")
     assert due(daily, seen_today, "2026-08-16")
     assert due(daily, {}, "2026-08-15")
 
-    twice = Source("m", "market", "u", parse_market, cadence="twice_daily")
+    twice = Source("m", "u", parse_market, cadence="twice_daily")
     assert not due(twice, {"m": {"seen": "2026-08-15T0940Z"}},
                    "2026-08-15T1200Z")
     assert due(twice, {"m": {"seen": "2026-08-15T0940Z"}},
@@ -727,7 +725,7 @@ def _selftest() -> None:
     assert due(twice, {}, "2026-08-15T0000Z")
 
     order = [x.key for x in _by_host([
-        Source(k, "t", "https://%s/%s" % (k[0], k), lambda *_: [])
+        Source(k, "https://%s/%s" % (k[0], k), lambda *_: [])
         for k in ("a1", "a2", "a3", "b1", "b2")])]
     assert order == ["a1", "b1", "a2", "b2", "a3"], order
     assert not due(twice, {"m": {"seen": "2026-08-15T2340Z"}},

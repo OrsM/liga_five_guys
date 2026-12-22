@@ -21,11 +21,11 @@ then `src/run.py`, then commits and pushes the report. The page is notes.lemonwo
 | `lfg-list` (every 5 min) | lists every squad player that has no listing |
 | `lfg-watch` (every minute) | runs when the page's Refresh was pressed, and once in the 3 hours before the lock |
 
-You edit `inputs/league.ini`. The app login renews itself twice a day and lasts while it does; when it cannot, the phone says so half a day
+The app login renews itself twice a day and lasts while it does; when it cannot, the phone says so half a day
 before it ends. Then: `PYTHONPATH=src uv run python -m ffcore.auth --login`, and what it prints.
 
 The units are in `tools/systemd` (`systemctl --user link` each, `enable --now` the timers). After a disk loss: clone the repo to the same place,
-link `tools/lfg-run`, `lfg-watch` and `lfg-publish` into `~/.local/bin`, log in again, link the units; the first parse takes half an hour, so
+link `tools/lfg-run` and `lfg-watch` into `~/.local/bin`, log in again, link the units; the first parse takes half an hour, so
 run it by hand (`tools/locked-run env PYTHONPATH=src uv run python src/ingest.py parse`). GitHub has everything but `store/runs.jsonl` and the login.
 Give a worktree its own `.venv`: `uv run` installs the project it runs in into the venv it uses.
 
@@ -34,7 +34,7 @@ Give a worktree its own `.venv`: `uv run` installs the project it runs in into t
     fetch    src/ingest.py     pages -> data/raw/ (append-only archive); sources.py says what, ffcore/ holds the parsers
     parse    src/ingest.py     raw pages -> data/tidy/parsed.jsonl, each page keyed by its content and its parser's code
     board    core/             the log -> reports/decisions.json
-    publish  src/publish.py    the board -> the page, and the message -> the phone
+    publish  src/publish.py    the board -> the page (~/list-data/fantasy), and the message -> the phone
 
 `core/` is the engine, 600 lines at most (with `src/corestage.py`). Each layer can be improved alone:
 

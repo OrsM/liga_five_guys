@@ -7,9 +7,12 @@
 
 set -euo pipefail
 
-REPO="${LFG_REPO:-$HOME/claude_projects/liga_five_guys}"
 UV="$HOME/.local/bin/uv"
-cd "$REPO"
+cd "$(dirname "$(readlink -f "$0")")/.."
+
+# What a run commits; the code is every other tracked path.
+MADE=(data reports)
+CODE=(. "${MADE[@]/#/:!}")
 
 # One run at a time, whoever asks; a later one waits up to ten minutes.
 mkdir -p "$HOME/.local/state/lfg"
@@ -20,7 +23,6 @@ if ! flock -w "${LFG_LOCK_WAIT:-600}" 9; then
 fi
 
 export PYTHONPATH=src
-export FF_ROOT=./data
 if [ "${LFG_LOOK:-}" = 1 ]; then
     export LFG_STAGES=parse LFG_TRIGGER=look
 fi
@@ -33,13 +35,12 @@ mark() { local now; now=$(date +%s)
 # In this shell, not a pipe: journald tags a line by the process that wrote it.
 indent() { while IFS= read -r line; do printf '  %s\n' "$line"; done; }
 
-# The self-tests test the code, so they run once a code passes them: the
-# code is every tracked path but what a run commits (data, reports,
-# inputs), and a change not committed always runs them.
+# The self-tests test the code, so they run once a code passes them; a
+# change not committed always runs them.
 ST_OK="$HOME/.local/state/lfg/selftests.ok"
 ST_KEY=""
-if [ -z "$(git status --porcelain --untracked-files=no -- . ':!data' ':!reports' ':!inputs')" ]; then
-    ST_KEY="$(git ls-tree HEAD | grep -vP '\t(data|reports|inputs)$' | git hash-object --stdin)"
+if [ -z "$(git status --porcelain --untracked-files=no -- "${CODE[@]}")" ]; then
+    ST_KEY="$(git ls-files -s -- "${CODE[@]}" | git hash-object --stdin)"
 fi
 ST_PID=""
 if [ "${LFG_LOOK:-}" = 1 ]; then
@@ -50,7 +51,7 @@ else
     log "self-tests"
     ST_OUT="$(mktemp)"
     trap 'rm -f "$ST_OUT"' EXIT
-    bash tools/selftests.sh >"$ST_OUT" 2>&1 &
+    tools/gate --full >"$ST_OUT" 2>&1 &
     ST_PID=$!
 fi
 
@@ -72,7 +73,7 @@ if [ -n "$ST_PID" ]; then
         indent < "$ST_OUT"
     else
         log "  self-tests failed alongside the fetch -- re-running alone to confirm"
-        if ! bash tools/selftests.sh 2>&1 | indent; then
+        if ! tools/gate --full 2>&1 | indent; then
             log "self-tests failed — refusing to build a report"
             exit 1
         fi
@@ -89,8 +90,8 @@ RC=0; "$UV" run --frozen python src/run.py $STAGES || RC=$?
 mark run
 
 log "commit"
-if [ -n "$(git status --porcelain data reports inputs)" ]; then
-    git add -A data reports inputs
+if [ -n "$(git status --porcelain "${MADE[@]}")" ]; then
+    git add -A "${MADE[@]}"
     git -c user.name='report-bot' -c user.email='report-bot@users.noreply.github.com' \
         commit -q -m "report: $(date -u +%Y-%m-%dT%H%MZ)"
     log "  committed"

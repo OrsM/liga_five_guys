@@ -3,7 +3,7 @@
 It reads the squad and the market from the app as they stand, never the board or the store. The calls are the app's own
 (fantasy-api.llt-services.com, as LaLigaApp makes them).
 
-    python src/act.py ensure    # what lfg-list runs: the squad's unlisted players listed, one JSON line
+    python src/act.py ensure    # what lfg-list runs: the squad's unlisted players listed; one JSON line, none when there was nothing to do
 
 This module sends no bid and accepts no offer.
 """
@@ -50,13 +50,13 @@ class App:
         return None if status in OK else "the app said %d: %s" % (status, json.dumps(reply)[:200])
 
 
-def home(call: Call, base: str) -> tuple[str, str] | str:
-    """Your league's id in the app and your team's in it, or "!" and why not."""
+def home(call: Call, base: str) -> tuple[str, str]:
+    """Your league's id in the app and your team's in it."""
     status, leagues = call("GET", API_LEAGUES_URL.format(base=base), None)
     got = [(r["league_id"], r["team_id"]) for r in parse_api_leagues(json.dumps(leagues), "")] \
         if status == 200 else []
     if len(got) != 1:
-        return "!the app's leagues: %s" % (status if status != 200 else "%d, not one" % len(got))
+        raise ValueError("the app's leagues: %s" % (status if status != 200 else "%d, not one" % len(got)))
     return got[0]
 
 
@@ -80,38 +80,34 @@ class Ensured(NamedTuple):
 def ensure_listed(app: App, team: str) -> Ensured:
     """Every player of team's squad, as the app reads it now, that has no listing of the team in the league market and no
     bid placed on him is put on the market (list_player; a refusal does not stop the others). A player without a playerTeam
-    id (not yet in the squad) is left alone, and one the app says is already listed counts as listed. A second run lists nothing. Never raises: an unreadable app or an error is a refusal of "the app"."""
+    id (not yet in the squad) is left alone, and one the app says is already listed counts as listed. A second run lists nothing."""
+    teams, market = app.get(API_TEAMS_URL), app.get(API_MARKET_URL)
+    if not isinstance(teams, list) or not isinstance(market, list):
+        raise ValueError("squad or market not readable")
+    rows = parse_api_market(json.dumps(market), "")
+    listed = {r["player_id"] for r in rows if r["seller"] == TEAM_SELLER}
+    bid_on = {r["player_id"] for r in rows if r["bid_id"]}
+    squad = [r for r in parse_api_teams(json.dumps(teams), "")
+             if r["table"] == "api_teams" and r["team_id"] == team and r["player_team_id"]]
+    todo = [r for r in squad if r["player_id"] not in listed | bid_on]
+    out = Ensured([], [], len(squad) - len(todo))
+    for r in todo:
+        why = list_player(app, r)
+        if why is None:
+            out.listed.append(r["player_name"])
+        else:
+            out.refused.append((r["player_name"], why))
+    return out
+
+
+def ensure(login: Callable[[], Call], base: str) -> Ensured:
+    """ensure_listed for the one team and league the login holds. Never raises: no login, an unreadable app or an error is a refusal of "the app"."""
     try:
-        teams, market = app.get(API_TEAMS_URL), app.get(API_MARKET_URL)
-        if not isinstance(teams, list) or not isinstance(market, list):
-            return Ensured([], [("the app", "squad or market not readable")], 0)
-        rows = parse_api_market(json.dumps(market), "")
-        listed = {r["player_id"] for r in rows if r["seller"] == TEAM_SELLER}
-        bid_on = {r["player_id"] for r in rows if r["bid_id"]}
-        squad = [r for r in parse_api_teams(json.dumps(teams), "")
-                 if r["table"] == "api_teams" and r["team_id"] == team and r["player_team_id"]]
-        todo = [r for r in squad if r["player_id"] not in listed | bid_on]
-        out = Ensured([], [], len(squad) - len(todo))
-        for r in todo:
-            why = list_player(app, r)
-            if why is None:
-                out.listed.append(r["player_name"])
-            else:
-                out.refused.append((r["player_name"], why))
-        return out
+        call = login()
+        league, team = home(call, base)
+        return ensure_listed(App(call, base, league), team)
     except Exception as e:
         return Ensured([], [("the app", "%s: %s" % (type(e).__name__, e))], 0)
-
-
-def ensure(call: Call, base: str) -> Ensured:
-    """ensure_listed for the one team and league the login holds. Never raises."""
-    try:
-        h = home(call, base)
-    except Exception as e:
-        h = "!%s: %s" % (type(e).__name__, e)
-    if isinstance(h, str):
-        return Ensured([], [("the app", h[1:])], 0)
-    return ensure_listed(App(call, base, h[0]), h[1])
 
 
 def http_call() -> Call:
@@ -165,31 +161,33 @@ def _selftest() -> None:
         return call, sent
 
     call, sent = world({"1"}, bids=frozenset({"2"}))
-    got = ensure(call, base)
+    got = ensure(lambda: call, base)
     assert sorted(got.listed) == ["Cai", "Dan"] and not got.refused and got.already == 2, got
     assert sorted(b["playerId"] for b in sent) == [103, 104], "exactly the unlisted, not the bid-pending, not the one not yet in the squad"
-    again = ensure(call, base)
+    again = ensure(lambda: call, base)
     assert not again.listed and not again.refused and again.already == 4 and len(sent) == 2, ("idempotent", again)
     call, sent = world(set(), refuse=frozenset({"2"}), already=frozenset({"3"}))
-    got = ensure(call, base)
+    got = ensure(lambda: call, base)
     assert sorted(got.listed) == ["Ana", "Cai", "Dan"] and [n for n, _ in got.refused] == ["Beto"] and len(sent) == 4, \
         ("already listed counts as listed; a refusal is reported and the others go on", got)
     assert "the app said 400" in got.refused[0][1]
     call, sent = world(set(squad))
-    assert ensure(call, base) == Ensured([], [], 4) and sent == [], "all listed: no change"
+    assert ensure(lambda: call, base) == Ensured([], [], 4) and sent == [], "all listed: no change"
     for now, want in ((9e6, [9000000] * 4), (1.0, [2000000, 3000000, 4000000, 5000000])):
         call, sent = world(set(), now=now)
-        ensure(call, base)
+        ensure(lambda: call, base)
         assert sorted(b["salePrice"] for b in sent) == want, ("the price is the greater of the value and the app's now", sent)
 
     def down(method: str, url: str, body: dict[str, Any] | None) -> tuple[int, Any]:
         raise OSError("down")
-    deads: list[Call] = [down, lambda m, u, b: (500, {})]
+    deads: list[Call] = [down, lambda m, u, b: (500, {}), lambda m, u, b: (200, [{"id": 77, "team": {"id": me}}] if "/leagues?" in u else {})]
     for dead in deads:
-        got = ensure(dead, base)
+        got = ensure(lambda: dead, base)
         assert not got.listed and got.refused and got.refused[0][0] == "the app", "never raises"
-    got = ensure_listed(App(lambda m, u, b: (200, {}), base, "77"), me)
-    assert not got.listed and got.refused, "an unreadable squad lists nothing"
+
+    def no_login() -> Call:
+        raise OSError("no token")
+    assert ensure(no_login, base) == Ensured([], [("the app", "OSError: no token")], 0), "nor without a login"
     print("act self-test OK")
 
 
@@ -197,9 +195,10 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         _selftest()
     elif sys.argv[1:2] == ["ensure"]:
-        done = ensure(http_call(), API_BASE)
-        print(json.dumps({"listed": done.listed, "refused": [{"name": n, "why": w} for n, w in done.refused],
-                          "already": done.already}))
+        done = ensure(http_call, API_BASE)
+        if done.listed or done.refused:
+            print(json.dumps({"listed": done.listed, "refused": [{"name": n, "why": w} for n, w in done.refused],
+                              "already": done.already}))
     else:
         print(__doc__)
         raise SystemExit(2)

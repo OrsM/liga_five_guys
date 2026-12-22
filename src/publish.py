@@ -1,4 +1,4 @@
-"""The two stages after the board is made: `main` copies it to the page (~/.local/bin/lfg-publish), and `tell` sends the one message of the
+"""The two stages after the board is made: `main` copies it to the page (destination()), and `tell` sends the one message of the
 service (LFG_NOTIFY=1), what is still open before the next deadline, through the site's API on this machine. LFG_NO_PUBLISH=1 does neither.
 Standard library only, so that src/runstatus.py can tell of a failed run when the environment is broken."""
 from __future__ import annotations
@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import tempfile
 import time
 import urllib.request
 from collections.abc import Callable
@@ -15,10 +16,10 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from ffcore.auth import TokenStore
+from ffcore.tidy import root
 
-__all__ = ["PAGES", "board_path", "due", "failure", "last_board", "main", "message", "say", "tell"]
+__all__ = ["PAGES", "board_path", "destination", "due", "failure", "last_board", "main", "message", "put", "say", "tell"]
 
-PUBLISH = Path.home() / ".local/bin/lfg-publish"
 NOTIFY = "http://127.0.0.1:3000/api/fantasy-notify"
 HOST = "notes.lemonworlds.com"  # the site answers /api/ for this name only
 MADRID = ZoneInfo("Europe/Madrid")
@@ -236,7 +237,7 @@ def failure(board: Board | None, now: datetime, started: datetime) -> str:
 
 def board_path() -> Path:
     """Where the board is: corestage writes it, `tell` and the page's copy read it."""
-    return Path(os.environ.get("FF_ROOT") or Path(__file__).resolve().parents[1] / "data").parent / "reports/decisions.json"
+    return root().parent / "reports/decisions.json"
 
 
 def last_board() -> Board | None:
@@ -248,12 +249,25 @@ def last_board() -> Board | None:
         return None
 
 
-def main() -> None:
-    """Copy the board to the page."""
+def destination() -> Path:
+    """The directory the page's API serves: LFG_PUBLISH_DEST, else $LIST_DATA_DIR/fantasy, else ~/list-data/fantasy."""
+    return Path(os.environ.get("LFG_PUBLISH_DEST") or Path(os.environ.get("LIST_DATA_DIR") or Path.home() / "list-data") / "fantasy")
+
+
+def put(name: str, text: str) -> None:
+    """Write text to the file `name` of destination(), whole through a temporary name renamed over it; nothing under LFG_NO_PUBLISH=1."""
     if os.environ.get("LFG_NO_PUBLISH") == "1":
-        print("  (skipped: LFG_NO_PUBLISH=1)")
-    elif subprocess.run([str(PUBLISH)], check=False).returncode != 0:
-        raise SystemExit("publish failed: the report is still in the repo")
+        return
+    destination().mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=destination(), prefix=".%s." % name)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, destination() / name)
+
+
+def main() -> None:
+    """Copy the board just made to the page."""
+    put("decisions.json", board_path().read_text(encoding="utf-8"))
 
 
 def _login_ends(now: datetime) -> datetime | None:
@@ -399,6 +413,7 @@ def _selftest_say(tmp: Path) -> None:
     """What is sent and to whom, on a server of the test's own; when nothing is; and that a message not sent fails."""
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
+    from unittest import mock
     seen: list[tuple[str, str | None, Any]] = []
     reply: list[Any] = [200, b'{"sent": true}']
     waits: list[float] = []
@@ -426,8 +441,9 @@ def _selftest_say(tmp: Path) -> None:
 
     def post(text: str) -> str:
         return _post(text, url)
-    saved = {k: os.environ.pop(k, None) for k in ("FF_ROOT", "LFG_NOTIFY", "LFG_NO_PUBLISH")}
-    try:
+    with mock.patch.dict(os.environ):
+        for k in ("LFG_NOTIFY", "LFG_NO_PUBLISH"):
+            os.environ.pop(k, None)
         say("hi", post)
         assert not seen, "not asked to: silence"
         os.environ["LFG_NOTIFY"] = "1"
@@ -461,19 +477,17 @@ def _selftest_say(tmp: Path) -> None:
         seen.clear()
         tell(post)
         assert len(seen) == 1 and "Nothing to do" in seen[0][2]["text"], "the message of the board as it is on disk"
+        os.environ["LFG_PUBLISH_DEST"] = str(tmp / "page")
         os.environ["LFG_NO_PUBLISH"] = "1"
         tell(post)
         main()
-        assert len(seen) == 1, "LFG_NO_PUBLISH=1 sends nothing"
+        assert len(seen) == 1 and not (tmp / "page").exists(), "LFG_NO_PUBLISH=1 sends and copies nothing"
         del os.environ["LFG_NO_PUBLISH"]
+        main()
+        assert [(p.name, p.read_text()) for p in (tmp / "page").iterdir()] == [("decisions.json", board_path().read_text())], "the page gets the board of this run's data, whole"
         site.shutdown()
         site.server_close()
         assert fails(lambda: say("hi", post, waits.append)), "no site"
-    finally:
-        for k, v in saved.items():
-            os.environ.pop(k, None)
-            if v is not None:
-                os.environ[k] = v
 
 
 def _selftest() -> None:

@@ -56,12 +56,12 @@ def _sample(hits: collections.Counter[str], stop: threading.Event, tid: int) -> 
 
 
 def _commit(repo: Path = Path(".")) -> str:
-    """The last commit that changed the code: the report, data and input
+    """The last commit that changed the code: the report and data
     commits every run makes do not count."""
     try:
         return subprocess.run(
             ["git", "-C", str(repo), "log", "-1", "--format=%h", "--", ".",
-             ":!data", ":!reports", ":!inputs"],
+             ":!data", ":!reports"],
             capture_output=True, text=True, check=True).stdout.strip() or "?"
     except (OSError, subprocess.CalledProcessError):
         return "?"
@@ -131,6 +131,7 @@ def _stages(argv: list[str], every: Sequence[Stage],
 def _selftest_runs() -> None:
     import tempfile
     import types
+    from unittest import mock
 
     fake = types.ModuleType("fake_stages")
 
@@ -147,7 +148,7 @@ def _selftest_runs() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         git = ["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run([*git[:3], "init", "-q"], check=True)
-        for f in ("src/a.py", "reports/b.json", "data/c.csv", "inputs/d.ini"):
+        for f in ("src/a.py", "reports/b.json", "data/c.csv"):
             (Path(tmp) / f).parent.mkdir(parents=True, exist_ok=True)
             (Path(tmp) / f).write_text(f)
             subprocess.run([*git, "add", f], check=True)
@@ -155,10 +156,10 @@ def _selftest_runs() -> None:
             if f == "src/a.py":
                 code = _commit(Path(tmp))
         assert code != "?" and _commit(Path(tmp)) == code, \
-            "the code's commit: a report, data or input commit does not change it"
-    asked = os.environ.pop("LFG_TRIGGER", None)  # the phone's button sets it: say what we want
-    root = os.environ.get("FF_ROOT")
-    try:
+            "the code's commit: a report or data commit does not change it"
+    with mock.patch.dict(os.environ):
+        os.environ.pop("LFG_TRIGGER", None)  # the phone's button sets it: say what we want
+        os.environ.pop("LFG_NO_PUBLISH", None)
         with tempfile.TemporaryDirectory() as tmp:
             os.environ["FF_ROOT"] = str(Path(tmp) / "data")
             os.environ["LFG_PUBLISH_DEST"] = str(Path(tmp) / "fantasy")
@@ -198,15 +199,6 @@ def _selftest_runs() -> None:
                 ("done", "service"), ("failed", "service"), ("failed", "button"), ("failed", "button"), ("done", "button")], \
                 "every run is logged once, in order, with how it was asked for: LFG_TRIGGER, else the service"
             assert all(r["commit"] and r["peak_mb"] for r in runs), "commit and memory recorded"
-    finally:
-        os.environ.pop("LFG_PUBLISH_DEST", None)
-        os.environ.pop("LFG_TRIGGER", None)
-        if asked is not None:
-            os.environ["LFG_TRIGGER"] = asked
-        if root is None:
-            os.environ.pop("FF_ROOT", None)
-        else:
-            os.environ["FF_ROOT"] = root
 
 
 def _selftest_account() -> None:
@@ -288,8 +280,10 @@ def _selftest_board() -> None:
     import corestage  # noqa: F401 -- puts core/ on the path
     from datetime import datetime, timedelta, timezone
     import numpy as np
-    from core import board, decide
+    import publish
+    from core import board, decide, state
 
+    assert publish.PAGES.keys() | publish.NEWS.keys() == state.TABLES.keys(), "every table the board rests on has its name in the message, and no other"
     close = datetime(2026, 12, 22, 21, 24, tzinfo=timezone.utc)
     places = ["POR"] + ["DEF"] * 4 + ["MED"] * 4 + ["DEL"] * 3
     squad = [dict(name="%s%d" % (pos, i), pos=pos, e=np.array([5.0 - i / 10, 5.0])) for i, pos in enumerate(places)]
@@ -458,8 +452,6 @@ if __name__ == "__main__":
         for _stage in STAGES:
             assert callable(call(_stage.spec)), _stage.name
         assert [st.name for st in STAGES] == ["parse", "board", "publish", "message"], "the board goes out once it is made, then its message"
-        _script = Path.home() / ".local/bin/lfg-publish"
-        assert not _script.is_file() or "decisions.json" in _script.read_text(), "lfg-publish copies the board"
         assert [st.makes for st in STAGES] == sorted((st.makes for st in STAGES), reverse=True), \
             "the stages that make the report come first"
         print("run.py selftest OK (%d stages)" % len(STAGES))

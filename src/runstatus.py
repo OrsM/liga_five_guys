@@ -7,7 +7,7 @@ last stamped less than LIVE_SECONDS ago is live (the report page's 15 minutes); 
 A run whose own record says done but whose wrapper then exits non-zero (the report commit or push step of lfg-run) shows done: the
 record is the run's, and the wrapper's failure after the report is out is in the journal.
 
-Commands, with the standard library only: `abandoned TRIGGER SINCE` (record_abandoned), `due` (exit 0 when lfg-watch is to start lfg.service
+Commands, with the standard library only: `abandoned TRIGGER SINCE` (record_abandoned), `where` (prints the directory the page is served from), `due` (exit 0 when lfg-watch is to start lfg.service
 for a lock) and `failed` (lfg.service ended badly: say so unless its run got as far as its message)."""
 from __future__ import annotations
 
@@ -23,8 +23,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 import publish
+from ffcore.tidy import root
+from publish import destination
 
-__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "destination", "encode", "finished", "history", "last_start", "spoke", "staged", "stamp", "tell_failed"]
+__all__ = ["Live", "abandoned", "record_abandoned", "RunStatus", "StageStatus", "begun", "decode", "encode", "finished", "history", "last_start", "spoke", "staged", "stamp", "tell_failed"]
 
 STATES = ("pending", "running", "done", "failed")
 LIVE_SECONDS = 15 * 60
@@ -82,12 +84,6 @@ def decode(text: str) -> RunStatus:
     return RunStatus(**{**got, "stages": tuple(StageStatus(**s) for s in got["stages"])})
 
 
-def destination() -> Path:
-    """The fantasy directory the page's API serves: LFG_PUBLISH_DEST, else $LIST_DATA_DIR/fantasy, else ~/list-data/fantasy (the one
-    lfg-publish copies the board to)."""
-    return Path(os.environ.get("LFG_PUBLISH_DEST") or Path(os.environ.get("LIST_DATA_DIR") or Path.home() / "list-data") / "fantasy")
-
-
 class Live:
     """The status of the run now in progress, written to destination()/run.json at its start and at every change, whole through a
     temporary name renamed over it; nothing is written under LFG_NO_PUBLISH=1, and a write that fails is noted, never raised (the
@@ -114,16 +110,9 @@ class Live:
 
 
 def _publish(status: RunStatus) -> None:
-    """status written whole to destination()/run.json through a temporary name renamed over it; nothing under LFG_NO_PUBLISH=1."""
-    if os.environ.get("LFG_NO_PUBLISH") == "1":
-        return
-    path = destination() / "run.json"
+    """status written to run.json (publish.put); a write that fails is noted, never raised."""
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".run.json.")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(encode(status))
-        os.replace(tmp, path)
+        publish.put("run.json", encode(status))
     except OSError as e:
         print("  run status not written: %s" % e, file=sys.stderr)
 
@@ -137,8 +126,8 @@ def _published() -> RunStatus | None:
 
 
 def history() -> Path:
-    """The log of finished runs, one JSON object a line, beside the data directory FF_ROOT names (default ./data)."""
-    return Path(os.environ.get("FF_ROOT", "./data")).parent / "store/runs.jsonl"
+    """The log of finished runs, one JSON object a line, beside the data directory."""
+    return root().parent / "store/runs.jsonl"
 
 
 def _log(status: RunStatus) -> None:
@@ -158,7 +147,12 @@ def stamp() -> str:
 
 
 def _seconds_between(earlier: str, later: str) -> float:
-    return (datetime.strptime(later, "%Y-%m-%dT%H:%M:%SZ") - datetime.strptime(earlier, "%Y-%m-%dT%H:%M:%SZ")).total_seconds()
+    return (datetime.fromisoformat(later) - datetime.fromisoformat(earlier)).total_seconds()
+
+
+def _is_own(status: RunStatus, trigger: str, since: datetime) -> bool:
+    """Whether status is the record of the run of `trigger` asked for at `since`: one that got as far as its own record."""
+    return status.trigger == trigger and datetime.fromisoformat(status.started) >= since
 
 
 def record_abandoned(trigger: str, since: str, now: Callable[[], str]) -> bool:
@@ -169,7 +163,7 @@ def record_abandoned(trigger: str, since: str, now: Callable[[], str]) -> bool:
     event. True if it published."""
     seen, at = _published(), now()
     if seen is not None:
-        if seen.trigger == trigger and seen.started >= since:
+        if _is_own(seen, trigger, datetime.fromisoformat(since)):
             return False
         if seen.outcome == "running" and _seconds_between(seen.at, at) < LIVE_SECONDS:
             return False
@@ -187,8 +181,7 @@ def last_start() -> datetime | None:
 def spoke(status: RunStatus | None, started: datetime) -> bool:
     """Whether the run of the service that began at `started` got as far as its message, `status` being the record published: then what the
     board says stands, and if the message was not sent the run's failure is the sign of it."""
-    return status is not None and status.trigger == "service" and datetime.fromisoformat(status.started) >= started and \
-        any(s.name == "message" and s.state != "pending" for s in status.stages)
+    return status is not None and _is_own(status, "service", started) and any(s.name == "message" and s.state != "pending" for s in status.stages)
 
 
 def tell_failed(now: datetime, started: datetime, say: Callable[[str], None] = publish.say) -> None:
@@ -200,6 +193,8 @@ def tell_failed(now: datetime, started: datetime, say: Callable[[str], None] = p
 
 
 def _selftest() -> None:
+    from unittest import mock
+
     def clock(stamp: str) -> Callable[[], str]:
         def now() -> str:
             return stamp
@@ -239,8 +234,8 @@ def _selftest() -> None:
         "a run that failed before its stages is the same record, failed, with no stages"
     assert sorted(json.loads(encode(gone))) == sorted(shape), "one shape"
 
-    saved = {k: os.environ.pop(k, None) for k in ("LFG_NO_PUBLISH", "LFG_PUBLISH_DEST", "LIST_DATA_DIR", "FF_ROOT")}
-    try:
+    with mock.patch.dict(os.environ):
+        os.environ.pop("LFG_NO_PUBLISH", None)
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "fantasy"
             os.environ["LFG_PUBLISH_DEST"] = str(dest)
@@ -315,18 +310,15 @@ def _selftest() -> None:
             Live("service", "abc1234", names, now=clock("t")).end(True)
             del os.environ["LFG_PUBLISH_DEST"]
             os.environ["LIST_DATA_DIR"] = tmp
-            assert destination() == Path(tmp) / "fantasy", "the same directory lfg-publish copies the board to"
-    finally:
-        for k, v in saved.items():
-            os.environ.pop(k, None)
-            if v is not None:
-                os.environ[k] = v
+            assert destination() == Path(tmp) / "fantasy"
     print("runstatus self-test OK")
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["abandoned"]:
         record_abandoned(sys.argv[2], sys.argv[3], stamp)
+    elif sys.argv[1:] == ["where"]:
+        print(destination())
     elif sys.argv[1:] == ["due"]:
         last = publish.last_board()
         raise SystemExit(0 if last and publish.due(last, datetime.now(timezone.utc), last_start()) else 1)

@@ -12,6 +12,7 @@
 
 set -euo pipefail
 
+export LFG_CAP="${LFG_CAP:-1500M}"
 exec systemd-run --user --scope --quiet --collect \
-    -p MemoryMax="${LFG_CAP:-1500M}" -p MemorySwapMax=0 \
+    -p MemoryMax="$LFG_CAP" -p MemorySwapMax=0 \
     -- "$@"

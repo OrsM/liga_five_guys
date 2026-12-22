@@ -7,15 +7,15 @@ from pathlib import Path
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-__all__ = ["ROOT", "TIDY", "input_path", "csv_string"]
-
-ROOT = Path(os.environ.get("FF_ROOT", "./data"))
-TIDY = ROOT / "tidy"
+__all__ = ["TIDY", "root", "csv_string"]
 
 
-def input_path(name: str) -> Path:
-    p = Path("inputs") / name
-    return p if p.exists() else Path(name)
+def root() -> Path:
+    """The data directory, FF_ROOT or else data/ of the tree this file is in; reports/ and store/ are beside it."""
+    return Path(os.environ.get("FF_ROOT") or Path(__file__).resolve().parents[2] / "data")
+
+
+TIDY = root() / "tidy"
 
 
 def csv_string(rows: Iterable[Mapping[str, Any]], fieldnames: Sequence[str]) -> str:

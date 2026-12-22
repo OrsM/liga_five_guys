@@ -8,52 +8,33 @@
 # It only starts the run; what the page shows of it (run.json) is written by the run, whatever started it.
 #
 #   systemctl --user start lfg-watch.service    # check once, now
-#   journalctl --user -u lfg-watch -n 30        # what it did
+#   journalctl --user -u lfg-watch -n 30        # what it did, the run it made included
 
 set -uo pipefail
 
-DEST="${LIST_DATA_DIR:-$HOME/list-data}/fantasy"
-STATE="$HOME/.local/state/lfg"
-LOG="$STATE/run.log"
-mkdir -p "$STATE" "$DEST"
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
+status() { /usr/bin/python3 src/runstatus.py "$@"; }
 
 # Near a lock, one run of the service, which sends the message (publish.due says when).
-REPO="${LFG_REPO:-$HOME/claude_projects/liga_five_guys}"
-if /usr/bin/python3 "$REPO/src/runstatus.py" due; then
+if status due; then
     echo "a lock is near: starting lfg.service"
     systemctl --user start --no-block lfg.service
-fi
-
-# A run already in flight: leave it alone rather than stacking a second one on
-# top of it. The lock is the pid file, and a stale one is ignored.
-LOCK="$STATE/run.pid"
-if [ -f "$LOCK" ] && kill -0 "$(cat "$LOCK" 2>/dev/null)" 2>/dev/null; then
-    echo "a run is already in flight"; exit 0
 fi
 
 # The request is claimed by a mv before it is read, so a press between the read
 # and the removal is kept for the next round, not lost; taking it before the run
 # means a button pressed during the run queues the next one rather than being
 # silently eaten.
+DEST=$(status where) || exit 1
 REQ=$(mv "$DEST/rerun.json" "$DEST/rerun.taken" 2>/dev/null && cat "$DEST/rerun.taken"; rm -f "$DEST/rerun.taken")
 [ -n "$REQ" ] || exit 0
 echo "requested: $REQ"
 
-echo $$ > "$LOCK"
-trap 'rm -f "$LOCK"' EXIT
-
-: > "$LOG"
-echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  starting" >> "$LOG"
-
 # LFG_TRIGGER is all this adds to the run: the run's status (run.json) and its line in
 # store/runs.jsonl (src/runstatus.py) are written by the run itself, the same for every run, and say the button asked for it.
+# A run already going holds the run lock, and lfg-run waits for it.
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-if LFG_TRIGGER=button "$HOME/.local/bin/lfg-run" >> "$LOG" 2>&1; then
-    echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  done" >> "$LOG"
-else
-    echo "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')  FAILED — see journalctl on the box" >> "$LOG"
+if ! LFG_TRIGGER=button tools/lfg-run; then
     # a run that failed before its own record (the fetch, the self-tests) is recorded failed, by the same writer
-    (cd "$REPO" && PYTHONPATH=src "$HOME/.local/bin/uv" run --frozen python src/runstatus.py abandoned button "$SINCE") >> "$LOG" 2>&1 || true
+    status abandoned button "$SINCE" || true
 fi
-
-rm -f "$LOCK"

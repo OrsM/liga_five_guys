@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any
 
 from ffcore.parse import Row
 
-from ffcore.source import Source, _once, _rebuild
+from ffcore.source import Source
 
 __all__ = ["LFG_SOURCE", "API_LEAGUES_KEY", "API_LEAGUES_URL",
            "API_MARKET_URL", "API_ACTIVITY_URL", "API_TEAMS_URL", "ROW_TABLE",
@@ -17,7 +18,7 @@ __all__ = ["LFG_SOURCE", "API_LEAGUES_KEY", "API_LEAGUES_URL",
            "ACT_TRANSFER", "ACT_KIND", "parse_api_leagues", "parse_api_market",
            "parse_api_activity", "parse_api_teams", "API_PLAYERS_ALL_URL",
            "parse_api_players_all", "API_OFFER_URL", "API_OFFER_KEY_RE",
-           "parse_api_offer", "offer_source", "offer_sources", "api_source",
+           "parse_api_offer", "offer_sources", "api_source",
            "league_sources"]
 
 
@@ -26,11 +27,10 @@ API_LEAGUES_KEY = "api_leagues"
 API_LEAGUES_URL = "{base}/v1/competition/1/leagues?x-lang=es"
 API_MARKET_URL = "{base}/v1/competition/1/league/{league}/market?x-lang=es"
 API_ACTIVITY_URL = ("{base}/v1/competition/1/leagues/{league}"
-                    "/activity/{page}?x-lang=es")
+                    "/activity/{n}?x-lang=es")
 API_TEAMS_URL = "{base}/v1/competition/1/leagues/{league}/teams?x-lang=es"
 API_LINEUP_URL = ("{base}/v1/competition/1/teams/{team}"
-                  "/lineup/week/{week}?x-lang=es")
-LINEUP_WEEK = 38
+                  "/lineup/week/{n}?x-lang=es")
 
 ROW_TABLE = "table"
 
@@ -232,7 +232,7 @@ def parse_api_players_all(text: str, observed_at: str,
     return _parse_json_list(text, observed_at, _player_all_row)
 
 
-API_OFFER_URL = ("{base}/v1/competition/1/league/{league}/playerTeam/{ptid}"
+API_OFFER_URL = ("{base}/v1/competition/1/league/{league}/playerTeam/{n}"
                  "/offer?x-lang=es")
 API_OFFER_KEY_RE = re.compile(r"^api_offer_(\d+)$")
 
@@ -261,78 +261,37 @@ def parse_api_offer(text: str, observed_at: str,
         "created_at": "", "expires_at": "", "from_market": ""}])
 
 
-def offer_source(key: str) -> Source | None:
-    return _rebuild(key, API_OFFER_KEY_RE, "api_offers", parse_api_offer, lambda m: API_OFFER_URL, auth=True)
+LINEUP_WEEK = 38
+LEAGUE_PAGES: dict[str, tuple[str, Callable[..., list[Row]]]] = {
+    "api_market": (API_MARKET_URL, parse_api_market), "api_teams": (API_TEAMS_URL, parse_api_teams), "api_lineup": (API_LINEUP_URL, parse_api_lineup),
+    "api_activity": (API_ACTIVITY_URL, parse_api_activity), "api_offer": (API_OFFER_URL, parse_api_offer)}
 
 
-def offer_sources(teams_json: str, me: str, league: str,
-                  observed_at: str = "") -> list[Source]:
-    out: list[Source] = []
-    seen: set[str] = set()
-    for r in parse_api_teams(teams_json, observed_at):
-        if r.get(ROW_TABLE) != "api_teams" or r.get("manager") != me:
-            continue
-        ptid = r.get("player_team_id")
-        if not _once(seen, ptid):
-            continue
-        out.append(Source(
-            "api_offer_%s" % ptid, "api_offers",
-            API_OFFER_URL.format(base="{base}", league=league, ptid=ptid),
-            parse_api_offer, auth=True))
-    return out
+def api_source(key: str, league: str = "{league}", team: str = "{team}") -> Source | None:
+    """The page `key` of your league and your team in it: one of LEAGUE_PAGES, with its number when it has one; None for any other."""
+    m = re.fullmatch(r"(api_[a-z]+)(?:_(\d+))?", key)
+    if not m or m[1] not in LEAGUE_PAGES:
+        return None
+    url, parse = LEAGUE_PAGES[m[1]]
+    return Source(key, url.format(base="{base}", league=league, team=team, n=m[2]), parse, auth=True,
+                  follow=partial(offer_sources, league, team) if m[1] == "api_teams" else None)
 
 
-def api_source(key: str) -> Source | None:
-    table = {"api_market": (API_MARKET_URL, parse_api_market),
-             "api_teams": (API_TEAMS_URL, parse_api_teams)}
-    if key.startswith("api_activity_"):
-        return Source(key, "api_activity", API_ACTIVITY_URL,
-                      parse_api_activity, auth=True)
-    if key.startswith("api_lineup_"):
-        return Source(key, "api_lineup", API_LINEUP_URL,
-                      parse_api_lineup, auth=True)
-    if key in table:
-        url, p = table[key]
-        return Source(key, key, url, p,
-                      cadence="daily" if key == "api_teams" else "every_run",
-                      auth=True)
-    return None
+def offer_sources(league: str, team: str, teams_json: str) -> list[Source]:
+    """The page of the offers for each player of your team."""
+    mine = dict.fromkeys(r["player_team_id"] for r in parse_api_teams(teams_json, "") if r[ROW_TABLE] == "api_teams" and r["team_id"] == team)
+    return [s for ptid in mine if ptid and (s := api_source("api_offer_" + ptid, league, team))]
 
 
-def _offers_for(league: str) -> Callable[[str, dict[str, str]], list[Source]]:
-    def follow(teams_json: str, context: dict[str, str]) -> list[Source]:
-        return offer_sources(teams_json, context["me"], league)
-    return follow
-
-
-def league_sources(leagues_json: str, observed_at: str = "") -> list[Source]:
+def league_sources(leagues_json: str) -> list[Source]:
     """Your league's feeds. Their keys (api_market, api_teams, ...) carry no
     league id, so a second league would overwrite the first: more than one
     raises (act.home refuses it too); none read, no feeds."""
-    leagues = parse_api_leagues(leagues_json, observed_at)
+    leagues = parse_api_leagues(leagues_json, "")
     if len(leagues) > 1:
         raise ValueError("the app's leagues: %d, not one (the feeds' keys carry no league id)" % len(leagues))
-    out = []
-    for r in leagues:
-        lg = r["league_id"]
-        out.append(Source("api_market", "api_market",
-                          API_MARKET_URL.format(base="{base}", league=lg),
-                          parse_api_market, auth=True))
-        out.append(Source("api_teams", "api_teams",
-                          API_TEAMS_URL.format(base="{base}", league=lg),
-                          parse_api_teams, auth=True, follow=_offers_for(lg)))
-        if r.get("team_id"):
-            out.append(Source(
-                "api_lineup_%d" % LINEUP_WEEK, "api_lineup",
-                API_LINEUP_URL.format(base="{base}", team=r["team_id"],
-                                      week=LINEUP_WEEK),
-                parse_api_lineup, auth=True))
-        for page in (0, 1):
-            out.append(Source(
-                "api_activity_%d" % page, "api_activity",
-                API_ACTIVITY_URL.format(base="{base}", league=lg, page=page),
-                parse_api_activity, auth=True))
-    return out
+    return [s for r in leagues for key in ("api_market", "api_teams", *(["api_lineup_%d" % LINEUP_WEEK] if r["team_id"] else []), "api_activity_0", "api_activity_1")
+            if (s := api_source(key, r["league_id"], r["team_id"]))]
 
 
 _API_LEAGUES_FIXTURE = """[{"id":"017998544","access":"private",
@@ -517,7 +476,7 @@ def _selftest() -> None:
                                      "api_lineup_%d" % LINEUP_WEEK,
                                      "api_activity_0", "api_activity_1"], disc
     assert "/teams/38091967/lineup/" in next(
-        s.url for s in disc if s.table == "api_lineup")
+        s.url for s in disc if s.key.startswith("api_lineup"))
     assert all(s.auth for s in disc), "every API entry needs the bearer"
     assert all(s.cadence == "every_run" for s in disc if s.key == "api_teams")
     assert "017998544" in disc[0].url and "{base}" in disc[0].url
@@ -530,11 +489,13 @@ def _selftest() -> None:
         pass
     follow = next(s for s in disc if s.key == "api_teams").follow
     assert follow is not None
-    assert [s.key for s in follow(_API_TEAMS_FIXTURE, {"me": "miguel_autentico"})] \
+    assert [s.key for s in follow(_API_TEAMS_FIXTURE)] \
         == ["api_offer_24338726"], "api_teams follows to your offers"
-    assert follow(_API_TEAMS_FIXTURE, {"me": "nobody"}) == []
     assert all(s.follow is None for s in disc if s.key != "api_teams")
-    assert api_source("market") is None
+    assert api_source("market") is None and api_source("api_players_all") is None
+    for s in (*disc, *follow(_API_TEAMS_FIXTURE)):
+        again = api_source(s.key)
+        assert again and again._replace(url=s.url, follow=s.follow) == s, "a page read back from its key is the page that was fetched: %s" % s.key
 
     pa = parse_api_players_all(_API_PLAYERS_ALL_FIXTURE, "t")
     assert len(pa) == 2, pa
@@ -561,13 +522,11 @@ def _selftest() -> None:
     assert empty[0]["offer_id"] == "", empty
     assert parse_api_offer(_API_OFFER_FIXTURE, "t", "not-a-key") == []
 
-    osrc = offer_sources(_API_TEAMS_FIXTURE, "miguel_autentico", "017998544")
+    osrc = offer_sources("017998544", "38091967", _API_TEAMS_FIXTURE)
     assert [s.key for s in osrc] == ["api_offer_24338726"], osrc
-    assert osrc[0].table == "api_offers" and osrc[0].auth
-    assert osrc[0].cadence == "every_run", osrc[0]
+    assert osrc[0].auth and osrc[0].cadence == "every_run", osrc[0]
     assert "017998544" in osrc[0].url and "24338726" in osrc[0].url, osrc[0]
-    assert offer_sources(_API_TEAMS_FIXTURE, "nobody", "017998544") == []
-    assert offer_source("not-an-offer-key") is None
+    assert offer_sources("017998544", "1", _API_TEAMS_FIXTURE) == []
 
     ln = parse_api_lineup(LINEUP_FIXTURE, "t1", "api_lineup_38")
     assert len(ln) == 4, ln

@@ -14,9 +14,8 @@ from ffcore.names import Name
 from ffcore.text import norm
 from ffcore.parse import Row, year_for
 
-from ffcore.source import Source, _once, _rebuild
+from ffcore.source import Source, _once
 
-XI_SIZE = 11
 MADRID = ZoneInfo("Europe/Madrid")
 
 # An lxml element: lxml ships no usable types (see [tool.mypy] in pyproject).
@@ -436,7 +435,7 @@ def parse_starters(html: str, observed_at: str,
             if a and side_rows:
                 side_rows[-1]["player_slug"] = _slug(
                     'href="%s"' % (a[0].get("href") or ""))
-        if sum(1 for r in side_rows if r["role"] == "starter") != XI_SIZE:
+        if sum(1 for r in side_rows if r["role"] == "starter") != ELEVEN:
             continue
         rows += side_rows
     return rows
@@ -448,12 +447,12 @@ def _xi_rows(doc: Element, side: str) -> list[Element]:
 
 
 def match_source(key: str) -> Source | None:
-    return _rebuild(key, MATCH_KEY_RE, "starters", parse_starters, lambda m: MATCH_URL.format(path=m.group(1)),
-                    cadence="once")
+    m = MATCH_KEY_RE.match(key)
+    return Source(key, MATCH_URL.format(path=m.group(1)), parse_starters, cadence="once") if m else None
 
 
-def played_sources(cal_html: str, observed_at: str = "") -> list[Source]:
-    return [s for r in parse_calendar(cal_html, observed_at)
+def played_sources(cal_html: str) -> list[Source]:
+    return [s for r in parse_calendar(cal_html, "")
             if r["score"] and (s := match_source("match_%s" % r["path"]))]
 
 
@@ -704,7 +703,7 @@ def _selftest() -> None:
     assert [s.key for s in ps] == ["match_22421-alaves-getafe",
                                    "match_22429-sevilla-rayo"], ps
     assert ps[0].url.endswith("/partidos/22421-alaves-getafe")
-    assert ps[0].cadence == "once" and ps[0].table == "starters"
+    assert ps[0].cadence == "once"
 
     xi = parse_starters(_MATCH_FIXTURE, "2026-01-01T0000Z",
                         "match_22421-alaves-getafe")

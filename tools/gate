@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
 # The gate: see the docstring of tools/gate.py.
-exec python3 "$(dirname "${BASH_SOURCE[0]}")/gate.py" "$@"
+HERE="$(dirname "${BASH_SOURCE[0]}")"
+exec "$HERE/locked-run" python3 "$HERE/gate.py" "$@"
