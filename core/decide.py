@@ -74,8 +74,8 @@ class Search:
 
     def worths(self, plans: list[Plan]) -> list[float]:
         """The expected worth of each plan over which of its bids win; the plans are valued together."""
-        for bids in {b for _, b in plans} - self.wins.keys():
-            ways = itertools.product(*(((self.market[n]["win"], self.names[n]), (1 - self.market[n]["win"], 0)) for n in bids))
+        for bids in {b: 0 for _, b in plans if b not in self.wins}:
+            ways = itertools.product(*(((self.market[n]["win"], self.names[n]), (1 - self.market[n]["win"], 0)) for n in sorted(bids)))
             self.wins[bids] = [(p, sum(g for _, g in way)) for way in ways for p in [math.prod(q for q, _ in way)] if p > 0]
         worth = iter(self.outcomes([gone | won for sold, bids in plans for gone in [sum(self.names[n] for n in sold)] for _, won in self.wins[bids]]))
         return [sum(p * w for (p, _), w in zip(self.wins[bids], worth)) for _, bids in plans]
@@ -92,9 +92,9 @@ class Search:
         while kept:
             grown: dict[Plan, float] = {}
             steps: list[tuple[Plan, ...]] = [((sold, bids), (sold | s, bids), (sold, bids | b), (sold | s, bids | b)) for sold, bids in kept
-                     for s, b in itertools.product([none] + [frozenset({n}) for n in self.offers if n not in sold], [none] + [frozenset({n}) for n in self.market.keys() - bids])]
-            steps += [((sold, bids), (sold - {n}, bids - {n})) for sold, bids in kept for n in sold | bids]
-            plans = [p for p in {p for *_, p in steps} if p not in found and self.allowed(p)]
+                     for s, b in itertools.product([none] + [frozenset({n}) for n in self.offers if n not in sold], [none] + [frozenset({n}) for n in self.market if n not in bids])]
+            steps += [((sold, bids), (sold - {n}, bids - {n})) for sold, bids in kept for n in sorted(sold | bids)]
+            plans = [p for p in dict.fromkeys(p for *_, p in steps) if p not in found and self.allowed(p)]
             new = dict(zip(plans, self.worths(plans)))
             for *parts, plan in steps:
                 if plan in new and plan not in grown and new[plan] - max(found.get(q, grown.get(q, -np.inf)) for q in parts if q != plan) > (len(parts) > 1) * STEP * max(new[plan] - least, 0.0):
