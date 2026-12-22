@@ -1,7 +1,7 @@
 """Recommendations as a search. A plan is a set of offers to accept and a set of market players to bid on; its worth is the expected points of what it leads to, over every way its bids can win or
 lose: the best eleven of each round up to the horizon, plus `beta` points a million of the wealth held there (cash and the forecast value `ends` of each player kept), which is what buys the rounds
 after it. The sales stand whether or not the bids win, since an offer lapses at the close that decides the bids. The only limits are the game's: the squad size, a legal eleven, and money: bids may
-run into debt by `credit`, and what is owed is paid before the lock by selling the players it costs least to lose at their value `worths`; with no close left for that, debt loses the round."""
+run into debt by `credit`, and what is owed is paid before the lock by selling the players it costs least to lose at `worths`, their value by then; with no close left for that, debt loses the round. A place left empty costs its points, since a later close can fill it; the round only when no close is left before the lock."""
 from typing import Any
 import itertools
 import math
@@ -44,7 +44,7 @@ class Search:
         lines = []
         for bit, most in zip(self.codes.T, lineup.MOST.values()):
             _, first, same = np.unique((has @ bit).astype(int), return_index=True, return_inverse=True)
-            lines.append(lineup.line(np.where(has[first][:, bit > 0].T[..., None], self.e[bit > 0, None], -np.inf), most).take(same, 1))
+            lines.append(lineup.line(np.where(has[first][:, bit > 0].T[..., None], self.e[bit > 0, None], -np.inf), most, self.credit > 0).take(same, 1))
         points = lineup.join(*lines)
         return points.sum(1) - points[:, 0] * owing + self.beta * (cash + has @ self.ends) / 1e6
 
@@ -78,10 +78,10 @@ class Search:
         return [sum(p * w for (p, _), w in zip(self.wins[bids], worth)) for _, bids in plans]
 
     def best(self, beam: int = 5) -> list[tuple[float, Plan]]:
-        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain on the start. It starts from the squad as it is, less the sales that pay a debt at the last close before the lock (`owed`), with each smallest set of bids that makes it eleven when it is not, since no one of them gains alone."""
+        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain on the start. It starts from the squad as it is, less the sales that pay a debt at the last close before the lock (`owed`), with, when no later close can, each smallest set of bids that makes it eleven, since no one of them gains alone."""
         none, sold = frozenset[str](), self.owed()
         left = [(n, pos, 0.0) for n, pos, _ in self.squad if n not in sold]
-        full = ([p for men in itertools.combinations(self.market, k) for p in [(sold, frozenset(men))] if self.allowed(p) and lineup.best([*left, *((n, self.market[n]["pos"], 0.0) for n in men)])[1]] for k in range(12))
+        full = ([p for men in itertools.combinations(self.market, k) for p in [(sold, frozenset(men))] if self.allowed(p) and lineup.best([*left, *((n, self.market[n]["pos"], 0.0) for n in men)])[1]] for k in range(0 if self.credit else 12))
         starts = next(filter(None, full), [(sold, none)])
         found = dict(zip([(none, none), *starts], self.worths([(none, none), *starts])))
         kept = sorted(starts, key=lambda p: -found[p])[:beam]
