@@ -447,9 +447,11 @@ def _selftest_season() -> None:
     assert all(points(early, c, 10) == [float(known["%d%02d" % (c, i)] or 0) for i in range(12)] for c in ahead), "a match played ahead of its jornada pays what it gave"
     assert not any(sum(points(early, c, 9)) for c in late), "a match moved after its jornada pays nothing"
     assert all(sum(points(early, c, j)) > 0 for c, j in ((late[1], 8), (dateless[1], 11))), "a match without a date is still expected"
+    assert all(m["bid"] == 1.0 for m in early["market"][1:]), "with closes to come nobody is bid far over the least that is likely to win: the money saved buys points later"
     assert [j for j, *_ in forecast.rounds(data.upto(log, "2026-10-12T2045Z"))] == [1, 2, 3, 4, 5, 6, 7, 8, 9], "neither a score that never comes nor a match moved away holds a jornada back"
     end = plan.make(then := data.upto(log, "2026-10-30T2045Z"), state.account(then))
     assert (end["jornada"], len(end["squad"][0]["e"]), end["beta"]) == (12, 1, 0.0) and sum(points(end, 0, 12)) > 0, "the last jornada"
+    assert max(m["bid"] for m in end["market"]) > 1.0, "at the last close money is good for nothing else"
     over = plan.make(then := data.upto(log, "2026-11-01T2045Z"), state.account(then))
     made = {"generated_at": "2026-11-01T20:46Z", "unread": [], "sources": [], **board.make(over)}
     assert over["chosen"] == (0.0, (frozenset(), frozenset())) and made["do"] == [], "the season over, nothing to do"

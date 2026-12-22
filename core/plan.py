@@ -9,7 +9,7 @@ from . import clearing, data, decide, forecast, ids, lineup, state
 @functools.lru_cache(1)
 def evening(d: data.Log) -> dict[str, Any]:
     """What the log says when it ends, whatever the account: the next `lock` and its `jornada`, the forecasts `e` ({ff_id: points in each round from that one on}), the values `due` at the lock and `ends` at the `horizon`, the points a million `beta` (the slope, over the
-    league, of the points after the horizon on market value), what the `rivals` pay, and each player's position `pos` and ff_id `by`."""
+    `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, and each player's position `pos` and ff_id `by`."""
     cut = dt.datetime.strptime(max(d["fetch"]["observed_at"]) + "+0000", "%Y-%m-%dT%H%MZ%z")
     (jornada, lock), (by, slug), rounds = state.lock(d, cut), ids.registry(d), forecast.rounds(d)
     pos = {k: {"portero": "POR", "defensa": "DEF", "mediocampista": "MED", "delantero": "DEL"}.get(p, "") for k, p in zip(d["market"]["ff_id"], d["market"]["position"])}
@@ -17,15 +17,15 @@ def evening(d: data.Log) -> dict[str, Any]:
     horizon, known = min(forecast.H, left), forecast.history(d, by, slug)
     e = {k: v[skip:] for k, v in forecast.expected(d, rounds, pos, by, slug, skip + left).items()}
     now, due, ends = forecast.values(known, (0, max(0, (lock - cut).days), 7 * horizon))
-    league: Any = np.array([(now[a] / 1e6, e[k][horizon:].sum()) for a, k in by.items() if k in e and a in now]).T
-    beta = max(0.0, float(np.polyfit(league[0], league[1], 1)[0]))
-    return dict(jornada=jornada, lock=lock, e=e, due=due, ends=ends, horizon=horizon, beta=beta, rivals=clearing.rivals(clearing.closed(d), forecast.trends(known)), pos=pos, by=by)
+    league = {k: now[a] / 1e6 for a, k in by.items() if k in e and a in now}
+    beta = max(0.0, float(np.polyfit(list(league.values()), [e[k][horizon:].sum() for k in league], 1)[0]))
+    return dict(jornada=jornada, lock=lock, e=e, due=due, ends=ends, horizon=horizon, beta=beta, league=league, rivals=clearing.rivals(clearing.closed(d), forecast.trends(known)), pos=pos, by=by)
 
 def make(d: data.Log, acc: dict[str, Any]) -> dict[str, Any]:
     """The plan of the evening for the account `acc` (as `state.account` gives it), and all it rests on: what `evening` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
-    proposes, and `value_win` its chance), `end` (value at the horizon), the next `close` of the market, the `search` and the plan `chosen`."""
+    proposes, and `value_win` its chance), `end` (value at the horizon), the next `close` of the market, the `search` and the plan `chosen`. A bid is priced at `beta` or, when it is more, at what a million `saved` for a later close adds to our own elevens up to the horizon."""
     known = evening(d)
-    e, pos, horizon, lock, beta, rivals = (known[x] for x in ("e", "pos", "horizon", "lock", "beta", "rivals"))
+    e, pos, horizon, lock, beta, league, rivals = (known[x] for x in ("e", "pos", "horizon", "lock", "beta", "league", "rivals"))
     def row(r: dict[str, Any]) -> dict[str, Any]:
         k = known["by"].get(r["player_id"], "")
         return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(horizon))[:horizon], ff=k, app=r["player_id"])
@@ -39,10 +39,12 @@ def make(d: data.Log, acc: dict[str, Any]) -> dict[str, Any]:
     sq = [(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]]
     men, held, own = sq + [(m["name"], m["pos"], m["e"]) for m in market], np.array([True] * len(sq) + [m["placed"] > 0 for m in market]), np.eye(len(sq) + len(market), dtype=bool)[len(sq):]
     having, without = lineup.best(np.array([x[1] for x in men]), np.array([x[2] for x in men]), np.concatenate([held | own, held & ~own]), later)[0].sum(1).reshape(2, -1).tolist()
+    ours, there = [*sq, *((k, pos[k], e[k][:horizon] * (np.arange(horizon) >= (not later))) for k in league)], np.eye(len(sq) + len(league), dtype=bool)[len(sq):] | (np.arange(len(sq) + len(league)) < len(sq))
+    saved = max(beta, float(np.polyfit(list(league.values()), lineup.best(np.array([x[1] for x in ours]), np.array([x[2] for x in ours]), there, later)[0].sum(1), 1)[0]))
     for m, more, less in zip(market, having, without):
         gain, others = more - less + beta * end[m["name"]] / 1e6, rivals(m["app"], m["expires_at"][:10])
         m["placed_win"], m["value_win"] = (clearing.chance(others, m[x] / m["ask"]) if m[x] else None for x in ("placed", "value"))
-        m["bid"], m["win"] = clearing.best_bid(others, lambda q: gain - beta * m["ask"] * q / 1e6)
+        m["bid"], m["win"] = clearing.best_bid(others, lambda q: gain - saved * m["ask"] * q / 1e6)
         m["price"] = m["ask"] * m["bid"]
     search = decide.Search(sq, offers, market, acc["cash"], end, beta, {r["name"]: known["due"].get(r["app"], 0.0) for r in squad + market}, decide.DEBT * sum(r["market_value"] for r in acc["squad"]), later)
     if [r for r in squad if not r["ff"]]:
