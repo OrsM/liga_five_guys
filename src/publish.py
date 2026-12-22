@@ -92,19 +92,35 @@ def _money(x: float) -> str:
     return ("%.2fM" if 0 < abs(x) < 1e5 else "%.1fM") % (x / 1e6)
 
 
+def _points(x: float) -> str:
+    """Points as the page shows them, never minus zero."""
+    return "%.0f" % x if abs(x) >= 9.95 else "%.1f" % (round(x, 1) + 0.0)
+
+
+def _typed(x: float) -> str:
+    """An amount digit by digit, as the app's field takes it."""
+    return "{:,.0f}".format(x).replace(",", ".")
+
+
 def _percent(chance: float) -> int:
     return round(100 * chance)
 
 
 def _todo(row: Board, bids: bool) -> str:
-    """One thing to do, with the points lost without it; a sale the plan is not allowed without pays for its `bids`, or a debt."""
-    if row["what"] == "withdraw":
-        return "Withdraw %.2fM %s" % (row["amount"] / 1e6, row["name"])
-    lost = ("pays for the bids" if bids else "pays the debt") if row["gain"] is None else ("%.0f" if abs(row["gain"]) >= 9.95 else "%.1f") % row["gain"]
-    if row["what"] == "sell":
-        return "Accept %s %s (%s)" % (_money(row["amount"]), row["name"], lost)
-    yours = ", yours %d%%" % _percent(row["placed_win"]) if row["placed"] else ""
-    return "%s %.2fM %s (%s, wins %d%%%s)" % ("Raise to" if row["placed"] else "Bid", row["amount"] / 1e6, row["name"], lost, _percent(row["win"]), yours)
+    """One thing to do, with the points lost without it; a move the plan is not allowed without makes way for its `bids`, or pays a debt. A bid is
+    said to the euro, with the chance of what stands or would without typing it (our bid as placed, else his value, which the app proposes); one
+    his value does as well as is that."""
+    lost = ("needed for the bids" if bids else "pays the debt") if row["gain"] is None else _points(row["gain"])
+    if row["what"] != "bid":
+        return "%s %s %s (%s)" % ("Accept" if row["what"] == "sell" else "Withdraw the bid of", _money(row["amount"]), row["name"], lost)
+    wins = "%s, wins %d%%" % (lost, _percent(row["win"]))
+    if row["placed"]:
+        return "Raise to %s %s (%s, yours %d%%)" % (_typed(row["amount"]), row["name"], wins, _percent(row["placed_win"]))
+    if row["value"] > row["amount"]:
+        return "Bid %s %s (%s)" % (_typed(row["amount"]), row["name"], wins)
+    if _percent(row["value_win"]) >= _percent(row["win"]):
+        return "Bid his value, %.2fM, %s (%s)" % (row["value"] / 1e6, row["name"], wins)
+    return "Bid %s %s (%s, at his value %d%%)" % (_typed(row["amount"]), row["name"], wins, _percent(row["value_win"]))
 
 
 def _short(board: Board) -> list[str]:
@@ -140,12 +156,22 @@ def _scores(board: Board) -> bool:
     return bool(board["cash"] >= 0 and not _short(board))
 
 
+def _shape(board: Board, men: list[str]) -> str:
+    """The formation of `men` of the squad, defence first."""
+    pos = {r["name"]: r["pos"] for r in board["squad"]}
+    return "-".join(str(sum(pos.get(n) == p for n in men)) for p in ("DEF", "MED", "DEL"))
+
+
 def _at_lock(board: Board, now: datetime) -> list[str]:
     """What the round needs before the lock: no debt, paid by the sales that cost least, and the best eleven."""
     when, cash = _day(_at(board["lock"])), board["cash"]
     swaps = ["Field %s%s." % (r["name"], " for " + r["out"] if r["out"] else "") for r in _open(board, "field", now)]
+    ours, best = board["lineup"]["set"], [r["name"] for r in board["squad"] if r["xi"]]
+    if swaps and _shape(board, ours) != _shape(board, best):
+        swaps = ["Formation %s." % _shape(board, best), *swaps]
     if _scores(board):
-        return ["Jornada %d locks %s. Cash %s, eleven set%s" % (board["jornada"], when, _money(cash), ", a better one:" if swaps else "."), *(swaps or ["Nothing to do."])]
+        more = _points(board["lineup"]["points"] - sum(r["next"] for r in board["squad"] if r["name"] in ours))
+        return ["Jornada %d locks %s. Cash %s, eleven set%s" % (board["jornada"], when, _money(cash), ", %s more points with:" % more if swaps else "."), *(swaps or ["Nothing to do."])]
     pay = ", ".join("%s for %s" % (_money(r["amount"]), r["name"]) for r in _open(board, "sell", now) if r["pays"])
     debt = ["Cash is %s%s." % (_money(cash), ": accept " + pay if pay else " and the offers do not cover it")]
     return ["Jornada %d scores 0 as it stands. It locks %s." % (board["jornada"], when), *(debt if cash < 0 else []), *_short(board), *swaps]
@@ -259,51 +285,54 @@ def _selftest_message() -> None:
     def lines(*text: str) -> str:
         return "\n".join(text)
 
-    def bid(name: str, amount: float, win: float, gain: float | None, placed: float = 0.0, placed_win: float | None = None, settled: bool = False) -> Board:
-        return dict(what="bid", name=name, amount=amount, until="2026-12-22T21:24Z", win=win, gain=gain, placed=placed, placed_win=placed_win, settled=settled, plan=True)
+    def bid(name: str, amount: float, win: float, gain: float | None, placed: float = 0.0, placed_win: float | None = None, settled: bool = False, value: float = 0.0, value_win: float = 0.0) -> Board:
+        return dict(what="bid", name=name, amount=amount, value=value, value_win=value_win, until="2026-12-22T21:24Z", win=win, gain=gain, placed=placed, placed_win=placed_win, settled=settled, plan=True)
 
     def sale(name: str, amount: float, gain: float | None, until: str = "2026-12-22T21:24Z", pays: bool = False) -> Board:
         return dict(what="sell", name=name, amount=amount, until=until, gain=gain, plan=True, pays=pays)
 
     best = [*"ABCDEFGHI", "Andrés Castrín", "Dean Huijsen"]
 
+    squad = [dict(name=n, pos=p, next=4.0, xi=n != "Martín Satriano") for n, p in zip([*best, "Martín Satriano"], ["POR", *["DEF"] * 2, *["MED"] * 4, *["DEL"] * 2, *["DEF"] * 2, "DEL"])]
+
     def board(**but: Any) -> Board:
         """Nothing to do, 12.8M, the best eleven set, tonight's close far before the lock."""
         return {"generated_at": "2026-08-01T09:00Z", "close": "2026-12-22T21:24Z", "lock": "2027-01-02T13:00Z", "jornada": 18, "unread": [], "sources": [], "cash": 12.8e6, "do": [],
-                "lineup": {"set": best}, **but}
+                "lineup": {"set": best, "points": 40.0}, "squad": squad, **but}
 
     sales = [sale("Dean Huijsen", 71.99e6, 3.87), sale("Ville Koski", 32.08e6, 7.21)]
-    bids = [bid("Pedro González López", 98510000, 0.879, 28.13), bid("Antonio Rüdiger", 16200000, 0.903, 6.45), bid("Jon Moncayola", 3650000, 0.998, 1.42)]
+    bids = [bid("Pedri", 98510000, 0.879, 28.13, value=89346458.0, value_win=0.41), bid("Rüdiger", 16200000, 0.903, 6.45, value=16900000.0, value_win=0.95), bid("Moncayola", 3650000, 0.998, 1.42, value=3642259.0, value_win=0.996)]
     night = at("2026-12-22 21:47")
     assert message(board(do=[*sales, *bids]), night) == lines(
         "5 to do before 22:24 (points lost if skipped)",
         "Accept 72.0M Dean Huijsen (3.9)",
         "Accept 32.1M Ville Koski (7.2)",
-        "Bid 98.51M Pedro González López (28, wins 88%)",
-        "Bid 16.20M Antonio Rüdiger (6.5, wins 90%)",
-        "Bid 3.65M Jon Moncayola (1.4, wins 100%)",
-        "Cash 12.8M, -1.5M if every bid wins; 0 or more by Sat 2 Jan 14:00"), "the whole plan, and the debt that winning everything leaves"
+        "Bid 98.510.000 Pedri (28, wins 88%, at his value 41%)",
+        "Bid 16.200.000 Rüdiger (6.5, wins 90%)",
+        "Bid his value, 3.64M, Moncayola (1.4, wins 100%)",
+        "Cash 12.8M, -1.5M if every bid wins; 0 or more by Sat 2 Jan 14:00"), "the whole plan, and the debt that winning everything leaves; the amount to type only where his value, which the app proposes, wins less or costs more"
     assert message(board(do=[sales[0], bids[1]]), night).endswith("\nCash 12.8M, 68.6M if every bid wins"), "no debt, no word of the lock"
-    assert message(board(do=[sale("Ville Koski", 32.08e6, None), bids[0]]), night).splitlines()[1] == "Accept 32.1M Ville Koski (pays for the bids)", "a sale the bids need has no points"
+    assert message(board(do=[sale("Ville Koski", 32.08e6, None), bids[0]]), night).splitlines()[1] == "Accept 32.1M Ville Koski (needed for the bids)", "a sale the bids need has no points"
     assert message(board(cash=-40e6, do=[sale("Ville Koski", 32.08e6, None)]), night) == lines(
         "1 to do before 22:24 (points lost if skipped)",
         "Accept 32.1M Ville Koski (pays the debt)",
         "Cash -40.0M, -7.9M after the sales; 0 or more by Sat 2 Jan 14:00")
 
-    stand = [bid("Pedro González López", 98510000, 0.879, 28.13, 98510000, 0.879, True), bid("Antonio Rüdiger", 16200000, 0.903, 6.45, 16.05e6, 0.896, True)]
+    stand = [bid("Pedri", 98510000, 0.879, 28.13, 98510000, 0.879, True), bid("Rüdiger", 16200000, 0.903, 6.45, 16.05e6, 0.896, True)]
     assert message(board(cash=112e6, do=stand), night) == lines(
         "Nothing more to do before 22:24.",
-        "Placed: Pedro González López 98.51M, Antonio Rüdiger 16.05M",
+        "Placed: Pedri 98.51M, Rüdiger 16.05M",
         "Cash 112.0M, -2.6M if every bid wins; 0 or more by Sat 2 Jan 14:00"), "a settled bid is not asked for, and counts at what was bid"
-    low = bid("Pedro González López", 98510000, 0.879, 28.13, 90e6, 0.61)
-    off = dict(what="withdraw", name="Carlos Soler", amount=41.93e6, until="2026-12-22T21:24Z")
+    low = bid("Pedri", 98510000, 0.879, 28.13, 90e6, 0.61)
+    off = dict(what="withdraw", name="C. Soler", amount=41.93e6, gain=None, until="2026-12-22T21:24Z")
     assert message(board(cash=116.8e6, do=[low, stand[1], off]), night) == lines(
         "2 to do before 22:24 (points lost if skipped)",
-        "Withdraw 41.93M Carlos Soler",
-        "Raise to 98.51M Pedro González López (28, wins 88%, yours 61%)",
-        "Placed: Antonio Rüdiger 16.05M",
+        "Withdraw the bid of 41.9M C. Soler (needed for the bids)",
+        "Raise to 98.510.000 Pedri (28, wins 88%, yours 61%)",
+        "Placed: Rüdiger 16.05M",
         "Cash 116.8M, 2.2M if every bid wins"), "what takes money back comes before the bids, a raise counts at the new amount"
-    assert "Raise to 98.51M" in message(board(do=[dict(stand[0], settled=False)]), night), "whether a bid stands is the board's to say, not the chances'"
+    assert message(board(do=[bid("Risco", 710000, 1.0, -0.04, value=720000.0, value_win=1.0), dict(off, gain=4.2)]), night).splitlines()[1:3] == ["Withdraw the bid of 41.9M C. Soler (4.2)", "Bid 710.000 Risco (0.0, wins 100%)"], "never minus zero"
+    assert "Raise to 98.510.000" in message(board(do=[dict(stand[0], settled=False)]), night), "whether a bid stands is the board's to say, not the chances'"
 
     nothing = "Nothing to do before 22:24.\nCash 12.8M"
     assert message(board(), night) == nothing, "always a message near the close"
@@ -319,13 +348,14 @@ def _selftest_message() -> None:
     assert message(board(**late, cash=3.2e6), at("2027-01-02 10:59")) == "" == message(board(**late, cash=3.2e6), at("2027-01-01 22:37")), "earlier only at risk"
     ten = {"set": [*best[:-2], "Martín Satriano"]}
     swaps = [dict(what="field", name="Dean Huijsen", out="Martín Satriano", until=late["lock"]), dict(what="field", name="Andrés Castrín", out=None, until=late["lock"])]
-    assert message(board(**late, cash=3.2e6, do=swaps[:1]), at("2027-01-02 11:01")) == legal[:-1] + ", a better one:\nField Dean Huijsen for Martín Satriano.", "a legal eleven that is not the best"
+    assert message(board(**late, cash=3.2e6, do=swaps[:1], lineup={"set": [*best[:-1], "Martín Satriano"], "points": 45.26}), at("2027-01-02 11:01")) == legal[:-1] + ", 1.3 more points with:\nFormation 4-4-2.\nField Dean Huijsen for Martín Satriano.", "a legal eleven that is not the best: what the best adds, and its formation when it is another"
     koski, other = sale("Ville Koski", 32.08e6, None, late["close"], True), sale("Dean Huijsen", 72e6, 3.0, late["close"])
     for now in ("2027-01-01 22:37", "2027-01-02 10:03", "2027-01-02 11:01"):
         assert message(board(**late, cash=-5e6, do=[other, koski, *swaps], lineup=ten), at(now)) == lines(
         "Jornada 18 scores 0 as it stands. It locks Sat 2 Jan 14:00.",
         "Cash is -5.0M: accept 32.1M for Ville Koski.",
         "Only 10 of 11 set.",
+        "Formation 4-4-2.",
         "Field Dean Huijsen for Martín Satriano.",
         "Field Andrés Castrín."), "no close left before the lock: whatever the hour, and only the sale that pays"
     assert message(board(**late, lineup=ten), at("2027-01-02 10:03")).splitlines()[1] == "Only 10 of 11 set.", "no word of cash that is not owed"

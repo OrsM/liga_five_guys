@@ -49,11 +49,12 @@ Give a worktree its own `.venv`: `uv run` installs the project it runs in into t
   way its bids can win or lose: the best eleven's points up to a horizon, plus what the wealth held there still buys. The
   only limits are the game's: 24 players, a legal eleven, debt to 20% of team value repaid before the lock.
 - `plan`: the one plan, run by the service (`corestage`) and tested by `tools/replay.py`. `board`: its shape for the page
-  and the message. `do` is the plan: sales, then bids by gain, then placed bids to withdraw, and,
+  and the message. `do` is the plan: sales, then placed bids to withdraw, then bids by gain, and,
   once no close is left before the lock, the line-up swaps from the eleven set to the best one; a sale marked `pays` clears a
   debt before the lock. `buys` is every player on
   sale and `sells` every offer. A move's `gain` is the plan's worth with it minus without it, the other moves unchanged;
-  null means the plan is not allowed that way.
+  null means the plan is not allowed that way. For a raise or a withdrawal the other side is the bid left as it stands.
+  Players are named as the app shows them.
 
 `src/act.py` lists players for sale; it sends no bid and accepts no offer. Run status is `src/runstatus.py`.
 
@@ -64,6 +65,8 @@ One message (`publish.message`): what is still open before the next deadline, to
 - A run in the 3 hours before a deadline always sends one, even "Nothing to do": the 21:45 run before the close, and the
   run `lfg-watch` starts before the lock. No message then means something is broken.
 - It has the sales to accept, the bids to place, raise or withdraw, the cash left if every bid wins, and who to field.
+  A bid is given to the euro, with its chance at the player's market value (`value`), which 41 of the 62 bids from 1 Nov to
+  22 Dec equal to the euro; when that does as well, the message says to bid it.
   A bid already placed is not asked for again unless its chance of winning is below the advised one.
 - Any other run is silent, unless no close is left before the lock and the round would score 0.
 - If a page of the app could not be read, or the run failed, it says so and gives no advice. It also says when the app login is about to

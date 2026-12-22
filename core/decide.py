@@ -15,7 +15,7 @@ class Search:
     """The plans open to `squad` (rows of name, pos, points a round) with `cash`, `offers` and the `market` (rows with price and win chance). A group of players is a number, a bit for each name."""
 
     def __init__(self, squad: list[Any], offers: list[dict[str, Any]], market: list[dict[str, Any]], cash: float, ends: dict[str, float], beta: float, worths: dict[str, float], credit: float) -> None:
-        self.squad, self.cash, self.beta, self.credit = squad, cash, beta, credit
+        self.squad, self.cash, self.beta, self.credit, self.rest = squad, cash, beta, credit, (cash, ends, beta, worths, credit)
         self.offers, self.market = {o["name"]: o["money"] for o in offers}, {m["name"]: m for m in market}
         rows = squad + [(m["name"], m["pos"], m["e"]) for m in market]
         self.names, self.e = {x[0]: 1 << i for i, x in enumerate(rows)}, np.array([x[2] for x in rows])

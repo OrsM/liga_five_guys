@@ -221,10 +221,10 @@ def _selftest_account() -> None:
         return {k: np.array(v, text if isinstance(v[0], str) else float) for k, v in {"observed_at": ["1"] * n, "until": ["9"] * n, "page": [page] * n, **cols}.items()}
     pages = ("api_teams", "api_leagues", "api_offer", "api_market", "api_lineup")
     log = {"fetch": {"observed_at": np.array(["1"] * 5, object), "table": np.array(pages, object), "page": np.array(pages, object)},
-           "api_teams": table("api_teams", manager=[state.ME], player_id=["1"], player_name_full=["A"], market_value=[1.0], player_team_id=["7"]),
+           "api_teams": table("api_teams", manager=[state.ME], player_id=["1"], player_name=["A."], player_name_full=["A"], market_value=[1.0], player_team_id=["7"]),
            "api_leagues": table("api_leagues", money=[5.0]), "api_lineup": table("api_lineup", player_id=["1"]),
            "api_offer": table("api_offer", player_team_id=["7", "7", "7", "8"], money=[3e6, 4e6, 2e6, 9e6], status=["pending"] * 4, expires_at=["x"] * 4),
-           "api_market": table("api_market", player_id=["2"], player_name_full=["B"], market_value=[1.0], sale_price=[1.0], seller=["s"], status=["sold"], expires_at=["x"], bid_money=[0.0])}
+           "api_market": table("api_market", player_id=["2"], player_name=["B."], player_name_full=["B"], market_value=[1.0], sale_price=[1.0], seller=["s"], status=["sold"], expires_at=["x"], bid_money=[0.0])}
     account = state.account(log)
     assert [o["money"] for o in account["offers"]] == [4e6] and account["eleven"] == ["A"], account
 
@@ -242,40 +242,53 @@ def _selftest_board() -> None:
     names = [str(r["name"]) for r in squad]
     offers = [dict(name=names[1], money=8e6, expires_at=close.isoformat()), dict(name=names[2], money=1e6, expires_at=close.isoformat())]
 
-    def on_sale(name: str, placed: float, chance: float | None) -> dict[str, object]:
-        return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, expires_at=close.isoformat())
+    def account(cash: float, eleven: list[str], men: list[dict[str, Any]], market: list[dict[str, Any]]) -> dict[str, object]:
+        """An account whose players the app shows with the case of their names swapped."""
+        return dict(cash=cash, eleven=eleven, **{k: [dict(player_name_full=r["name"], player_name=str(r["name"]).swapcase()) for r in rows] for k, rows in (("squad", men), ("market", market))})
+    def on_sale(name: str, placed: float, chance: float | None) -> dict[str, Any]:
+        return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, value=3642259.0, value_win=0.41, expires_at=close.isoformat())
     market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.874), on_sale("none", 0.0, None), on_sale("off", 3.7e6, 0.9)]
-    search = decide.Search([(r["name"], r["pos"], r["e"]) for r in squad], offers, market, 5e6, {}, 0.1, {}, 0.0)
+
+    def hunt(market: list[dict[str, Any]]) -> decide.Search:
+        return decide.Search([(r["name"], r["pos"], r["e"]) for r in squad], offers, market, 5e6, {}, 0.1, {}, 0.0)
+    search = hunt(market)
     chosen = (frozenset({names[1]}), frozenset({"same", "low", "none"}))
 
     def made(lock: datetime, eleven: list[str]) -> dict[str, list[dict[str, object]]]:
-        return board.make(dict(acc=dict(cash=5e6, eleven=eleven), search=search, chosen=(search.worths([chosen])[0], chosen), squad=squad, offers=offers, market=market, close=close, lock=lock, jornada=18.0))
+        return board.make(dict(acc=account(5e6, eleven, squad, market), search=search, chosen=(search.worths([chosen])[0], chosen), squad=squad, offers=offers, market=market, close=close, lock=lock, jornada=18.0))
     def debt(cash: float, offered: dict[str, float], chosen: tuple[frozenset[str], frozenset[str]]) -> dict[str, list[dict[str, object]]]:
         """The board of a squad of 14 when no close is left before the lock, its eleven the best one."""
         men = [*squad, *(dict(name="spare%d" % i, pos="MED", e=np.array([1.0, 1.0])) for i in range(2))]
         up = [dict(name=n, money=m, expires_at=close.isoformat()) for n, m in offered.items()]
         bank = decide.Search([(r["name"], r["pos"], r["e"]) for r in men], up, [], cash, {}, 0.1, {}, 0.0)
-        return board.make(dict(acc=dict(cash=cash, eleven=names[:11]), search=bank, chosen=(bank.worths([chosen])[0], chosen), squad=men, offers=up, market=[], close=close, lock=close - timedelta(hours=9), jornada=18.0))
+        return board.make(dict(acc=account(cash, names[:11], men, []), search=bank, chosen=(bank.worths([chosen])[0], chosen), squad=men, offers=up, market=[], close=close, lock=close - timedelta(hours=9), jornada=18.0))
     first = made(close + timedelta(days=9), names[1:11])
-    rows = {str(r["name"]): r for r in first["buys"]}
+    assert [r["name"] for r in first["squad"]] == [n.swapcase() for n in names] and first["lineup"]["set"] == [n.swapcase() for n in names[1:11]], "every player as the app shows him"  # type: ignore[call-overload]
+    rows = {str(r["name"]).swapcase(): r for r in first["buys"]}
     assert {n: r["settled"] for n, r in rows.items()} == {"same": True, "low": False, "none": False, "off": True}, "88% is not below 88%, 87% is; no bid stands for nothing"
     assert rows["none"]["amount"] == 3650000, "rounded up to 0.01 million, never under the price"
-    assert [r["what"] for r in first["do"]] == ["sell", "bid", "bid", "bid", "withdraw"] and first["do"][-1]["name"] == "off", "no swap while a close is left"
-    assert all(any(r is x for x in (*first["buys"], *first["sells"])) for r in first["do"][:-1]), "a move is one row"
+    assert [r["what"] for r in first["do"]] == ["sell", "withdraw", "bid", "bid", "bid"] and first["do"][1]["name"] == "OFF", "money is freed before it is bid; no swap while a close is left"
+    assert all(any(r is x for x in (*first["buys"], *first["sells"])) for r in first["do"] if r["what"] != "withdraw"), "a move is one row"
     for r in (*first["buys"], *first["sells"]):
         sold, bought = chosen
-        other = (sold ^ {str(r["name"])}, bought) if r["what"] == "sell" else (sold, bought ^ {str(r["name"])})
-        gap = search.worths([chosen])[0] - search.worths([other])[0]
-        assert r["gain"] == ((gap if r["plan"] else -gap) if search.allowed(other) else None), "the plan with the move less without it"
+        name = str(r["name"]).swapcase()
+        other = (sold ^ {name}, bought) if r["what"] == "sell" else (sold, bought ^ {name})
+        at = search
+        if name == "low":
+            other, at = chosen, hunt([dict(m, price=3.65e6, win=0.874) if m["name"] == name else m for m in market])
+        gap = search.worths([chosen])[0] - at.worths([other])[0]
+        assert r["gain"] == ((gap if r["plan"] else -gap) if search.allowed(other) else None), "the plan with the move less without it; without a raise the bid stands as placed"
+    kept = (chosen[0], chosen[1] | {"off"})
+    assert first["do"][1]["gain"] is None and not hunt([dict(m, price=3.7e6, win=0.9) if m["name"] == "off" else m for m in market]).allowed(kept), "that bid cannot stand beside the others"
     assert first["sells"][0]["gain"] is None, "without that sale the bids cannot be paid"
     sale = (frozenset({names[1], names[2]}), frozenset[str]())
     calm = debt(1.0, {names[1]: 9e6, names[2]: 9e6}, sale)
     assert not [r for r in calm["do"] if r["what"] == "field"] and all(r["xi"] for r in calm["squad"][:11]), "nothing owed: a sale can wait for after the lock, so nobody leaves the best eleven"
     owing = debt(-5e6, {names[1]: 9e6, names[2]: 9e6, "spare0": 6e6}, sale)
-    assert [r["name"] for r in owing["do"] if r.get("pays")] == ["spare0"] and not [r for r in owing["do"] if r["what"] == "field"], "a debt is paid by the sale that costs least, though the plan makes others"
+    assert [r["name"] for r in owing["do"] if r.get("pays")] == ["SPARE0"] and not [r for r in owing["do"] if r["what"] == "field"], "a debt is paid by the sale that costs least, though the plan makes others"
     owing = debt(-5e6, {names[1]: 9e6}, (frozenset({names[1]}), frozenset()))
-    assert [(r["name"], r["out"]) for r in owing["do"] if r["what"] == "field"] == [(names[11], names[1])], "the swaps are for the sales that pay"
-    assert [r["label"] for r in owing["do"] if r["what"] == "field"] == ["Field %s for %s" % (names[11], names[1])]
+    assert [(r["name"], r["out"]) for r in owing["do"] if r["what"] == "field"] == [(names[11].swapcase(), names[1].swapcase())], "the swaps are for the sales that pay"
+    assert [r["label"] for r in owing["do"] if r["what"] == "field"] == ["Field %s for %s" % (names[11].swapcase(), names[1].swapcase())]
     assert not [r for r in debt(-5e6, {names[1]: 1e6}, (frozenset(), frozenset()))["sells"] if r["pays"]], "offers that do not cover it pay nothing"
 
     short = [r for r in squad if r["name"] not in (names[0], names[8], names[11])]
@@ -286,9 +299,9 @@ def _selftest_board() -> None:
     last = made(close - timedelta(hours=9), names[1:11])
     swaps = [r for r in last["do"] if r["what"] == "field"]
     best = {str(r["name"]) for r in last["squad"] if r["xi"]}
-    assert (set(names[1:11]) - {r["out"] for r in swaps}) | {r["name"] for r in swaps} == best, "the swaps lead from the eleven set to the best"
-    assert [(r["name"], r["out"], r["label"]) for r in swaps] == [(names[0], None, "Field " + names[0])], "a man missing is only put in"
-    assert not [r for r in made(close, sorted(best))["do"] if r["what"] == "field"], "the best is set"
+    assert ({n.swapcase() for n in names[1:11]} - {r["out"] for r in swaps}) | {r["name"] for r in swaps} == best, "the swaps lead from the eleven set to the best"
+    assert [(r["name"], r["out"], r["label"]) for r in swaps] == [(names[0].swapcase(), None, "Field " + names[0].swapcase())], "a man missing is only put in"
+    assert not [r for r in made(close, [n.swapcase() for n in sorted(best)])["do"] if r["what"] == "field"], "the best is set"
 
 
 def _made_up_season(folder: Path) -> dict[str, Any]:
@@ -330,11 +343,11 @@ def _made_up_season(folder: Path) -> dict[str, Any]:
                  "market": [dict(ff_id="f%d-%d" % m, name=name[m], position=places[m[1]], value=worth[m], club="club%d" % m[0]) for m in men],
                  "points": [dict(ff_id="f%d-%d" % m, points=sum(weeks.get(m, {}).values()), games=len(weeks.get(m, {})), season="2026/27", player_name_full=name[m]) for m in men],
                  "api_players_all": [dict(player_id="%d%02d" % m, team_id=str(m[0]), market_value=worth[m], weeks=" ".join("%d:%d" % w for w in weeks.get(m, {}).items())) for m in men],
-                 "api_teams": [dict(manager=state.ME, player_id="%d%02d" % m, player_name_full=name[m], market_value=worth[m], player_team_id="7%d%02d" % m) for m in mine],
+                 "api_teams": [dict(manager=state.ME, player_id="%d%02d" % m, player_name=name[m], player_name_full=name[m], market_value=worth[m], player_team_id="7%d%02d" % m) for m in mine],
                  "api_leagues": [dict(money=5e6)], "api_lineup_38": [dict(player_id="%d%02d" % m) for m in mine[:11]],
                  "api_offer_7000": [dict(player_team_id="7%d%02d" % mine[-1], money=worth[mine[-1]], status="pending", expires_at=end)],
                  "api_activity_0": [dict(kind="buy", player_id="%d%02d" % sale[0], at=end, amount=worth[sale[0]] * 1.1)],
-                 "api_market": [dict(market_id=now + str(n), player_id="%d%02d" % m, player_name_full=name[m], market_value=worth[m], sale_price=worth[m], seller="marketPlayerLeague", status="on_sale", expires_at=end,
+                 "api_market": [dict(market_id=now + str(n), player_id="%d%02d" % m, player_name=name[m], player_name_full=name[m], market_value=worth[m], sale_price=worth[m], seller="marketPlayerLeague", status="on_sale", expires_at=end,
                                      bids=int(n == 0), bid_money=0.0) for n, m in enumerate(sale)],
                  **{"team_club%d" % c: [dict(team_slug="club%d" % c, player_slug="s%d-%d" % m, player_name=name[m], role="starter", start_pct=80, status="ok") for m in men if m[0] == c] for c in range(6)}}
         rows += [{"k": "%s:%s:x" % (page, now), "r": [{"observed_at": now, **r} for r in of]} for page, of in pages.items()]
