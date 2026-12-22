@@ -3,61 +3,61 @@
   {
    "src": "api_activity",
    "at": "2026-12-22T09:00Z",
-   "hours": 4.1,
+   "hours": 6.4,
    "status": "ok"
   },
   {
    "src": "api_leagues",
    "at": "2026-12-22T09:00Z",
-   "hours": 4.1,
+   "hours": 6.4,
    "status": "ok"
   },
   {
    "src": "api_market",
    "at": "2026-12-22T09:00Z",
-   "hours": 4.1,
+   "hours": 6.4,
    "status": "ok"
   },
   {
    "src": "api_offer",
    "at": "2026-12-21T21:35Z",
-   "hours": 15.5,
+   "hours": 17.9,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2026-12-22T09:00Z",
-   "hours": 4.1,
+   "hours": 6.4,
    "status": "ok"
   },
   {
    "src": "api_teams",
    "at": "2026-12-22T09:00Z",
-   "hours": 4.1,
+   "hours": 6.4,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2026-12-21T09:01Z",
-   "hours": 28.1,
+   "hours": 30.4,
    "status": "stale"
   },
   {
    "src": "market",
    "at": "2026-12-22T09:00Z",
-   "hours": 4.1,
+   "hours": 6.4,
    "status": "ok"
   },
   {
    "src": "points",
    "at": "2026-12-21T20:45Z",
-   "hours": 16.3,
+   "hours": 18.7,
    "status": "ok"
   },
   {
    "src": "team",
-   "at": "2026-12-22T09:00Z",
-   "hours": 4.1,
+   "at": "2026-12-22T15:14Z",
+   "hours": 0.2,
    "status": "ok"
   }
  ],
@@ -75,7 +75,7 @@
    "pos": "DEF",
    "amount": 71990048.0,
    "win": 1.0,
-   "gain": 3.8699316090020375,
+   "gain": 1.7719181208468626,
    "net": null,
    "until": "2026-12-22T21:24Z",
    "done": false,
@@ -83,14 +83,14 @@
   },
   {
    "what": "sell",
-   "label": "accept 32.1 million for Ville Koski by 2026-12-22T21:24Z",
+   "label": "accept 7.2 million for Victor Chust by 2026-12-22T21:24Z",
    "step": "take offer",
-   "name": "Ville Koski",
-   "key": "2938",
+   "name": "Victor Chust",
+   "key": "2596",
    "pos": "DEF",
-   "amount": 32084386.0,
+   "amount": 7151428.0,
    "win": 1.0,
-   "gain": 7.206658539655336,
+   "gain": 0.26425345836969427,
    "net": null,
    "until": "2026-12-22T21:24Z",
    "done": false,
@@ -98,60 +98,15 @@
   },
   {
    "what": "bid",
-   "label": "bid 98.5 million on Pedro González López by 2026-12-22T21:24Z",
+   "label": "bid 97.0 million on Pedro González López by 2026-12-22T21:24Z",
    "step": "bid",
    "name": "Pedro González López",
    "key": "3100",
    "pos": "MED",
-   "amount": 98507056,
-   "win": 0.8793660523454309,
-   "gain": 28.134829685174623,
-   "net": 28.134829685174623,
-   "until": "2026-12-22T21:24Z",
-   "done": false,
-   "accepts": []
-  },
-  {
-   "what": "bid",
-   "label": "bid 16.2 million on Antonio Rüdiger by 2026-12-22T21:24Z",
-   "step": "bid",
-   "name": "Antonio Rüdiger",
-   "key": "2428",
-   "pos": "DEF",
-   "amount": 16191272,
-   "win": 0.9025430503480947,
-   "gain": 6.4516806835310945,
-   "net": 6.4516806835310945,
-   "until": "2026-12-22T21:24Z",
-   "done": false,
-   "accepts": []
-  },
-  {
-   "what": "bid",
-   "label": "bid 2.8 million on Raúl Moro by 2026-12-22T21:24Z",
-   "step": "bid",
-   "name": "Raúl Moro",
-   "key": "2923",
-   "pos": "DEL",
-   "amount": 2814474,
-   "win": 0.9821862207368828,
-   "gain": 2.6672974371768987,
-   "net": 2.6672974371768987,
-   "until": "2026-12-22T21:24Z",
-   "done": false,
-   "accepts": []
-  },
-  {
-   "what": "bid",
-   "label": "bid 0.7 million on Facu González by 2026-12-22T21:24Z",
-   "step": "bid",
-   "name": "Facu González",
-   "key": "3027",
-   "pos": "DEF",
-   "amount": 728432,
-   "win": 0.9888689044836342,
-   "gain": 1.4432186847900539,
-   "net": 1.4432186847900539,
+   "amount": 97008118,
+   "win": 0.8886365906186753,
+   "gain": 10.136718949233568,
+   "net": 10.136718949233568,
    "until": "2026-12-22T21:24Z",
    "done": false,
    "accepts": []
@@ -165,8 +120,38 @@
    "pos": "MED",
    "amount": 3642440,
    "win": 0.9976400645854422,
-   "gain": 1.416330051074283,
-   "net": 1.416330051074283,
+   "gain": 6.186181117200192,
+   "net": 6.186181117200192,
+   "until": "2026-12-22T21:24Z",
+   "done": false,
+   "accepts": []
+  },
+  {
+   "what": "bid",
+   "label": "bid 0.7 million on Facu González by 2026-12-22T21:24Z",
+   "step": "bid",
+   "name": "Facu González",
+   "key": "3027",
+   "pos": "DEF",
+   "amount": 736486,
+   "win": 0.9965620547954264,
+   "gain": 3.822096628622205,
+   "net": 3.822096628622205,
+   "until": "2026-12-22T21:24Z",
+   "done": false,
+   "accepts": []
+  },
+  {
+   "what": "bid",
+   "label": "bid 2.8 million on Raúl Moro by 2026-12-22T21:24Z",
+   "step": "bid",
+   "name": "Raúl Moro",
+   "key": "2923",
+   "pos": "DEL",
+   "amount": 2814474,
+   "win": 0.9932950031677492,
+   "gain": 0.8723550779135962,
+   "net": 0.8723550779135962,
    "until": "2026-12-22T21:24Z",
    "done": false,
    "accepts": []
@@ -183,8 +168,8 @@
    "asking": 3642259.0,
    "amount": 3642440,
    "win": 0.9976400645854422,
-   "gain": 1.416330051074283,
-   "net": 1.416330051074283,
+   "gain": 6.186181117200192,
+   "net": 6.186181117200192,
    "closes": "2026-12-22T21:24Z",
    "key": "637",
    "plan": true,
@@ -198,12 +183,29 @@
    "step": "bid",
    "price": 41928857.0,
    "asking": 41928857.0,
-   "amount": 42344465,
-   "win": 0.9156512787018247,
-   "gain": 12.828502800154638,
-   "net": 12.828502800154638,
+   "amount": 41974227,
+   "win": 0.922533197644609,
+   "gain": 3.264682949385019,
+   "net": 3.264682949385019,
    "closes": "2026-12-22T21:24Z",
    "key": "2772",
+   "plan": false,
+   "done": false
+  },
+  {
+   "name": "Sergio Lozano",
+   "pos": "DEF",
+   "what": "buy",
+   "label": "buy Sergio Lozano",
+   "step": "bid",
+   "price": 709062.0,
+   "asking": 709062.0,
+   "amount": 709062,
+   "win": 0.9929392764924325,
+   "gain": 0.0008886673530241751,
+   "net": 0.0008886673530241751,
+   "closes": "2026-12-22T21:24Z",
+   "key": "3178",
    "plan": false,
    "done": false
   },
@@ -216,12 +218,46 @@
    "price": 2814334.0,
    "asking": 2814334.0,
    "amount": 2814474,
-   "win": 0.9821862207368828,
-   "gain": 2.6672974371768987,
-   "net": 2.6672974371768987,
+   "win": 0.9932950031677492,
+   "gain": 0.8723550779135962,
+   "net": 0.8723550779135962,
    "closes": "2026-12-22T21:24Z",
    "key": "2923",
    "plan": true,
+   "done": false
+  },
+  {
+   "name": "Kazunari Kita",
+   "pos": "DEF",
+   "what": "buy",
+   "label": "buy Kazunari Kita",
+   "step": "bid",
+   "price": 662564.0,
+   "asking": 662564.0,
+   "amount": 662597,
+   "win": 0.9924975348370635,
+   "gain": 0.00941674398535497,
+   "net": 0.00941674398535497,
+   "closes": "2026-12-22T21:24Z",
+   "key": "2898",
+   "plan": false,
+   "done": false
+  },
+  {
+   "name": "Arouna Sangante",
+   "pos": "DEF",
+   "what": "buy",
+   "label": "buy Arouna Sangante",
+   "step": "bid",
+   "price": 1006926.0,
+   "asking": 1006926.0,
+   "amount": 1006976,
+   "win": 0.9974865901690169,
+   "gain": 0.4632843108807947,
+   "net": 0.4632843108807947,
+   "closes": "2026-12-22T21:24Z",
+   "key": "3138",
+   "plan": false,
    "done": false
   },
   {
@@ -232,10 +268,10 @@
    "step": "bid",
    "price": 89346458.0,
    "asking": 89346458.0,
-   "amount": 98507056,
-   "win": 0.8793660523454309,
-   "gain": 28.134829685174623,
-   "net": 28.134829685174623,
+   "amount": 97008118,
+   "win": 0.8886365906186753,
+   "gain": 10.136718949233568,
+   "net": 10.136718949233568,
    "closes": "2026-12-22T21:24Z",
    "key": "3100",
    "plan": true,
@@ -249,13 +285,13 @@
    "step": "bid",
    "price": 14912492.0,
    "asking": 14912492.0,
-   "amount": 16191272,
-   "win": 0.9025430503480947,
-   "gain": 6.4516806835310945,
-   "net": 6.4516806835310945,
+   "amount": 15271729,
+   "win": 0.7793549970182991,
+   "gain": 1.5182471411986853,
+   "net": 1.5182471411986853,
    "closes": "2026-12-22T21:24Z",
    "key": "2428",
-   "plan": true,
+   "plan": false,
    "done": false
   },
   {
@@ -267,11 +303,28 @@
    "price": 707750.0,
    "asking": 707750.0,
    "amount": 707750,
-   "win": 0.9851892837273364,
-   "gain": 0.001968886737699904,
-   "net": 0.001968886737699904,
+   "win": 0.9928781544944862,
+   "gain": 0.0011305406045494237,
+   "net": 0.0011305406045494237,
    "closes": "2026-12-22T21:24Z",
    "key": "2319",
+   "plan": false,
+   "done": false
+  },
+  {
+   "name": "Rubén Gómez",
+   "pos": "POR",
+   "what": "buy",
+   "label": "buy Rubén Gómez",
+   "step": "bid",
+   "price": 708436.0,
+   "asking": 708436.0,
+   "amount": 708436,
+   "win": 0.9929105463908907,
+   "gain": 0.0010029508764546335,
+   "net": 0.0010029508764546335,
+   "closes": "2026-12-22T21:24Z",
+   "key": "2696",
    "plan": false,
    "done": false
   },
@@ -283,10 +336,10 @@
    "step": "bid",
    "price": 728432.0,
    "asking": 728432.0,
-   "amount": 728432,
-   "win": 0.9888689044836342,
-   "gain": 1.4432186847900539,
-   "net": 1.4432186847900539,
+   "amount": 736486,
+   "win": 0.9965620547954264,
+   "gain": 3.822096628622205,
+   "net": 3.822096628622205,
    "closes": "2026-12-22T21:24Z",
    "key": "3027",
    "plan": true,
@@ -305,7 +358,7 @@
    "key": "3137",
    "done": false,
    "verdict": "keep",
-   "gain": 40.3714366640005
+   "gain": 6.089258254642516
   },
   {
    "name": "Pablo Fornals",
@@ -318,7 +371,7 @@
    "key": "3099",
    "done": false,
    "verdict": "keep",
-   "gain": 34.37344147986698
+   "gain": 10.15720700416773
   },
   {
    "name": "Aitor Paredes",
@@ -331,7 +384,7 @@
    "key": "2315",
    "done": false,
    "verdict": "keep",
-   "gain": 43.156442616890104
+   "gain": 21.972095344607453
   },
   {
    "name": "Mikel Oyarzabal",
@@ -344,7 +397,7 @@
    "key": "3091",
    "done": false,
    "verdict": "keep",
-   "gain": 23.95540943428125
+   "gain": 13.400337247294033
   },
   {
    "name": "Dean Huijsen",
@@ -357,7 +410,7 @@
    "key": "2530",
    "done": false,
    "verdict": "sell",
-   "gain": 40.05814249831451
+   "gain": 21.24722088395174
   },
   {
    "name": "Aymeric Laporte",
@@ -370,7 +423,7 @@
    "key": "3065",
    "done": false,
    "verdict": "keep",
-   "gain": 25.583784174469884
+   "gain": 20.549049344571074
   },
   {
    "name": "Álvaro Vallés",
@@ -383,7 +436,7 @@
    "key": "2541",
    "done": false,
    "verdict": "keep",
-   "gain": 31.74542899345022
+   "gain": 17.842485097823555
   },
   {
    "name": "Victor Chust",
@@ -395,8 +448,8 @@
    "amount": 7151428.0,
    "key": "2596",
    "done": false,
-   "verdict": "keep",
-   "gain": 39.127066370784405
+   "verdict": "sell",
+   "gain": 22.75488554642891
   },
   {
    "name": "Javi Hernández",
@@ -409,7 +462,7 @@
    "key": "3161",
    "done": false,
    "verdict": "keep",
-   "gain": 30.39619538384136
+   "gain": 18.006551406608594
   },
   {
    "name": "Rubén Vargas",
@@ -422,7 +475,7 @@
    "key": "3117",
    "done": false,
    "verdict": "keep",
-   "gain": 33.10406233740366
+   "gain": -0.19588158165709046
   },
   {
    "name": "Andrés Castrín",
@@ -435,7 +488,7 @@
    "key": "2680",
    "done": false,
    "verdict": "keep",
-   "gain": 35.290300503677145
+   "gain": 4.23057618297679
   },
   {
    "name": "Eric García",
@@ -448,7 +501,7 @@
    "key": "2354",
    "done": false,
    "verdict": "keep",
-   "gain": 13.761051042875806
+   "gain": 12.61989331653541
   },
   {
    "name": "Ville Koski",
@@ -460,8 +513,8 @@
    "amount": 32084386.0,
    "key": "2938",
    "done": false,
-   "verdict": "sell",
-   "gain": 36.72141556766121
+   "verdict": "keep",
+   "gain": 8.915992683676564
   },
   {
    "name": "Rodrigo Hernández Cascante",
@@ -474,7 +527,7 @@
    "key": "3208",
    "done": false,
    "verdict": "keep",
-   "gain": 7.073048028724429
+   "gain": 13.260593509453656
   },
   {
    "name": "Sergio Herrera Pirón",
@@ -487,7 +540,7 @@
    "key": "644",
    "done": false,
    "verdict": "keep",
-   "gain": 40.739796832419074
+   "gain": 22.947368394419016
   }
  ],
  "squad": [
@@ -495,14 +548,14 @@
    "name": "Martín Satriano",
    "pos": "DEL",
    "next": 2.2436833544253605,
-   "xi": false,
-   "best": false,
+   "xi": true,
+   "best": true,
    "sold": false
   },
   {
    "name": "Pablo Fornals",
    "pos": "MED",
-   "next": 5.161791861548589,
+   "next": 3.8574414395292944,
    "xi": true,
    "best": true,
    "sold": false
@@ -510,7 +563,7 @@
   {
    "name": "Aitor Paredes",
    "pos": "DEF",
-   "next": 3.094237085675186,
+   "next": 1.6280980734121564,
    "xi": false,
    "best": false,
    "sold": false
@@ -518,7 +571,7 @@
   {
    "name": "Mikel Oyarzabal",
    "pos": "DEL",
-   "next": 7.075559064102251,
+   "next": 3.064971861841242,
    "xi": true,
    "best": true,
    "sold": false
@@ -526,7 +579,7 @@
   {
    "name": "Dean Huijsen",
    "pos": "DEF",
-   "next": 5.194226920487103,
+   "next": 2.9863076797280383,
    "xi": true,
    "best": true,
    "sold": true
@@ -534,15 +587,15 @@
   {
    "name": "Aymeric Laporte",
    "pos": "DEF",
-   "next": 5.291263961827904,
-   "xi": true,
-   "best": true,
+   "next": 1.3231235030972945,
+   "xi": false,
+   "best": false,
    "sold": false
   },
   {
    "name": "Álvaro Vallés",
    "pos": "POR",
-   "next": 6.844363025482735,
+   "next": 3.050777174450162,
    "xi": true,
    "best": true,
    "sold": false
@@ -550,15 +603,15 @@
   {
    "name": "Victor Chust",
    "pos": "DEF",
-   "next": 5.268471026963578,
-   "xi": true,
-   "best": true,
-   "sold": false
+   "next": 0.4040907098740487,
+   "xi": false,
+   "best": false,
+   "sold": true
   },
   {
    "name": "Javi Hernández",
    "pos": "MED",
-   "next": 1.778364107068175,
+   "next": 1.0917817196780888,
    "xi": true,
    "best": true,
    "sold": false
@@ -582,7 +635,7 @@
   {
    "name": "Eric García",
    "pos": "DEF",
-   "next": 6.246022784259135,
+   "next": 2.2209674047553056,
    "xi": true,
    "best": true,
    "sold": false
@@ -591,14 +644,14 @@
    "name": "Ville Koski",
    "pos": "DEF",
    "next": 2.8136924270956705,
-   "xi": false,
-   "best": false,
-   "sold": true
+   "xi": true,
+   "best": true,
+   "sold": false
   },
   {
    "name": "Rodrigo Hernández Cascante",
    "pos": "MED",
-   "next": 5.532553053096546,
+   "next": 1.5074976735927172,
    "xi": true,
    "best": true,
    "sold": false
@@ -606,7 +659,7 @@
   {
    "name": "Sergio Herrera Pirón",
    "pos": "POR",
-   "next": 5.087992589892141,
+   "next": 2.0373796853741,
    "xi": false,
    "best": false,
    "sold": false
@@ -615,19 +668,19 @@
  "lineup": {
   "eleven": [
    "Andrés Castrín",
-   "Aymeric Laporte",
    "Dean Huijsen",
    "Eric García",
    "Javi Hernández",
+   "Martín Satriano",
    "Mikel Oyarzabal",
    "Pablo Fornals",
    "Rodrigo Hernández Cascante",
    "Rubén Vargas",
-   "Victor Chust",
+   "Ville Koski",
    "Álvaro Vallés"
   ],
-  "points": 57.057750639373545,
-  "best": 57.057750639373545,
+  "points": 31.50225556963341,
+  "best": 31.50225556963341,
   "unmapped": []
  }
 }
