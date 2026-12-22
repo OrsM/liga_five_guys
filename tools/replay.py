@@ -1,7 +1,7 @@
 """The test of the engine: play real squads forward through the season, one plan a night, and count the points. An account is any of the five managers' squads as it stood on one of the first STARTS
 evenings, EVERY few days apart, that have WARM days of log behind them, with the owner's cash or none if he owed; it is played to the last finished jornada. Everything is decided on the log as it stood
 that evening. A bid wins if it reaches what the auction really went for (or nobody bought), only free players are bought, a sale takes the offer that stood, or for a player who had none one drawn from
-the real offers over value (the same for every engine that evening), from the second evening after he was bought (his first offer comes at the next close), each round fields the eleven the forecast
+the real offers over value (by rank, so the same for every engine that evening, and nearly so when the log gains or loses a few), from the second evening after he was bought (his first offer comes at the next close), each round fields the eleven the forecast
 picks at the last close before its lock, a lock in debt scores 0, and every point pays 100,000.
 
     python tools/replay.py TREE LOG CACHE OUT         # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
@@ -46,8 +46,8 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
     for f, name in ((forecast, "history"), (forecast, "rounds"), (forecast, "expected"), (forecast, "values"), (ids, "registry"), (clearing, "closed"), (forecast, "trends"), (clearing, "rivals")):
         if hasattr(f, name):
             setattr(f, name, _once(getattr(f, name), tonight))
-    ratios = [m / v for t in data.fetches(d, "api_offer") for q in [data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
-              for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0]
+    ratios = sorted(m / v for t in data.fetches(d, "api_offer") for q in [data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
+              for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
 
     @functools.lru_cache(1)
     def past(day: str) -> dict[str, Any]:
@@ -72,7 +72,7 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
         mine = x["mine"]
         team = {r["player_team_id"]: r["player_id"] for r in a["squad"]}
         stood = {team[o["player_team_id"]]: o["money"] for o in a["offers"]}
-        offer = {p: stood.get(p, v.get(p, 0.0) * random.Random(p + day).choice(ratios)) for p in mine if p not in x["fresh"]}
+        offer = {p: stood.get(p, v.get(p, 0.0) * ratios[int(random.Random(p + day).random() * len(ratios))]) for p in mine if p not in x["fresh"]}
         sim = dict(a, cash=x["cash"], market=[m for m in a["market"] if m["seller"] == "marketPlayerLeague"], offers=[dict(player_team_id=p, money=m) for p, m in offer.items() if m],
                    squad=[dict(manager=state.ME, player_id=p, player_name_full=n, market_value=v.get(p, 0.0), player_team_id=p) for p, n in mine.items()])
         setattr(state, "account", lambda _: sim)
