@@ -1,6 +1,6 @@
 """The observation log as columns: one dict of numpy arrays per table. A row is held once for as long as its page showed it: from `observed_at` until the first version of the page without it
 (`until`, OPEN while it is still there), so any past snapshot can be read back (`at`) and none is stored. The table `fetch` has one row per page version seen. The log only grows, so the rows are
-kept in `cache` with the byte offset they cover, and a run reads the lines after it; a cache of other tables is rebuilt."""
+kept in `cache` with the byte offset they cover, and a run reads the lines after it; a cache of other tables, or of a log written anew (a parser changed), is rebuilt."""
 from typing import Any
 import json
 import os
@@ -13,9 +13,9 @@ OPEN = "9"
 def load(path: str, tables: dict[str, tuple[str, ...]], cache: str) -> dict[str, dict[str, Any]]:
     """The columns of `tables` ({table: columns kept}) and of `fetch` (observed_at, table, page)."""
     stamp = {p[0]: p[1] for s in json.load(open(path.replace("parsed.jsonl", "snapindex.json")))["snaps"].values() for p in s["pages"].values()}
-    rows, offset, kept = pickle.load(open(cache, "rb")) if os.path.exists(cache) else ({}, 0, tables)
-    if kept != tables or offset > os.path.getsize(path):
-        rows, offset = {}, 0
+    mark = (tables, os.stat(path).st_ino)
+    rows, offset, kept = pickle.load(open(cache, "rb")) if os.path.exists(cache) else ({}, 0, mark)
+    rows, offset = ({}, 0) if kept != mark or offset > os.path.getsize(path) else (rows, offset)
     new: list[Any] = []
     with open(path, "rb") as f:
         f.seek(offset)
@@ -42,7 +42,7 @@ def load(path: str, tables: dict[str, tuple[str, ...]], cache: str) -> dict[str,
             was[r][1] = when
         rows.setdefault("fetch", []).append([when, t, page])
     if new:
-        pickle.dump((rows, offset, tables), open(cache + ".tmp", "wb"), protocol=5)
+        pickle.dump((rows, offset, mark), open(cache + ".tmp", "wb"), protocol=5)
         os.replace(cache + ".tmp", cache)
     names = {t: ("observed_at", "until", "page", *c) for t, c in tables.items()} | {"fetch": ("observed_at", "table", "page")}
     return {t: {c: _column(c, v) for c, v in zip(names[t], zip(*r))} for t, r in rows.items()}

@@ -572,7 +572,7 @@ def _selftest_parse() -> None:
             mock.patch.object(sys.modules[__name__], "TIDY", Path(tmp) / "tidy"):
         _write(RAW / "dt=2026-01-01T0000Z.tar.xz", {"team_celta.html": _FIXTURE, MANIFEST: manifest("team_celta")})
         _write(RAW / "dt=2026-01-02T0000Z.tar.xz", {MANIFEST: manifest("team_celta")})
-        _write(RAW / "dt=2026-01-03T0000Z.tar.xz", {"team_celta.html": _FIXTURE.replace("Pedri 70%", "Pedri 60%"),
+        _write(RAW / "dt=2026-01-03T0000Z.tar.xz", {"team_celta.html": _FIXTURE.replace("70%%", "60%"),
                                                     MANIFEST: manifest("team_celta")})
         cache = TIDY / _CACHE
         try:
@@ -720,9 +720,8 @@ def _selftest() -> None:
     base = page_sig(team, _FIXTURE)
     assert base and page_sig(team, "<html></html>") is None
     assert page_sig(team, _FIXTURE.replace(
-        'class="jugadores-titulares"',
-        'class="jugadores-titulares" data-posicionalternativa1-x="52%"')) == base
-    for before, after in [("Pedri 70%", "Pedri 60%"),
+        'data-probabilidad=', 'data-posicionalternativa1-x="52%" data-probabilidad=')) == base
+    for before, after in [("70%%", "60%"),
                           ("Owen Bosch", "Owen Bosche"),
                           ('alt="Duda"', 'alt="Lesionado"'),
                           ("/jugadores/pedri", "/jugadores/pedri-gonzalez")]:

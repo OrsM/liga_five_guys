@@ -24,6 +24,7 @@ LEAD = timedelta(hours=3)  # how long before a deadline the message is always se
 ELEVEN = 11
 # the account's tables on the board, in words
 PAGES = {"api_leagues": "your cash", "api_market": "the market", "api_teams": "your squad", "api_lineup": "your eleven", "api_offer": "your offers"}
+NEWS = {"team": "the line-ups", "points": "the points", "market": "the prices", "calendario": "the fixtures", "api_activity": "the league's sales", "api_players_all": "the players' values"}
 
 Post = Callable[[str], str]
 Board = dict[str, Any]
@@ -139,6 +140,16 @@ def _at_lock(board: Board, now: datetime) -> list[str]:
     return ["Jornada %d scores 0 as it stands. It locks %s." % (board["jornada"], when), *(debt if cash < 0 else []), *_short(board), *swaps]
 
 
+def _and(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1])] * (len(names) > 1) + names[-1:])
+
+
+def _old(board: Board) -> list[str]:
+    """That the advice rests on old news, when pages other than the account's were not read."""
+    old = [NEWS.get(s["src"], s["src"]) for s in board["sources"] if s["status"] == "stale" and s["src"] not in PAGES]
+    return ["Careful: could not read %s, so this uses the last ones read." % _and(old)] if old else []
+
+
 def message(board: Board, now: datetime) -> str:
     """What is still open before the next deadline, the close of the market or the lock, whichever is first; "" is silence. Within LEAD of it there is
     always a message, even with nothing to do. Earlier only when no close is left before the lock and the round would score 0, or may
@@ -147,10 +158,9 @@ def message(board: Board, now: datetime) -> str:
     if when - now > LEAD and not (lock and (board["unread"] or not _scores(board))):
         return ""
     if board["unread"]:
-        *some, page = (PAGES.get(p, p) for p in board["unread"])
-        return "Could not read %s in the app: no advice from old data. Look in the app before %s." % (" and ".join([", ".join(some)] * bool(some) + [page]), _before(board, now))
+        return "Could not read %s in the app: no advice from old data. Look in the app before %s." % (_and([PAGES.get(p, p) for p in board["unread"]]), _before(board, now))
     both = timedelta(0) < _at(board["lock"]) - now <= LEAD
-    return "\n".join(_at_lock(board, now) if lock else _at_close(board, now) + (_short(board) if both else []))
+    return "\n".join([*_old(board), *(_at_lock(board, now) if lock else _at_close(board, now) + (_short(board) if both else []))])
 
 
 def due(board: Board, now: datetime, started: datetime | None) -> bool:
@@ -210,7 +220,7 @@ def _selftest_message() -> None:
 
     def board(**but: Any) -> Board:
         """Nothing to do, 12.8M, the best eleven set, tonight's close far before the lock."""
-        return {"close": "2026-12-22T21:24Z", "lock": "2027-01-02T13:00Z", "jornada": 18, "unread": [], "cash": 12.8e6, "do": [],
+        return {"close": "2026-12-22T21:24Z", "lock": "2027-01-02T13:00Z", "jornada": 18, "unread": [], "sources": [], "cash": 12.8e6, "do": [],
                 "lineup": {"set": best}, **but}
 
     sales = [sale("Dean Huijsen", 71.99e6, 3.87), sale("Ville Koski", 32.08e6, 7.21)]
@@ -283,6 +293,9 @@ def _selftest_message() -> None:
     assert message(board(**late, unread=["api_teams", "api_offer"]), at("2027-01-01 22:37")) == \
         "Could not read your squad and your offers in the app: no advice from old data. Look in the app before Sat 2 Jan 14:00.", "the round may score 0: said while it can be mended"
 
+    stale = [dict(src=x, status=y) for x, y in (("team", "stale"), ("points", "ok"), ("api_teams", "stale"))]
+    assert message(board(sources=stale), night) == "Careful: could not read the line-ups, so this uses the last ones read.\n" + nothing, "old news is said before the advice that rests on it"
+    assert message(board(sources=stale), at("2026-12-22 10:03")) == ""
     assert "read your cash, the market and your squad in" in message(board(unread=["api_leagues", "api_market", "api_teams"]), night)
     assert failure(board(), at("2026-12-22 21:49"), at("2026-12-22 21:45")) == "The 21:45 run failed: no advice from it. Look in the app before 22:24."
     assert failure(board(**late), at("2027-01-02 11:03"), at("2027-01-02 11:00")).endswith("Look in the app before Sat 2 Jan 14:00.")
@@ -343,7 +356,7 @@ def _selftest_say(tmp: Path) -> None:
         board_path().write_text("{}")
         assert last_board() is None, "a board of another shape gives no deadline"
         soon = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
-        board_path().write_text(json.dumps({"close": soon, "lock": "2000-01-01T00:00Z", "unread": [], "cash": 1e6, "do": [], "lineup": {"set": []}}))
+        board_path().write_text(json.dumps({"close": soon, "lock": "2000-01-01T00:00Z", "unread": [], "sources": [], "cash": 1e6, "do": [], "lineup": {"set": []}}))
         seen.clear()
         tell(post)
         assert len(seen) == 1 and seen[0][2]["text"].startswith("Nothing to do"), "the message of the board as it is on disk"

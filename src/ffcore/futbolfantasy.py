@@ -112,9 +112,6 @@ def parse_market(html: str, observed_at: str, key: str = "market") -> list[Row]:
     return rows
 
 
-NAME_RE = re.compile(r"^(.*?)\s*(\d{1,3})\s*%")
-
-
 FITNESS_ALT = {
     "lesionado": "injured",
     "duda": "doubt",
@@ -123,8 +120,9 @@ FITNESS_ALT = {
 
 SEVERITY = ["unavailable", "suspended", "injured", "doubt"]
 
-XI_SELECTORS = ['[class*="jugadores-titulares"] .jugador.tipo_lista',
-                '[class*="jugadores-suplentes"] .jugador.tipo_lista']
+# The pitch view of a side: one element a player. The page's list view repeats it, hidden, and is not always sent (2026-12-22).
+XI_SELECTORS = ['[class*="jugadores-titulares"] .tipo_campo', '[class*="jugadores-suplentes"] .tipo_campo']
+ELEVEN = 11
 
 
 def _flagged_name(el: Element) -> tuple[str, str]:
@@ -182,21 +180,16 @@ def _lineup_row(observed_at: str, source: str, team_slug: str, player_name: str,
     }
 
 
-def _team_player(el: Element) -> tuple[str | None, int | None, str]:
-    text = " ".join(el.text_content().split())
-    m = NAME_RE.match(text)
-    if m:
-        name, pct = m.group(1).strip() or None, int(m.group(2))
-    else:
-        name, pct = (re.split(r"\d", text, 1)[0].strip() or None), None
-    href = el.get("href") or ""
-    if not href:
-        a = el.find(".//a[@href]")
-        href = a.get("href") if a is not None else ""
-    return name, pct, href
+def _team_player(el: Element) -> tuple[str, str | None, int | None]:
+    """(full name, slug, start chance) of a player of the pitch view: the name of his photo or shirt and the first link, his own; a second one is his rival's for the place."""
+    photo, links = _css(el, "img.img.laliga[alt]"), _css(el, 'a[href*="/jugadores/"]')
+    chance = re.fullmatch(r"(\d{1,3})\s*%+", next((x.get("data-probabilidad") or "" for x in _css(el, "[data-probabilidad]")), "").strip())
+    return (" ".join((photo[0].get("alt") or "").split()) if photo else "", _slug('href="%s"' % links[0].get("href")) if links else None, int(chance[1]) if chance else None)
 
 
 def parse_team(html: str, observed_at: str, key: str = "team_test") -> list[Row]:
+    """A club's players with their start chance and fitness: the probable eleven, the substitutes, and those out. ValueError when the page has not
+    its eleven: it was not read, which is not the same as nobody playing."""
     slug = key[5:] if key.startswith("team_") else key
     doc = lh.fromstring(html)
     fitness = parse_fitness(doc)
@@ -204,14 +197,14 @@ def parse_team(html: str, observed_at: str, key: str = "team_test") -> list[Row]
     seen: set[str] = set()
     for role, selector in zip(("starter", "sub"), XI_SELECTORS):
         for el in _css(doc, selector):
-            name, pct, href = _team_player(el)
-            if name is None or not _once(seen, Name(name).key):
+            name, player, pct = _team_player(el)
+            if not _once(seen, Name(name).key):
                 continue
             fit = fitness.get(Name(name).key)
-            rows.append(_lineup_row(
-                observed_at, SOURCE, slug, name,
-                _slug('href="%s"' % href) if href else None, role, pct,
-                fit["status"] if fit else "ok", fit["note"] if fit else ""))
+            rows.append(_lineup_row(observed_at, SOURCE, slug, name, player, role, pct,
+                                    fit["status"] if fit else "ok", fit["note"] if fit else ""))
+    if sum(r["role"] == "starter" for r in rows) != ELEVEN:
+        raise ValueError("%d starters on the page of %s, not %d" % (len([r for r in rows if r["role"] == "starter"]), slug, ELEVEN))
     named = {Name(r["player_name"]).key for r in rows}
     for fkey, fit in fitness.items():
         if fkey not in named:
@@ -464,29 +457,16 @@ def played_sources(cal_html: str, observed_at: str = "") -> list[Source]:
             if r["score"] and (s := match_source("match_%s" % r["path"]))]
 
 
-_FIXTURE = """
-<html><body>
-  <div class="relative campo-wrapper with-tabs liga">
-    <div class="jugadores-titulares-22421 mod lesionados mb-0">
-      <div class="elemento lesionado elemento_jugador jugador-1 clickable">
-        <a href="/jugadores/joan-garcia" class="jugador tipo_lista">
-          Joan Garcia 80% 24 años</a>
-      </div>
-    </div>
-  </div>
-  <div class="jugadores-titulares">
-    <a href="https://www.futbolfantasy.com/jugadores/joan-garcia"
-       class="jugador tipo_lista">Joan Garcia 80% 24 años 1.85m</a>
-    <a href="https://www.futbolfantasy.com/jugadores/pedri"
-       class="jugador tipo_lista">Pedri 70% 22 años</a>
-  </div>
-  <div class="jugadores-suplentes">
-    <a href="https://www.futbolfantasy.com/jugadores/frenkie-de-jong"
-       class="jugador tipo_lista">Frenkie de Jong 0% 28 años</a>
-    <a href="https://www.futbolfantasy.com/jugadores/eric-garcia"
-       class="jugador tipo_lista">Eric García 50% 24 años</a>
-  </div>
+def _pitch(side: str, players: list[tuple[str, str, str]]) -> str:
+    """One side of the pitch view, of (name, slug, start chance), each with a rival for his place, as the page has them."""
+    return '<div class="jugadores-%s-22421 mod lesionados mb-0">%s</div>' % (side, "".join(
+        '<div class="jugador_%d tipo_campo campo camiseta-wrapper"><a class="camiseta " href="#" data-probabilidad="%s"><span class="lupa-icon"><img alt="Más info"/></span>'
+        '<div class="fotocontainer laliga"><img class="img fotozoom laliga" alt="%s"/></div></a><div class="juggadores"><a class="juggador pos-0" href="https://www.futbolfantasy.com/jugadores/%s/laliga-26-27">x</a>'
+        '<a class="juggador pos-1" href="https://www.futbolfantasy.com/jugadores/rival/laliga-26-27">Rival</a></div></div>' % (i, chance, name, slug) for i, (name, slug, chance) in enumerate(players)))
 
+
+_FIXTURE = "<html><body>" + _pitch("titulares", [("Joan Garcia", "joan-garcia", "80%"), ("Pedri", "pedri", "70%%"), *(("Man %s" % c, "man-" + c.lower(), "90%") for c in "ABCDEFGHI")]) \
+    + _pitch("suplentes", [("Frenkie de Jong", "frenkie-de-jong", "0%"), ("Eric García", "eric-garcia", "50%"), ("Héctor Fort", "hector-fort", "")]) + """
   <section class="mod sancionados mercado-box order-0 block-new">
     <header class="title">Mercado</header>
     <div class="elemento sancionado mercado">
@@ -625,6 +605,15 @@ def _selftest() -> None:
 
     assert by["Joan Garcia"]["status"] == "ok", by["Joan Garcia"]
     assert by["Joan Garcia"]["role"] == "starter"
+    assert [by[n]["start_pct"] for n in ("Joan Garcia", "Pedri", "Frenkie de Jong", "Eric García", "Héctor Fort")] == [80, 70, 0, 50, None]
+    assert (by["Eric García"]["role"], by["Joan Garcia"]["player_slug"]) == ("sub", "joan-garcia") and "Rival" not in by
+    for bare in (_FIXTURE.replace("tipo_campo", "tipo_otro"), _FIXTURE.replace('alt="Man A"', 'alt=""'), "<html></html>"):
+        try:
+            parse_team(bare, "t", "team_test")
+        except ValueError as e:
+            assert "starters on the page of test" in str(e)
+        else:
+            raise AssertionError("a page without its eleven is not read")
 
     assert by["Pedri"]["status"] == "doubt", by["Pedri"]
 
