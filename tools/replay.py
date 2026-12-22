@@ -1,15 +1,19 @@
-"""The test of the engine: play real squads forward from past evenings, one plan a night, and count the points. An account is any of the five managers' squads as it stood on one of the evenings EVERY few
-days apart, with the owner's cash or none if he owed; it is played for as many jornadas as the engine plans ahead. Everything is decided on the log as it stood that evening. A bid wins if it reaches what the
-auction really went for (or nobody bought, or we did), only free players are bought, a sale takes the offer that stood, or for a player who had none one drawn from the real offers over value (the same for every
-engine that evening), from the second evening after he was bought (his first offer comes at the next close), each round fields the eleven the forecast picks at the last close before its lock, a lock in debt scores 0, and every point pays 100,000.
+"""The test of the engine: play real squads forward through the season, one plan a night, and count the points. An account is any of the five managers' squads as it stood on one of the first STARTS
+evenings, EVERY few days apart, that have WARM days of log behind them, with the owner's cash or none if he owed; it is played to the last finished jornada. Everything is decided on the log as it stood
+that evening. A bid wins if it reaches what the auction really went for (or nobody bought), only free players are bought, a sale takes the offer that stood, or for a player who had none one drawn from
+the real offers over value (the same for every engine that evening), from the second evening after he was bought (his first offer comes at the next close), each round fields the eleven the forecast
+picks at the last close before its lock, a lock in debt scores 0, and every point pays 100,000.
 
-    python tools/replay.py TREE LOG CACHE OUT      # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
-    python tools/replay.py OUT OUT                 # the second engine less the first, on the same starts and accounts, with its standard error
+    python tools/replay.py TREE LOG CACHE OUT         # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
+    python tools/replay.py TREE LOG CACHE OUT end     # the same, the engine told that the season ends with the last finished jornada
+    python tools/replay.py OLD_OUT NEW_OUT            # what each engine gains over standing still, and the new one over the old, by jornada and over the season
 
-TREE is any checkout, so two engines are compared by running it on each."""
+TREE is any checkout, so two engines are compared by running it on each, both ways: the points of a season that ends are the whole account, those of one that goes on leave out what the millions held
+will still buy. Standard errors are between squads: the starts overlap, so they add no independent plays."""
 import contextlib
 import datetime as dt
 import functools
+import itertools
 import json
 import multiprocessing
 import os
@@ -24,10 +28,11 @@ sys.path[:0] = [sys.argv[1]] if len(sys.argv) > 4 else [str(Path(__file__).resol
 import numpy as np  # noqa: E402
 from core import clearing, data, forecast, ids, lineup, plan, state  # noqa: E402
 
-CLOSE, EVERY = "2124", 3
+CLOSE, WARM, EVERY, STARTS = "2124", 21, 3, 5
+Plays = dict[tuple[str, str], dict[int, Any]]
 
 
-def main(log: str, cache: str, out: str) -> None:
+def main(log: str, cache: str, out: str, season: str = "") -> None:
     d = data.load(log, state.TABLES, cache)
     hist = forecast.rounds(d)
     points = {b[0]: {k: p - a[2].get(k, (0.0, 0.0))[0] for k, (p, _) in b[2].items()} for a, b in zip(hist, hist[1:])}
@@ -35,7 +40,14 @@ def main(log: str, cache: str, out: str) -> None:
     sold_for = {(p, at[:10]): float(m) for k, p, at, m in zip(*(d["api_activity"][c] for c in ("kind", "player_id", "at", "amount"))) if k == "buy"}
     ours = {(m.player, m.end[:10]) for m in clearing.closed(d["api_market"], d["api_activity"], data.fetches(d, "api_activity")[-1]) if m.over == 0}
     sold_for = {k: m for k, m in sold_for.items() if k not in ours}
-    real_account, tonight = state.account, dict[Any, Any]()
+    account, tonight = state.account, dict[Any, Any]()
+    beyond = int(max(d["calendario"]["jornada"]) - max(points)) if season == "end" else 0
+
+    def real_account(q: Any) -> dict[str, Any]:
+        """The account as the log `q` leaves it, in a season without the jornadas `beyond` its end."""
+        a: dict[str, Any] = account(q)
+        return dict(a, rounds_left=a["rounds_left"] - beyond)
+
     for f, name in ((forecast, "history"), (forecast, "rounds"), (forecast, "expected"), (forecast, "values"), (ids, "registry"), (clearing, "closed"), (forecast, "trends"), (clearing, "rivals")):
         if hasattr(f, name):
             setattr(f, name, _once(getattr(f, name), tonight))
@@ -55,8 +67,8 @@ def main(log: str, cache: str, out: str) -> None:
                 out.setdefault(m, {})[p] = n
         return out
 
-    def night(x: dict[str, Any], day: str, a: dict[str, Any], v: dict[str, float]) -> None:
-        """The account x after the engine's plan of the evening."""
+    def night(x: dict[str, Any], day: str, a: dict[str, Any], v: dict[str, float]) -> dict[str, Any]:
+        """The engine's plan of the evening for the account x, which is left as the plan makes it."""
         mine = x["mine"]
         team = {r["player_team_id"]: r["player_id"] for r in a["squad"]}
         stood = {team[o["player_team_id"]]: o["money"] for o in a["offers"]}
@@ -76,66 +88,54 @@ def main(log: str, cache: str, out: str) -> None:
             x["cash"] -= rows[n]["price"]
             mine[rows[n]["app"]] = n
         x["fresh"] = {rows[n]["app"] for n in won}
+        return p
 
-    def score(x: dict[str, Any], day: str, r: Any, left: int) -> None:
-        """The account x after the jornada r, fielded on the evening's forecast."""
+    def know(day: str) -> dict[str, Any]:
+        """What the evening holds whatever the account: the next `jornada` to lock after its close and, when that one's points are known, the `field` ({player_id: (ff_id, position, points forecast for it)}))
+        and all else the engine works out (`kept`, by `_once`'s keys)."""
         q = past(day)
-        by, slug = ids.registry(q)
-        pos = {k: plan.POS.get(p, "") for k, p in dict(zip(q["market"]["ff_id"], q["market"]["position"])).items()}
-        e = forecast.expected(q, pos, slug, left)
-        ahead = int(r - forecast.rounds(q)[-1][0] - 1)
-        squad = [(by[p], pos[by[p]], float(e[by[p]][ahead])) for p in x["mine"] if by.get(p) in e]
-        got = sum(points[r].get(p[0], 0.0) for p in lineup.best(squad)[1]) if x["cash"] >= 0 else 0.0
-        x.update(points=x["points"] + got, cash=x["cash"] + 1e5 * got, rounds=x["rounds"] + 1)
-
-    first = min(evening)
-    days = [x for x in sorted(evening) if (dt.date.fromisoformat(x) - dt.date.fromisoformat(first)).days >= 7 * (forecast.H + 2)]
-
-    def know(day: str) -> tuple[Any, dict[Any, bytes]]:
-        """(the next jornada to lock after the evening's close, all the engine works out that evening whatever the account, by `_once`'s keys; nothing when the jornada's points are not known)"""
-        r = state.lock(past(day), dt.datetime.strptime(day + "T2124+0000", "%Y-%m-%dT%H%M%z"))[0]
+        jornada = state.lock(q, dt.datetime.fromisoformat(day + "T" + CLOSE + "Z"))[0]
+        if jornada > max(points):
+            return dict(jornada=jornada)
         tonight.clear()
-        if r <= max(points):
-            night(dict(mine=squads(day)[state.ME], cash=0.0, fresh=set()), day, real_account(past(day)), value(day))
-        kept = dict[Any, bytes]()
+        p = night(dict(mine=squads(day)[state.ME], cash=0.0, fresh=set()), day, real_account(q), value(day))
+        pos = {k: plan.POS.get(x, "") for k, x in zip(q["market"]["ff_id"], q["market"]["position"])}
+        field, kept = {a: (k, pos[k], float(p["e"][k][0])) for a, k in ids.registry(q)[0].items() if k in p["e"]}, dict[Any, bytes]()
         for k, x in tonight.items():
             with contextlib.suppress(AttributeError, TypeError, pickle.PicklingError):
                 kept[k] = pickle.dumps(x)
-        return r, kept
+        return dict(jornada=jornada, field=field, kept=kept)
 
+    days = [x for x in sorted(evening) if (dt.date.fromisoformat(x) - dt.date.fromisoformat(min(evening))).days >= WARM]
     known = dict(zip(days, _each(know, days)))
-    who, cores = sorted(set(data.at(d, "api_teams")["manager"])), os.cpu_count() or 1
+    accounts = list(itertools.product(days[::EVERY][:STARTS], sorted(set(data.at(d, "api_teams")["manager"]))))
+    cores = os.cpu_count() or 1
 
     def play(part: int) -> list[dict[str, Any]]:
-        """One core's part of the accounts (a manager's squad from a start), each played with and without the engine: a row of the engine's gain for each."""
-        live, done = list[dict[str, Any]](), list[dict[str, Any]]()
-        for i, (day, tomorrow) in enumerate(zip(days, days[1:])):
-            (r, kept), then = known[day], known[tomorrow][0]
-            if r > max(points):
+        """One core's part of the accounts, each played with and without the engine (`act`): a row each, its `trace` the (jornada, points, millions held after it) of every jornada, its `elevens` their ff_ids."""
+        live = list[dict[str, Any]]()
+        for day, tomorrow in itertools.pairwise(days):
+            now = known[day]
+            if now["jornada"] > max(points):
                 break
             tonight.clear()
-            tonight.update({k: pickle.loads(x) for k, x in kept.items()})
+            tonight.update({k: pickle.loads(x) for k, x in now["kept"].items()})
             a, v = real_account(past(day)), value(day)
-            if i % EVERY == 0:
-                live += [dict(start=day, who=m, act=act, mine=dict(squads(day).get(m, {})), cash=max(a["cash"], 0.0), points=0.0, rounds=0, fresh=set[str]())
-                         for k, m in enumerate(who) if (i // EVERY * len(who) + k) % cores == part for act in (False, True)]
+            live += [dict(start=day, who=m, act=act, mine=dict(squads(day).get(m, {})), cash=max(a["cash"], 0.0), fresh=set[str](), trace=[], elevens=[])
+                     for start, m in accounts[part::cores] if start == day for act in (False, True)]
             for x in live:
                 if x["act"]:
                     night(x, day, a, v)
-                if then != r:
-                    score(x, day, r, a["rounds_left"])
-            ended = [x for x in live if x["rounds"] == forecast.H or tomorrow == days[-1] or then > max(points)]
-            for x in ended:
-                x["wealth"] = (x["cash"] + sum(v.get(p, 0.0) for p in x["mine"])) / 1e6
-            done += [x for x in ended if x["rounds"]]
-            live = [x for x in live if x not in ended]
-        still = {(x["start"], x["who"]): x for x in done if not x["act"]}
-        return [dict(start=x["start"], who=x["who"], rounds=x["rounds"], points=x["points"] - s["points"], wealth=x["wealth"] - s["wealth"])
-                for x in done if x["act"] for s in [still[x["start"], x["who"]]]]
+                if known[tomorrow]["jornada"] != now["jornada"]:
+                    eleven = lineup.best([now["field"][p] for p in x["mine"] if p in now["field"]])[1] if x["cash"] >= 0 else ()
+                    got = sum(points[now["jornada"]].get(k, 0.0) for k, _, _ in eleven)
+                    x["cash"] += 1e5 * got
+                    x["elevens"].append([k for k, _, _ in eleven])
+                    x["trace"].append((int(now["jornada"]), got, (x["cash"] + sum(v.get(p, 0.0) for p in x["mine"])) / 1e6))
+        return [{c: x[c] for c in ("start", "who", "act", "trace", "elevens")} for x in live if x["trace"]]
 
     rows = sorted((x for part in _each(play, range(cores)) for x in part), key=lambda x: (x["who"], x["start"]))
     Path(out).write_text("".join(json.dumps(x) + "\n" for x in rows))
-    report({(x["start"], x["who"]): (x["rounds"], x["points"], x["wealth"]) for x in rows})
 
 
 def _each(work: Callable[[Any], Any], xs: Any) -> list[Any]:
@@ -150,25 +150,30 @@ def _do(x: Any) -> Any:
     return getattr(sys.modules[__name__], "_work")(x)
 
 
-def report(gains: dict[tuple[str, str], tuple[int, float, float]]) -> None:
-    """Prints the gain in points a jornada and millions a jornada, by start and overall, each start or account weighing by its jornadas. Two standard errors: of the starts' means and of the
-    accounts' means; starts whose jornadas overlap are not independent, so believe the larger."""
-    def means(part: int) -> dict[str, Any]:
-        """{start or account: (points, millions) a jornada}"""
-        groups = sorted({k[part] for k in gains})
-        return {u: np.sum([g[1:] for k, g in gains.items() if k[part] == u], 0) / sum(g[0] for k, g in gains.items() if k[part] == u) for u in groups}
-
-    starts, accounts = means(0), means(1)
-    for u, (p, w) in (starts | accounts).items():
-        print("%-18s %+.2f points %+.2fM a jornada" % (u, p, w))
-    whole = np.sum([g[1:] for g in gains.values()], 0) / sum(g[0] for g in gains.values())
-    se = [[float(np.std([x[c] for x in m.values()], ddof=1) / len(m) ** 0.5) for m in (starts, accounts)] for c in (0, 1)]
-    print("%d starts, %d accounts: %+.2f points (se %.2f, %.2f) %+.2fM (se %.2f, %.2f) a jornada" % (len(starts), len(accounts), whole[0], *se[0], whole[1], *se[1]))
+def report(name: str, old: Plays, new: Plays) -> None:
+    """Prints what the plays `new` ({(start, squad): {jornada: (points, millions)}}) gain on `old`: the mean points and millions of each jornada, then the points of a play and the millions
+    it ends with, with the standard error between squads."""
+    gain = {k: {j: np.subtract(new[k][j], old[k][j]) for j in sorted(new[k].keys() & old[k].keys())} for k in new.keys() & old.keys()}
+    jornadas = sorted({j for g in gain.values() for j in g})
+    means = np.array([np.mean([g[j] for g in gain.values() if j in g], 0) for j in jornadas])
+    print("%s\n  %-9s" % (name, "jornada") + "".join("%7d" % j for j in jornadas))
+    for label, xs in zip(("points", "millions"), means.T):
+        print("  %-9s" % label + "".join("%+7.1f" % x for x in xs))
+    for label, of in (("points a play", {k: sum(points for points, _ in g.values()) for k, g in gain.items()}), ("millions at the end", {k: g[max(g)][1] for k, g in gain.items()})):
+        squads = [np.mean([x for (_, who), x in of.items() if who == w]) for w in sorted({who for _, who in of})]
+        print("  %s %+.1f (se %.1f)" % (label, np.mean(squads), np.std(squads, ddof=1) / len(squads) ** 0.5))
 
 
 def compare(old: str, new: str) -> None:
-    a, b = ({(x["start"], x["who"]): x for x in map(json.loads, Path(p).read_text().splitlines())} for p in (old, new))
-    report({k: (b[k]["rounds"], b[k]["points"] - a[k]["points"], b[k]["wealth"] - a[k]["wealth"]) for k in a.keys() & b.keys()})
+    """Reports each output against standing still and the new against the old, on the starts and accounts they share."""
+    was, now = ([json.loads(x) for x in Path(p).read_text().splitlines()] for p in (old, new))
+
+    def plays(rows: list[dict[str, Any]], act: bool) -> Plays:
+        return {(x["start"], x["who"]): {j: (points, millions) for j, points, millions in x["trace"]} for x in rows if x["act"] == act}
+
+    report("old over standing still", plays(was, False), plays(was, True))
+    report("new over standing still", plays(now, False), plays(now, True))
+    report("new over old", plays(was, True), plays(now, True))
 
 
 def _once(f: Any, tonight: dict[Any, Any]) -> Any:
@@ -183,6 +188,6 @@ def _once(f: Any, tonight: dict[Any, Any]) -> Any:
 
 if __name__ == "__main__":
     if len(sys.argv) > 4:
-        main(*sys.argv[2:5])
+        main(*sys.argv[2:])
     elif len(sys.argv) == 3:
         compare(*sys.argv[1:])

@@ -72,7 +72,9 @@ Not modelled yet: the jornada payment, and holding out for a better offer. Relea
     tools/gate --changed    # per commit: ruff, frontiers, mypy, the self-tests of the changed modules
     tools/gate --full       # before a merge
     tools/locked-run CMD    # any other heavy job, behind the shared lock and memory cap
-    PYTHONPATH=src uv run python tools/replay.py TREE LOG CACHE OUT    # plays the five managers' squads forward from many evenings (3 minutes)
-    PYTHONPATH=src uv run python tools/replay.py OLD_OUT NEW_OUT       # the points a jornada of one engine over another, with its standard error
+    PYTHONPATH=src uv run python tools/replay.py TREE LOG CACHE OUT        # plays the five managers' squads through the season (minutes)
+    PYTHONPATH=src uv run python tools/replay.py TREE LOG CACHE OUT end    # the same, told that the season ends with the last finished jornada
+    PYTHONPATH=src uv run python tools/replay.py OLD_OUT NEW_OUT           # one engine over another, by jornada and over the season, with the standard error
 
-An engine change goes in when it scores more points in the replay than the engine it replaces, on a copy of the log.
+An engine change goes in when it scores more points in the replay than the engine it replaces, on a copy of the log. The
+season that ends decides: there the money left over buys nothing, so its points are the whole account.
