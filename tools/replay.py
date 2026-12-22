@@ -127,10 +127,12 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
                 if x["act"]:
                     night(x, day, a, v)
                 if known[tomorrow]["jornada"] != now["jornada"]:
-                    eleven = lineup.best([now["field"][p] for p in x["mine"] if p in now["field"]])[1] if x["cash"] >= 0 else ()
-                    got = sum(points[now["jornada"]].get(k, 0.0) for k, _, _ in eleven)
+                    men = [now["field"][p] for p in x["mine"] if p in now["field"]]
+                    plays = lineup.best(np.array([r[1] for r in men]), np.array([[r[2]] for r in men]), np.ones((1, len(men)), bool), False)[1][0] if men and x["cash"] >= 0 else ()
+                    eleven = [r[0] for r, on in zip(men, plays) if on]
+                    got = sum(points[now["jornada"]].get(k, 0.0) for k in eleven)
                     x["cash"] += 1e5 * got
-                    x["elevens"].append([k for k, _, _ in eleven])
+                    x["elevens"].append(eleven)
                     x["trace"].append((int(now["jornada"]), got, (x["cash"] + sum(v.get(p, 0.0) for p in x["mine"])) / 1e6))
         return [{c: x[c] for c in ("start", "who", "act", "trace", "elevens")} for x in live if x["trace"]]
 

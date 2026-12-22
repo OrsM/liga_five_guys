@@ -281,7 +281,7 @@ def _selftest_board() -> None:
     from datetime import datetime, timedelta, timezone
     import numpy as np
     import publish
-    from core import board, decide, state
+    from core import board, decide, lineup, state
 
     assert publish.PAGES.keys() | publish.NEWS.keys() == state.TABLES.keys(), "every table the board rests on has its name in the message, and no other"
     close = datetime(2026, 12, 22, 21, 24, tzinfo=timezone.utc)
@@ -293,12 +293,12 @@ def _selftest_board() -> None:
     def account(cash: float, eleven: list[str], men: list[dict[str, Any]], market: list[dict[str, Any]]) -> dict[str, object]:
         """An account whose players the app shows with the case of their names swapped."""
         return dict(cash=cash, eleven=eleven, **{k: [dict(player_name_full=r["name"], player_name=str(r["name"]).swapcase()) for r in rows] for k, rows in (("squad", men), ("market", market))})
-    def on_sale(name: str, placed: float, chance: float | None) -> dict[str, Any]:
-        return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, value=3642259.0, value_win=0.41, expires_at=close.isoformat())
-    market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.874), on_sale("none", 0.0, None), on_sale("off", 3.7e6, 0.9)]
+    def on_sale(name: str, placed: float, chance: float | None, value_win: float = 0.41) -> dict[str, Any]:
+        return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, value=3642259.0, value_win=value_win, expires_at=close.isoformat())
+    market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.874, 0.874), on_sale("none", 0.0, None, 0.876), dict(on_sale("off", 3.7e6, 0.9, 0.9), value=3.66e6)]
 
     def hunt(market: list[dict[str, Any]]) -> decide.Search:
-        return decide.Search([(r["name"], r["pos"], r["e"]) for r in squad], offers, market, 5e6, {}, 0.1, {}, 0.0)
+        return decide.Search([(r["name"], r["pos"], r["e"]) for r in squad], offers, market, 5e6, {}, 0.1, {}, 0.0, False)
     search = hunt(market)
     chosen = (frozenset({names[1]}), frozenset({"same", "low", "none"}))
 
@@ -308,12 +308,13 @@ def _selftest_board() -> None:
         """The board of a squad of 14 when no close is left before the lock, its eleven the best one."""
         men = [*squad, *(dict(name="spare%d" % i, pos="MED", e=np.array([1.0, 1.0])) for i in range(2))]
         up = [dict(name=n, money=m, expires_at=close.isoformat()) for n, m in offered.items()]
-        bank = decide.Search([(r["name"], r["pos"], r["e"]) for r in men], up, [], cash, {}, 0.1, {}, 0.0)
+        bank = decide.Search([(r["name"], r["pos"], r["e"]) for r in men], up, [], cash, {}, 0.1, {}, 0.0, False)
         return board.make(dict(acc=account(cash, names[:11], men, []), search=bank, chosen=(bank.worths([chosen])[0], chosen), squad=men, offers=up, market=[], close=close, lock=close - timedelta(hours=9), jornada=18.0))
     first = made(close + timedelta(days=9), names[1:11])
     assert [r["name"] for r in first["squad"]] == [n.swapcase() for n in names] and first["lineup"]["set"] == [n.swapcase() for n in names[1:11]], "every player as the app shows him"  # type: ignore[call-overload]
     rows = {str(r["name"]).swapcase(): r for r in first["buys"]}
     assert {n: r["settled"] for n, r in rows.items()} == {"same": True, "low": False, "none": False, "off": True}, "88% is not below 88%, 87% is; no bid stands for nothing"
+    assert [n for n, r in rows.items() if r["at_value"]] == ["none"], "his value does as well by the same rule, and costs no more than the bid"
     assert rows["none"]["amount"] == 3650000, "rounded up to 0.01 million, never under the price"
     assert [r["what"] for r in first["do"]] == ["sell", "withdraw", "bid", "bid", "bid"] and first["do"][1]["name"] == "OFF", "money is freed before it is bid; no swap while a close is left"
     assert all(any(r is x for x in (*first["buys"], *first["sells"])) for r in first["do"] if r["what"] != "withdraw"), "a move is one row"
@@ -341,17 +342,27 @@ def _selftest_board() -> None:
 
     short = [r for r in squad if r["name"] not in (names[0], names[8], names[11])]
     pending = [dict(on_sale("keeper", 3.65e6, 0.876), pos="POR"), on_sale("placed", 3.65e6, 0.876)]
-    after = decide.Search([(r["name"], r["pos"], r["e"]) for r in short], offers, pending, 8e6, {}, 0.1, {}, 0.0)
+    after = decide.Search([(r["name"], r["pos"], r["e"]) for r in short], offers, pending, 8e6, {}, 0.1, {}, 0.0, False)
     assert after.best()[0][1] == (frozenset(), frozenset({"keeper", "placed"})), "the sales made, the bids placed that complete the eleven stand, though neither does it alone"
     ten: list[tuple[Any, ...]] = [(r["name"], r["pos"], r["e"]) for r in squad if r["name"] not in names[2:4]]
     nobody = (frozenset[str](), frozenset[str]())
-    now, later = (decide.Search(ten, [], [], 0.0, {}, 0.1, {}, credit).worths([nobody])[0] for credit in (0.0, 1.0))
-    assert now == 50.0 and round(later - now, 6) == round(sum(float(e[0]) for _, _, e in ten), 6), "a man short loses the first round only when no later close comes before its lock, and never the rounds after"
+    now, then = (decide.Search(ten, [], [], 0.0, {}, 0.1, {}, 1.0, later).worths([nobody])[0] for later in (False, True))
+    assert now == 50.0 and round(then - now, 6) == round(sum(float(e[0]) for _, _, e in ten), 6), "a man short loses the first round only when no later close comes before its lock, and never the rounds after"
+
+    dice = np.random.default_rng(1)
+    pos, e, has = dice.choice(lineup.PLACES, 22, p=[0.4, 0.3, 0.2, 0.1]), dice.integers(1, 9, (22, 2)).astype(float), dice.random((60, 22)) < 0.8
+    for later in (False, True):
+        points, plays = lineup.best(pos, e, has, later)
+        for squad_has, got, eleven in zip(has, points.tolist(), plays):
+            tops = [{p: sorted(e[squad_has & (pos == p), j].tolist())[::-1] for p in lineup.PLACES} for j in (0, 1)]
+            legal = [[sum(sum(t[p][:n]) for p, n in zip(lineup.PLACES, f)) for f in lineup.FORMATIONS.tolist() if later or j or all(len(t[p]) >= n for p, n in zip(lineup.PLACES, f))] for j, t in enumerate(tops)]
+            assert got == [max(x, default=0.0) for x in legal] and sum(e[eleven, 0]) == got[0] and not (eleven & ~squad_has).any(), "the best of the formations each round, and the men who make the first"
 
     last = made(close - timedelta(hours=9), names[1:11])
     swaps = [r for r in last["do"] if r["what"] == "field"]
     best = {str(r["name"]) for r in last["squad"] if r["xi"]}
     assert ({n.swapcase() for n in names[1:11]} - {r["out"] for r in swaps}) | {r["name"] for r in swaps} == best, "the swaps lead from the eleven set to the best"
+    assert (last["lineup"]["formation"], last["lineup"]["set_formation"]) == ("4-4-2", "4-4-2")  # type: ignore[call-overload]
     assert [(r["name"], r["out"], r["label"]) for r in swaps] == [(names[0].swapcase(), None, "Field " + names[0].swapcase())], "a man missing is only put in"
     assert not [r for r in made(close, [n.swapcase() for n in sorted(best)])["do"] if r["what"] == "field"], "the best is set"
 

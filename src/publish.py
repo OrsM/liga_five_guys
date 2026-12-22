@@ -119,7 +119,7 @@ def _todo(row: Board, bids: bool) -> str:
         return "Raise to %s %s (%s, yours %d%%)" % (_typed(row["amount"]), row["name"], wins, _percent(row["placed_win"]))
     if row["value"] > row["amount"]:
         return "Bid %s %s (%s)" % (_typed(row["amount"]), row["name"], wins)
-    if _percent(row["value_win"]) >= _percent(row["win"]):
+    if row["at_value"]:
         return "Bid his value, %.2fM, %s (%s)" % (row["value"] / 1e6, row["name"], wins)
     return "Bid %s %s (%s, at his value %d%%)" % (_typed(row["amount"]), row["name"], wins, _percent(row["value_win"]))
 
@@ -157,21 +157,15 @@ def _scores(board: Board) -> bool:
     return bool(board["cash"] >= 0 and not _short(board))
 
 
-def _shape(board: Board, men: list[str]) -> str:
-    """The formation of `men` of the squad, defence first."""
-    pos = {r["name"]: r["pos"] for r in board["squad"]}
-    return "-".join(str(sum(pos.get(n) == p for n in men)) for p in ("DEF", "MED", "DEL"))
-
-
 def _at_lock(board: Board, now: datetime) -> list[str]:
     """What the round needs before the lock: no debt, paid by the sales that cost least, and the best eleven."""
     when, cash = _day(_at(board["lock"])), board["cash"]
     swaps = ["Field %s%s." % (r["name"], " for " + r["out"] if r["out"] else "") for r in _open(board, "field", now)]
-    ours, best = board["lineup"]["set"], [r["name"] for r in board["squad"] if r["xi"]]
-    if swaps and _shape(board, ours) != _shape(board, best):
-        swaps = ["Formation %s." % _shape(board, best), *swaps]
+    lineup = board["lineup"]
+    if swaps and lineup["formation"] != lineup["set_formation"]:
+        swaps = ["Formation %s." % lineup["formation"], *swaps]
     if _scores(board):
-        more = _points(board["lineup"]["points"] - sum(r["next"] for r in board["squad"] if r["name"] in ours))
+        more = _points(lineup["points"] - sum(r["next"] for r in board["squad"] if r["name"] in lineup["set"]))
         return ["Jornada %d locks %s. Cash %s, eleven set%s" % (board["jornada"], when, _money(cash), ", %s more points with:" % more if swaps else "."), *(swaps or ["Nothing to do."])]
     pay = ", ".join("%s for %s" % (_money(r["amount"]), r["name"]) for r in _open(board, "sell", now) if r["pays"])
     debt = ["Cash is %s%s." % (_money(cash), ": accept " + pay if pay else " and the offers do not cover it")]
@@ -218,7 +212,7 @@ def _advice(board: Board, now: datetime) -> str:
     """What is open before the next deadline, or that the board has no advice to give."""
     when, lock = _deadline(board, now)
     if board["unread"]:
-        return "Could not read %s in the app: no advice from old data. Look in the app before %s." % (_and([PAGES.get(p, p) for p in board["unread"]]), _before(board, now))
+        return "Could not read %s in the app: no advice from old data. Look in the app before %s." % (_and(board["unread"]), _before(board, now))
     both = timedelta(0) < _at(board["lock"]) - now <= LEAD
     return "\n".join([*_old(board), *(_at_lock(board, now) if lock else _at_close(board, now) + (_short(board) if both else []))])
 
@@ -299,8 +293,8 @@ def _selftest_message() -> None:
     def lines(*text: str) -> str:
         return "\n".join(text)
 
-    def bid(name: str, amount: float, win: float, gain: float | None, placed: float = 0.0, placed_win: float | None = None, settled: bool = False, value: float = 0.0, value_win: float = 0.0) -> Board:
-        return dict(what="bid", name=name, amount=amount, value=value, value_win=value_win, until="2026-12-22T21:24Z", win=win, gain=gain, placed=placed, placed_win=placed_win, settled=settled, plan=True)
+    def bid(name: str, amount: float, win: float, gain: float | None, placed: float = 0.0, placed_win: float | None = None, settled: bool = False, value: float = 0.0, value_win: float = 0.0, at_value: bool = False) -> Board:
+        return dict(what="bid", name=name, amount=amount, value=value, value_win=value_win, until="2026-12-22T21:24Z", win=win, gain=gain, placed=placed, placed_win=placed_win, settled=settled, at_value=at_value, plan=True)
 
     def sale(name: str, amount: float, gain: float | None, until: str = "2026-12-22T21:24Z", pays: bool = False) -> Board:
         return dict(what="sell", name=name, amount=amount, until=until, gain=gain, plan=True, pays=pays)
@@ -315,7 +309,7 @@ def _selftest_message() -> None:
                 "lineup": {"set": best, "points": 40.0}, "squad": squad, **but}
 
     sales = [sale("Dean Huijsen", 71.99e6, 3.87), sale("Ville Koski", 32.08e6, 7.21)]
-    bids = [bid("Pedri", 98510000, 0.879, 28.13, value=89346458.0, value_win=0.41), bid("Rüdiger", 16200000, 0.903, 6.45, value=16900000.0, value_win=0.95), bid("Moncayola", 3650000, 0.998, 1.42, value=3642259.0, value_win=0.996)]
+    bids = [bid("Pedri", 98510000, 0.879, 28.13, value=89346458.0, value_win=0.41), bid("Rüdiger", 16200000, 0.903, 6.45, value=16900000.0, value_win=0.95), bid("Moncayola", 3650000, 0.998, 1.42, value=3642259.0, value_win=0.996, at_value=True)]
     night = at("2026-12-22 21:47")
     assert message(board(do=[*sales, *bids]), night) == lines(
         "5 to do before 22:24 (points lost if skipped)",
@@ -360,9 +354,9 @@ def _selftest_message() -> None:
     legal = "Jornada 18 locks Sat 2 Jan 14:00. Cash 3.2M, eleven set."
     assert message(board(**late, cash=3.2e6), at("2027-01-02 11:00")) == legal + "\nNothing to do.", "always a message near the lock"
     assert message(board(**late, cash=3.2e6), at("2027-01-02 10:59")) == "" == message(board(**late, cash=3.2e6), at("2027-01-01 22:37")), "earlier only at risk"
-    ten = {"set": [*best[:-2], "Martín Satriano"]}
+    ten = {"set": [*best[:-2], "Martín Satriano"], "formation": "4-4-2", "set_formation": "2-4-3"}
     swaps = [dict(what="field", name="Dean Huijsen", out="Martín Satriano", until=late["lock"]), dict(what="field", name="Andrés Castrín", out=None, until=late["lock"])]
-    assert message(board(**late, cash=3.2e6, do=swaps[:1], lineup={"set": [*best[:-1], "Martín Satriano"], "points": 45.26}), at("2027-01-02 11:01")) == legal[:-1] + ", 1.3 more points with:\nFormation 4-4-2.\nField Dean Huijsen for Martín Satriano.", "a legal eleven that is not the best: what the best adds, and its formation when it is another"
+    assert message(board(**late, cash=3.2e6, do=swaps[:1], lineup={**ten, "set": [*best[:-1], "Martín Satriano"], "points": 45.26}), at("2027-01-02 11:01")) == legal[:-1] + ", 1.3 more points with:\nFormation 4-4-2.\nField Dean Huijsen for Martín Satriano.", "a legal eleven that is not the best: what the best adds, and its formation when it is another"
     koski, other = sale("Ville Koski", 32.08e6, None, late["close"], True), sale("Dean Huijsen", 72e6, 3.0, late["close"])
     for now in ("2027-01-01 22:37", "2027-01-02 10:03", "2027-01-02 11:01"):
         assert message(board(**late, cash=-5e6, do=[other, koski, *swaps], lineup=ten), at(now)) == lines(
@@ -376,26 +370,26 @@ def _selftest_message() -> None:
     assert message(board(**late, cash=-5e6), at("2027-01-02 10:03")).splitlines()[1:] == ["Cash is -5.0M and the offers do not cover it."]
     assert message(board(**late, cash=-5e6, do=[bids[0], koski, *swaps]), at("2027-01-02 14:00")) == "", "a lock that has come is past, and the close is far"
     after = message(board(**late, cash=-5e6, do=[koski, *swaps, dict(bids[0], until="2027-01-02T21:24Z")]), at("2027-01-02 21:47"))
-    assert message(board(generated_at="2027-05-31T19:45Z", close="2027-05-31T20:24Z", lock="2027-05-30T19:00Z", cash=-5e6, do=bids, unread=["api_market"]), at("2027-05-31 21:46")) == "", "the season is over"
+    assert message(board(generated_at="2027-05-31T19:45Z", close="2027-05-31T20:24Z", lock="2027-05-30T19:00Z", cash=-5e6, do=bids, unread=["the market"]), at("2027-05-31 21:46")) == "", "the season is over"
     assert after.splitlines()[-1] == "Cash -5.0M, -71.4M if every bid wins" and "14:00" not in after, "a lock already past is not named"
     soon = board(close="2026-08-21T20:24Z", lock="2026-08-21T20:30Z", lineup=ten)
     assert message(soon, at("2026-08-21 21:47")) == nothing + "\nOnly 10 of 11 set.", "a close just before the lock: men missing are said too"
 
     assert message(board(cash=-5e6), night) == lines("Nothing to do before 22:24.", "Cash -5.0M; 0 or more by Sat 2 Jan 14:00"), "a debt with nothing to do about it tonight"
-    assert message(board(unread=["api_market"], do=bids), night) == "Could not read the market in the app: no advice from old data. Look in the app before 22:24."
-    assert message(board(unread=["api_market"]), at("2026-12-22 10:03")) == "", "nothing is urgent yet"
-    assert message(board(**late, unread=["api_teams", "api_offer"]), at("2027-01-01 22:37")) == \
+    assert message(board(unread=["the market"], do=bids), night) == "Could not read the market in the app: no advice from old data. Look in the app before 22:24."
+    assert message(board(unread=["the market"]), at("2026-12-22 10:03")) == "", "nothing is urgent yet"
+    assert message(board(**late, unread=["your squad", "your offers"]), at("2027-01-01 22:37")) == \
         "Could not read your squad and your offers in the app: no advice from old data. Look in the app before Sat 2 Jan 14:00.", "the round may score 0: said while it can be mended"
 
     stale = [dict(src=x, status=y) for x, y in (("team", "stale"), ("points", "ok"), ("api_teams", "stale"))]
     assert message(board(sources=stale), night) == "Careful: the line-ups look old or wrong, so this may be wrong too.\n" + nothing, "old news is said before the advice that rests on it"
     assert message(board(sources=stale), at("2026-12-22 10:03")) == ""
-    assert "read your cash, the market and your squad in" in message(board(unread=["api_leagues", "api_market", "api_teams"]), night)
+    assert "read your cash, the market and your squad in" in message(board(unread=["your cash", "the market", "your squad"]), night)
     dying, dead, mid = at("2026-12-23 08:20"), at("2026-12-22 20:16"), at("2026-12-22 10:03")
     said = "The app login is not being renewed and ends Wed 23 Dec 08:20: log in again on the box (README, Where it runs)."
     assert message(board(), night, dying) == said + "\n" + nothing, "the advice still holds"
     assert message(board(), mid, dying) == said and message(board(), at("2026-12-23 10:03"), dead) == "", "said ahead at any hour, afterwards with the evening's message"
-    assert message(board(unread=["api_market"]), night, dead) == "The app login ended Tue 22 Dec 20:16: log in again on the box (README, Where it runs).\n" + \
+    assert message(board(unread=["the market"]), night, dead) == "The app login ended Tue 22 Dec 20:16: log in again on the box (README, Where it runs).\n" + \
         "Could not read the market in the app: no advice from old data. Look in the app before 22:24."
     assert message(board(), night, None, at("2026-12-21 21:46")) == nothing + "\nThe data was last copied to GitHub Mon 21 Dec 21:46."
     assert message(board(), night, None, at("2026-12-21 22:36")) == nothing and message(board(), mid, None, at("2026-12-01 22:36")) == "", "a day without a copy, said once a day"

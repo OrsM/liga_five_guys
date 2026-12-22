@@ -30,16 +30,17 @@ def make(d: dict[str, Any], horizon: int = forecast.H) -> dict[str, Any]:
     market = [dict(row(m), ask=min(m["sale_price"], m["market_value"]), value=m["market_value"], placed=m["bid_money"] if m["bid_money"] > 0 else 0.0, expires_at=m["expires_at"], closes=dt.datetime.fromisoformat(m["expires_at"])) for m in acc["market"] if m["player_id"] not in {r["player_id"] for r in acc["squad"]}]
     market = [m if m["closes"] < lock else dict(m, e=m["e"] * (np.arange(horizon) > 0)) for m in market if m["pos"]]
     close = min((m["closes"] for m in market), default=lock)
-    credit = decide.DEBT * sum(r["market_value"] for r in acc["squad"]) if close + dt.timedelta(days=1) < lock else 0.0
+    later = decide.closes(close, lock) > 1
     end = {r["name"]: ends.get(r["app"], 0.0) for r in squad + market}
     sq = [(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]]
-    for m in market:
-        rest, others = sq + [(o["name"], o["pos"], o["e"]) for o in market if o["placed"] and o is not m], rivals(m["app"], m["expires_at"][:10])
-        gain = lineup.value(rest + [(m["name"], m["pos"], m["e"])], credit > 0) - lineup.value(rest, credit > 0) + beta * end[m["name"]] / 1e6
+    men, held, own = sq + [(m["name"], m["pos"], m["e"]) for m in market], np.array([True] * len(sq) + [m["placed"] > 0 for m in market]), np.eye(len(sq) + len(market), dtype=bool)[len(sq):]
+    having, without = lineup.best(np.array([x[1] for x in men]), np.array([x[2] for x in men]), np.concatenate([held | own, held & ~own]), later)[0].sum(1).reshape(2, -1).tolist()
+    for m, more, less in zip(market, having, without):
+        gain, others = more - less + beta * end[m["name"]] / 1e6, rivals(m["app"], m["expires_at"][:10])
         m["placed_win"], m["value_win"] = (clearing.chance(others, m[x] / m["ask"]) if m[x] else None for x in ("placed", "value"))
         m["bid"], m["win"] = clearing.best_bid(others, lambda q: gain - beta * m["ask"] * q / 1e6)
         m["price"] = m["ask"] * m["bid"]
-    search = decide.Search(sq, offers, market, acc["cash"], end, beta, {r["name"]: due.get(r["app"], 0.0) for r in squad + market}, credit)
+    search = decide.Search(sq, offers, market, acc["cash"], end, beta, {r["name"]: due.get(r["app"], 0.0) for r in squad + market}, decide.DEBT * sum(r["market_value"] for r in acc["squad"]), later)
     if [r for r in squad if not r["ff"]]:
         raise SystemExit("players not linked across the sources: %s" % [r["name"] for r in squad if not r["ff"]])
     return dict(acc=acc, squad=squad, offers=offers, market=market, e=e, end=end, beta=beta, skip=skip, jornada=jornada, close=close, lock=lock, search=search, chosen=search.best()[0])
