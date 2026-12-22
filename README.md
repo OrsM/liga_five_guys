@@ -21,7 +21,12 @@ then `src/run.py`, then commits and pushes the report. The page is notes.lemonwo
 | `lfg-list` (every 5 min) | lists every squad player that has no listing |
 | `lfg-watch` (every minute) | runs when the page's Refresh was pressed, and once in the 3 hours before the lock |
 
-You edit `inputs/league.ini`. Every ~90 days: `PYTHONPATH=src uv run python -m ffcore.auth --login`.
+You edit `inputs/league.ini`. The app login renews itself twice a day and lasts while it does; when it cannot, the phone says so half a day
+before it ends. Then: `PYTHONPATH=src uv run python -m ffcore.auth --login`, and what it prints.
+
+The units are in `tools/systemd` (`systemctl --user link` each, `enable --now` the timers). After a disk loss: clone the repo to the same place,
+link `tools/lfg-run`, `lfg-watch` and `lfg-publish` into `~/.local/bin`, log in again, link the units; the first parse takes half an hour, so
+run it by hand (`tools/locked-run env PYTHONPATH=src uv run python src/ingest.py parse`). GitHub has everything but `store/runs.jsonl` and the login.
 Give a worktree its own `.venv`: `uv run` installs the project it runs in into the venv it uses.
 
 ## How it works
@@ -61,7 +66,9 @@ One message (`publish.message`): what is still open before the next deadline, to
 - It has the sales to accept, the bids to place, raise or withdraw, the cash left if every bid wins, and who to field.
   A bid already placed is not asked for again unless its chance of winning is below the advised one.
 - Any other run is silent, unless no close is left before the lock and the round would score 0.
-- If a page of the app could not be read, or the run failed, it says so and gives no advice.
+- If a page of the app could not be read, or the run failed, it says so and gives no advice. It also says when the app login is about to
+  end (at any hour, once) and when the reports have not reached GitHub for a day.
+- The box cannot say that it is off or without internet: then there is no message.
 - Refresh, a look and a run with `LFG_NO_PUBLISH=1` send nothing.
 
 ## The game's rules, as measured

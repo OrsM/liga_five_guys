@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Copy the board (reports/decisions.json) to the lemonworlds data dir on this box, which serves it to the Access-gated fantasy page.
+# Exit 1 when it could not: the board is still in the repo, and goes up with the next run.
+
+set -uo pipefail
+
+DEST="${LFG_PUBLISH_DEST:-${LIST_DATA_DIR:-$HOME/list-data}/fantasy}"
+BOARD="${LFG_REPO:-$HOME/claude_projects/liga_five_guys}/reports/decisions.json"
+
+mkdir -p "$DEST" || exit 1
+
+# --checksum: the board is rewritten every run, so its mtime always differs.
+# rsync writes a temporary name in $DEST and renames, so the API never serves half a file.
+rsync -a --checksum "$BOARD" "$DEST/" || exit 1
+echo "published to $DEST"

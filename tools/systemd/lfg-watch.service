@@ -1,0 +1,10 @@
+[Unit]
+Description=liga_five_guys — run the report when the phone asks, and once before a lock
+
+[Service]
+Type=oneshot
+NoNewPrivileges=yes
+ExecStart=%h/.local/bin/lfg-watch
+# No LFG_NOTIFY: whoever pressed the button is looking at the page.
+Environment=LFG_PUSH=1
+TimeoutStartSec=900

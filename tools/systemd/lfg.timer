@@ -1,0 +1,11 @@
+[Unit]
+Description=liga_five_guys — the morning run and the run just after the market closes
+
+[Timer]
+OnCalendar=*-*-* 10:00:00 Europe/Madrid
+OnCalendar=*-*-* 22:35:00 Europe/Madrid
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import collections
 import csv
 from collections.abc import Iterable, Iterator
 import functools
@@ -117,8 +118,10 @@ def _read_json(path: Path, default: Any) -> Any:
 
 def _write_json(path: Path, obj: object) -> None:
     TIDY.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
     try:
-        path.write_text(json.dumps(obj), encoding="utf-8")
+        tmp.write_text(json.dumps(obj), encoding="utf-8")
+        tmp.replace(path)
     except OSError:
         pass
 
@@ -213,7 +216,13 @@ def requested(src: Source, prev: dict[str, dict[str, str]], now: str,
     return (only is None or src.key in only) and due(src, prev, now)
 
 
+SILENT = 3
+
+
 def fetch(only: tuple[str, ...] | None = None) -> Path:
+    """Ask for every page that is due (of `only`, when given) and store what came as one raw snapshot. A page that fails is asked for once more,
+    after the others; a host that refuses us (403, 429) or leaves SILENT requests without an answer is asked for nothing more, and the other
+    hosts go on. A page that never came is not in the snapshot, so the board shows it as not read."""
     import httpx
 
     now = datetime.now(timezone.utc)
@@ -232,23 +241,17 @@ def fetch(only: tuple[str, ...] | None = None) -> Path:
 
     bearer = None
     try:
-        store_ = TokenStore()
-        bearer = store_.bearer()
-        left = store_.expiry_days()
-        if left is not None and left < 14:
-            print(f"  WARNING: league login expires in {left:.0f} days — "
-                  f"run `python -m ffcore.auth --login` before it does.")
+        bearer = TokenStore().bearer()
     except FileNotFoundError:
         print("  note: no league token; API sources will be skipped.")
     except Exception as e:                              # noqa: BLE001
         print(f"  warn: league token unusable ({e}); API sources skipped.")
 
-    # retries: a connection that never opens is tried again; nothing is sent
-    # twice, since httpx only retries connect errors and timeouts.
-    with httpx.Client(headers=HEADERS, timeout=TIMEOUT, follow_redirects=True,
-                      transport=httpx.HTTPTransport(retries=2)) as c:
+    with httpx.Client(headers=HEADERS, timeout=TIMEOUT, follow_redirects=True) as c:
         queue = _by_host(sources())
         last: dict[str, float] = {}
+        down: collections.Counter[str] = collections.Counter()
+        again: set[str] = set()
         context = {"me": load_config().me}
         while queue:
             src = queue.pop(0)
@@ -258,6 +261,10 @@ def fetch(only: tuple[str, ...] | None = None) -> Path:
                 skipped += 1
                 continue
             url = src.url.format(date=stamp[:10], base=API_BASE)
+            host = urlparse(url).netloc
+            if down[host] >= SILENT:
+                print(f"  warn: {src.key} not asked for: {host} refused or did not answer")
+                continue
             extra = {}
             if src.auth:
                 if bearer is None:
@@ -267,25 +274,26 @@ def fetch(only: tuple[str, ...] | None = None) -> Path:
                     continue
                 extra["Authorization"] = f"Bearer {bearer}"
             if not src.auth:
-                host = urlparse(url).netloc
                 time.sleep(max(0.0, last.get(host, -1e9) - time.monotonic()
                                + random.uniform(*DELAY)))
                 last[host] = time.monotonic()
             t0 = time.monotonic()
+            r = None
             try:
                 r = c.get(url, headers=extra or None)
+                why = "" if r.status_code == 200 else str(r.status_code)
             except httpx.RequestError as e:
-                timing.append((time.monotonic() - t0, src.key, "FAILED"))
-                fails[src.key] = type(e).__name__
-                print(f"  warn: {type(e).__name__} on {src.key}, skipping")
+                why = type(e).__name__
+            timing.append((time.monotonic() - t0, src.key, why or 200))
+            if r is None or why:
+                down[host] += SILENT if why in ("403", "429") else r is None
+                fails[src.key] = why
+                print(f"  warn: {why} on {src.key}")
+                if src.key not in again:
+                    again.add(src.key)
+                    queue.append(src)
                 continue
-            timing.append((time.monotonic() - t0, src.key, r.status_code))
-            if r.status_code in (403, 429):
-                sys.exit(f"{r.status_code} on {url} — backing off, "
-                         f"run again later. Nothing was written.")
-            if r.status_code != 200:
-                print(f"  warn: {r.status_code} on {src.key}, skipping")
-                continue
+            fails.pop(src.key, None)
             if src.follow:
                 more = src.follow(r.text, context)
                 queue += more
@@ -391,13 +399,19 @@ _CACHE = "parsed.jsonl"
 
 
 def _keys_held() -> list[str]:
-    """The key of each record of the parse cache, in order (none without one)."""
+    """The key of each record of the parse cache, in order (none without one). A last record left half written, by a run that was killed or a
+    full disk, is cut off: the next would be written onto it."""
+    keys, whole = [], 0
     try:
-        fh = (TIDY / _CACHE).open(encoding="utf-8")
-    except OSError:
-        return []
-    with fh:
-        return [line[7:line.find('"', 7)] for line in fh]
+        with (TIDY / _CACHE).open("rb+") as fh:
+            for line in fh:
+                if line.endswith(b"\n"):
+                    keys.append(line[7:line.find(b'"', 7)].decode())
+                    whole += len(line)
+            fh.truncate(whole)
+    except FileNotFoundError:
+        pass
+    return keys
 
 
 USUAL = 21
@@ -520,6 +534,7 @@ def _fetch_selftest() -> None:
     from ffcore.laliga_api import _API_LEAGUES_FIXTURE, league_sources
 
     saw: list[str] = []
+    broken: int | httpx.RequestError | None = None
     leagues = next(s.url for s in sources() if s.key == "api_leagues").format(
         date="D", base=API_BASE)
 
@@ -536,6 +551,10 @@ def _fetch_selftest() -> None:
         def get(self, url: str, headers: object = None) -> types.SimpleNamespace:
             page = re.sub(r"\d{4}-\d{2}-\d{2}", "D", url)
             saw.append(page)
+            if broken is not None and (not page.startswith(API_BASE) or saw.count(page) == 1):
+                if isinstance(broken, httpx.RequestError):
+                    raise broken
+                return types.SimpleNamespace(status_code=broken if not page.startswith(API_BASE) else 500, text="")
             if page == leagues:
                 return types.SimpleNamespace(status_code=200, text=_API_LEAGUES_FIXTURE)
             return types.SimpleNamespace(status_code=500, text="")
@@ -543,9 +562,6 @@ def _fetch_selftest() -> None:
     class Tokens:
         def bearer(self) -> str:
             return "stub"
-
-        def expiry_days(self) -> None:
-            return None
 
     me = types.SimpleNamespace(me="stub")
     with tempfile.TemporaryDirectory() as tmp, \
@@ -561,13 +577,28 @@ def _fetch_selftest() -> None:
                {MANIFEST: csv_string(prev, MANIFEST_FIELDS)})
         with contextlib.redirect_stdout(io.StringIO()):
             fetch(only=LOOK_KEYS)
+        look_saw = list(saw)
         written = sorted(str(p.relative_to(tmp)) for p in Path(tmp).rglob("*")
                          if p.is_file())
         want = {re.sub(r"\d{4}-\d{2}-\d{2}", "D",
                        s.url.format(date="D", base=API_BASE))
                 for s in [*sources(), *league_sources(_API_LEAGUES_FIXTURE)]
                 if s.key in LOOK_KEYS}
-    assert saw and set(saw) == want, (saw, want)
+        _write(RAW / "dt=2026-11-12T2200Z.tar.xz", {MANIFEST: csv_string([], MANIFEST_FIELDS)})
+        public = "https://www.futbolfantasy.com/"
+        for bad, most in ((403, 1), (httpx.ReadTimeout("slow"), SILENT), (500, 99)):
+            for f in RAW.glob("dt=*"):
+                if not f.name.startswith("dt=2026-11-12"):
+                    f.unlink()
+            saw.clear()
+            broken = bad
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = {r["page"] for r in _manifest(_read(fetch()))}
+            asked = [u for u in saw if u.startswith(public)]
+            assert len(asked) <= most and all(asked.count(u) <= 2 for u in asked), ("a host that fails is left alone", bad, asked)
+            assert got == {"api_leagues"}, ("the other hosts go on, and what did not come is not said to have been seen", got)
+            assert saw.count(leagues) == 2, "a page that failed is asked for again"
+    assert look_saw and set(look_saw) == want, (look_saw, want)
     assert len(written) == 2 and all(f.startswith("raw/dt=") for f in written), written
 
 
@@ -610,6 +641,11 @@ def _selftest_parse() -> None:
         counts, _ = run()
         assert (counts["documents"], counts["snapshots"]) == (1, 1) and cache.read_bytes() == full, \
             "the missing record is parsed again and appended: the same bytes"
+        first = full.index(b"\n") + 1
+        for cut in (first + 60, len(full) - 1):
+            cache.write_bytes(full[:cut])
+            counts, _ = run()
+            assert counts["documents"] == 1 and cache.read_bytes() == full, "a record half written is parsed again, not written onto"
         assert thin() == set(), "two versions are too few to know the usual"
         for day, share in enumerate((90, 91, 92, 93, 94), 4):
             _write(RAW / ("dt=2026-01-%02dT0000Z.tar.xz" % day), {"team_celta.html": _FIXTURE.replace("80%", "%d%%" % share), MANIFEST: manifest("team_celta")})

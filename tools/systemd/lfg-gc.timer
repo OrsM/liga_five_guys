@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly repack check for the report repository
+
+[Timer]
+# Away from the report runs (~every 6h) and from the 04:00 study-repl restart.
+OnCalendar=*-*-* 03:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

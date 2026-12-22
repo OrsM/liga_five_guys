@@ -1,0 +1,11 @@
+[Unit]
+Description=liga_five_guys — the run to act on before the market closes at 22:24
+
+[Timer]
+OnCalendar=*-*-* 21:45:00 Europe/Madrid
+# When the box was off at 21:45 the run is made as it comes back; after the close such a run sends nothing (publish.message).
+Persistent=true
+Unit=lfg.service
+
+[Install]
+WantedBy=timers.target

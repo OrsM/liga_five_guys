@@ -1,0 +1,24 @@
+[Unit]
+Description=liga_five_guys — fetch, score and publish the fantasy report
+
+[Service]
+Type=oneshot
+# After a boot the timers fire before the network is up, and a user unit cannot wait for network-online.target.
+ExecStartPre=-/usr/bin/nm-online -q -t 60
+ExecStart=%h/.local/bin/lfg-run
+# A run that fails before its message says so on the phone.
+ExecStopPost=/bin/sh -c '[ "$$SERVICE_RESULT" = success ] || exec /usr/bin/python3 %h/claude_projects/liga_five_guys/src/runstatus.py failed'
+Environment=LFG_PUSH=1 LFG_NOTIFY=1
+# A run takes one to three minutes.
+TimeoutStartSec=10min
+# publish.say tries for four minutes.
+TimeoutStopSec=6min
+# PrivateTmp, ProtectSystem and ProtectControlGroups put a user unit in a mount namespace where ssh refuses its own configuration, and the
+# push goes over git: these four are the ones that do not.
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+# The box has 3.8 GB: a run that grows is to die here, not to make the kernel choose another victim.
+MemoryHigh=550M
+MemoryMax=750M

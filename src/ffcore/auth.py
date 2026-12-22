@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import sys
+import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -45,8 +47,8 @@ class TokenStore:
     def save(self, tokens: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(self.path.parent, 0o700)
-        tmp = self.path.with_suffix(".json.tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        fd, name = tempfile.mkstemp(dir=self.path.parent, suffix=".tmp")
+        tmp = Path(name)
         try:
             with os.fdopen(fd, "w") as fh:
                 json.dump(tokens, fh, indent=1)
@@ -56,7 +58,6 @@ class TokenStore:
             tmp.unlink(missing_ok=True)
             raise
         os.replace(tmp, self.path)
-        os.chmod(self.path, 0o600)
 
     def refresh(self, post: Post | None = None) -> dict[str, Any]:
         cur = self.load()
@@ -80,14 +81,24 @@ class TokenStore:
         return res
 
     def bearer(self, post: Post | None = None) -> str:
-        cur = self.load()
-        tok = cur.get("access_token")
-        got = int(cur.get("obtained_at") or 0)
-        ttl = int(cur.get("expires_in") or 0)
-        if tok and got and time.time() < got + ttl - SKEW:
+        """The access token. Once half its life is gone it is renewed, which renews the login too; while that fails it serves to its end."""
+        cur, now = self.load(), time.time()
+        tok, (half, end) = cur.get("access_token"), _life(cur)
+        if tok and now < half:
             return tok
-        fresh = self.refresh(post=post)
+        try:
+            fresh = self.refresh(post=post)
+        except Exception as e:
+            if not tok or now >= end:
+                raise
+            print(f"  warn: league login not renewed ({e})", file=sys.stderr)
+            return tok
         return fresh.get("access_token") or fresh["id_token"]
+
+    def ends(self, now: float) -> float | None:
+        """When the login stops working, if it has gone unrenewed for an hour (tools/lfg-list tries every five minutes); None while all is well."""
+        half, end = _life(self.load())
+        return end if now > half + 3600 else None
 
     def expiry_days(self) -> float | None:
         try:
@@ -99,6 +110,12 @@ class TokenStore:
         if not got or not life:
             return None
         return (got + life - time.time()) / 86400.0
+
+
+def _life(tokens: dict[str, Any]) -> tuple[float, float]:
+    """When half the access token's life is gone, and when it ends (SKEW early)."""
+    got, ttl = int(tokens.get("obtained_at") or 0), int(tokens.get("expires_in") or 0)
+    return got + ttl / 2, got + ttl - SKEW
 
 
 def _post(url: str, form: dict[str, str]) -> dict[str, Any]:
@@ -134,49 +151,7 @@ def authorize_url(verifier: str | None = None) -> tuple[str, str, str]:
     return f"{TENANT}/authorize?{q}", verifier, state
 
 
-if __name__ == "__main__":
-    import sys
-
-    if "--login" in sys.argv:
-        url, verifier, state = authorize_url()
-        print("1. Open this, sign in, and copy the address bar you land on:\n")
-        print(url)
-        print(f"\n2. Then run:\n   python -m ffcore.auth --code '<that URL>' "
-              f"--verifier {verifier} --state {state}")
-        sys.exit(0)
-
-    if "--code" in sys.argv:
-        import urllib.parse
-        a = sys.argv
-        got = a[a.index("--code") + 1]
-        verifier = a[a.index("--verifier") + 1]
-        want = a[a.index("--state") + 1] if "--state" in a else None
-        q = urllib.parse.parse_qs(urllib.parse.urlparse(got).query)
-        if "error" in q:
-            sys.exit(f"B2C said: {q['error'][0]} — "
-                     f"{q.get('error_description', [''])[0]}")
-        if want and (q.get("state") or [""])[0] != want:
-            sys.exit("state mismatch — that reply is not to this request.")
-        code = (q.get("code") or [got])[0]
-        res = _post(f"{TENANT}/token?p={SIGNIN_POLICY}", {
-            "grant_type": "authorization_code", "client_id": CLIENT_ID,
-            "code": code, "redirect_uri": REDIRECT_URI,
-            "code_verifier": verifier, "scope": "openid offline_access"})
-        res["obtained_at"] = int(time.time())
-        TokenStore().save(res)
-        print(f"stored in {TOKEN_PATH} — refresh token good for "
-              f"{int(res.get('refresh_token_expires_in', 0)) / 86400:.0f} days")
-        sys.exit(0)
-
-    if "--status" in sys.argv:
-        s = TokenStore()
-        d = s.expiry_days()
-        print(f"{s.path}: refresh token "
-              f"{'unknown age' if d is None else f'{d:.1f} days left'}")
-        sys.exit(0)
-
-    import tempfile
-
+def _selftest() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / "token.json"
         s = TokenStore(p)
@@ -227,6 +202,21 @@ if __name__ == "__main__":
             assert "no refresh_token" in str(e), e
         assert json.load(open(p))["refresh_token"] == "R2", "clobbered!"
 
+        day, now = 86400, time.time()
+        for age, renewed, over in ((0.4, 0, False), (0.51, 1, False), (0.6, 1, True)):
+            s.save({"refresh_token": "R2", "access_token": "A2", "expires_in": day, "obtained_at": int(now - age * day)})
+            calls.clear()
+            assert s.bearer(post=never) == "A2" and len(calls) == renewed, "past half its life it is renewed, and serves on when that fails"
+            ends = s.ends(now)
+            assert (ends is not None) == over and (ends is None or 0 <= now + (1 - age) * day - ends <= SKEW + 1), (age, ends)
+        s.save({"refresh_token": "R2", "access_token": "A2", "expires_in": day, "obtained_at": int(now - day)})
+        try:
+            s.bearer(post=never)
+        except AssertionError:
+            pass
+        else:
+            raise SystemExit("a login that ended is not used")
+
         before = p.read_text()
         try:
             s.save({"bad": {1, 2}})
@@ -251,3 +241,45 @@ if __name__ == "__main__":
     assert f"state={st}" in url and f"nonce={st}" in url
 
     print("auth.py: all self-tests passed")
+
+
+if __name__ == "__main__":
+    if "--login" in sys.argv:
+        url, verifier, state = authorize_url()
+        print("1. Open this, sign in, and copy the address bar you land on:\n")
+        print(url)
+        print(f"\n2. Then run:\n   python -m ffcore.auth --code '<that URL>' "
+              f"--verifier {verifier} --state {state}")
+        sys.exit(0)
+
+    if "--code" in sys.argv:
+        import urllib.parse
+        a = sys.argv
+        got = a[a.index("--code") + 1]
+        verifier = a[a.index("--verifier") + 1]
+        want = a[a.index("--state") + 1] if "--state" in a else None
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(got).query)
+        if "error" in q:
+            sys.exit(f"B2C said: {q['error'][0]} — "
+                     f"{q.get('error_description', [''])[0]}")
+        if want and (q.get("state") or [""])[0] != want:
+            sys.exit("state mismatch — that reply is not to this request.")
+        code = (q.get("code") or [got])[0]
+        res = _post(f"{TENANT}/token?p={SIGNIN_POLICY}", {
+            "grant_type": "authorization_code", "client_id": CLIENT_ID,
+            "code": code, "redirect_uri": REDIRECT_URI,
+            "code_verifier": verifier, "scope": "openid offline_access"})
+        res["obtained_at"] = int(time.time())
+        TokenStore().save(res)
+        print(f"stored in {TOKEN_PATH} — refresh token good for "
+              f"{int(res.get('refresh_token_expires_in', 0)) / 86400:.0f} days")
+        sys.exit(0)
+
+    if "--status" in sys.argv:
+        s = TokenStore()
+        d = s.expiry_days()
+        print(f"{s.path}: refresh token "
+              f"{'unknown age' if d is None else f'{d:.1f} days left'}")
+        sys.exit(0)
+
+    _selftest()

@@ -50,3 +50,6 @@ data/tidy/parse_state.json
 
 # The run log (store/runs.jsonl), never committed.
 store/
+
+# What a killed run leaves half written: parsed.tmp is over the 100 MB GitHub takes, and one such commit stops every push after it.
+data/**/*.tmp

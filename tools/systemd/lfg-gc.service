@@ -1,0 +1,14 @@
+[Unit]
+# Repack the report repo. Every report commits a few large new blobs; git's
+# own auto-gc waits for 6700 loose objects, which this repo never reaches, so
+# 642MB of unpacked full copies sat next to a 183MB pack (2026-09-24: 838MB ->
+# 192MB after one manual gc). A threshold of 250 repacks about every four days.
+# Its own unit, not a line in lfg-run: a detached gc started inside lfg.service
+# is killed when the service ends.
+Description=liga_five_guys - repack the report repository
+ConditionPathExists=%h/claude_projects/liga_five_guys/.git
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/git -C %h/claude_projects/liga_five_guys -c gc.auto=250 gc --auto -q
