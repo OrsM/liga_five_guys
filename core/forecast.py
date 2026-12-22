@@ -10,23 +10,23 @@ H, BACK, RIDGE = 6, 3, 3.0
 POSITIONS = ("POR", "DEF", "MED", "DEL")
 
 def rounds(d: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, float]]]]:
-    """[(round, stamp, {ff_id: (points, games)})]: for each finished jornada (every match has a score), the first points snapshot taken after it and every earlier jornada finished (a postponed match merges the rounds it delays)."""
+    """[(round, stamp, {ff_id: (points, games)})]: for each finished jornada, the first points snapshot after it. A jornada is finished when most of its matches have a score and none without one is
+    due within four days: a match moved further away is not waited for, as the app does not (state.lock)."""
     done: dict[Any, str] = {}
-    seen: dict[Any, dict[str, bool]] = {}
-    for t, j, m, sc in sorted(zip(*(d["calendario"][c] for c in ("observed_at", "jornada", "match_id", "score")))):
-        seen.setdefault(j, {})[m] = sc != ""
-        if all(seen[j].values()) and len(seen[j]) >= 10:
-            done.setdefault(j, t)
-    ends, c, out = {}, "", []
+    for t in data.fetches(d, "calendario"):
+        c, soon = data.at(d, "calendario", t), dt.datetime.strptime(t + "+0000", "%Y-%m-%dT%H%MZ%z") + dt.timedelta(days=4)
+        for j in set(c["jornada"]) - done.keys():
+            of = c["jornada"] == j
+            waits = [k for k, s in zip(c["kickoff"][of], c["score"][of]) if s == ""]
+            if 2 * len(waits) < of.sum() and all(k and dt.datetime.fromisoformat(k) > soon for k in waits):
+                done[j] = t
+    out: list[Any] = []
     for j, end in sorted(done.items()):
-        c = max(c, end)
-        t = min((t for t in data.fetches(d, "points") if t >= c), default=None)
-        if t:
-            ends[t] = j
-    for t, j in ends.items():
-        now = data.at(d, "points", t)
-        m = now["season"] == max(d["points"]["season"])
-        out.append((j, t, dict(zip(now["ff_id"][m], zip(np.nan_to_num(now["points"][m]).tolist(), np.nan_to_num(now["games"][m]).tolist())))))
+        t = min((t for t in data.fetches(d, "points") if t >= end), default="")
+        if all(t > x[1] for x in out) and t:
+            now = data.at(d, "points", t)
+            m = now["season"] == max(d["points"]["season"])
+            out.append((j, t, dict(zip(now["ff_id"][m], zip(np.nan_to_num(now["points"][m]).tolist(), np.nan_to_num(now["games"][m]).tolist())))))
     return out
 
 def team_series(team: dict[str, Any], stamps: list[str]) -> list[dict[str, Any]]:
@@ -90,7 +90,7 @@ def predict(x: Any, w: Any, v: Any, c: Any) -> Any:
 
 def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horizon: int = H) -> dict[str, Any]:
     """{ff_id: expected points in each of the next `horizon` rounds}, each round on its own fixture (none once it is played), one further off than `H` otherwise as `H` is: one fit over every (round, rounds ahead) pair of
-    the log `d`."""
+    the log `d`, for the players whose club played that round's match and no other between its two snapshots."""
     h = rounds(d)
     last, ends, news = len(h) - 1, [t for _, t, _ in h], news_stamps(h, d["calendario"], data.fetches(d, "team")[-1])
     S, N, C, fixture = team_series(d["team"], ends), team_series(d["team"], news), clubs(d, news), fixtures(data.at(d, "calendario"))
@@ -108,12 +108,14 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
         rival, home, _ = fixture.get((h[i][0] + r, club), ("", 0.5, True))
         return [*x, min(r, H), start * home, start * power.get(club, 0.0), start * power.get(rival, 0.0)]
     X, y, g = [], [], []
+    scored = {(j, c): t for t, j, a, b, s in sorted(zip(*(d["calendario"][c] for c in ("observed_at", "jornada", "home", "away", "score"))), reverse=True) if s != "" for c in (a, b)}
     for i in range(BACK, last):
         f = {k: features(k, i) for k in h[i][2] if pos.get(k)}
         for r in range(1, min(H, last - i) + 1):
             was, then = h[i + r - 1], h[i + r]
             if then[0] - was[0] == 1:
-                ks = [k for k in f if k in was[2] and k in then[2]]
+                played = {c: [j for (j, q), t in scored.items() if q == c and was[1] < t <= then[1]] for c in C[i][1]}
+                ks = [k for k in f if k in was[2] and k in then[2] and played.get(C[i][0].get(k, "")) == [then[0]]]
                 X += [ahead(f[k], k, i, int(then[0] - h[i][0])) for k in ks]
                 y += [then[2][k][0] - was[2][k][0] for k in ks]
                 g += [i + r] * len(ks)

@@ -29,8 +29,7 @@ def make(d: dict[str, Any], horizon: int = forecast.H) -> dict[str, Any]:
         k = by_id.get(r["player_id"], "")
         return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(left))[:horizon], ff=k, app=r["player_id"])
     squad = [row(r) for r in acc["squad"]]
-    byname = {r["player_team_id"]: r["player_name_full"] for r in acc["squad"]}
-    offers = [dict(name=byname[o["player_team_id"]], money=o["money"], expires_at=o.get("expires_at", "")) for o in acc["offers"]]
+    offers = [dict(name=r["player_name_full"], money=o["money"], expires_at=o.get("expires_at", "")) for o in acc["offers"] for r in acc["squad"] if r["player_team_id"] == o["player_team_id"]]
     open_, shown = available.buyable(acc["market"], [r["player_name_full"] for r in acc["squad"]])
     market = [dict(row(m), ask=m["sale_price"], expires_at=m["expires_at"]) for m in open_]
     market = [m if closes(m) < lock else dict(m, e=m["e"] * (np.arange(horizon) > 0)) for m in market if m["pos"]]
@@ -42,8 +41,7 @@ def make(d: dict[str, Any], horizon: int = forecast.H) -> dict[str, Any]:
         m["bid"], m["win"] = clearing.best_bid(prem, lambda q: lineup.value(sq + [(m["name"], m["pos"], m["e"])]) - base + beta * (end[m["name"]] - m["ask"] * q) / 1e6)
         m["price"] = m["ask"] * m["bid"]
     search = decide.Search(sq, offers, market, acc["cash"], end, beta, {r["name"]: now.get(r["app"], 0.0) for r in squad + market}, credit)
-    top = search.best()
-    stand, chosen = search.worth((frozenset(), frozenset())), top[0]
+    top, stand = search.best(), search.worth((frozenset(), frozenset()))
     if [r for r in squad if not r["ff"]]:
         raise SystemExit("players not linked across the sources: %s" % [r["name"] for r in squad if not r["ff"]])
-    return dict(acc=acc, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, skip=skip, lock=lock, top=top, search=search, stand=stand, chosen=chosen, seen={t: data.fetches(d, t)[-1] for t in d if t != "fetch"})
+    return dict(acc=acc, squad=squad, offers=offers, market=market, shown=[row(m) for m in shown], e=e, end=end, beta=beta, skip=skip, lock=lock, top=top, search=search, stand=stand, chosen=top[0], seen={t: data.fetches(d, t)[-1] for t in d if t != "fetch"})
