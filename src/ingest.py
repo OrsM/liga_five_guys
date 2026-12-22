@@ -10,6 +10,7 @@ import json
 import lzma
 import os
 import random
+import statistics
 import sys
 import tarfile
 import time
@@ -399,6 +400,26 @@ def _keys_held() -> list[str]:
         return [line[7:line.find('"', 7)] for line in fh]
 
 
+USUAL = 21
+
+
+def thin() -> set[str]:
+    """The public pages whose newest version gave under half the rows usual for it, the median of its USUAL versions before, five at least:
+    read, but not whole, as when the site changes its markup. The app's own pages are left out, as their length goes up and down by itself."""
+    rows: dict[str, int] = {}
+    with (TIDY / _CACHE).open(encoding="utf-8") as log:
+        for line in log:
+            rows[line[7:line.find('"', 7)].rsplit(":", 1)[0]] = 0 if line.endswith('"r": []}\n') else line.count("}, {") + 1
+    versions: dict[str, list[int]] = {}
+    newest: dict[str, str] = {}
+    for _stamp, docs in doc_keys():
+        for page, (ck, _origin) in docs.items():
+            if newest.get(page) != ck and ck in rows:
+                newest[page] = ck
+                versions.setdefault(page, []).append(rows[ck])
+    return {page for page, n in versions.items() if len(n) > 5 and n[-1] < statistics.median(n[-1 - USUAL:-1]) / 2 and (s := source_for(page)) and not s.auth}
+
+
 def _keep_cache(keys: set[str]) -> None:
     path = TIDY / _CACHE
     tmp = path.with_suffix(".tmp")
@@ -589,6 +610,18 @@ def _selftest_parse() -> None:
         counts, _ = run()
         assert (counts["documents"], counts["snapshots"]) == (1, 1) and cache.read_bytes() == full, \
             "the missing record is parsed again and appended: the same bytes"
+        assert thin() == set(), "two versions are too few to know the usual"
+        for day, share in enumerate((90, 91, 92, 93, 94), 4):
+            _write(RAW / ("dt=2026-01-%02dT0000Z.tar.xz" % day), {"team_celta.html": _FIXTURE.replace("80%", "%d%%" % share), MANIFEST: manifest("team_celta")})
+        run()
+        assert thin() == set(), "whole pages"
+        _write(RAW / "dt=2026-01-09T0000Z.tar.xz", {"team_celta.html": _FIXTURE.replace("tipo_campo", "tipo_otro"), MANIFEST: manifest("team_celta")})
+        run()
+        assert thin() == {"team_celta"}, "a page that gives nothing any more"
+        for day in range(4, 10):
+            (RAW / ("dt=2026-01-%02dT0000Z.tar.xz" % day)).unlink()
+        run()
+        assert cache.read_bytes() == full
         cache.write_bytes(full + b'{"k": "team_celta:gone", "r": []}\n')
         run()
         assert cache.read_bytes() == full, "a record no snapshot uses is dropped"
