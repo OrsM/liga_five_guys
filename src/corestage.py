@@ -1,5 +1,4 @@
-"""The board stage, from `core`: decisions.json of the cut, written by the forecast-first engine (core/, liga_five_guys#162) from the parse cache's tidy log. Takes no records and reads no observations:
-the engine reads data/tidy/parsed.jsonl itself and keeps its row cache under ~/.cache/lfg-core."""
+"""The board stage, from `core`: decisions.json of the cut, from the tidy log data/tidy/parsed.jsonl; its row cache is kept under ~/.cache/lfg-core."""
 import json
 import os
 import sys

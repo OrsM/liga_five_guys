@@ -13,7 +13,7 @@ def make(p: dict[str, Any]) -> dict[str, Any]:
     def gain(s: Any, b: Any) -> float | None:
         """The expected gain of a plan over standing still, None when it is not allowed."""
         plan = (frozenset(s), frozenset(b))
-        return p["search"].worth(plan) - p["stand"] if p["search"].allowed(plan) else None
+        return p["search"].worths([plan])[0] - p["stand"] if p["search"].allowed(plan) else None
     buys, all_in = [], gain(sold, bought) or 0.0
     for m in p["market"]:
         g = all_in - (gain(sold, bought - {m["name"]}) or 0.0) if m["name"] in bought else gain((), {m["name"]})

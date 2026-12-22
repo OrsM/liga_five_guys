@@ -12,89 +12,88 @@ SQUAD, DEBT, STEP = 24, 0.2, 0.01
 Plan = tuple[frozenset[str], frozenset[str]]
 
 class Search:
-    """The plans open to `squad` (rows of name, pos, points a round) with `cash`, given the `offers` on it and the `market` (rows with the price bid and its win chance). A group of players is a number
-    with a bit for each of `names`: the search meets a great many."""
+    """The plans open to `squad` (rows of name, pos, points a round) with `cash`, `offers` and the `market` (rows with price and win chance). A group of players is a number, a bit for each name."""
 
     def __init__(self, squad: list[Any], offers: list[dict[str, Any]], market: list[dict[str, Any]], cash: float, ends: dict[str, float], beta: float, worths: dict[str, float], credit: float) -> None:
         self.squad, self.cash, self.beta, self.credit = squad, cash, beta, credit
         self.offers, self.market = {o["name"]: o["money"] for o in offers}, {m["name"]: m for m in market}
-        self.rows = squad + [(m["name"], m["pos"], m["e"]) for m in market]
-        self.names = {x[0]: 1 << i for i, x in enumerate(self.rows)}
-        self.ends, self.worths, self.bids = ({b: w.get(n, 0.0) for n, b in self.names.items()} for w in (ends, worths, self.offers))
-        self.at = {p: self.group(x[0] for x in self.rows if x[1] == p) for p in lineup.MOST}
-        self.seen, self.lines = dict[int, float](), dict[tuple[str, int], Any]()
+        rows = squad + [(m["name"], m["pos"], m["e"]) for m in market]
+        self.names, self.e = {x[0]: 1 << i for i, x in enumerate(rows)}, np.array([x[2] for x in rows])
+        self.ends, self.now, self.bids, asked = (np.array([w.get(n, 0.0) for n in self.names]) for w in (ends, worths, self.offers, {m["name"]: m["price"] for m in market}))
+        self.mine, self.moves = np.arange(len(rows)) < len(squad), self.bids - asked
+        self.codes = np.array([[(x[1] == p) * 2.0 ** sum(y[1] == p for y in rows[:i]) for p in lineup.MOST] for i, x in enumerate(rows)])
+        self.seen, self.wins = dict[int, float](), dict[frozenset[str], list[tuple[float, int]]]()
 
     def group(self, names: Iterable[str]) -> int:
-        return sum(self.names[n] for n in set(names))
+        return sum(self.names[n] for n in names)
 
     def allowed(self, plan: Plan) -> bool:
         """Every bid can be paid with the sales made, and the squad and the bids fit the squad size."""
         sold, bids = plan
         return self.cash + self.credit + sum(self.offers[n] for n in sold) >= sum(self.market[n]["price"] for n in bids) and len(self.squad) - len(sold) + len(bids) <= max(SQUAD, len(self.squad))
 
-    def outcome(self, sold: frozenset[str], won: frozenset[str]) -> float:
-        """The worth of having sold `sold` and won `won`."""
-        key = self.group(sold | won)
-        if key not in self.seen:
-            left, cash = self.group(x[0] for x in self.squad) ^ key, self.cash + sum(self.offers[n] for n in sold) - sum(self.market[n]["price"] for n in won)
-            self.seen[key] = self.total(*(self.settle(left, cash, self.worths) if self.credit else (left, cash)))
-        return self.seen[key]
+    def outcomes(self, moved: list[int]) -> list[float]:
+        """The worth of having sold or won each of the groups `moved`; those not met before are valued together."""
+        new, size = list({g for g in moved if g not in self.seen}), len(self.names) // 8 + 1
+        if new:
+            move = np.unpackbits(np.frombuffer(b"".join(g.to_bytes(size, "little") for g in new), np.uint8).reshape(-1, size), 1, len(self.names), "little").astype(bool)
+            has, cash = self.mine ^ move, self.cash + move @ self.moves
+            has, cash = self.settle(has, cash, self.now) if self.credit else (has, cash)
+            self.seen.update(zip(new, self.total(has, cash, cash < 0).tolist()))
+        return [self.seen[g] for g in moved]
 
-    def line(self, p: str, group: int) -> Any:
-        """`lineup.line` of the group's players in position p."""
-        key = p, group & self.at[p]
-        if key not in self.lines:
-            self.lines[key] = lineup.line([x[2] for x in self.rows if self.names[x[0]] & key[1]], lineup.MOST[p], len(self.rows[0][2]))
-        return self.lines[key]
+    def total(self, has: Any, cash: Any, owing: Any) -> Any:
+        """The points up to the horizon of each group (a row of `has`, true for the players in it) and what its wealth buys after it; one `owing` money at the lock loses the first round."""
+        lines = []
+        for bit, most in zip(self.codes.T, lineup.MOST.values()):
+            _, first, same = np.unique((has @ bit).astype(int), return_index=True, return_inverse=True)
+            lines.append(lineup.line(np.where(has[first][:, bit > 0].T[..., None], self.e[bit > 0, None], -np.inf), most).take(same, 1))
+        points = lineup.join(*lines)
+        return points.sum(1) - points[:, 0] * owing + self.beta * (cash + has @ self.ends) / 1e6
 
-    def total(self, group: int, cash: float) -> float:
-        """The points of the group up to the horizon and what the wealth buys after it; owing money at the lock loses the first round."""
-        points = float(lineup.join(*(self.line(p, group) for p in lineup.MOST))[int(cash < 0):].sum())
-        return points + self.beta * (cash + sum(v for b, v in self.ends.items() if b & group)) / 1e6
+    def settle(self, has: Any, cash: Any, prices: Any) -> tuple[Any, Any]:
+        """(has, cash) of each group once its debt is paid at `prices`, by the sales it costs least to make among those that still let it be cleared with eleven players left; unchanged if none do."""
+        dear = np.argsort(prices, kind="stable")[::-1]
+        has, cash, v, owing = has.copy(), cash.copy(), prices[dear], np.flatnonzero(cash < 0)
+        while len(owing):
+            own = has[owing][:, dear]
+            spare, rank = own.sum(1, keepdims=True) - 12, own.cumsum(1)
+            most, more = (((own & (rank <= n)) @ v)[:, None] for n in (spare, spare + 1))
+            i, j = np.nonzero(own & (spare >= 0) & (v > 0) & (cash[owing, None] + v + np.where(rank <= spare + 1, more - v, most) >= 0))
+            worth = np.full(own.shape, -np.inf)
+            worth[i, j] = self.total(has[owing[i]] & (dear[j, None] != np.arange(len(v))), cash[owing[i]] + v[j], False)
+            owing, sale = owing[np.unique(i)], worth.argmax(1)[np.unique(i)]
+            has[owing, dear[sale]] = False
+            cash[owing] += v[sale]
+            owing = owing[cash[owing] < 0]
+        return has, cash
 
-    def settle(self, group: int, cash: float, prices: dict[int, float]) -> tuple[int, float]:
-        """(group, cash) once what is owed is paid at `prices`, by the sales it costs least to make among those that still let the debt be cleared with eleven players left; as they were if none do."""
-        start = group, cash
-        while cash < 0:
-            dear = sorted(((prices[b], b) for b in self.names.values() if b & group), reverse=True)
-            spare = len(dear) - 12
-            ways = [(group ^ b, cash + v) for v, b in dear if spare >= 0 and v > 0 and cash + v + sum([w for w, a in dear[:spare + 1] if a != b][:spare]) >= 0]
-            if not ways:
-                return start
-            group, cash = max(ways, key=lambda w: self.total(w[0], max(w[1], 0.0)) + self.beta * min(w[1], 0.0) / 1e6)
-        return group, cash
-
-    def worth(self, plan: Plan) -> float:
-        """The expected worth of the plan over which of its bids win."""
-        ways = [(1.0, frozenset[str]())]
-        for n in plan[1]:
-            ways = [(p * q, won | more) for p, won in ways for q, more in ((self.market[n]["win"], {n}), (1 - self.market[n]["win"], set[str]())) if q > 0]
-        return sum(p * self.outcome(plan[0], won) for p, won in ways)
+    def worths(self, plans: list[Plan]) -> list[float]:
+        """The expected worth of each plan over which of its bids win; the plans are valued together."""
+        for bids in {b for _, b in plans} - self.wins.keys():
+            ways = [(1.0, 0)]
+            for n in bids:
+                ways = [(p * q, won | more) for p, won in ways for q, more in ((self.market[n]["win"], self.names[n]), (1 - self.market[n]["win"], 0)) if q > 0]
+            self.wins[bids] = ways
+        worth = iter(self.outcomes([gone | won for sold, bids in plans for gone in [self.group(sold)] for _, won in self.wins[bids]]))
+        return [sum(p * w for (p, _), w in zip(self.wins[bids], worth)) for _, bids in plans]
 
     def best(self, beam: int = 5) -> list[tuple[float, Plan]]:
-        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain; a bid that
-        helps no way at the start (alone or with one sale) is not looked at again. Owing money at the last close before the lock, it starts from the sales that pay it."""
-        whole = self.group(x[0] for x in self.squad)
-        kept_on = whole if self.credit else self.settle(whole, self.cash, self.bids)[0]
-        start = frozenset(x[0] for x in self.squad if not self.names[x[0]] & kept_on), frozenset[str]()
-        found = {p: self.worth(p) for p in {(frozenset[str](), frozenset[str]()), start}}
-        still, kept, useful, kept_first = found[frozenset(), frozenset()], [start], set(self.market), True
+        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, until no step adds more than the share STEP of the plan's gain. Owing money at the last close before the lock, it starts from the sales that pay it."""
+        kept_on = self.mine if self.credit else self.settle(self.mine[None], np.array([self.cash]), self.bids)[0][0]
+        start = frozenset(x[0] for x, k in zip(self.squad, kept_on) if not k), frozenset[str]()
+        first = [(frozenset[str](), frozenset[str]()), start]
+        found = dict(zip(first, self.worths(first)))
+        still, kept = found[first[0]], [start]
         while kept:
             grown: dict[Plan, float] = {}
-            for sold, bids in kept:
-                sales, buys = [frozenset({n}) for n in self.offers if n not in sold], [frozenset({n}) for n in useful - bids]
-                for s, b in [(s, frozenset[str]()) for s in sales] + [(frozenset[str](), b) for b in buys] + list(itertools.product(sales, buys)):
-                    plan = (sold | s, bids | b)
-                    if plan not in found and plan not in grown and self.allowed(plan):
-                        w = self.worth(plan)
-                        without = max(found.get(q, grown.get(q, -np.inf)) for q in ((sold, bids), (sold | s, bids), (sold, bids | b)) if q != plan)
-                        if w - without > STEP * max(w - still, 0.0):
-                            grown[plan] = w
+            steps = [((sold, bids), (sold | s, bids), (sold, bids | b), (sold | s, bids | b)) for sold, bids in kept for none in [frozenset[str]()]
+                     for s, b in itertools.product([none] + [frozenset({n}) for n in self.offers if n not in sold], [none] + [frozenset({n}) for n in self.market.keys() - bids])]
+            plans = [p for p in {p for *_, p in steps} if p not in found and self.allowed(p)]
+            new = dict(zip(plans, self.worths(plans)))
+            for *parts, plan in steps:
+                if plan in new and plan not in grown and new[plan] - max(found.get(q, grown.get(q, -np.inf)) for q in parts if q != plan) > STEP * max(new[plan] - still, 0.0):
+                    grown[plan] = new[plan]
             kept = sorted(grown, key=lambda p: -grown[p])[:beam]
-            useful, kept_first = {n for _, bids in grown for n in bids} if kept_first else useful, False
             found |= grown
         return sorted(((w, p) for p, w in found.items()), key=lambda t: -t[0])
-
-def rate(value: list[float], points: list[float]) -> float:
-    """Points a million: the slope of forecast points on market value across every player in the league (given as parallel lists), never below zero."""
-    return max(0.0, float(np.polyfit(np.array(value) / 1e6, points, 1)[0]))

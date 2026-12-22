@@ -6,7 +6,7 @@ from . import data
 ME = "miguel_autentico"
 TABLES = {"api_teams": ("manager", "player_id", "player_name_full", "market_value", "player_team_id"), "api_leagues": ("money",),
           "api_offer": ("player_team_id", "money", "status", "expires_at"),
-          "api_market": ("market_id", "player_id", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at"),
+          "api_market": ("market_id", "player_id", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at", "bids", "bid_money"),
           "api_activity": ("kind", "player_id", "at", "amount"),
           "points": ("ff_id", "points", "games", "season", "player_name_full"),
           "market": ("ff_id", "name", "position", "value", "club"), "team": ("team_slug", "player_slug", "player_name", "role", "start_pct", "status"), "calendario": ("match_id", "jornada", "home", "away", "score", "kickoff"), "api_players_all": ("player_id", "team_id", "market_value")}
@@ -18,13 +18,10 @@ def account(d: dict[str, Any]) -> dict[str, Any]:
     teams, lg = data.at(d, "api_teams"), data.at(d, "api_leagues")
     squad = [r for r in rows(teams, "manager", "player_id", "player_name_full", "market_value", "player_team_id") if r["manager"] == ME and r["player_id"]]
     own = {r["player_team_id"] for r in squad}
-    off = data.at(d, "api_offer")
-    offers = [r for r in rows(off, "player_team_id", "money", "status", "expires_at") if r["status"] == "pending" and r["player_team_id"] in own]
+    offers = [r for r in rows(data.at(d, "api_offer"), "player_team_id", "money", "status", "expires_at") if r["status"] == "pending" and r["player_team_id"] in own]
     owner = dict(zip(teams["player_id"].tolist(), teams["manager"].tolist()))
-    mk = data.at(d, "api_market")
-    market = [dict(r, by_opponent=owner.get(r["player_id"], ME) != ME) for r in rows(mk, "player_id", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at") if r["status"] == "on_sale"]
-    c = data.at(d, "calendario")
-    return dict(cut=data.fetches(d, "api_teams")[-1], cash=float(lg["money"][0]), squad=squad, offers=offers, market=market, rounds_left=len(set(c["jornada"][c["score"] == ""])))
+    market = [dict(r, by_opponent=owner.get(r["player_id"], ME) != ME) for r in rows(data.at(d, "api_market"), "player_id", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at") if r["status"] == "on_sale"]
+    return dict(cut=data.fetches(d, "api_teams")[-1], cash=float(lg["money"][0]), squad=squad, offers=offers, market=market, rounds_left=len({r["jornada"] for r in rows(data.at(d, "calendario"), "jornada", "score") if r["score"] == ""}))
 
 def lock(d: dict[str, Any], now: dt.datetime) -> tuple[Any, dt.datetime]:
     """(jornada, moment) of the next lock after `now`: a jornada locks at the first kickoff of its main block, its largest run of kickoffs no more than four days apart (the app's rule: a match
