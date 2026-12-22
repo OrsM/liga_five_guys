@@ -8,7 +8,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # core/ sits beside src/
 from core import board, data, plan, state  # noqa: E402
 
-LOG = "tidy/parsed.jsonl"
 CACHE = Path.home() / ".cache/lfg-core/rows.pkl"
 
 
@@ -16,7 +15,5 @@ def main() -> None:
     """Write reports/decisions.json from the log as it stands."""
     root = Path(os.environ.get("FF_ROOT", "./data"))
     CACHE.parent.mkdir(parents=True, exist_ok=True)
-    d = data.load(str(root / LOG), state.TABLES, str(CACHE))
-    acc = state.account(d)
-    doc = board.make(plan.make(d), acc["cut"])
-    (root.parent / "reports/decisions.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False, default=float, allow_nan=False))
+    d = data.load(str(root / "tidy/parsed.jsonl"), state.TABLES, str(CACHE))
+    (root.parent / "reports/decisions.json").write_text(json.dumps(board.make(plan.make(d)), indent=1, ensure_ascii=False, default=float, allow_nan=False))

@@ -37,15 +37,13 @@ def by_value(d: dict[str, Any]) -> dict[str, str]:
         ff.setdefault((day, v), set()).add(k)
     app = set().union(*(shown(t, "player_id", "market_value") for t in ("api_players_all", "api_teams", "api_market")))
     count = Counter((a, k) for day, a, v in app for k in ff.get((day, v), ()))
-    best: dict[str, list[tuple[int, str]]] = {}
-    rev: dict[str, list[tuple[int, str]]] = {}
-    for (a, k), c in count.items():
-        best.setdefault(a, []).append((c, k))
-        rev.setdefault(k, []).append((c, a))
-    def clear(rows: list[tuple[int, str]]) -> str | None:
-        rows = sorted(rows, reverse=True)
-        return rows[0][1] if len(rows) == 1 or rows[0][0] > rows[1][0] else None
-    return {a: k for a, rows in best.items() for k in [clear(rows)] if k and clear(rev[k]) == a}
+    def clear(side: int) -> dict[str, str]:
+        rows: dict[str, list[tuple[int, str]]] = {}
+        for pair, c in count.most_common():
+            rows.setdefault(pair[side], []).append((c, pair[1 - side]))
+        return {x: r[0][1] for x, r in rows.items() if len(r) == 1 or r[0][0] > r[1][0]}
+    back = clear(1)
+    return {a: k for a, k in clear(0).items() if back.get(k) == a}
 
 def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     """({app player_id: ff_id}, {ff_id: team-page slug}) from the log alone. App ids link by market value (`by_value`); one that has no value match yet links by name within his club, the club being
@@ -60,10 +58,7 @@ def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     votes: dict[str, Counter[str]] = {}
     for a, k in by_app.items():
         votes.setdefault(team.get(a, ""), Counter())[club.get(k, "")] += 1
-    names: dict[str, str] = {}
-    for t in ("api_teams", "api_market"):
-        names |= dict(zip(d[t]["player_id"], d[t]["player_name_full"]))
-    for a, n in names.items():
+    for a, n in {a: n for t in ("api_teams", "api_market") for a, n in zip(d[t]["player_id"], d[t]["player_name_full"])}.items():
         if a not in by_app:
             c = max(votes[team[a]], key=lambda c: votes[team[a]][c]) if team.get(a) in votes else None
             got = link([n], {k: list(v) for c2, g in spellings.items() if c in (None, c2) for k, v in g.items()})
@@ -75,7 +70,5 @@ def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     for c, ff in spellings.items():
         mine = {s: n for (t, s), n in people.items() if t == c}
         got = link(list(mine.values()), {k: list(v) for k, v in ff.items()})
-        for s in sorted(mine, key=lambda s: rows[s]):
-            if mine[s] in got:
-                slug[got[mine[s]]] = s
+        slug |= {got[mine[s]]: s for s in sorted(mine, key=lambda s: rows[s]) if mine[s] in got}
     return by_app, slug

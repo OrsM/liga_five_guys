@@ -1,6 +1,7 @@
 """Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and
 games totals, the team pages' start chance, status and role: latest, his own average, the last few rounds) and the fixture of the round forecast (home or away, both clubs' strength). Rounds are the
 last snapshot of each round, so every target is exactly one round's points. Nothing here knows about the account."""
+from collections.abc import Callable
 from typing import Any
 import datetime as dt
 import numpy as np
@@ -66,27 +67,17 @@ def news_stamps(h: list[Any], calendar: dict[str, Any], now: str) -> list[str]:
     lag = dt.datetime.strptime(now, form) - dt.datetime.strptime(h[-1][1], form)
     return [max(t, min((dt.datetime.strptime(t, form) + lag).strftime(form), first.get(j + 1, now))) for j, t, _ in h[:-1]] + [max(now, h[-1][1])]
 
-def fit(X: Any, y: Any) -> Any:
-    return np.linalg.solve(X.T @ X + RIDGE * np.eye(X.shape[1]), X.T @ y)
-
-def learn(X: Any, y: Any, g: Any) -> tuple[Any, Any, Any]:
-    """(mean weights, error-size weights, calibration) for any quantity: a ridge for the target `y` from features `X`, a second for the size of its errors, and a third that regresses the
-    outcome on the first two as they predict out of sample (each group `g` of rows, say one round, left out of its own fit). Applying the calibration shrinks the forecasts that have not earned
-    their size, so a plan that picks the most extreme forecasts is not picking the most flattered ones."""
+def learn(X: Any, y: Any, g: Any) -> Any:
+    """The weights that predict any quantity `y` from features `X`, the last of which is one: a ridge, scaled and shifted by the line that takes what it predicts out of sample (each group `g` of rows, say
+    one round, left out of its own fit) to what came out. That shrinks the forecasts that have not earned their size, so a plan that picks the most extreme is not picking the most flattered."""
     X, y, g = np.array(X, float), np.array(y, float), np.array(g)
-    w = fit(X, y)
-    v = fit(X, np.abs(y - X @ w) * np.sqrt(np.pi / 2))
-    A, B = X.T @ X, X.T @ y
+    A, B = X.T @ X + RIDGE * np.eye(X.shape[1]), X.T @ y
     out = np.zeros(len(y))
     for u in np.unique(g):
         m = g == u
-        out[m] = X[m] @ np.linalg.solve(A - X[m].T @ X[m] + RIDGE * np.eye(X.shape[1]), B - X[m].T @ y[m])
-    Z = np.column_stack([out, X @ v, np.ones(len(y))])
-    return w, v, np.linalg.solve(Z.T @ Z + 1e-6 * np.eye(3), Z.T @ y)
-
-def predict(x: Any, w: Any, v: Any, c: Any) -> Any:
-    """The calibrated mean of a feature row or rows."""
-    return np.stack([x @ w, x @ v, np.ones(x.shape[:-1])], -1) @ c
+        out[m] = X[m] @ np.linalg.solve(A - X[m].T @ X[m], B - X[m].T @ y[m])
+    scale, shift = np.polyfit(out, y, 1)
+    return scale * np.linalg.solve(A, B) + shift * (np.arange(X.shape[1]) == X.shape[1] - 1)
 
 def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horizon: int = H) -> dict[str, Any]:
     """{ff_id: expected points in each of the next `horizon` rounds}, each round on its own fixture (none once it is played), one further off than `H` otherwise as `H` is: one fit over every (round, rounds ahead) pair of
@@ -101,12 +92,12 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
         pp, gp = h[i - BACK][2].get(k, (0.0, 0.0))
         s = slug.get(k)
         a = np.array([x[s] for x in S[:i] + [N[i]] if s in x] or np.full((1, 3), 0.5))
-        return [p / max(R, 1), g / max(R, 1), (p - pp) / BACK, (g - gp) / BACK, p / max(g, 1) * (g > 0), *a[-1], *a.mean(0), *a[-BACK:].mean(0), *[pos.get(k) == q for q in POSITIONS], 1.0], a[-1][0]
+        return [p / max(R, 1), g / max(R, 1), (p - pp) / BACK, (g - gp) / BACK, p / max(g, 1) * (g > 0), *a[-1], *a.mean(0), *a[-BACK:].mean(0), *[pos.get(k) == q for q in POSITIONS]], a[-1][0]
     def ahead(f: tuple[list[Any], float], k: str, i: int, r: int) -> list[Any]:
         """`features` f of player k at round i, with the fixture of r rounds later scaled by his start chance."""
         (x, start), club, power = f, C[i][0].get(k, ""), C[i][1]
         rival, home, _ = fixture.get((h[i][0] + r, club), ("", 0.5, True))
-        return [*x, min(r, H), start * home, start * power.get(club, 0.0), start * power.get(rival, 0.0)]
+        return [*x, min(r, H), start * home, start * power.get(club, 0.0), start * power.get(rival, 0.0), 1.0]
     X, y, g = [], [], []
     scored = {(j, c): t for t, j, a, b, s in sorted(zip(*(d["calendario"][c] for c in ("observed_at", "jornada", "home", "away", "score"))), reverse=True) if s != "" for c in (a, b)}
     for i in range(BACK, last):
@@ -119,27 +110,35 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
                 X += [ahead(f[k], k, i, int(then[0] - h[i][0])) for k in ks]
                 y += [then[2][k][0] - was[2][k][0] for k in ks]
                 g += [i + r] * len(ks)
-    w, v, c = learn(X, y, g)
-    return {k: np.maximum(0.0, predict(np.array([ahead(f, k, last, r) for r in range(1, horizon + 1)], float), w, v, c)) * [fixture.get((h[last][0] + r, C[last][0].get(k, "")), ("", 0.5, True))[2] for r in range(1, horizon + 1)]
+    w = learn(X, y, g)
+    return {k: np.maximum(0.0, np.array([ahead(f, k, last, r) for r in range(1, horizon + 1)], float) @ w) * [fixture.get((h[last][0] + r, C[last][0].get(k, "")), ("", 0.5, True))[2] for r in range(1, horizon + 1)]
             for k in h[last][2] if pos.get(k) for f in [features(k, last)]}
 
-def values(d: dict[str, Any], days: int, lags: tuple[int, ...] = (1, 3, 7)) -> tuple[dict[str, float], dict[str, float]]:
-    """({app player_id: expected market value `days` days after the last snapshot}, {app player_id: value now}): one ridge on each player's own recent log changes, fitted on every
-    earlier day that has `days` days after it."""
+def history(d: dict[str, Any], lags: tuple[int, ...] = (1, 3, 7)) -> tuple[dict[str, int], dict[str, int], Any, list[Any]]:
+    """(row of each day, column of each app player_id, log market values, each day's features of every player): the features are his own recent log changes and his value against his mean so far, and one."""
     stamps, ids = data.fetches(d, "api_players_all"), sorted(set(d["api_players_all"]["player_id"]))
-    di = {x: i for i, x in enumerate(sorted({t[:10] for t in stamps}))}
-    pi = {k: i for i, k in enumerate(ids)}
+    di, pi = ({x: i for i, x in enumerate(xs)} for xs in (sorted({t[:10] for t in stamps}), ids))
     L = np.full((len(di), len(ids)), np.nan)
     for t in stamps:
         now = data.at(d, "api_players_all", t)
         L[di[t[:10]], [pi[k] for k in now["player_id"]]] = np.log(now["market_value"])
-    def feats(t: int) -> Any:
-        return np.column_stack([L[t] - L[t - g] for g in lags] + [L[t] - np.nansum(L[:t + 1], 0) / np.maximum(np.isfinite(L[:t + 1]).sum(0), 1), np.ones(len(ids))])
-    X = np.vstack([feats(t) for t in range(max(lags), len(di) - days)])
-    y = np.concatenate([L[t + days] - L[t] for t in range(max(lags), len(di) - days)])
-    g = np.repeat(np.arange(max(lags), len(di) - days), len(ids))
+    mean = np.nancumsum(L, 0) / np.maximum(np.isfinite(L).cumsum(0), 1)
+    return di, pi, L, [np.column_stack([L[t] - (L[t - g] if t >= g else np.nan) for g in lags] + [L[t] - mean[t], np.ones(len(ids))]) for t in range(len(L))]
+
+def values(d: dict[str, Any], days: int) -> tuple[dict[str, float], dict[str, float]]:
+    """({app player_id: expected market value `days` days after the last snapshot}, {app player_id: value now}): one ridge on `history`'s features, fitted on every earlier day that has `days` days
+    after it."""
+    _, pi, L, feats = history(d)
+    X, y, g = np.vstack(feats[:-days]), (L[days:] - L[:-days]).ravel(), np.repeat(np.arange(len(L) - days), len(pi))
     ok = np.isfinite(X).all(1) & np.isfinite(y)
-    w, v, c = learn(X[ok], y[ok], g[ok])
-    last, f = L[-1], np.nan_to_num(feats(len(di) - 1))
-    live = {k: j for k, j in pi.items() if np.isfinite(last[j])}
-    return {k: float(np.exp(last[j] + predict(f[j], w, v, c))) for k, j in live.items()}, {k: float(np.exp(last[j])) for k, j in live.items()}
+    then, now = ({k: float(np.exp(v[j])) for k, j in pi.items() if np.isfinite(L[-1, j])} for v in (L[-1] + np.nan_to_num(feats[-1]) @ learn(X[ok], y[ok], g[ok]), L[-1]))
+    return then, now
+
+def trends(d: dict[str, Any]) -> Callable[[str, str], Any]:
+    """(app player_id, day) -> `history`'s features of him that day and his log value, None when any is not known; a day after the last is the last."""
+    di, pi, L, feats = history(d)
+    def trend(k: str, day: str) -> Any:
+        t, j = di.get(min(day, max(di))), pi.get(k)
+        x = None if t is None or j is None else np.append(feats[t][j], L[t, j])
+        return x if x is not None and np.isfinite(x).all() else None
+    return trend

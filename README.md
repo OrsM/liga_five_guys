@@ -37,8 +37,8 @@ Give a worktree its own `.venv`: `uv run` installs the project it runs in into t
 - `data`: the log as columns; a row is held once with the span its page showed it, so any past moment reads back exactly.
 - `ids`: the app's players linked to futbolfantasy's, by market value, then by name within the club.
 - `forecast`: every player's points in every round left (one ridge over all rounds ahead: his record, the team news as
-  fresh as now, the fixture), his market value, and how wrong each can be. Nothing in it knows about the account.
-- `available`, `clearing`: what can be bought; the win chance and best bid, from the last closed auctions.
+  fresh as now, the fixture), and his market value. Nothing in it knows about the account.
+- `clearing`: the chance each bid wins and the best bid, from every closed listing, the ones nobody bought included (87%), weighed by how alike the players' values and their movement are.
 - `decide`, `lineup`: the search over offers to accept and players to bid on. A plan is worth its expected points over every
   way its bids can win or lose: the best eleven's points up to a horizon, plus what the wealth held there still buys. The
   only limits are the game's: 24 players, a legal eleven, debt to 20% of team value repaid before the lock.
@@ -70,6 +70,7 @@ Not modelled yet: the jornada payment, and holding out for a better offer. Relea
     tools/gate --changed    # per commit: ruff, frontiers, mypy, the self-tests of the changed modules
     tools/gate --full       # before a merge
     tools/locked-run CMD    # any other heavy job, behind the shared lock and memory cap
-    PYTHONPATH=src uv run python tools/replay.py TREE LOG CACHE    # plays the account forward a night at a time and counts the points
+    PYTHONPATH=src uv run python tools/replay.py TREE LOG CACHE OUT    # plays the five managers' squads forward from many evenings (15 minutes)
+    PYTHONPATH=src uv run python tools/replay.py OLD_OUT NEW_OUT       # the points a jornada of one engine over another, with its standard error
 
 An engine change goes in when it scores more points in the replay than the engine it replaces, on a copy of the log.

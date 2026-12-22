@@ -1,107 +1,158 @@
-"""The test of the engine: play the real account forward from a past evening, one plan a night, and count the points. Everything is decided on the log as it stood that evening. A bid wins if it
-reaches what the auction really went for (or nobody bought), only free players are bought, a sale takes the offer that stood or the player's value from the second evening after he was bought (his first offer comes at the next close), each round fields the eleven the forecast picks at the last close
-before its lock, a lock in debt scores 0, and every point pays 100,000.
+"""The test of the engine: play real squads forward from past evenings, one plan a night, and count the points. An account is any of the five managers' squads as it stood on one of the evenings EVERY few
+days apart, with the owner's cash or none if he owed; it is played for as many jornadas as the engine plans ahead. Everything is decided on the log as it stood that evening. A bid wins if it reaches what the
+auction really went for (or nobody bought), only free players are bought, a sale takes the offer that stood or the player's value from the second evening after he was bought (his first offer comes at
+the next close), each round fields the eleven the forecast picks at the last close before its lock, a lock in debt scores 0, and every point pays 100,000.
 
-    python tools/replay.py TREE LOG CACHE [START...]     # the points and wealth of following TREE's engine against standing still, a line a start
+    python tools/replay.py TREE LOG CACHE OUT      # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
+    python tools/replay.py OUT OUT                 # the second engine less the first, on the same starts and accounts, with its standard error
 
 TREE is any checkout, so two engines are compared by running it on each."""
 import datetime as dt
 import functools
-import inspect
+import json
+import multiprocessing
 import sys
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [sys.argv[1]] if len(sys.argv) > 3 else [str(Path(__file__).resolve().parents[1])]
+sys.path[:0] = [sys.argv[1]] if len(sys.argv) > 4 else [str(Path(__file__).resolve().parents[1])]
+import numpy as np  # noqa: E402
 from core import clearing, data, forecast, ids, lineup, plan, state  # noqa: E402
 
-CLOSE = "2124"
-STARTS = ("2026-11-06", "2026-11-12", "2026-11-18", "2026-11-23", "2026-11-27", "2026-12-01", "2026-12-04", "2026-12-08")
+CLOSE, EVERY = "2124", 3
 
 
-def main(log: str, cache: str, starts: list[str]) -> None:
+def main(log: str, cache: str, out: str) -> None:
     d = data.load(log, state.TABLES, cache)
     hist = forecast.rounds(d)
     points = {b[0]: {k: p - a[2].get(k, (0.0, 0.0))[0] for k, (p, _) in b[2].items()} for a, b in zip(hist, hist[1:])}
-    evening = {s[:10]: s for s in data.fetches(d, "api_market") if s[11:15] <= CLOSE}
+    evening = {s[:10]: s for s in data.fetches(d, "api_market") if s[11:15] <= CLOSE and s >= data.fetches(d, "api_players_all")[0]}
     sold_for = {(p, at[:10]): float(m) for k, p, at, m in zip(*(d["api_activity"][c] for c in ("kind", "player_id", "at", "amount"))) if k == "buy"}
     real_account, tonight = state.account, [""]
-    for f, name in ((forecast, "expected"), (forecast, "values"), (ids, "registry"), (clearing, "premiums")):
-        setattr(f, name, _remembered(getattr(f, name), tonight))
+    for f, name in ((forecast, "rounds"), (forecast, "expected"), (forecast, "values"), (ids, "registry"), (clearing, "closed"), (forecast, "trends"), (clearing, "rivals")):
+        if hasattr(f, name):
+            setattr(f, name, _of_the_evening(getattr(f, name), tonight))
     past = functools.lru_cache(2)(lambda day: data.upto(d, evening[day]))
-    take = inspect.signature(plan.make).parameters
 
     @functools.cache
     def lock_round(day: str) -> Any:
         """The next jornada to lock after the evening's close."""
         return state.lock(past(day), dt.datetime.strptime(day + "T2124+0000", "%Y-%m-%dT%H%M%z"))[0]
 
-    last: Any = max(points)
+    def value(day: str) -> dict[str, float]:
+        v = data.at(past(day), "api_players_all")
+        return dict(zip(v["player_id"], v["market_value"].tolist()))
 
-    def play(start: str, act: bool) -> tuple[float, float, list[int]]:
-        days = [x for x in sorted(evening) if x >= start]
-        a = real_account(past(start))
-        cash, mine, total, count = a["cash"], {r["player_id"]: r["player_name_full"] for r in a["squad"] if r["player_id"]}, 0.0, [0, 0, 0]
-        fresh: set[str] = set()
-        for day, tomorrow in zip(days, days[1:]):
-            q, r = past(day), lock_round(day)
-            if r > last:
-                break
-            tonight[0] = day
-            a = real_account(q)
-            team = {x["player_team_id"]: x["player_id"] for x in a["squad"]}
-            stood = {team[o["player_team_id"]]: o["money"] for o in a["offers"]}
-            v = data.at(q, "api_players_all")
-            value = dict(zip(v["player_id"], v["market_value"].tolist()))
-            offer = {p: stood.get(p, value.get(p, 0.0)) for p in mine if p not in fresh}
-            sim = dict(a, cash=cash, market=[m for m in a["market"] if m["seller"] == "marketPlayerLeague"], squad=[dict(manager=state.ME, player_id=p, player_name_full=n, market_value=value.get(p, 0.0), player_team_id=p) for p, n in mine.items()],
-                       offers=[dict(player_team_id=p, money=m) for p, m in offer.items() if m])
-            if act:
-                setattr(state, "account", lambda _d, sim=sim: sim)
-                p = plan.make(q, a["rounds_left"]) if "left" not in take and "horizon" in take and take["horizon"].default is inspect.Parameter.empty else plan.make(q)
-                sold, bids = p["chosen"][1]
-                rows = {m["name"]: m for m in p["market"]}
-                for x in [x for x, n in mine.items() if n in sold]:
-                    cash += offer[x]
-                    del mine[x]
-                won = [n for n in bids if rows[n]["price"] >= sold_for.get((rows[n]["app"], day), 0.0)]
-                for n in won:
-                    cash -= rows[n]["price"]
-                    mine[rows[n]["app"]] = n
-                fresh = {rows[n]["app"] for n in won}
-                count = [c + len(x) for c, x in zip(count, (sold, bids, won))]
-            if lock_round(tomorrow) != r:
-                by, slug = ids.registry(q)
-                pos = {k: plan.POS.get(x, "") for k, x in zip(q["market"]["ff_id"], q["market"]["position"])}
-                e = forecast.expected(q, pos, slug, a["rounds_left"])
-                e = e[0] if isinstance(e, tuple) else e
-                ahead = int(r - forecast.rounds(q)[-1][0] - 1)
-                squad = [(by[x], pos[by[x]], float(e[by[x]][ahead])) for x in mine if by.get(x) in e]
-                got = sum(points[r].get(x[0], 0.0) for x in lineup.best(squad)[1]) if cash >= 0 else 0.0
-                total, cash = total + got, cash + 1e5 * got
+    def night(x: dict[str, Any], day: str, a: dict[str, Any], v: dict[str, float]) -> None:
+        """The account x after the engine's plan of the evening."""
+        mine = x["mine"]
+        team = {r["player_team_id"]: r["player_id"] for r in a["squad"]}
+        stood = {team[o["player_team_id"]]: o["money"] for o in a["offers"]}
+        offer = {p: stood.get(p, v.get(p, 0.0)) for p in mine if p not in x["fresh"]}
+        sim = dict(a, cash=x["cash"], market=[m for m in a["market"] if m["seller"] == "marketPlayerLeague"], offers=[dict(player_team_id=p, money=m) for p, m in offer.items() if m],
+                   squad=[dict(manager=state.ME, player_id=p, player_name_full=n, market_value=v.get(p, 0.0), player_team_id=p) for p, n in mine.items()])
+        setattr(state, "account", lambda _: sim)
+        p = plan.make(past(day))
         setattr(state, "account", real_account)
-        end = dict(zip(d["api_players_all"]["player_id"], d["api_players_all"]["market_value"].tolist()))
-        return total, (cash + sum(end.get(x, 0.0) for x in mine)) / 1e6, count
-    gains = []
-    for start in starts:
-        still, new = play(start, False), play(start, True)
-        gains.append((new[0] - still[0], new[1] - still[1]))
-        print(start, "standing still %.0f points %.0fM | engine %+.0f points %+.1fM" % (still[0], still[1], *gains[-1]), "| sold, bid, won", new[2], flush=True)
-    print("mean of %d starts: %+.1f points %+.1fM" % (len(gains), *(sum(x) / len(gains) for x in zip(*gains))))
+        sold, bids = p["chosen"][1]
+        rows = {m["name"]: m for m in p["market"]}
+        for k in [k for k, n in mine.items() if n in sold]:
+            x["cash"] += offer[k]
+            del mine[k]
+        won = [n for n in bids if rows[n]["price"] >= sold_for.get((rows[n]["app"], day), 0.0)]
+        for n in won:
+            x["cash"] -= rows[n]["price"]
+            mine[rows[n]["app"]] = n
+        x["fresh"] = {rows[n]["app"] for n in won}
+
+    def score(x: dict[str, Any], day: str, r: Any, left: int) -> None:
+        """The account x after the jornada r, fielded on the evening's forecast."""
+        q = past(day)
+        by, slug = ids.registry(q)
+        pos = {k: plan.POS.get(p, "") for k, p in zip(q["market"]["ff_id"], q["market"]["position"])}
+        e = forecast.expected(q, pos, slug, left)
+        ahead = int(r - forecast.rounds(q)[-1][0] - 1)
+        squad = [(by[p], pos[by[p]], float(e[by[p]][ahead])) for p in x["mine"] if by.get(p) in e]
+        got = sum(points[r].get(p[0], 0.0) for p in lineup.best(squad)[1]) if x["cash"] >= 0 else 0.0
+        x.update(points=x["points"] + got, cash=x["cash"] + 1e5 * got, rounds=x["rounds"] + 1)
+
+    first = min(evening)
+    days = [x for x in sorted(evening) if (dt.date.fromisoformat(x) - dt.date.fromisoformat(first)).days >= 7 * (forecast.H + 2)]
+
+    def play(who: str) -> list[dict[str, Any]]:
+        """One manager's squad played with and without the engine from every start: a row of the engine's gain for each."""
+        live, done = list[dict[str, Any]](), list[dict[str, Any]]()
+        for i, (day, tomorrow) in enumerate(zip(days, days[1:])):
+            tonight[0], r = day, lock_round(day)
+            if r > max(points):
+                break
+            a, v = real_account(past(day)), value(day)
+            if i % EVERY == 0:
+                t = data.at(past(day), "api_teams")
+                squad = {p: n for m, p, n in zip(t["manager"], t["player_id"], t["player_name_full"]) if m == who and p}
+                live += [dict(start=day, act=act, mine=dict(squad), cash=max(a["cash"], 0.0), points=0.0, rounds=0, fresh=set[str]()) for act in (False, True)]
+            for x in live:
+                if x["act"]:
+                    night(x, day, a, v)
+                if lock_round(tomorrow) != r:
+                    score(x, day, r, a["rounds_left"])
+            ended = [x for x in live if x["rounds"] == forecast.H or tomorrow == days[-1] or lock_round(tomorrow) > max(points)]
+            for x in ended:
+                x["wealth"] = (x["cash"] + sum(v.get(p, 0.0) for p in x["mine"])) / 1e6
+            done += [x for x in ended if x["rounds"]]
+            live = [x for x in live if x not in ended]
+        still = {x["start"]: x for x in done if not x["act"]}
+        return [dict(start=x["start"], who=who, rounds=x["rounds"], points=x["points"] - s["points"], wealth=x["wealth"] - s["wealth"]) for x in done if x["act"] for s in [still[x["start"]]]]
+
+    setattr(sys.modules[__name__], "_play", play)
+    with multiprocessing.get_context("fork").Pool() as pool:
+        rows = [x for part in pool.imap(_player, sorted(set(data.at(d, "api_teams")["manager"]))) for x in part]
+    Path(out).write_text("".join(json.dumps(x) + "\n" for x in rows))
+    report({(x["start"], x["who"]): (x["rounds"], x["points"], x["wealth"]) for x in rows})
 
 
-def _remembered(f: Any, tonight: list[str]) -> Any:
-    """f with its results kept by the evening and its plain arguments: every start sees the same log on an evening."""
+def _player(who: str) -> list[dict[str, Any]]:
+    """What `main` left to play, by name, since a pool cannot send a closure."""
+    return getattr(sys.modules[__name__], "_play")(who)
+
+
+def report(gains: dict[tuple[str, str], tuple[int, float, float]]) -> None:
+    """Prints the gain in points a jornada and millions a jornada, by start and overall, each start or account weighing by its jornadas. Two standard errors: of the starts' means and of the
+    accounts' means; starts whose jornadas overlap are not independent, so believe the larger."""
+    def means(part: int) -> dict[str, Any]:
+        """{start or account: (points, millions) a jornada}"""
+        groups = sorted({k[part] for k in gains})
+        return {u: np.sum([g[1:] for k, g in gains.items() if k[part] == u], 0) / sum(g[0] for k, g in gains.items() if k[part] == u) for u in groups}
+
+    starts, accounts = means(0), means(1)
+    for u, (p, w) in (starts | accounts).items():
+        print("%-18s %+.2f points %+.2fM a jornada" % (u, p, w))
+    whole = np.sum([g[1:] for g in gains.values()], 0) / sum(g[0] for g in gains.values())
+    se = [[float(np.std([x[c] for x in m.values()], ddof=1) / len(m) ** 0.5) for m in (starts, accounts)] for c in (0, 1)]
+    print("%d starts, %d accounts: %+.2f points (se %.2f, %.2f) %+.2fM (se %.2f, %.2f) a jornada" % (len(starts), len(accounts), whole[0], *se[0], whole[1], *se[1]))
+
+
+def compare(old: str, new: str) -> None:
+    a, b = ({(x["start"], x["who"]): x for x in map(json.loads, Path(p).read_text().splitlines())} for p in (old, new))
+    report({k: (b[k]["rounds"], b[k]["points"] - a[k]["points"], b[k]["wealth"] - a[k]["wealth"]) for k in a.keys() & b.keys()})
+
+
+def _of_the_evening(f: Any, tonight: list[str]) -> Any:
+    """f with its results of the evening kept by its plain arguments: every account sees the same log."""
     seen: dict[Any, Any] = {}
 
     def g(d: Any, *a: Any) -> Any:
         key = (tonight[0], *(x for x in a if isinstance(x, (int, float))))
         if key not in seen:
+            for k in [k for k in seen if k[0] != tonight[0]]:
+                del seen[k]
             seen[key] = f(d, *a)
         return seen[key]
     return g
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 3:
-        main(sys.argv[2], sys.argv[3], sys.argv[4:] or list(STARTS))
+    if len(sys.argv) > 4:
+        main(*sys.argv[2:5])
+    elif len(sys.argv) == 3:
+        compare(*sys.argv[1:])

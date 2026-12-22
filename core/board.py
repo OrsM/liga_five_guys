@@ -1,21 +1,19 @@
 """The plan in the shape the service reads (`decisions.json`): cash, what to do now (sales first, then bids by what each adds), the buys and sells with their reasons, and the squad with its best eleven. Nothing is decided here."""
 from typing import Any
 import datetime as dt
-import math
 from . import lineup
 
 def _utc(s: str) -> str:
     return dt.datetime.fromisoformat(s).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
-def make(p: dict[str, Any], stamp: str) -> dict[str, Any]:
-    """The board dict for plan `p` (from plan.make) generated at `stamp`."""
+def make(p: dict[str, Any]) -> dict[str, Any]:
+    """The board dict for plan `p` (from plan.make)."""
     acc, (_, (sold, bought)) = p["acc"], p["chosen"]
     sq = [(r["name"], r["pos"], r["e"]) for r in p["squad"] if r["pos"]]
     def gain(s: Any, b: Any) -> float | None:
-        """The expected gain of a plan over standing still, None when it is not allowed or leaves no legal eleven."""
+        """The expected gain of a plan over standing still, None when it is not allowed."""
         plan = (frozenset(s), frozenset(b))
-        g = p["search"].worth(plan) - p["stand"] if p["search"].allowed(plan) else math.inf
-        return g if math.isfinite(g) else None
+        return p["search"].worth(plan) - p["stand"] if p["search"].allowed(plan) else None
     buys, all_in = [], gain(sold, bought) or 0.0
     for m in p["market"]:
         g = all_in - (gain(sold, bought - {m["name"]}) or 0.0) if m["name"] in bought else gain((), {m["name"]})
@@ -33,5 +31,5 @@ def make(p: dict[str, Any], stamp: str) -> dict[str, Any]:
         return t[:13] + ":" + t[13:]
     now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     sources = [dict(src=t, at=iso(a), hours=round((now - dt.datetime.strptime(a, "%Y-%m-%dT%H%MZ")).total_seconds() / 3600, 1), status="ok" if now - dt.datetime.strptime(a, "%Y-%m-%dT%H%MZ") < dt.timedelta(hours=26) else "stale") for t, a in sorted(p["seen"].items())]
-    return dict(sources=sources, generated_at=iso(stamp), market_at=iso(acc["cut"]), cash=acc["cash"], can_bid=acc["cash"] + p["search"].credit, do=do, buys=buys, sells=sells, squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
+    return dict(sources=sources, generated_at=iso(acc["cut"]), market_at=iso(acc["cut"]), cash=acc["cash"], can_bid=acc["cash"] + p["search"].credit, do=do, buys=buys, sells=sells, squad=[dict(name=r["name"], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi, best=r["name"] in xi, sold=r["name"] in sold) for r in p["squad"]],
                 lineup=dict(eleven=sorted(xi), points=pts, best=pts, unmapped=[r["name"] for r in p["squad"] if not r["pos"]]))
