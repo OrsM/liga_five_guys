@@ -4,7 +4,7 @@ import datetime as dt
 from . import data, forecast
 
 ME, GAME = "miguel_autentico", "marketPlayerLeague"
-TABLES = {"api_teams": ("manager", "player_id", "player_name", "player_name_full", "market_value", "player_team_id"), "api_leagues": ("money",), "api_lineup": ("player_id",),
+TABLES = {"api_teams": ("manager", "player_id", "player_name", "player_name_full", "market_value", "player_team_id"), "api_leagues": ("money", "team_value"), "api_lineup": ("player_id",),
           "api_offer": ("player_team_id", "money", "status", "expires_at"), "api_activity": ("kind", "player_id", "at", "amount"), "api_players_all": ("player_id", "team_id", "market_value", "weeks"),
           "api_market": ("market_id", "player_id", "player_name", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at", "bids", "bid_money"), "market": ("ff_id", "name", "position", "value", "club"),
           "points": ("ff_id", "points", "games", "season", "player_name_full"), "team": ("team_slug", "player_slug", "player_name", "role", "start_pct", "status"), "calendario": ("match_id", "jornada", "home", "away", "score", "kickoff")}

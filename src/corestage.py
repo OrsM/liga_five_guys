@@ -13,7 +13,7 @@ def main() -> None:
     now, pages, last = datetime.now(timezone.utc), ingest.state(), ingest.latest_stamp() or ""
     d = data.load(str(ingest.TIDY / "parsed.jsonl"), state.TABLES, str(ingest.TIDY / "rows.pkl"))
     p = plan.make(d, state.account(d))
-    wrong = unlike(d, (*publish.NEWS, "api_market", "api_offer"))
+    wrong = unlike(d, (*publish.NEWS, "api_leagues", "api_market", "api_offer"))
     fresh = {k for k, r in pages.items() if r["sig"] and (page := source_for(k)) and (r["seen"] == last or not k.startswith(tuple(publish.PAGES)) and not ingest.due(page, pages, last))}
     wanted = {t: set(d[t]["page"]) for t in state.TABLES} | {"api_offer": {"api_offer_" + r["player_team_id"] for r in p["acc"]["squad"]}}
     seen = {t: snapshot_stamp(min((pages[k]["seen"] for k in own & pages.keys()), default=data.fetches(d, t)[-1])) or now for t, own in sorted(wanted.items())}

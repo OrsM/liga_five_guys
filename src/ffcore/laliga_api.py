@@ -90,7 +90,7 @@ def _league_row(lg: dict[str, Any]) -> list[Row]:
     return [{"league_id": str(lg["id"]), "league_name": lg.get("name") or "",
             "managers": str(lg.get("managersNumber") or ""),
             "team_id": str(t.get("id") or ""),
-            "money": str(t.get("money") or ""),
+            "money": "" if t.get("money") is None else str(t["money"]),
             "team_value": str(t.get("teamValue") or ""),
             "team_points": str(t.get("teamPoints") or "")}]
 
@@ -397,6 +397,7 @@ def _selftest() -> None:
     assert len(lg) == 1 and lg[0]["league_id"] == "017998544", lg
     assert lg[0]["team_id"] == "38091967" and lg[0]["money"] == "23596582", lg
     assert lg[0]["source"] == LFG_SOURCE
+    assert [parse_api_leagues(_API_LEAGUES_FIXTURE.replace('"money":23596582,', x), "t")[0]["money"] for x in ('"money":0,', "")] == ["0", ""], "a cash of 0 is not one the page does not say"
     assert parse_api_leagues("<html>maintenance</html>", "t") == []
 
     mk = parse_api_market(_API_MARKET_FIXTURE, "t")

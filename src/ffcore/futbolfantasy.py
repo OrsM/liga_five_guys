@@ -188,7 +188,7 @@ def _team_player(el: Element) -> tuple[str, str | None, int | None]:
 
 def parse_team(html: str, observed_at: str, key: str = "team_test") -> list[Row]:
     """A club's players with their start chance and fitness: the probable eleven, the substitutes, and those out. ValueError when the page has not
-    its eleven: it was not read, which is not the same as nobody playing."""
+    its eleven, or a chance for any of them: it was not read, which is not the same as nobody playing."""
     slug = key[5:] if key.startswith("team_") else key
     doc = lh.fromstring(html)
     fitness = parse_fitness(doc)
@@ -204,6 +204,8 @@ def parse_team(html: str, observed_at: str, key: str = "team_test") -> list[Row]
                                     fit["status"] if fit else "ok", fit["note"] if fit else ""))
     if sum(r["role"] == "starter" for r in rows) != ELEVEN:
         raise ValueError("%d starters on the page of %s, not %d" % (len([r for r in rows if r["role"] == "starter"]), slug, ELEVEN))
+    if not any(r["start_pct"] for r in rows if r["role"] == "starter"):
+        raise ValueError("no start chance on the page of %s" % slug)
     named = {Name(r["player_name"]).key for r in rows}
     for fkey, fit in fitness.items():
         if fkey not in named:
@@ -613,6 +615,12 @@ def _selftest() -> None:
             assert "starters on the page of test" in str(e)
         else:
             raise AssertionError("a page without its eleven is not read")
+    try:
+        parse_team(_FIXTURE.replace("data-probabilidad", "data-otro"), "t", "team_test")
+    except ValueError as e:
+        assert "no start chance" in str(e)
+    else:
+        raise AssertionError("an eleven without one start chance is not read")
 
     assert by["Pedri"]["status"] == "doubt", by["Pedri"]
 
