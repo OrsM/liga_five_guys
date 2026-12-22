@@ -11,7 +11,7 @@ from sources import source
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # core/ sits beside src/
 from core import board, data, plan, state  # noqa: E402
 
-CACHE = Path.home() / ".cache/lfg-core/rows.pkl"
+CACHE = Path.home() / ".cache/lfg-core/log.pkl"
 
 def main() -> None:
     """Write reports/decisions.json from the log as it stands: the board, when the pages of each table were last read (`sources`; stale when one due in the last fetch was not, or not whole), and which tables of publish.PAGES, the account's, are stale (`unread`)."""

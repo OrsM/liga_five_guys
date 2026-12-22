@@ -229,6 +229,30 @@ def _selftest_account() -> None:
     assert [o["money"] for o in account["offers"]] == [4e6] and account["eleven"] == ["A"], account
 
 
+def _selftest_log() -> None:
+    """The offers on the board are those the pages show: one page changed leaves the others as they stand, a page back to what it showed before shows it again, whether the rows are read at once or a snapshot at a time."""
+    import corestage  # noqa: F401 -- puts core/ on the path
+    import tempfile
+    from core import data
+    tables: dict[str, tuple[str, ...]] = {"api_offer": ("money",)}
+    docs = {"none": "", "low": "1", "high": "2"}
+    shown = [("2026-01-01T0000Z", {"api_offer_1": "none", "api_offer_2": "low"}), ("2026-01-02T0000Z", {"api_offer_1": "high", "api_offer_2": "low"}), ("2026-01-03T0000Z", {"api_offer_1": "none", "api_offer_2": "low"})]
+    want = [["1", ""], ["1", "2"], ["1", ""]]
+    with tempfile.TemporaryDirectory() as tmp:
+        log, index, written = Path(tmp) / "parsed.jsonl", Path(tmp) / "snapindex.json", set[str]()
+        log.write_text("")
+        for n, (when, pages) in enumerate(shown):
+            with log.open("a") as f:
+                for page, doc in sorted(pages.items()):
+                    if page + doc not in written:
+                        written.add(page + doc)
+                        f.write(json.dumps({"k": "%s:%s:p" % (page, doc), "r": [{"observed_at": when, "money": docs[doc]}]}) + "\n")
+            index.write_text(json.dumps({"snaps": {w: {"pages": {p: ["%s:%s" % (p, doc), w] for p, doc in v.items()}} for w, v in shown[:n + 1]}}))
+            for cache in ("kept", "new%d" % n):
+                got = data.at(data.load(str(log), tables, str(Path(tmp) / cache)), "api_offer")["money"].tolist()
+                assert sorted("" if x != x else "%.0f" % x for x in got) == sorted(want[n]), (when, cache, got)
+
+
 def _selftest_board() -> None:
     """The board of a small plan: one row a move, whether a bid stands, one meaning of gain, and the swaps only once the squad can no longer change."""
     import corestage  # noqa: F401 -- puts core/ on the path
@@ -356,7 +380,10 @@ def _made_up_season(folder: Path) -> dict[str, Any]:
                  **{"team_club%d" % c: [dict(team_slug="club%d" % c, player_slug="s%d-%d" % m, player_name=name[m], role="starter", start_pct=80, status="ok") for m in men if m[0] == c] for c in range(6)}}
         rows += [{"k": "%s:%s:x" % (page, now), "r": [{"observed_at": now, **r} for r in of]} for page, of in pages.items()]
     (folder / "parsed.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    (folder / "snapindex.json").write_text('{"snaps": {}}')
+    shown: dict[str, dict[str, Any]] = {}
+    for page, now, _ in (str(r["k"]).split(":") for r in rows):
+        shown.setdefault(now, {"pages": {}})["pages"][page] = ["%s:%s" % (page, now), now]
+    (folder / "snapindex.json").write_text(json.dumps({"snaps": shown}))
     return data.load(str(folder / "parsed.jsonl"), state.TABLES, str(folder / "rows.pkl"))
 
 
@@ -393,6 +420,7 @@ def _selftest_season() -> None:
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         _selftest_runs()
+        _selftest_log()
         _selftest_account()
         _selftest_board()
         _selftest_season()
