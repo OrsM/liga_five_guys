@@ -1,7 +1,7 @@
 # liga_five_guys
 
 Advice for a five-manager LaLiga Fantasy league: who to field, who to buy, and who to sell to pay for them. It maximises
-expected points. You act on the account; the tool only lists players for sale and does what you press on the page.
+expected points. You act on the account; the tool only lists players for sale.
 Personal use; don't redistribute the scraped data.
 
 ## Where it runs
@@ -19,8 +19,7 @@ then `src/run.py`, then commits and pushes the report. The page is notes.lemonwo
 | `lfg` (10:00, 22:35), `lfg-flip` (21:45) | the whole run |
 | `lfg-look` (22:04, 22:14, 22:19) | stores a look at the open auctions before they close |
 | `lfg-list` (every 5 min) | lists every squad player that has no listing |
-| `lfg-watch` (every minute) | runs when the page's "Run again" was pressed |
-| `lfg-accept` (every 5 s) | does the lines accepted on the page |
+| `lfg-watch` (every minute) | runs when the page's Refresh was pressed, and once in the 3 hours before the lock |
 
 You edit `inputs/league.ini`. Every ~90 days: `PYTHONPATH=src uv run python -m ffcore.auth --login`.
 Give a worktree its own `.venv`: `uv run` installs the project it runs in into the venv it uses.
@@ -30,7 +29,7 @@ Give a worktree its own `.venv`: `uv run` installs the project it runs in into t
     fetch    src/ingest.py     pages -> data/raw/ (append-only archive); sources.py says what, ffcore/ holds the parsers
     parse    src/ingest.py     raw pages -> data/tidy/parsed.jsonl, each page keyed by its content and its parser's code
     board    core/             the log -> reports/decisions.json
-    publish  src/publish.py    the board -> the page
+    publish  src/publish.py    the board -> the page, and the message -> the phone
 
 `core/` is the engine, 600 lines at most (with `src/corestage.py`). Each layer can be improved alone:
 
@@ -44,10 +43,24 @@ Give a worktree its own `.venv`: `uv run` installs the project it runs in into t
 - `decide`, `lineup`: the search over offers to accept and players to bid on. A plan is worth its expected points over every
   way its bids can win or lose: the best eleven's points up to a horizon, plus what the wealth held there still buys. The
   only limits are the game's: 24 players, a legal eleven, debt to 20% of team value repaid before the lock.
-- `plan`: the one plan, run by the service (`corestage`) and tested by `tools/replay.py`. `board`: its shape for the page,
-  sales first, then bids by what each adds.
+- `plan`: the one plan, run by the service (`corestage`) and tested by `tools/replay.py`. `board`: its shape for the page
+  and the message. `do` is the plan: sales, then bids by gain, then placed bids to withdraw. `buys` is every player on
+  sale and `sells` every offer. A move's `gain` is the plan's worth with it minus without it, the other moves unchanged;
+  null means the plan is not allowed that way.
 
-Phone actions are `src/act.py`, which sends no bid. Run status is `src/runstatus.py`.
+`src/act.py` lists players for sale; it sends no bid and accepts no offer. Run status is `src/runstatus.py`.
+
+## What reaches the phone
+
+One message (`publish.message`): what is still open before the next deadline, tonight's close or the lock, whichever is first.
+
+- A run in the 3 hours before a deadline always sends one, even "Nothing to do": the 21:45 run before the close, and the
+  run `lfg-watch` starts before the lock. No message then means something is broken.
+- It has the sales to accept, the bids to place, raise or withdraw, the cash left if every bid wins, and who to field.
+  A bid already placed is not asked for again unless its chance of winning is below the advised one.
+- Any other run is silent, unless no close is left before the lock and the round would score 0.
+- If a page of the app could not be read, or the run failed, it says so and gives no advice.
+- Refresh, a look and a run with `LFG_NO_PUBLISH=1` send nothing.
 
 ## The game's rules, as measured
 

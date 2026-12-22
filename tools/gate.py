@@ -28,7 +28,6 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import frontiers  # noqa: E402
-import selftest_units  # noqa: E402
 
 ROOT = frontiers.ROOT
 WORKERS = 4
@@ -47,7 +46,6 @@ class Check(NamedTuple):
     name: str
     argv: Sequence[str]
     mb: int = DEFAULT_MB
-    env: Mapping[str, str] = {}
 
 
 class Result(NamedTuple):
@@ -61,14 +59,6 @@ def suites() -> list[str]:
     """Every .py file under src/ and tools/ with a top-level `_selftest`, as a path relative to the repo, sorted."""
     found = (f for d in ("src", "tools") for f in (ROOT / d).rglob("*.py") if "__pycache__" not in f.parts)
     return sorted(str(f.relative_to(ROOT)) for f in found if re.search(r"(?m)^def _selftest", f.read_text()))
-
-
-def checks_of(suite: str) -> list[Check]:
-    """The checks of one suite: itself, or one per unit it declares (named `suite:unit`)."""
-    argv = [*RUN, "python", suite, "--selftest"]
-    source = (ROOT / suite).read_text()
-    units = selftest_units.declared(source)
-    return [Check(f"{suite}:{u.name}", [*argv, "--unit", u.name], u.mb, u.env) for u in units] or [Check(suite, argv, selftest_units.peak_mb(source) or DEFAULT_MB)]
 
 
 def sources() -> dict[str, Path]:
@@ -100,7 +90,7 @@ def plan(changed: Sequence[str] | None) -> list[Check]:
     files = ["src", "tools"] if hit is None else sorted(hit)
     run = every if hit is None else [s for s in every if s in hit]
     lint = [Check("ruff", [*RUN, "ruff", "check", "-q", *files]), Check("mypy", [*RUN, "mypy", *files], MYPY_MB)] if files else []
-    return lint + [Check("frontiers", [*RUN, "python", "tools/frontiers.py"])] + [c for s in run for c in checks_of(s)]
+    return lint + [Check("frontiers", [*RUN, "python", "tools/frontiers.py"])] + [Check(s, [*RUN, "python", s, "--selftest"]) for s in run]
 
 
 def priorities(times: Mapping[str, float], checks: Sequence[Check]) -> list[Check]:
@@ -110,7 +100,7 @@ def priorities(times: Mapping[str, float], checks: Sequence[Check]) -> list[Chec
 
 def run_check(check: Check, env: Mapping[str, str]) -> Result:
     start = time.monotonic()
-    done = subprocess.run(check.argv, cwd=ROOT, env={**env, **check.env}, capture_output=True, text=True)
+    done = subprocess.run(check.argv, cwd=ROOT, env=env, capture_output=True, text=True)
     return Result(check.name, done.returncode == 0, time.monotonic() - start, done.stdout + done.stderr)
 
 
@@ -286,21 +276,14 @@ def _selftest() -> None:
     full = plan(None)
     own = ("ruff", "mypy", "frontiers")
     assert sorted(c.name for c in full if c.name in own) == sorted(own), "ruff, mypy and frontiers"
-    assert sorted(c.name for c in full if c.name not in own) == sorted(c.name for s in every for c in checks_of(s)), "--full runs every suite and no other"
-    for s in every:
-        units = selftest_units.declared((ROOT / s).read_text())
-        have = [c for c in full if c.name == s or c.name.startswith(s + ":")]
-        assert [c.name for c in have] == ([f"{s}:{u.name}" for u in units] or [s]), "a suite runs as itself or once per unit it declares, never both"
-        assert [a[a.index("--unit") + 1] for a in (c.argv for c in have) if "--unit" in a] == [u.name for u in units], "each unit selected by its own name"
-        assert [(c.mb, c.env) for c in have if units] == [(u.mb, u.env) for u in units], "each unit runs with its declared memory and environment"
-    
+    assert sorted(c.name for c in full if c.name not in own) == every, "--full runs every suite and no other"
     graph = {"src/a.py": {"src/b.py"}, "src/b.py": set(), "tools/t.py": {"src/b.py"}, "src/c.py": set()}
     assert affected(["src/b.py"], graph) == {"src/a.py", "src/b.py", "tools/t.py"}, "importers of the changed module"
     assert affected(["src/c.py", "docs/x.md"], graph) == {"src/c.py"}, "documentation maps to nothing"
     assert affected(["src/b.py", "pyproject.toml"], graph) is None, "a file that is no module cannot be mapped"
     only = plan(["src/act.py"])
     wanted = frontiers.dependents(frontiers.import_graph(sources()), {"src/act.py"})
-    assert {c.name.split(":")[0] for c in only if c.name not in own} == {s for s in every if s in wanted}, "--changed runs the dependents' suites"
+    assert {c.name for c in only if c.name not in own} == {s for s in every if s in wanted}, "--changed runs the dependents' suites"
     assert "src/act.py" in [a for c in only if c.name == "mypy" for a in c.argv], "mypy on the changed files"
     assert "src" not in [a for c in only for a in c.argv], "not the whole tree"
     tool = plan(["tools/frontiers.py"])
