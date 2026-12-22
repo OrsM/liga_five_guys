@@ -1,483 +1,472 @@
 {
- "generated_at": "2026-12-22T20:45Z",
- "market_at": "2026-12-22T20:45Z",
+ "generated_at": "2026-12-22T21:25Z",
+ "market_at": "2026-12-22T21:25Z",
  "unread": [],
- "close": "2026-12-22T21:24Z",
+ "close": "2026-12-23T21:24Z",
  "lock": "2027-01-02T13:00Z",
  "jornada": 18,
- "cash": 117038525.0,
- "can_bid": 198217180.60000002,
+ "cash": 256265.0,
+ "can_bid": 102687698.0,
  "do": [
   {
-   "what": "bid",
-   "name": "Pedro González López",
-   "amount": 100090000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 100.09 million on Pedro González López",
+   "what": "sell",
+   "name": "Pablo Fornals",
+   "amount": 43701207.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 43.70 million for Pablo Fornals",
    "pos": "MED",
-   "asking": 89346458.0,
-   "win": 0.9599212572800193,
-   "placed": 100090009.0,
-   "placed_win": 0.9599212572800193,
-   "settled": true,
    "plan": true,
-   "gain": 29.318376542969418
+   "pays": false,
+   "gain": 0.7891732630663455
   },
   {
-   "what": "bid",
-   "name": "Antonio Rüdiger",
-   "amount": 16860000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 16.86 million on Antonio Rüdiger",
+   "what": "sell",
+   "name": "Aitor Paredes",
+   "amount": 18229783.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 18.23 million for Aitor Paredes",
    "pos": "DEF",
-   "asking": 14912492.0,
-   "win": 0.9684957615153557,
-   "placed": 16692251.0,
-   "placed_win": 0.9204959490890884,
-   "settled": false,
    "plan": true,
-   "gain": 21.850859493339613
+   "pays": false,
+   "gain": 3.812014630796625
   },
   {
    "what": "bid",
-   "name": "Carlos Soler",
-   "amount": 43830000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 43.83 million on Carlos Soler",
+   "name": "Pathé Ciss",
+   "amount": 14600000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 14.60 million on Pathé Ciss",
    "pos": "MED",
-   "asking": 41928857.0,
-   "win": 0.7767517958511831,
+   "asking": 14195806.0,
+   "win": 0.9487564673972393,
    "placed": 0.0,
    "placed_win": null,
    "settled": false,
    "plan": true,
-   "gain": 1.1125951261483351
+   "gain": 8.81972136286629
   },
   {
    "what": "bid",
-   "name": "Maroan Sannadi",
-   "amount": 710000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 0.71 million on Maroan Sannadi",
+   "name": "Bryan Zaragoza",
+   "amount": 7800000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 7.80 million on Bryan Zaragoza",
    "pos": "DEL",
-   "asking": 707750.0,
-   "win": 0.9893228053504102,
+   "asking": 7576770.0,
+   "win": 0.8302229955422351,
    "placed": 0.0,
    "placed_win": null,
    "settled": false,
    "plan": true,
-   "gain": 0.5341581415045766
+   "gain": 1.3976221694732658
   }
  ],
  "buys": [
   {
    "what": "bid",
-   "name": "Jon Moncayola",
-   "amount": 3650000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 3.65 million on Jon Moncayola",
-   "pos": "MED",
-   "asking": 3642259.0,
-   "win": 0.9963612425686033,
-   "placed": 0.0,
-   "placed_win": null,
-   "settled": false,
-   "plan": false,
-   "gain": -0.229594841820699
-  },
-  {
-   "what": "bid",
-   "name": "Sergio Lozano",
-   "amount": 710000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 0.71 million on Sergio Lozano",
-   "pos": "DEF",
-   "asking": 709062.0,
-   "win": 0.9936211839802447,
-   "placed": 0.0,
-   "placed_win": null,
-   "settled": false,
-   "plan": false,
-   "gain": -0.0023260141849732463
-  },
-  {
-   "what": "bid",
-   "name": "Raúl Moro",
-   "amount": 2820000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 2.82 million on Raúl Moro",
+   "name": "Juan Miguel Jiménez López",
+   "amount": 720000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 0.72 million on Juan Miguel Jiménez López",
    "pos": "DEL",
-   "asking": 2814334.0,
-   "win": 0.9858357568012249,
+   "asking": 710033.0,
+   "win": 0.9921123647310802,
    "placed": 0.0,
    "placed_win": null,
    "settled": false,
    "plan": false,
-   "gain": -0.028810537306981132
+   "gain": -0.03614641516367101
   },
   {
    "what": "bid",
-   "name": "Kazunari Kita",
-   "amount": 670000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 0.67 million on Kazunari Kita",
-   "pos": "DEF",
-   "asking": 662564.0,
-   "win": 0.9921415000572114,
-   "placed": 0.0,
-   "placed_win": null,
-   "settled": false,
-   "plan": false,
-   "gain": 0.0030295560885633677
-  },
-  {
-   "what": "bid",
-   "name": "Arouna Sangante",
-   "amount": 1010000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 1.01 million on Arouna Sangante",
-   "pos": "DEF",
-   "asking": 1006926.0,
-   "win": 0.9963094704621097,
-   "placed": 0.0,
-   "placed_win": null,
-   "settled": false,
-   "plan": false,
-   "gain": -0.023791939092575376
-  },
-  {
-   "what": "bid",
-   "name": "Maroan Sannadi",
-   "amount": 710000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 0.71 million on Maroan Sannadi",
-   "pos": "DEL",
-   "asking": 707750.0,
-   "win": 0.9893228053504102,
-   "placed": 0.0,
-   "placed_win": null,
-   "settled": false,
-   "plan": true,
-   "gain": 0.5341581415045766
-  },
-  {
-   "what": "bid",
-   "name": "Rubén Gómez",
-   "amount": 710000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 0.71 million on Rubén Gómez",
-   "pos": "POR",
-   "asking": 708436.0,
-   "win": 0.9936054666720733,
-   "placed": 0.0,
-   "placed_win": null,
-   "settled": false,
-   "plan": false,
-   "gain": -0.002254162170743257
-  },
-  {
-   "what": "bid",
-   "name": "Facu González",
+   "name": "Diego Conde",
    "amount": 730000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 0.73 million on Facu González",
-   "pos": "DEF",
-   "asking": 728432.0,
-   "win": 0.9902608189973372,
-   "placed": 0.0,
-   "placed_win": null,
-   "settled": false,
-   "plan": false,
-   "gain": 0.0036964207520213677
-  },
-  {
-   "what": "bid",
-   "name": "Rafa Fernández",
-   "amount": 750000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 0.75 million on Rafa Fernández",
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 0.73 million on Diego Conde",
    "pos": "POR",
-   "asking": 743687.0,
-   "win": 0.9940886629771966,
+   "asking": 726516.0,
+   "win": 0.9926971007519676,
    "placed": 0.0,
    "placed_win": null,
    "settled": false,
    "plan": false,
-   "gain": -0.005348749428094379
+   "gain": -0.04175840131586028
   },
   {
    "what": "bid",
-   "name": "Carlos Soler",
-   "amount": 43830000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 43.83 million on Carlos Soler",
+   "name": "Rafel Bauzà",
+   "amount": 720000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 0.72 million on Rafel Bauzà",
    "pos": "MED",
-   "asking": 41928857.0,
-   "win": 0.7767517958511831,
+   "asking": 711849.0,
+   "win": 0.9890201223415773,
+   "placed": 0.0,
+   "placed_win": null,
+   "settled": false,
+   "plan": false,
+   "gain": -0.014917897186251139
+  },
+  {
+   "what": "bid",
+   "name": "José Ángel Carmona",
+   "amount": 750000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 0.75 million on José Ángel Carmona",
+   "pos": "DEF",
+   "asking": 741193.0,
+   "win": 0.9931381192207225,
+   "placed": 0.0,
+   "placed_win": null,
+   "settled": false,
+   "plan": false,
+   "gain": -0.04674219732567053
+  },
+  {
+   "what": "bid",
+   "name": "Edu Expósito",
+   "amount": 42080000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 42.08 million on Edu Expósito",
+   "pos": "MED",
+   "asking": 42073348.0,
+   "win": 0.9744136919973717,
+   "placed": 0.0,
+   "placed_win": null,
+   "settled": false,
+   "plan": false,
+   "gain": -1.5450799796633419
+  },
+  {
+   "what": "bid",
+   "name": "Robin Le Normand",
+   "amount": 3930000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 3.93 million on Robin Le Normand",
+   "pos": "DEF",
+   "asking": 3920334.0,
+   "win": 0.9915130116336727,
+   "placed": 0.0,
+   "placed_win": null,
+   "settled": false,
+   "plan": false,
+   "gain": -0.7257137682988741
+  },
+  {
+   "what": "bid",
+   "name": "Pathé Ciss",
+   "amount": 14600000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 14.60 million on Pathé Ciss",
+   "pos": "MED",
+   "asking": 14195806.0,
+   "win": 0.9487564673972393,
    "placed": 0.0,
    "placed_win": null,
    "settled": false,
    "plan": true,
-   "gain": 1.1125951261483351
+   "gain": 8.81972136286629
   },
   {
    "what": "bid",
-   "name": "Antonio Rüdiger",
-   "amount": 16860000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 16.86 million on Antonio Rüdiger",
-   "pos": "DEF",
-   "asking": 14912492.0,
-   "win": 0.9684957615153557,
-   "placed": 16692251.0,
-   "placed_win": 0.9204959490890884,
+   "name": "Jirí Letácek",
+   "amount": 720000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 0.72 million on Jirí Letácek",
+   "pos": "POR",
+   "asking": 710692.0,
+   "win": 0.9917277630405654,
+   "placed": 0.0,
+   "placed_win": null,
+   "settled": false,
+   "plan": false,
+   "gain": -0.032782228833411864
+  },
+  {
+   "what": "bid",
+   "name": "Federico Redondo",
+   "amount": 2910000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 2.91 million on Federico Redondo",
+   "pos": "MED",
+   "asking": 2908991.0,
+   "win": 0.9970052552756109,
+   "placed": 0.0,
+   "placed_win": null,
+   "settled": false,
+   "plan": false,
+   "gain": -0.4836092948946771
+  },
+  {
+   "what": "bid",
+   "name": "Bryan Zaragoza",
+   "amount": 7800000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 7.80 million on Bryan Zaragoza",
+   "pos": "DEL",
+   "asking": 7576770.0,
+   "win": 0.8302229955422351,
+   "placed": 0.0,
+   "placed_win": null,
    "settled": false,
    "plan": true,
-   "gain": 21.850859493339613
+   "gain": 1.3976221694732658
   },
   {
    "what": "bid",
-   "name": "Pedro González López",
-   "amount": 100090000,
-   "until": "2026-12-22T21:24Z",
-   "label": "bid 100.09 million on Pedro González López",
-   "pos": "MED",
-   "asking": 89346458.0,
-   "win": 0.9599212572800193,
-   "placed": 100090009.0,
-   "placed_win": 0.9599212572800193,
-   "settled": true,
-   "plan": true,
-   "gain": 29.318376542969418
+   "name": "Jeanuël Belocian",
+   "amount": 1130000,
+   "until": "2026-12-23T21:24Z",
+   "label": "bid 1.13 million on Jeanuël Belocian",
+   "pos": "DEF",
+   "asking": 1122963.0,
+   "win": 0.9970413515106832,
+   "placed": 0.0,
+   "placed_win": null,
+   "settled": false,
+   "plan": false,
+   "gain": -0.13452204985298977
   }
  ],
  "sells": [
   {
    "what": "sell",
    "name": "Martín Satriano",
-   "amount": 15129736.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 15.13 million for Martín Satriano",
+   "amount": 12800008.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 12.80 million for Martín Satriano",
    "pos": "DEL",
    "plan": false,
    "pays": false,
-   "gain": -7.759805736796466
+   "gain": -5.461298217345529
   },
   {
    "what": "sell",
    "name": "Pablo Fornals",
-   "amount": 41974591.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 41.97 million for Pablo Fornals",
+   "amount": 43701207.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 43.70 million for Pablo Fornals",
    "pos": "MED",
-   "plan": false,
+   "plan": true,
    "pays": false,
-   "gain": -5.371907690753119
+   "gain": 0.7891732630663455
   },
   {
    "what": "sell",
    "name": "Aitor Paredes",
-   "amount": 15489139.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 15.49 million for Aitor Paredes",
+   "amount": 18229783.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 18.23 million for Aitor Paredes",
    "pos": "DEF",
-   "plan": false,
+   "plan": true,
    "pays": false,
-   "gain": -0.8477786210321483
+   "gain": 3.812014630796625
   },
   {
    "what": "sell",
    "name": "Mikel Oyarzabal",
-   "amount": 52465106.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 52.47 million for Mikel Oyarzabal",
+   "amount": 55084807.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 55.08 million for Mikel Oyarzabal",
    "pos": "DEL",
    "plan": false,
    "pays": false,
-   "gain": -23.01309914336059
+   "gain": -20.969190388231596
   },
   {
    "what": "sell",
    "name": "Aymeric Laporte",
-   "amount": 38205433.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 38.21 million for Aymeric Laporte",
+   "amount": 35052839.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 35.05 million for Aymeric Laporte",
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "gain": -15.59531842300646
+   "gain": -19.673974162113836
   },
   {
    "what": "sell",
    "name": "Álvaro Vallés",
-   "amount": 37968363.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 37.97 million for Álvaro Vallés",
+   "amount": 37123037.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 37.12 million for Álvaro Vallés",
    "pos": "POR",
    "plan": false,
    "pays": false,
-   "gain": -10.83479509681274
+   "gain": -11.826908480952397
   },
   {
    "what": "sell",
    "name": "Victor Chust",
-   "amount": 7151428.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 7.15 million for Victor Chust",
+   "amount": 6753989.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 6.75 million for Victor Chust",
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "gain": -7.45113648184315
+   "gain": -3.657330938332393
   },
   {
    "what": "sell",
    "name": "Javi Hernández",
-   "amount": 29543151.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 29.54 million for Javi Hernández",
+   "amount": 26329780.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 26.33 million for Javi Hernández",
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "gain": -12.225324747812124
+   "gain": -30.038091317050885
   },
   {
    "what": "sell",
    "name": "Rubén Vargas",
-   "amount": 5582549.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 5.58 million for Rubén Vargas",
+   "amount": 5720187.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 5.72 million for Rubén Vargas",
    "pos": "DEL",
    "plan": false,
    "pays": false,
-   "gain": -16.832919594604164
+   "gain": -12.06324335464501
   },
   {
    "what": "sell",
    "name": "Andrés Castrín",
-   "amount": 13291154.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 13.29 million for Andrés Castrín",
+   "amount": 13553762.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 13.55 million for Andrés Castrín",
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "gain": -12.083343050162057
+   "gain": -7.744574292030734
   },
   {
    "what": "sell",
    "name": "Eric García",
-   "amount": 47562297.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 47.56 million for Eric García",
+   "amount": 52732226.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 52.73 million for Eric García",
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "gain": -34.42326303664743
+   "gain": -30.08757554791964
   },
   {
    "what": "sell",
    "name": "Rodrigo Hernández Cascante",
-   "amount": 86308214.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 86.31 million for Rodrigo Hernández Cascante",
+   "amount": 81521612.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 81.52 million for Rodrigo Hernández Cascante",
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "gain": -42.44022278835416
+   "gain": -62.220933697492455
   },
   {
    "what": "sell",
    "name": "Sergio Herrera Pirón",
-   "amount": 6628233.0,
-   "until": "2026-12-22T21:24Z",
-   "label": "accept 6.63 million for Sergio Herrera Pirón",
+   "amount": 7205623.0,
+   "until": "2026-12-23T21:24Z",
+   "label": "accept 7.21 million for Sergio Herrera Pirón",
    "pos": "POR",
    "plan": false,
    "pays": false,
-   "gain": -2.6951194302066597
+   "gain": -1.7550366015630061
   }
  ],
  "squad": [
   {
    "name": "Martín Satriano",
    "pos": "DEL",
-   "next": 2.2436833544253605,
+   "next": 2.2418207868452154,
    "xi": false
   },
   {
    "name": "Pablo Fornals",
    "pos": "MED",
-   "next": 5.161791861548589,
+   "next": 5.194810992497763,
    "xi": true
   },
   {
    "name": "Aitor Paredes",
    "pos": "DEF",
-   "next": 3.094237085675186,
-   "xi": true
+   "next": 3.0917499634155376,
+   "xi": false
   },
   {
    "name": "Mikel Oyarzabal",
    "pos": "DEL",
-   "next": 7.075559064102251,
+   "next": 7.0773001039853805,
    "xi": true
   },
   {
    "name": "Aymeric Laporte",
    "pos": "DEF",
-   "next": 5.291263961827904,
+   "next": 5.2944136454859905,
    "xi": true
   },
   {
    "name": "Álvaro Vallés",
    "pos": "POR",
-   "next": 6.844363025482735,
+   "next": 6.842813047205671,
    "xi": true
   },
   {
    "name": "Victor Chust",
    "pos": "DEF",
-   "next": 5.268471026963578,
+   "next": 5.265344563749575,
    "xi": true
   },
   {
    "name": "Javi Hernández",
    "pos": "MED",
-   "next": 1.778364107068175,
-   "xi": true
+   "next": 1.7760537115260897,
+   "xi": false
   },
   {
    "name": "Rubén Vargas",
    "pos": "DEL",
-   "next": 4.8000230545630185,
+   "next": 4.813752741118904,
    "xi": true
   },
   {
    "name": "Andrés Castrín",
    "pos": "DEF",
-   "next": 3.8651117799745096,
+   "next": 3.8664980953385637,
    "xi": true
   },
   {
    "name": "Eric García",
    "pos": "DEF",
-   "next": 6.246022784259135,
+   "next": 6.253486262013513,
    "xi": true
   },
   {
    "name": "Rodrigo Hernández Cascante",
    "pos": "MED",
-   "next": 5.532553053096546,
+   "next": 5.537261231631912,
    "xi": true
   },
   {
    "name": "Sergio Herrera Pirón",
    "pos": "POR",
-   "next": 5.087992589892141,
+   "next": 5.095955640108872,
    "xi": false
+  },
+  {
+   "name": "Pedro González López",
+   "pos": "MED",
+   "next": 7.069987893991851,
+   "xi": true
+  },
+  {
+   "name": "Antonio Rüdiger",
+   "pos": "DEF",
+   "next": 4.731677361820667,
+   "xi": true
   }
  ],
  "lineup": {
-  "points": 54.95776080456163,
+  "points": 61.94734593883979,
   "set": [
    "Martín Satriano",
    "Pablo Fornals",
@@ -496,68 +485,68 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2026-12-22T09:00Z",
-   "hours": 11.8,
+   "hours": 12.4,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2026-12-22T09:00Z",
-   "hours": 11.8,
+   "hours": 12.4,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "points",
-   "at": "2026-12-22T20:45Z",
+   "at": "2026-12-22T21:25Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "team",
-   "at": "2026-12-22T15:14Z",
-   "hours": 5.5,
+   "at": "2026-12-22T21:25Z",
+   "hours": 0.0,
    "status": "ok"
   }
  ]
