@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-22T21:38Z",
- "market_at": "2026-12-22T21:38Z",
+ "generated_at": "2026-12-22T21:40Z",
+ "market_at": "2026-12-22T21:40Z",
  "unread": [],
  "close": "2026-12-23T21:24Z",
  "lock": "2027-01-02T13:00Z",
@@ -76,7 +76,7 @@
    "value_win": 0.9926509775505165,
    "settled": false,
    "plan": false,
-   "gain": -0.041756461115483035
+   "gain": -0.04175646111559672
   },
   {
    "what": "bid",
@@ -454,68 +454,68 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2026-12-22T09:00Z",
-   "hours": 12.6,
+   "hours": 12.7,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2026-12-22T09:00Z",
-   "hours": 12.6,
+   "hours": 12.7,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "points",
-   "at": "2026-12-22T21:38Z",
+   "at": "2026-12-22T21:40Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "team",
    "at": "2026-12-22T21:25Z",
-   "hours": 0.2,
+   "hours": 0.3,
    "status": "ok"
   }
  ]
