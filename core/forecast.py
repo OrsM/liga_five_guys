@@ -29,7 +29,7 @@ def rounds(d: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, flo
     within GAP: a match moved further away is not waited for, as the app does not, nor one whose score never comes."""
     done: dict[Any, str] = {}
     for t in data.fetches(d, "calendario"):
-        c, now = data.at(d, "calendario", t), dt.datetime.strptime(t + "+0000", "%Y-%m-%dT%H%MZ%z")
+        c, now = data.at(d, "calendario", t), dt.datetime.fromisoformat(t)
         for j in set(c["jornada"]) - done.keys():
             waits = [k for i, k, s in zip(c["jornada"], c["kickoff"], c["score"]) if i == j and s == ""]
             if 2 * len(waits) < (c["jornada"] == j).sum() and not any(k and abs(dt.datetime.fromisoformat(k) - now) <= GAP for k in waits):
@@ -65,10 +65,10 @@ def clubs(d: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], di
 def news_stamps(h: list[Any], calendar: dict[str, Any], now: str) -> list[str]:
     """One stamp per round of `h`: as long after the round's end as `now` is after the last one's, but before the first score of the next round. A past round is then learned from with news as
     fresh as today's, and never with news of the matches it forecasts."""
-    form = "%Y-%m-%dT%H%MZ"
-    first = {j: (dt.datetime.strptime(t, form) - dt.timedelta(minutes=1)).strftime(form) for t, j, s in sorted(zip(calendar["observed_at"], calendar["jornada"], calendar["score"]), reverse=True) if s != ""}
-    lag = dt.datetime.strptime(now, form) - dt.datetime.strptime(h[-1][1], form)
-    return [max(t, min((dt.datetime.strptime(t, form) + lag).strftime(form), first.get(j + 1, now))) for j, t, _ in h[:-1]] + [max(now, h[-1][1])]
+    time, form = dt.datetime.fromisoformat, "%Y-%m-%dT%H%MZ"
+    first = {j: (time(t) - dt.timedelta(minutes=1)).strftime(form) for t, j, s in sorted(zip(calendar["observed_at"], calendar["jornada"], calendar["score"]), reverse=True) if s != ""}
+    lag = time(now) - time(h[-1][1])
+    return [max(t, min((time(t) + lag).strftime(form), first.get(j + 1, now))) for j, t, _ in h[:-1]] + [max(now, h[-1][1])]
 
 def learn(X: Any, y: Any, g: Any) -> Any:
     """The weights that predict any quantity `y` from features `X`, the last of which is one: a ridge, scaled and shifted by the line that takes what it predicts out of sample (each group `g` of rows, say

@@ -1,9 +1,9 @@
-"""The account as the log shows it, its rows as plain dicts, and the next lock."""
+"""The account as the log shows it, its rows as plain dicts, and the next lock. ME is the owner, GAME who sells the free players, LEAST the two figures of a listing the lower of which is the lowest bid taken."""
 from typing import Any
 import datetime as dt
 from . import data, forecast
 
-ME, GAME = "miguel_autentico", "marketPlayerLeague"
+ME, GAME, LEAST = "miguel_autentico", "marketPlayerLeague", ("sale_price", "market_value")
 TABLES = {"api_teams": ("manager", "player_id", "player_name", "player_name_full", "market_value", "player_team_id"), "api_leagues": ("money", "team_value"), "api_lineup": ("player_id",),
           "api_offer": ("player_team_id", "money", "status", "expires_at"), "api_activity": ("kind", "player_id", "at", "amount"), "api_players_all": ("player_id", "team_id", "market_value", "weeks"),
           "api_market": ("market_id", "player_id", "player_name", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at", "bids", "bid_money"), "market": ("ff_id", "name", "position", "value", "club"),

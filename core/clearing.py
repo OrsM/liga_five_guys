@@ -21,14 +21,13 @@ def closed(d: dict[str, Any]) -> list[Listing]:
     for r in state.rows(d["api_market"]):
         if r["seller"] == state.GAME and r["sale_price"] > 0:
             looks.setdefault(r["market_id"], []).append(r)
-    until, look = (dt.datetime.strptime(t + "+0000", "%Y-%m-%dT%H%MZ%z") for t in (data.fetches(d, "api_activity")[-1], max(d["api_market"]["observed_at"])))
+    until, look = (time(t) for t in (data.fetches(d, "api_activity")[-1], max(d["api_market"]["observed_at"])))
     left = min((end - max(until, look) for h in looks.values() for end in [time(h[-1]["expires_at"])] if end >= until), default=dt.timedelta())
     def listing(h: list[dict[str, Any]]) -> Listing:
         last, end = h[-1], time(h[-1]["expires_at"])
-        when = (end - left).astimezone(dt.UTC).strftime("%Y-%m-%dT%H%MZ") if end < until else data.OPEN
-        shown, at_last = (float(r["bids"] - (r["bid_money"] > 0)) for r in (([r for r in h if r["observed_at"] <= when] or h[:1])[-1], last))
+        shown, at_last = (float(r["bids"] - (r["bid_money"] > 0)) for r in (([r for r in h if end >= until or time(r["observed_at"]) <= end - left] or h[:1])[-1], last))
         paid = next((a for p, t, a in buys if p == last["player_id"] and soon <= t - end <= late), 0.0)
-        over = 0.0 if paid == last["bid_money"] and at_last <= 0 else paid / min(last["sale_price"], last["market_value"])
+        over = 0.0 if paid == last["bid_money"] and at_last <= 0 else paid / min(last[x] for x in state.LEAST)
         return Listing(last["player_id"], last["expires_at"], shown, over if end < until else None)
     return [listing(h) for h in looks.values()]
 
@@ -51,8 +50,8 @@ def chance(r: tuple[Any, Any], bid: float) -> float:
     """The chance that `bid` over the lowest wins, as others would pay no more."""
     return float(r[1][r[0] <= bid].sum())
 
-def best_bid(r: tuple[Any, Any], gain: Callable[[float], float]) -> tuple[float, float]:
-    """(bid over the lowest, the chance it wins as others would pay no more) that maximises win chance times `gain(bid over the lowest)`; a candidate whose gain is never positive gets the lowest bid that wins as often as not."""
+def best_bid(r: tuple[Any, Any], gain: Callable[[float], float]) -> float:
+    """The bid over the lowest that maximises win chance times `gain(bid over the lowest)`; a candidate whose gain is never positive gets the lowest bid that wins as often as not."""
     bids = [(q, chance(r, q)) for q in np.unique(np.maximum(1.0, r[0])).tolist()]
     best = max(bids, key=lambda b: b[1] * gain(b[0]))
-    return best if gain(best[0]) > 0 else next(b for b in bids if b[1] >= 0.5)
+    return float((best if gain(best[0]) > 0 else next(b for b in bids if b[1] >= 0.5))[0])

@@ -10,7 +10,7 @@ def utc(t: dt.datetime) -> str:
     return t.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%MZ")
 
 def make(p: dict[str, Any]) -> dict[str, Any]:
-    """The board dict for plan `p` (from plan.make). An amount to bid is rounded up to 0.01 million; `placed` is our bid as it stands, `value` the bid the app proposes, `settled` when its chance, in whole percent, is not below the advised one, `at_value` when that holds of the value and it costs no more. Once no close is left before the lock, an offer that `pays` is one of the sales that clear the debt at the least cost: only those leave the eleven, any other can wait for after the lock. With no points ahead of anybody, the season over, no swap is made."""
+    """The board dict for plan `p` (from plan.make). `placed` is our bid as it stands, `value` the bid the app proposes, `settled` when its chance, in whole percent, is not below the advised one, `at_value` when that holds of the value and it costs no more. Once no close is left before the lock, an offer that `pays` is one of the sales that clear the debt at the least cost: only those leave the eleven, any other can wait for after the lock. With no points ahead of anybody, the season over, no swap is made."""
     acc, search, last, (worth, (sold, bought)) = p["acc"], p["search"], not decide.closes(p["close"], p["lock"]), p["chosen"]
     pays, shown = search.owed() if last else frozenset[str](), {r["player_name_full"]: r["player_name"] for r in acc["squad"] + acc["market"]}
     def gain(other: decide.Plan, plan: bool, left: dict[str, Any] | None = None) -> float | None:
@@ -19,8 +19,8 @@ def make(p: dict[str, Any]) -> dict[str, Any]:
         return (worth - at.worths([other])[0]) * (1 if plan else -1) if at.allowed(other) else None
     def row(what: str, label: str, name: str, amount: float, until: str) -> dict[str, Any]:
         return dict(what=what, name=shown[name], amount=amount, until=utc(dt.datetime.fromisoformat(until)), label=label % (amount / 1e6, shown[name]))
-    buys = [dict(row("bid", "bid %.2f million on %s", m["name"], amount, m["expires_at"]), pos=m["pos"], asking=m["ask"], win=m["win"], placed=m["placed"], placed_win=m["placed_win"], value=m["value"],
-                 value_win=m["value_win"], settled=ok, at_value=value_ok and m["value"] <= amount, plan=m["name"] in bought, gain=gain((sold, bought), True, m) if m["name"] in bought and m["placed"] and not ok else gain((sold, bought ^ {m["name"]}), m["name"] in bought)) for m in p["market"] for amount in [-(-round(m["price"]) // 10000) * 10000] for ok, value_ok in [[m[bid] > 0 and round(100 * m[bid + "_win"]) >= round(100 * m["win"]) for bid in ("placed", "value")]]]
+    buys = [dict(row("bid", "bid %.2f million on %s", m["name"], m["price"], m["expires_at"]), pos=m["pos"], asking=m["ask"], win=m["win"], placed=m["placed"], placed_win=m["placed_win"], value=m["value"],
+                 value_win=m["value_win"], settled=ok, at_value=value_ok and m["value"] <= m["price"], plan=m["name"] in bought, gain=gain((sold, bought), True, m) if m["name"] in bought and m["placed"] and not ok else gain((sold, bought ^ {m["name"]}), m["name"] in bought)) for m in p["market"] for ok, value_ok in [[m[bid] > 0 and round(100 * m[bid + "_win"]) >= round(100 * m["win"]) for bid in ("placed", "value")]]]
     sells = [dict(row("sell", "accept %.2f million for %s", r["name"], o["money"], o["expires_at"]), pos=r["pos"], plan=r["name"] in sold, pays=r["name"] in pays, gain=gain((sold ^ {r["name"]}, bought), r["name"] in sold)) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"]]
     do = [r for r in sells if r["plan"] or r["pays"]] + [dict(row("withdraw", "withdraw %.2f million on %s", m["name"], m["placed"], m["expires_at"]), gain=gain((sold, bought | {m["name"]}), True, m)) for m in p["market"] if m["placed"] and m["name"] not in bought]
     do += sorted((r for r in buys if r["plan"]), key=lambda r: -(r["gain"] or 0.0))

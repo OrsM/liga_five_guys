@@ -56,7 +56,7 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
         p = plan.make(q, dict(real, cash=x["cash"], squad=squad, offers=offers if x["act"] else [], market=[dict(m, bid_money=0.0) for m in real["market"]] if x["act"] else []))
         sold, bids = p["chosen"][1]
         men, cash = [r for r in p["squad"] if r["name"] not in sold], x["cash"] + sum(o["money"] for o in p["offers"] if o["name"] in sold)
-        won = [m for m in p["market"] if m["name"] in bids and clearing.chance((np.array([paid[m["app"], m["expires_at"]]]), np.ones(1)), m["bid"])]
+        won = [m for m in p["market"] if m["name"] in bids and clearing.chance((np.array([paid[m["app"], m["expires_at"]]]), np.ones(1)), m["price"] / m["ask"])]
         rows = {r["player_id"]: r for r in [*(dict(m, player_team_id=m["player_id"]) for m in real["market"]), *squad]}
         x.update(cash=cash - sum(m["price"] for m in won), squad=[rows[r["app"]] for r in men + won], fresh={m["app"] for m in won})
         if stamp(p["lock"]) <= following and p["jornada"] in points:
