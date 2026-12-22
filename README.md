@@ -48,7 +48,7 @@ Give a worktree its own `.venv`: `uv run` installs the project it runs in into t
 - `decide`, `lineup`: the search over offers to accept and players to bid on. A plan is worth its expected points over every
   way its bids can win or lose: the best eleven's points up to a horizon, plus what the wealth held there still buys. The
   only limits are the game's: 24 players, a legal eleven, debt to 20% of team value repaid before the lock.
-- `plan`: the one plan, run by the service (`corestage`) and tested by `tools/replay.py`. `board`: its shape for the page
+- `plan`: the one plan, `make(log, account)`: the service (`corestage`) asks it of the real account, `tools/replay.py` of played ones. `board`: its shape for the page
   and the message. `do` is the plan: sales, then placed bids to withdraw, then bids by gain, and,
   once no close is left before the lock, the line-up swaps from the eleven set to the best one; a sale marked `pays` clears a
   debt before the lock. `buys` is every player on

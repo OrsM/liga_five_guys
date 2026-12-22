@@ -213,12 +213,14 @@ def _selftest_account() -> None:
         return {k: np.array(v, text if isinstance(v[0], str) else float) for k, v in {"observed_at": ["2026-12-22T0900Z"] * n, "until": ["9"] * n, "page": [page] * n, **cols}.items()}
     pages = ("api_teams", "api_leagues", "api_offer", "api_market", "api_lineup")
     log = {"fetch": {"observed_at": np.array(["2026-12-22T0900Z"] * 5, object), "table": np.array(pages, object), "page": np.array(pages, object)},
-           "api_teams": table("api_teams", manager=[state.ME], player_id=["1"], player_name=["A."], player_name_full=["A"], market_value=[1.0], player_team_id=["7"]),
+           "api_teams": table("api_teams", manager=[state.ME, "rival"], player_id=["1", "2"], player_name=["A.", "B."], player_name_full=["A", "B"], market_value=[1.0] * 2, player_team_id=["7", "8"]),
            "api_leagues": table("api_leagues", money=[5.0]), "api_lineup": table("api_lineup", player_id=["1"]),
            "api_offer": table("api_offer", player_team_id=["7", "7", "7", "8"], money=[3e6, 4e6, 2e6, 9e6], status=["pending"] * 4, expires_at=["x"] * 4),
-           "api_market": table("api_market", player_id=["2"], player_name=["B."], player_name_full=["B"], market_value=[1.0], sale_price=[1.0], seller=["s"], status=["sold"], expires_at=["x"], bid_money=[0.0])}
+           "api_market": table("api_market", player_id=["1", "2", "3"], player_name=["A.", "B.", "C."], player_name_full=["A", "B", "C"], market_value=[1.0] * 3, sale_price=[1.0] * 3, seller=[*["marketPlayerTeam"] * 2, state.GAME], status=["on_sale"] * 3, expires_at=["x"] * 3, bid_money=[0.0] * 3)}
     account = state.account(log)
     assert [o["money"] for o in account["offers"]] == [4e6] and account["eleven"] == ["A"], account
+    assert [r["player_id"] for r in account["market"]] == ["3"], "only what the game sells can be bought, not what a manager lists"
+    assert [r["player_id"] for r in state.account(log, "rival")["squad"]] == ["2"], "any manager's squad is read the same way"
 
 
 def _selftest_log() -> None:
@@ -367,7 +369,7 @@ def _selftest_board() -> None:
     assert not [r for r in made(close, [n.swapcase() for n in sorted(best)])["do"] if r["what"] == "field"], "the best is set"
 
 
-def _made_up_season(folder: Path) -> dict[str, Any]:
+def _made_up_season(folder: Path) -> Any:
     """The log of a season of 12 jornadas, one a week from 15 August, six clubs of twelve men, seen every day at 20:45 UTC, an hour after the kickoffs. One match of jornada 7 never gets its score; one of
     jornada 9 is moved to December on 20 September; one of jornada 10 is played ahead of its time, on 23 September, and one of jornada 11 has no date from then on."""
     import corestage  # noqa: F401 -- puts core/ on the path
@@ -427,7 +429,7 @@ def _selftest_season() -> None:
     import tempfile
     import corestage  # noqa: F401 -- puts core/ on the path
     from datetime import datetime, timezone
-    from core import board, data, forecast, plan
+    from core import board, data, forecast, plan, state
     from publish import message
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -436,17 +438,19 @@ def _selftest_season() -> None:
     def points(p: dict[str, Any], club: int, jornada: int) -> list[float]:
         """What the plan expects of the men of a club in a jornada."""
         return [float(p["e"]["f%d-%d" % (club, i)][jornada - int(p["jornada"])]) for i in range(12)]
-    early = plan.make(data.upto(log, "2026-09-30T2045Z"))
+    early = plan.make(then := data.upto(log, "2026-09-30T2045Z"), state.account(then))
     assert (early["jornada"], len(early["squad"][0]["e"]), early["beta"]) == (8, 5, 0.0), "five jornadas left: all are planned and no money is worth keeping for after them"
+    poor = plan.make(then, {**state.account(then), "cash": 0.0})
+    assert poor["e"] is early["e"] and (poor["search"].cash, early["search"].cash) == (0.0, 5e6), "another account on the same evening rests on the same forecasts, worked out once"
     ahead, late, dateless = ((0, 1 + (4 + j) % 5) for j in (10, 9, 11))
     known = {r: dict(w.split(":") for w in ws.split()).get("10") for r, ws in zip(*(data.at(log, "api_players_all", "2026-09-30T2045Z")[c] for c in ("player_id", "weeks")))}
     assert all(points(early, c, 10) == [float(known["%d%02d" % (c, i)] or 0) for i in range(12)] for c in ahead), "a match played ahead of its jornada pays what it gave"
     assert not any(sum(points(early, c, 9)) for c in late), "a match moved after its jornada pays nothing"
     assert all(sum(points(early, c, j)) > 0 for c, j in ((late[1], 8), (dateless[1], 11))), "a match without a date is still expected"
     assert [j for j, *_ in forecast.rounds(data.upto(log, "2026-10-12T2045Z"))] == [1, 2, 3, 4, 5, 6, 7, 8, 9], "neither a score that never comes nor a match moved away holds a jornada back"
-    end = plan.make(data.upto(log, "2026-10-30T2045Z"))
+    end = plan.make(then := data.upto(log, "2026-10-30T2045Z"), state.account(then))
     assert (end["jornada"], len(end["squad"][0]["e"]), end["beta"]) == (12, 1, 0.0) and sum(points(end, 0, 12)) > 0, "the last jornada"
-    over = plan.make(data.upto(log, "2026-11-01T2045Z"))
+    over = plan.make(then := data.upto(log, "2026-11-01T2045Z"), state.account(then))
     made = {"generated_at": "2026-11-01T20:46Z", "unread": [], "sources": [], **board.make(over)}
     assert over["chosen"] == (0.0, (frozenset(), frozenset())) and made["do"] == [], "the season over, nothing to do"
     assert message(made, datetime(2026, 11, 1, 20, 47, tzinfo=timezone.utc)) == "", "nor to say"

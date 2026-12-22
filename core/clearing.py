@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any, NamedTuple
 import datetime as dt
 import numpy as np
-from . import data
+from . import data, state
 
 class Listing(NamedTuple):
     """A free player on sale until `end`: the bids of others shown, and once closed the price another paid over the lowest bid, 0 if none did, None while open."""
@@ -13,17 +13,16 @@ class Listing(NamedTuple):
     shown: float
     over: float | None
 
-def closed(market: dict[str, Any], activity: dict[str, Any], now: str) -> list[Listing]:
-    """Every listing of a free player, those open at the stamp `now`, when the activity was last read, with the bids last shown and those closed by then with the bids shown as long before their end as
-    the last look at the market is before the next one. A player we won with no other bid shown is one nobody else bought."""
-    time, looks = dt.datetime.fromisoformat, dict[str, list[dict[str, Any]]]()
+def closed(d: dict[str, Any]) -> list[Listing]:
+    """Every listing of a free player, those open when the activity was last read with the bids last shown, and those closed by then with the bids shown as long before their end as the last look at the
+    market is before the next one. A player we won with no other bid shown is one nobody else bought."""
+    activity, time, soon, late, looks = d["api_activity"], dt.datetime.fromisoformat, dt.timedelta(minutes=-10), dt.timedelta(hours=1), dict[str, list[dict[str, Any]]]()
     buys = [(p, time(at), float(a)) for k, p, at, a in zip(activity["kind"], activity["player_id"], activity["at"], activity["amount"]) if k == "buy"]
-    for r in (dict(zip(market, x)) for x in zip(*market.values())):
-        if r["seller"] == "marketPlayerLeague" and r["sale_price"] > 0:
+    for r in state.rows(d["api_market"]):
+        if r["seller"] == state.GAME and r["sale_price"] > 0:
             looks.setdefault(r["market_id"], []).append(r)
-    soon, late, until = dt.timedelta(minutes=-10), dt.timedelta(hours=1), dt.datetime.strptime(now + "+0000", "%Y-%m-%dT%H%MZ%z")
-    look = max(until, dt.datetime.strptime(max(market["observed_at"]) + "+0000", "%Y-%m-%dT%H%MZ%z"))
-    left = min((end - look for h in looks.values() for end in [time(h[-1]["expires_at"])] if end >= until), default=dt.timedelta())
+    until, look = (dt.datetime.strptime(t + "+0000", "%Y-%m-%dT%H%MZ%z") for t in (data.fetches(d, "api_activity")[-1], max(d["api_market"]["observed_at"])))
+    left = min((end - max(until, look) for h in looks.values() for end in [time(h[-1]["expires_at"])] if end >= until), default=dt.timedelta())
     def listing(h: list[dict[str, Any]]) -> Listing:
         last, end = h[-1], time(h[-1]["expires_at"])
         when = (end - left).astimezone(dt.UTC).strftime("%Y-%m-%dT%H%MZ") if end < until else data.OPEN

@@ -1,12 +1,12 @@
-"""Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and
-games of this season and the last, the team pages' start chance, status and role: latest, his own average, the last few rounds) and the fixture of the round forecast (home or away, both clubs'
-strength). Rounds are the last snapshot of each round, so every target is exactly one round's points. Nothing here knows about the account."""
+"""Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and games
+of this season and the last, the team pages' start chance, status and role: latest, his own average, the last few rounds) and the fixture of the round forecast (home or away, both clubs' strength).
+Rounds are the last snapshot of each round, so every target is exactly one round's points; and each player's market value in the weeks to come. Nothing here knows about the account."""
 from collections.abc import Callable
 from typing import Any
 import datetime as dt
 import itertools
 import numpy as np
-from . import data, ids
+from . import data
 
 H, BACK, RIDGE, WEEK, GAP = 6, 3, 3.0, 7, dt.timedelta(days=4)
 POSITIONS, STATUS = ("POR", "DEF", "MED", "DEL"), ("ok", "injured", "suspended")
@@ -80,21 +80,18 @@ def learn(X: Any, y: Any, g: Any) -> Any:
     scale, shift = np.polyfit(out, y, 1)
     return scale * np.linalg.solve(A, B) + shift * (np.arange(X.shape[1]) == X.shape[1] - 1)
 
-def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horizon: int = H) -> dict[str, Any]:
-    """{ff_id: expected points in each of the next `horizon` rounds}, each round on its own fixture (what the app gave him once it is played, none without one), one further off than `H` otherwise as `H` is: one fit over every (round, rounds ahead) pair of
+def expected(d: dict[str, Any], h: list[Any], pos: dict[str, str], by: dict[str, str], slug: dict[str, str], horizon: int) -> dict[str, Any]:
+    """{ff_id: expected points in each of the `horizon` rounds after the last of `h` (`rounds`)}, each round on its own fixture (what the app gave him once it is played, none without one), one further off than `H` otherwise as `H` is: one fit over every (round, rounds ahead) pair of
     the log `d`, for the players whose club played that round's match and no other between its two snapshots."""
-    h = rounds(d)
     last, ends, news = len(h) - 1, [t for _, t, _ in h], news_stamps(h, d["calendario"], data.fetches(d, "team")[-1])
     p, old = d["points"], d["points"]["season"] < max(d["points"]["season"])
     before = dict(zip(p["ff_id"][old], zip(np.nan_to_num(p["points"][old]).tolist(), np.nan_to_num(p["games"][old]).tolist())))
     S, N, C, fixture = team_news(d, ends), team_news(d, news), clubs(d, news), fixtures(d)
     def features(k: str, i: int) -> tuple[list[Any], float]:
         """(what is known of player k at round i, his start chance)"""
-        R, (p, g) = h[i][0], h[i][2][k]
-        pp, gp = h[i - BACK][2].get(k, (0.0, 0.0))
+        R, (p, g), (pp, gp) = h[i][0], h[i][2][k], h[i - BACK][2].get(k, (0.0, 0.0))
         a = np.array([x.get(slug.get(k, ""), OFF) for x in S[:i] + [N[i]]])
-        record = [p / max(R, 1), g / max(R, 1), (p - pp) / BACK, (g - gp) / BACK, p / max(g, 1) * (g > 0), *before.get(k, (0.0, 0.0))]
-        return [*record, *a[-1], *a.mean(0), *a[-BACK:].mean(0), *[pos.get(k) == q for q in POSITIONS]], a[-1][0]
+        return [p / max(R, 1), g / max(R, 1), (p - pp) / BACK, (g - gp) / BACK, p / max(g, 1) * (g > 0), *before.get(k, (0.0, 0.0)), *a[-1], *a.mean(0), *a[-BACK:].mean(0), *[pos.get(k) == q for q in POSITIONS]], a[-1][0]
     def ahead(f: tuple[list[Any], float], k: str, i: int, r: int) -> list[Any]:
         """`features` f of player k at round i, with the fixture of r rounds later scaled by his start chance."""
         (x, start), club, power = f, C[i][0].get(k, ""), C[i][1]
@@ -112,15 +109,14 @@ def expected(d: dict[str, Any], pos: dict[str, str], slug: dict[str, str], horiz
                 X += [ahead(f[k], k, i, int(then[0] - h[i][0])) for k in ks]
                 y += [then[2][k][0] - was[2][k][0] for k in ks]
                 g += [i + r] * len(ks)
-    w, by, now = learn(np.array(X, float), np.array(y, float), np.array(g)), ids.registry(d)[0], data.at(d, "api_players_all")
+    w, now = learn(np.array(X, float), np.array(y, float), np.array(g)), data.at(d, "api_players_all")
     known = {(by.get(a), int(j)): float(p) for a, weeks in zip(now["player_id"], now["weeks"]) for j, p in (x.split(":") for x in weeks.split())}
     return {k: np.array([known.get((k, j), x * fixture.get((j, C[last][0].get(k, "")), ("", 0.5, False))[2]) for j, x in zip(itertools.count(int(h[last][0]) + 1), points)])
             for k in h[last][2] if pos.get(k) for f in [features(k, last)] for points in [np.maximum(0.0, np.array([ahead(f, k, last, r) for r in range(1, horizon + 1)], float) @ w)]}
 
-def history(d: dict[str, Any]) -> tuple[dict[str, int], dict[str, int], Any, Any]:
+def history(d: dict[str, Any], by: dict[str, str], slug: dict[str, str]) -> tuple[Any, ...]:
     """(row of each day, column of each app player_id, market values, each day's features of every player): what moves a price, namely how far his log value and his record of points and games have moved in the
     last day, the last three and the last week, his start chance, and one."""
-    by, slug = ids.registry(d)
     days = {t[:10]: dict(zip(now["player_id"], now["market_value"])) for t in data.fetches(d, "api_players_all") for now in [data.at(d, "api_players_all", t)]}
     di, pi = ({x: i for i, x in enumerate(xs)} for xs in (days, sorted(set().union(*days.values()))))
     V, stamps = np.array([[now.get(k, np.nan) for k in pi] for now in days.values()]), [day + "T2359Z" for day in days]
@@ -128,10 +124,10 @@ def history(d: dict[str, Any]) -> tuple[dict[str, int], dict[str, int], Any, Any
     start = [[now.get(slug.get(by.get(k, ""), ""), OFF)[:1] for k in pi] for now in team_news(d, stamps)]
     return di, pi, V, np.concatenate([*(S - np.concatenate([S[:g] * np.nan, S[:-g]]) for g in (1, 3, WEEK)), start, np.ones(V.shape + (1,))], 2)
 
-def values(d: dict[str, Any], days: tuple[int, ...]) -> list[dict[str, float]]:
+def values(known: tuple[Any, ...], days: tuple[int, ...]) -> list[dict[str, float]]:
     """{app player_id: expected market value} each of `days` days, whole weeks, after the last snapshot (0: now), week after week: one ridge on every week of the log, each player counting by his value, gives
     the share his value changes by in a week and `history`'s features at its end, from those at its start. All the values together stay as they are, as the game's do: what one gains others lose."""
-    _, pi, V, F = history(d)
+    _, pi, V, F = known
     X, Y = F[:-WEEK], np.concatenate([(V[WEEK:] / V[:-WEEK] - 1)[..., None], F[WEEK:]], 2)
     ok = np.isfinite(X).all(2) & np.isfinite(Y).all(2)
     A = X[ok] * V[:-WEEK][ok][:, None] / 1e6
@@ -142,9 +138,9 @@ def values(d: dict[str, Any], days: tuple[int, ...]) -> list[dict[str, float]]:
         path.append(then * np.nansum(path[-1]) / np.nansum(then))
     return [{k: float(path[n // WEEK][j]) for k, j in pi.items() if np.isfinite(V[-1, j])} for n in days]
 
-def trends(d: dict[str, Any]) -> Callable[[str, str], Any]:
+def trends(known: tuple[Any, ...]) -> Callable[[str, str], Any]:
     """(app player_id, day) -> `history`'s features of him that day and his log value, None when any is not known; a day after the last is the last."""
-    di, pi, V, feats = history(d)
+    di, pi, V, feats = known
     def trend(k: str, day: str) -> Any:
         t, j = di.get(min(day, max(di))), pi.get(k)
         x = None if t is None or j is None else np.append(feats[t][j], np.log(V[t, j]))

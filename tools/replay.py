@@ -1,23 +1,23 @@
-"""The test of the engine: play real squads forward through the season, one plan a night, and count the points. An account is any of the five managers' squads as it stood on one of the first STARTS
-evenings, EVERY few days apart, that have WARM days of log behind them, with the owner's cash or none if he owed; it is played to the last finished jornada. Everything is decided on the log as it stood
-that evening. A bid wins if it reaches what the auction really went for (or nobody bought), only free players are bought, a sale takes the offer that stood, or for a player who had none one drawn from
-the real offers over value (by rank, so the same for every engine that evening, and nearly so when the log gains or loses a few), from the second evening after he was bought (his first offer comes at the next close), each round fields the eleven the forecast
-picks at the last close before its lock, a lock in debt scores 0, and every point pays 100,000.
+"""The test of the engine: play real squads forward through the season, one plan for each close of the market, and count the points. An account is any of the five managers' squads as it stood before one of the
+first STARTS closes, EVERY few closes apart, that have WARM closes of log behind them, with the owner's cash or none if he owed; it is played to the last finished jornada. The plan is the service's own, `plan.make` of
+the log as it stood at the last look before the close and of the account, and what it says holds here: the close and the lock ahead, the prices bid, the sales made. Only what the log cannot say of a played account is
+made up here: a player who had no offer gets one drawn from the real offers over value (by rank, so the same for every engine that evening, and nearly so when the log gains or loses a few), from the second evening
+after he was bought (his first offer comes at the next close). Then the world answers: a bid wins if it reaches what the auction really went for, each round fields the best eleven of the men held at its lock, a lock
+in debt scores 0, and every point pays 100,000. Standing still is the same play with nothing on sale and no offers.
+The engine works out what an evening says of the league once, for the first account asked, and every other finds it.
 
     python tools/replay.py TREE LOG CACHE OUT         # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
     python tools/replay.py TREE LOG CACHE OUT end     # the same, the engine told that the season ends with the last finished jornada
     python tools/replay.py OLD_OUT NEW_OUT            # what each engine gains over standing still, and the new one over the old, by jornada and over the season
 
-TREE is any checkout, so two engines are compared by running it on each, both ways: the points of a season that ends are the whole account, those of one that goes on leave out what the millions held
-will still buy. Standard errors are between squads: the starts overlap, so they add no independent plays."""
-import contextlib
+TREE is any checkout whose engine is asked in this way, so two engines are compared by running it on each, both ways: the points of a season that ends are the whole account, those of one that goes on leave out what
+the millions held will still buy. Standard errors are between squads: the starts overlap, so they add no independent plays."""
 import datetime as dt
 import functools
 import itertools
 import json
 import multiprocessing
 import os
-import pickle
 import random
 import sys
 from collections.abc import Callable
@@ -26,130 +26,78 @@ from typing import Any
 
 sys.path[:0] = [sys.argv[1]] if len(sys.argv) > 4 else [str(Path(__file__).resolve().parents[1])]
 import numpy as np  # noqa: E402
-from core import clearing, data, forecast, ids, lineup, plan, state  # noqa: E402
+from core import clearing, data, forecast, lineup, plan, state  # noqa: E402
 
-CLOSE, WARM, EVERY, STARTS = "2124", 21, 3, 5
+WARM, EVERY, STARTS = 21, 3, 5
 Plays = dict[tuple[str, str], dict[int, Any]]
 
 
 def main(log: str, cache: str, out: str, season: str = "") -> None:
     d = data.load(log, state.TABLES, cache)
-    hist = forecast.rounds(d)
+    hist, listings, looks = forecast.rounds(d), clearing.closed(d), data.fetches(d, "api_market")
     points = {b[0]: {k: p - a[2].get(k, (0.0, 0.0))[0] for k, (p, _) in b[2].items()} for a, b in zip(hist, hist[1:])}
-    evening = {s[:10]: s for s in data.fetches(d, "api_market") if s[11:15] <= CLOSE and s >= data.fetches(d, "api_players_all")[0]}
-    sold_for = {(p, at[:10]): float(m) for k, p, at, m in zip(*(d["api_activity"][c] for c in ("kind", "player_id", "at", "amount"))) if k == "buy"}
-    ours = {(m.player, m.end[:10]) for m in clearing.closed(d["api_market"], d["api_activity"], data.fetches(d, "api_activity")[-1]) if m.over == 0}
-    sold_for = {k: m for k, m in sold_for.items() if k not in ours}
-    real_account, tonight = state.account, dict[Any, Any]()
-    last = max(points) if season == "end" else max(d["calendario"]["jornada"])
-
-    for f, name in ((forecast, "history"), (forecast, "rounds"), (forecast, "expected"), (forecast, "values"), (ids, "registry"), (clearing, "closed"), (forecast, "trends"), (clearing, "rivals")):
-        if hasattr(f, name):
-            setattr(f, name, _once(getattr(f, name), tonight))
+    paid, last = {(m.player, m.end): m.over for m in listings}, max(points) if season == "end" else max(d["calendario"]["jornada"])
     ratios = sorted(m / v for t in data.fetches(d, "api_offer") for q in [data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
-              for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
+                    for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
+    closes = sorted({(stamp(dt.datetime.fromisoformat(m.end)), m.end[:10]) for m in listings})
+    evenings = [(day, max(seen)) for (before, _), (close, day) in itertools.pairwise(closes) for seen in [[t for t in looks if before < t <= close]] if seen and before >= data.fetches(d, "api_players_all")[0]]
+    warm = [(day, look) for day, look in evenings if (dt.date.fromisoformat(day) - dt.date.fromisoformat(evenings[0][0])).days >= WARM]
+    accounts = list(itertools.product([day for day, _ in warm[::EVERY][:STARTS]], sorted(set(data.at(d, "api_teams")["manager"]))))
+    live = list[dict[str, Any]]()
 
-    @functools.lru_cache(1)
-    def past(day: str) -> dict[str, Any]:
-        """The log as it stood that evening, its calendar without the jornadas after the `last`."""
-        q = data.upto(d, evening[day])
-        return dict(q, calendario={c: v[q["calendario"]["jornada"] <= last] for c, v in q["calendario"].items()})
-
-    def value(day: str) -> dict[str, float]:
-        v = data.at(past(day), "api_players_all")
-        return dict(zip(v["player_id"], v["market_value"].tolist()))
-
-    def squads(day: str) -> dict[str, dict[str, str]]:
-        """{manager: {player_id: name}} of the evening."""
-        t, out = data.at(past(day), "api_teams"), dict[str, dict[str, str]]()
-        for m, p, n in zip(t["manager"], t["player_id"], t["player_name_full"]):
-            if p:
-                out.setdefault(m, {})[p] = n
-        return out
-
-    def night(x: dict[str, Any], day: str, a: dict[str, Any], v: dict[str, float]) -> dict[str, Any]:
-        """The engine's plan of the evening for the account x, which is left as the plan makes it."""
-        mine = x["mine"]
-        team = {r["player_team_id"]: r["player_id"] for r in a["squad"]}
-        stood = {team[o["player_team_id"]]: o["money"] for o in a["offers"]}
-        offer = {p: stood.get(p, v.get(p, 0.0) * ratios[int(random.Random(p + day).random() * len(ratios))]) for p in mine if p not in x["fresh"]}
-        sim = dict(a, cash=x["cash"], market=[m for m in a["market"] if m["seller"] == "marketPlayerLeague"], offers=[dict(player_team_id=p, money=m) for p, m in offer.items() if m],
-                   squad=[dict(manager=state.ME, player_id=p, player_name_full=n, market_value=v.get(p, 0.0), player_team_id=p) for p, n in mine.items()])
-        setattr(state, "account", lambda _: sim)
-        p = plan.make(past(day))
-        setattr(state, "account", real_account)
+    def night(x: dict[str, Any], day: str, q: data.Log, real: dict[str, Any], value: dict[str, float], following: str) -> dict[str, Any]:
+        """The account x played from this evening's look at the log, `q`, where the owner's account is `real`, to the look `following`."""
+        stood = {r["player_id"]: o["money"] for o in real["offers"] for r in real["squad"] if r["player_team_id"] == o["player_team_id"]}
+        def offer(p: str) -> float:
+            return float(stood.get(p) or value.get(p, 0.0) * ratios[int(random.Random(p + day).random() * len(ratios))])
+        squad = [dict(r, market_value=value.get(r["player_id"], 0.0)) for r in x["squad"]]
+        offers = [dict(player_team_id=r["player_team_id"], money=offer(r["player_id"]), expires_at="") for r in squad if r["player_id"] not in x["fresh"] and r["market_value"]]
+        p = plan.make(q, dict(real, cash=x["cash"], squad=squad, offers=offers if x["act"] else [], market=[dict(m, bid_money=0.0) for m in real["market"]] if x["act"] else []))
         sold, bids = p["chosen"][1]
-        rows = {m["name"]: m for m in p["market"]}
-        for k in [k for k, n in mine.items() if n in sold]:
-            x["cash"] += offer[k]
-            del mine[k]
-        won = [n for n in bids if rows[n]["price"] >= sold_for.get((rows[n]["app"], day), 0.0)]
-        for n in won:
-            x["cash"] -= rows[n]["price"]
-            mine[rows[n]["app"]] = n
-        x["fresh"] = {rows[n]["app"] for n in won}
-        return p
+        men, cash = [r for r in p["squad"] if r["name"] not in sold], x["cash"] + sum(o["money"] for o in p["offers"] if o["name"] in sold)
+        won = [m for m in p["market"] if m["name"] in bids and clearing.chance((np.array([paid[m["app"], m["expires_at"]]]), np.ones(1)), m["bid"])]
+        rows = {r["player_id"]: r for r in [*(dict(m, player_team_id=m["player_id"]) for m in real["market"]), *squad]}
+        x.update(cash=cash - sum(m["price"] for m in won), squad=[rows[r["app"]] for r in men + won], fresh={m["app"] for m in won})
+        if stamp(p["lock"]) <= following and p["jornada"] in points:
+            held, money = (men + won, x["cash"]) if p["close"] < p["lock"] else (men, cash)
+            plays = lineup.best(np.array([r["pos"] for r in held]), np.array([r["e"] for r in held]), np.array([[bool(r["pos"]) for r in held]]), False)[1][0] if money >= 0 else [False] * len(held)
+            eleven = [r["ff"] for r, on in zip(held, plays) if on]
+            got = sum(points[p["jornada"]].get(k, 0.0) for k in eleven)
+            x["cash"] += 1e5 * got
+            x["elevens"].append(eleven)
+            x["trace"].append((int(p["jornada"]), got, (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6))
+        return x
 
-    def know(day: str) -> dict[str, Any]:
-        """What the evening holds whatever the account: the next `jornada` to lock after its close and, when that one's points are known, the `field` ({player_id: (ff_id, position, points forecast for it)}))
-        and all else the engine works out (`kept`, by `_once`'s keys)."""
-        q = past(day)
-        jornada = state.lock(data.upto(d, evening[day]), dt.datetime.fromisoformat(day + "T" + CLOSE + "Z"))[0]
-        if jornada > max(points):
-            return dict(jornada=jornada)
-        tonight.clear()
-        p = night(dict(mine=squads(day)[state.ME], cash=0.0, fresh=set()), day, real_account(q), value(day))
-        pos = {k: plan.POS.get(x, "") for k, x in zip(q["market"]["ff_id"], q["market"]["position"])}
-        field, kept = {a: (k, pos[k], float(p["e"][k][0])) for a, k in ids.registry(q)[0].items() if k in p["e"]}, dict[Any, bytes]()
-        for k, x in tonight.items():
-            with contextlib.suppress(AttributeError, TypeError, pickle.PicklingError):
-                kept[k] = pickle.dumps(x)
-        return dict(jornada=jornada, field=field, kept=kept)
-
-    days = [x for x in sorted(evening) if (dt.date.fromisoformat(x) - dt.date.fromisoformat(min(evening))).days >= WARM]
-    known = dict(zip(days, _each(know, days)))
-    accounts = list(itertools.product(days[::EVERY][:STARTS], sorted(set(data.at(d, "api_teams")["manager"]))))
-    cores = os.cpu_count() or 1
-
-    def play(part: int) -> list[dict[str, Any]]:
-        """One core's part of the accounts, each played with and without the engine (`act`): a row each, its `trace` the (jornada, points, millions held after it) of every jornada, its `elevens` their ff_ids."""
-        live = list[dict[str, Any]]()
-        for day, tomorrow in itertools.pairwise(days):
-            now = known[day]
-            if now["jornada"] > max(points):
-                break
-            tonight.clear()
-            tonight.update({k: pickle.loads(x) for k, x in now["kept"].items()})
-            a, v = real_account(past(day)), value(day)
-            live += [dict(start=day, who=m, act=act, mine=dict(squads(day).get(m, {})), cash=max(a["cash"], 0.0), fresh=set[str](), trace=[], elevens=[])
-                     for start, m in accounts[part::cores] if start == day for act in (False, True)]
-            for x in live:
-                if x["act"]:
-                    night(x, day, a, v)
-                if known[tomorrow]["jornada"] != now["jornada"]:
-                    men = [now["field"][p] for p in x["mine"] if p in now["field"]]
-                    plays = lineup.best(np.array([r[1] for r in men]), np.array([[r[2]] for r in men]), np.ones((1, len(men)), bool), False)[1][0] if men and x["cash"] >= 0 else ()
-                    eleven = [r[0] for r, on in zip(men, plays) if on]
-                    got = sum(points[now["jornada"]].get(k, 0.0) for k in eleven)
-                    x["cash"] += 1e5 * got
-                    x["elevens"].append(eleven)
-                    x["trace"].append((int(now["jornada"]), got, (x["cash"] + sum(v.get(p, 0.0) for p in x["mine"])) / 1e6))
-        return [{c: x[c] for c in ("start", "who", "act", "trace", "elevens")} for x in live if x["trace"]]
-
-    rows = sorted((x for part in _each(play, range(cores)) for x in part), key=lambda x: (x["who"], x["start"]))
-    Path(out).write_text("".join(json.dumps(x) + "\n" for x in rows))
+    for (day, look), (_, following) in itertools.pairwise(warm):
+        if look >= hist[-1][1]:
+            break
+        q = data.upto(d, look)
+        q = data.Log(q, calendario={c: v[q["calendario"]["jornada"] <= last] for c, v in q["calendario"].items()})
+        real, prices = state.account(q), data.at(q, "api_players_all")
+        live += [dict(start=day, who=m, act=act, squad=state.account(q, m)["squad"], cash=max(real["cash"], 0.0), fresh=set[str](), trace=[], elevens=[]) for start, m in accounts if start == day for act in (False, True)]
+        plan.make(q, real)
+        live = _each(functools.partial(night, day=day, q=q, real=real, value=dict(zip(prices["player_id"], prices["market_value"].tolist())), following=following), live)
+    rows = sorted((x for x in live if x["trace"]), key=lambda x: (x["who"], x["start"], x["act"]))
+    Path(out).write_text("".join(json.dumps({c: x[c] for c in ("start", "who", "act", "trace", "elevens")}) + "\n" for x in rows))
 
 
-def _each(work: Callable[[Any], Any], xs: Any) -> list[Any]:
-    """work(x) of each x, shared among the cores by processes forked now, which see all that is known here."""
-    setattr(sys.modules[__name__], "_work", work)
-    with multiprocessing.get_context("fork").Pool() as pool:
-        return pool.map(_do, xs, 1)
+def _each(work: Callable[[Any], Any], xs: list[Any]) -> list[Any]:
+    """work(x) of each x, in no order, shared among the cores by processes forked now, which find all that is worked out here."""
+    fork, cores = multiprocessing.get_context("fork"), os.cpu_count() or 1
+    def part(n: int, result: Any) -> None:
+        result.send([work(x) for x in xs[n::cores]])
+    ends = list[Any]()
+    for n in range(cores):
+        mine, its = fork.Pipe(False)
+        fork.Process(target=part, args=(n, its)).start()
+        its.close()
+        ends.append(mine)
+    return [x for end in ends for x in end.recv()]
 
 
-def _do(x: Any) -> Any:
-    """What `_each` left to do, by name, since a pool cannot send a closure."""
-    return getattr(sys.modules[__name__], "_work")(x)
+def stamp(t: dt.datetime) -> str:
+    """A moment as the log writes it."""
+    return t.astimezone(dt.UTC).strftime("%Y-%m-%dT%H%MZ")
 
 
 def report(name: str, old: Plays, new: Plays) -> None:
@@ -176,16 +124,6 @@ def compare(old: str, new: str) -> None:
     report("old over standing still", plays(was, False), plays(was, True))
     report("new over standing still", plays(now, False), plays(now, True))
     report("new over old", plays(was, True), plays(now, True))
-
-
-def _once(f: Any, tonight: dict[Any, Any]) -> Any:
-    """f with its results kept in `tonight`, by its name and plain arguments, until that is emptied for the next evening: every account sees the same log."""
-    def g(d: Any, *a: Any) -> Any:
-        key = (f.__module__, f.__name__, *(x for x in a if isinstance(x, (int, float, str, tuple))))
-        if key not in tonight:
-            tonight[key] = f(d, *a)
-        return tonight[key]
-    return g
 
 
 if __name__ == "__main__":

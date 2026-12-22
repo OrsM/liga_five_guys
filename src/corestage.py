@@ -12,7 +12,7 @@ def main() -> None:
     """Write reports/decisions.json from the log as it stands: the board, when the pages of each table were last read (`sources`; stale when one due in the last fetch was not, or when it is `unlike` itself), and which of the account's are stale, in words (`unread`)."""
     now, pages, last = datetime.now(timezone.utc), ingest.state(), ingest.latest_stamp() or ""
     d = data.load(str(ingest.TIDY / "parsed.jsonl"), state.TABLES, str(ingest.TIDY / "rows.pkl"))
-    p = plan.make(d)
+    p = plan.make(d, state.account(d))
     wrong = unlike(d, (*publish.NEWS, "api_market", "api_offer"))
     fresh = {k for k, r in pages.items() if r["sig"] and (page := source_for(k)) and (r["seen"] == last or not k.startswith(tuple(publish.PAGES)) and not ingest.due(page, pages, last))}
     wanted = {t: set(d[t]["page"]) for t in state.TABLES} | {"api_offer": {"api_offer_" + r["player_team_id"] for r in p["acc"]["squad"]}}

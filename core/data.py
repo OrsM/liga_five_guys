@@ -10,7 +10,11 @@ import numpy as np
 
 OPEN = "9"
 
-def load(path: str, tables: dict[str, tuple[str, ...]], cache: str) -> dict[str, dict[str, Any]]:
+class Log(dict[str, dict[str, Any]]):
+    """The columns of each table; it does not change once made and is known by its identity, so what is worked out from it can be kept."""
+    __hash__ = object.__hash__  # type: ignore[assignment]
+
+def load(path: str, tables: dict[str, tuple[str, ...]], cache: str) -> Log:
     """The columns of `tables` ({table: columns kept}) and of `fetch` (observed_at, table, page). Which document a page showed at each snapshot is the index's to say: a page back to an earlier one shows it again."""
     def table(page: str) -> str:
         return "team" if page.startswith("team_") else page.rstrip("0123456789").rstrip("_")
@@ -48,7 +52,7 @@ def load(path: str, tables: dict[str, tuple[str, ...]], cache: str) -> dict[str,
         pickle.dump((rows, offset, turns, mark), open(cache + ".tmp", "wb"), protocol=5)
         os.replace(cache + ".tmp", cache)
     names = {t: ("observed_at", "until", "page", *c) for t, c in tables.items()} | {"fetch": ("observed_at", "table", "page")}
-    return {t: {c: _column(c, v) for c, v in zip(names[t], zip(*r))} for t, r in rows.items()}
+    return Log({t: {c: _column(c, v) for c, v in zip(names[t], zip(*r))} for t, r in rows.items()})
 
 def _column(name: str, v: tuple[str, ...]) -> Any:
     """Numbers, blank as nan, when every value is one and it is no id or stamp; else text."""
@@ -66,7 +70,7 @@ def at(d: dict[str, Any], t: str, when: str | None = None) -> dict[str, Any]:
     x, end = d[t], when or fetches(d, t)[-1]
     return {c: v[m] for m in [(x["observed_at"] <= end) & (x["until"] > end)] for c, v in x.items()}
 
-def upto(d: dict[str, Any], when: str) -> dict[str, Any]:
+def upto(d: Log, when: str) -> Log:
     """The log as it stood at stamp `when`: the rows seen by then, those that left later still there."""
     cut = {t: {c: v[x["observed_at"] <= when] for c, v in x.items()} for t, x in d.items()}
-    return {t: x if t == "fetch" else {**x, "until": np.where(x["until"] <= when, x["until"], OPEN)} for t, x in cut.items()}
+    return Log({t: x if t == "fetch" else {**x, "until": np.where(x["until"] <= when, x["until"], OPEN)} for t, x in cut.items()})

@@ -34,7 +34,7 @@ def by_value(d: dict[str, Any]) -> dict[str, str]:
     for pair, c in count.most_common():
         for side in enumerate(pair):
             rows.setdefault(side, []).append(c)
-    return {a: k for (a, k), c in count.items() if all(x[0] == c and x[1:2] != [c] for x in (rows[0, a], rows[1, k]))}
+    return {a: k for (a, k), c in sorted(count.items()) if all(x[0] == c and x[1:2] != [c] for x in (rows[0, a], rows[1, k]))}
 
 def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     """({app player_id: ff_id}, {ff_id: team-page slug}) from the log alone. App ids link by market value (`by_value`); one that has no value match yet links by name within his club, the club being
@@ -43,8 +43,7 @@ def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     spellings: dict[str, dict[str, set[str]]] = {}
     for k, n in {*zip(d["points"]["ff_id"], d["points"]["player_name_full"]), *zip(d["market"]["ff_id"], d["market"]["name"])}:
         spellings.setdefault(club.get(k, ""), {}).setdefault(k, set()).add(n)
-    by_app = by_value(d)
-    team = dict(zip(d["api_players_all"]["player_id"], d["api_players_all"]["team_id"]))
+    by_app, team = by_value(d), dict(zip(d["api_players_all"]["player_id"], d["api_players_all"]["team_id"]))
     votes = Counter((team.get(a, ""), club.get(k, "")) for a, k in by_app.items())
     for a, n in {a: n for t in ("api_teams", "api_market") for a, n in zip(d[t]["player_id"], d[t]["player_name_full"]) if a not in by_app}.items():
         c = max((c for t, c in votes if t == team.get(a)), key=lambda c: votes[team[a], c], default=None)
