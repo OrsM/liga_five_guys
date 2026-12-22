@@ -81,14 +81,14 @@ class Search:
         return [sum(p * w for (p, _), w in zip(self.wins[bids], worth)) for _, bids in plans]
 
     def best(self, beam: int = 5) -> list[tuple[float, Plan]]:
-        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, while a step adds more than the share STEP of the plan's gain on the start, or one is dropped, while the plan is better without it. It starts from the squad as it is, less the sales that pay a debt at the last close before the lock (`owed`), with, when no later close can, each smallest set of bids that makes it eleven, since no one of them gains alone."""
+        """The plans seen, best first, each (worth, plan): one action is added or a sale and a bid at once, from the best `beam` plans, while a step adds more than the share STEP of the plan's gain on the start, or one is dropped, while the plan is better without it. It starts from the squad as it is, less the sales that pay a debt at the last close before the lock (`owed`), with, when no later close can, each smallest set of bids that makes it eleven, since no one of them gains alone; and from the bids that stand, so that one is only withdrawn when the plan is better without it."""
         none, sold = frozenset[str](), self.owed()
         paid = ([p for men in itertools.combinations(self.market, k) for p in [(sold, frozenset(men))] if self.allowed(p)] for k in range(0 if self.later else 12))
         full = ([p for p, plays in zip(ps, lineup.best(self.pos, self.e[:, :1], self.mine ^ self.among([sum(self.names[n] for n in s | b) for s, b in ps]), False)[1]) if plays.any()] for ps in paid if ps)
         starts = next(filter(None, full), [(sold, none)])
-        found = dict(zip([(none, none), *starts], self.worths([(none, none), *starts])))
-        kept = sorted(starts, key=lambda p: -found[p])[:beam]
-        least = found[kept[0]]
+        held = [p for p in [(sold, frozenset(n for n, m in self.market.items() if m.get("placed")))] if p[1] and self.allowed(p)]
+        found = dict(zip([(none, none), *starts, *held], self.worths([(none, none), *starts, *held])))
+        kept, least = sorted(dict.fromkeys(starts + held), key=lambda p: -found[p])[:beam], max(found[p] for p in starts)
         while kept:
             grown: dict[Plan, float] = {}
             steps: list[tuple[Plan, ...]] = [((sold, bids), (sold | s, bids), (sold, bids | b), (sold | s, bids | b)) for sold, bids in kept
