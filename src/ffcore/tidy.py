@@ -7,11 +7,10 @@ from pathlib import Path
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-__all__ = ["ROOT", "TIDY", "REPORTS", "input_path", "csv_string"]
+__all__ = ["ROOT", "TIDY", "input_path", "csv_string"]
 
 ROOT = Path(os.environ.get("FF_ROOT", "./data"))
 TIDY = ROOT / "tidy"
-REPORTS = Path(os.environ.get("LFG_REPORTS", "reports"))
 
 
 def input_path(name: str) -> Path:
