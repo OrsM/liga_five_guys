@@ -11,14 +11,13 @@ def make(d: dict[str, Any], horizon: int = forecast.H) -> dict[str, Any]:
     """A dict of everything the plan rests on: the account `acc`, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app proposes, and `value_win` its chance), the forecasts
     `e` from the next lock on (`skip` rounds are already locked), `end` (value at the horizon), the points a million `beta` (the slope, over the league, of the points after the horizon on market value), the next `close` of the market and `lock` (of `jornada`), the `search` and the plan `chosen`."""
     acc = state.account(d)
-    at = dt.datetime.strptime(acc["cut"] + "+0000", "%Y-%m-%dT%H%MZ%z")
-    jornada, lock = state.lock(d, at)
+    jornada, lock = state.lock(d, acc["cut"])
     pos = {k: POS.get(p, "") for k, p in zip(d["market"]["ff_id"], d["market"]["position"])}
     by_id, slug = ids.registry(d)
     left, skip = max(1, int(max(d["calendario"]["jornada"]) - jornada + 1)), int(jornada - forecast.rounds(d)[-1][0] - 1)
     horizon = min(horizon, left)
     e = {k: v[skip:] for k, v in forecast.expected(d, pos, slug, skip + left).items()}
-    now, due, ends = forecast.values(d, (0, max(0, (lock - at).days), 7 * horizon))
+    now, due, ends = forecast.values(d, (0, max(0, (lock - acc["cut"]).days), 7 * horizon))
     rivals = clearing.rivals(clearing.closed(d["api_market"], d["api_activity"], data.fetches(d, "api_activity")[-1]), forecast.trends(d))
     app = {k: a for a, k in by_id.items()}
     league = [k for k in e if app.get(k) in now]

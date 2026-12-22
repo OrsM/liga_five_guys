@@ -218,9 +218,9 @@ def _selftest_account() -> None:
     def table(page: str, **cols: list[Any]) -> dict[str, Any]:
         n = len(next(iter(cols.values())))
         text: Any = object
-        return {k: np.array(v, text if isinstance(v[0], str) else float) for k, v in {"observed_at": ["1"] * n, "until": ["9"] * n, "page": [page] * n, **cols}.items()}
+        return {k: np.array(v, text if isinstance(v[0], str) else float) for k, v in {"observed_at": ["2026-12-22T0900Z"] * n, "until": ["9"] * n, "page": [page] * n, **cols}.items()}
     pages = ("api_teams", "api_leagues", "api_offer", "api_market", "api_lineup")
-    log = {"fetch": {"observed_at": np.array(["1"] * 5, object), "table": np.array(pages, object), "page": np.array(pages, object)},
+    log = {"fetch": {"observed_at": np.array(["2026-12-22T0900Z"] * 5, object), "table": np.array(pages, object), "page": np.array(pages, object)},
            "api_teams": table("api_teams", manager=[state.ME], player_id=["1"], player_name=["A."], player_name_full=["A"], market_value=[1.0], player_team_id=["7"]),
            "api_leagues": table("api_leagues", money=[5.0]), "api_lineup": table("api_lineup", player_id=["1"]),
            "api_offer": table("api_offer", player_team_id=["7", "7", "7", "8"], money=[3e6, 4e6, 2e6, 9e6], status=["pending"] * 4, expires_at=["x"] * 4),

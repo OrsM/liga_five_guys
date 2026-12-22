@@ -20,7 +20,7 @@ def account(d: dict[str, Any]) -> dict[str, Any]:
     owner = dict(zip(teams["player_id"].tolist(), teams["manager"].tolist()))
     market = [r for r in rows(data.at(d, "api_market"), "player_id", "player_name", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at", "bid_money") if r["status"] == "on_sale" and owner.get(r["player_id"], ME) == ME]
     eleven = [r["player_name_full"] for r in squad if r["player_id"] in data.at(d, "api_lineup")["player_id"]]
-    return dict(cut=data.fetches(d, "api_teams")[-1], cash=float(data.at(d, "api_leagues")["money"][0]), squad=squad, eleven=eleven, offers=offers, market=market)
+    return dict(cut=dt.datetime.strptime(data.fetches(d, "api_teams")[-1] + "+0000", "%Y-%m-%dT%H%MZ%z"), cash=float(data.at(d, "api_leagues")["money"][0]), squad=squad, eleven=eleven, offers=offers, market=market)
 
 def lock(d: dict[str, Any], now: dt.datetime) -> tuple[Any, dt.datetime]:
     """(jornada, moment) of the next lock after `now`: a jornada locks at the first kickoff of its main block. Once the last one has locked, the jornada after it, at that lock."""
