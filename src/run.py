@@ -253,6 +253,36 @@ def _selftest_log() -> None:
                 assert sorted("" if x != x else "%.0f" % x for x in got) == sorted(want[n]), (when, cache, got)
 
 
+def _selftest_unlike() -> None:
+    """A table that goes on as before is like itself; one that loses a word, a column, a club or some rows, that changes unit or stops moving is not, the next day too, and a change as large as those of the season is."""
+    import corestage  # noqa: F401 -- puts core/ on the path
+    from datetime import date, timedelta
+    import numpy as np
+    from unlike import WARM, unlike
+    text: Any = object
+    days = [(date(2026, 9, 1) + timedelta(n)).isoformat() + "T0900Z" for n in range(WARM + 10)]
+    clubs = np.array(["a", "b", "c", "d"] * 6, text)
+
+    def log(change: dict[str, Any], since: int, keep: int = 24, stop: int = 99) -> dict[str, Any]:
+        """A page of 24 players a day whose values wander, showing `change` and its first `keep` rows from day `since` on, and not moving after day `stop`; another table is read every day."""
+        rows: list[dict[str, Any]] = []
+        shown = [n for n in range(len(days)) if n <= stop]
+        for n, i in enumerate(shown):
+            full = {"club": clubs, "status": np.array(["ok"] * (22 + i % 2) + ["injured"] * (2 - i % 2), text), "value": np.arange(1.0, 25) * 1e6 * (1 + i % 3 / 10), **(change if i >= since else {})}
+            size = keep if i >= since else 24
+            rows.append({**{c: v[:size] for c, v in full.items()}, "observed_at": np.array([days[i]] * size, text), "until": np.array([days[shown[n + 1]] if n + 1 < len(shown) else "9"] * size, text), "page": np.array(["market"] * size, text)})
+        seen = [(days[i], "market") for i in shown] + [(day, "other") for day in days]
+        return {"market": {c: np.concatenate([r[c] for r in rows]) for c in rows[0]}, "fetch": {"observed_at": np.array([a for a, _ in seen], text), "table": np.array([b for _, b in seen], text)}}
+    last = len(days) - 1
+    assert not unlike(log({}, 99), ("market",)) and not unlike(log({}, 99, stop=last - 1), ("market",)), "as before, and not read yet today"
+    wrong: list[dict[str, Any]] = [{"status": np.array([""] * 24, text)}, {"status": np.array(["fit"] * 24, text)}, {"value": np.zeros(24)}, {"value": np.arange(1.0, 25) * 1e3},
+                                   {"value": np.arange(1.0, 25) * 1e9}, {"club": np.array(["a", "b", "c", "e"] * 6, text)}]
+    for since in (last, last - 1, last - 5):
+        assert all(unlike(log(x, since), ("market",)) for x in wrong) and unlike(log({}, since, keep=12), ("market",)), since
+    assert unlike(log({}, 99, stop=last - 2), ("market",)), "a page that moved every day has not for a whole one"
+    assert not unlike(log({"value": np.arange(1.0, 25) * 1.25e6}, last), ("market",)), "no more than the season's own ups and downs"
+
+
 def _selftest_board() -> None:
     """The board of a small plan: one row a move, whether a bid stands, one meaning of gain, and the swaps only once the squad can no longer change."""
     import corestage  # noqa: F401 -- puts core/ on the path
@@ -421,6 +451,7 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         _selftest_runs()
         _selftest_log()
+        _selftest_unlike()
         _selftest_account()
         _selftest_board()
         _selftest_season()

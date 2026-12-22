@@ -38,7 +38,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 - Scopes of agents running together do not overlap. Each has its own worktree and `TMPDIR` under `~/.cache` (`/tmp` is a small tmpfs).
 - Agent worktrees start from `origin/main`: push main before spawning.
 - The brief names these commands: `tools/gate --changed` per commit, `tools/gate --full` before the merge.
-- On a copy, bring `parsed.jsonl` and `snapindex.json` along: without them every raw snapshot is parsed again (9 minutes).
+- On a copy, bring `parsed.jsonl` and `snapindex.json` along: without them every raw snapshot is parsed again (9 minutes, 28 on a busy box).
 - Every heavy or long job that is not `lfg.service` runs bare through `tools/gate` or `tools/locked-run CMD` (the shared lock and `tools/capped`, `LFG_CAP`, default 1500M): never an uncapped job, and never your own `flock` or `capped` chain around the gate. The box has 3.8 GB: on 2026-11-17 an uncapped sweep run made the OOM killer take down the Remote Control server and archive the phone session. Run at most two heavy jobs at once.
 - Report the lock wait apart from the run time (the gate and `tools/locked-run` print both): a slow run behind another job is not a slow change.
 - Never run a tool against the live `data/` or `store/`: use a scratch copy, with `FF_ROOT` under `~/.cache`.
@@ -56,6 +56,6 @@ tools/gate --changed     # per commit: ruff, frontiers, mypy and the suites of t
 tools/gate --full        # before a merge: ruff, frontiers, mypy and every suite
 ```
 
-Run the gate bare: it takes the shared lock and the memory cap itself, and prints the flock wait, the run time and the peak memory. Any other heavy job goes through `tools/locked-run CMD`, at most two at once. The gate has no suite for `core/`: check a change there with `mypy --strict core` and `tools/replay.py`, and compare the board before and after.
+Run the gate bare: it takes the shared lock and the memory cap itself, and prints the flock wait, the run time and the peak memory. Any other heavy job goes through `tools/locked-run CMD`, at most two at once. The gate's only tests of `core/` are those in `src/run.py` (the log, the account, the board's shape): check a change there with `mypy --strict core` and `tools/replay.py` too, and compare the board before and after.
 
 Run Python with `PYTHONPATH=src ~/.local/bin/uv run --frozen python <file> --selftest`.

@@ -1,30 +1,20 @@
 """Layer check (CLAUDE.md, principle 2: a layer reads only what an earlier layer exports), read-only.
-Parses every .py under src/ and src/ffcore with ast and maps each module to its layer through OWNS (layers in order:
-rules, ingest, forecast, decision, board, grading, run). An import of a module of a LATER layer, anywhere in the file (lazy imports inside
-functions and in self-tests counted: a self-test's import is hashed into the parse cache key like any other), is a crossing, printed grouped by the importing
-layer with file:line. Every module of src/ is assigned (a module in no layer is listed as unassigned and not checked: a new one must be added).
-A for statement or comprehension that unpacks an Inputs row by position, in production code (top-level _selftest
-functions excluded), is a crossing of its module as well.
-Exit 1 if there is one. `--table` prints the layers and their modules as markdown."""
+Parses every .py under src/ and src/ffcore with ast and maps each module to its layer through OWNS (layers in order: rules, ingest, run). An
+import of a module of a LATER layer, anywhere in the file (lazy imports inside functions and in self-tests counted: a self-test's import is
+hashed into the parse cache key like any other), is a crossing, printed grouped by the importing layer with file:line. Every module of src/ is
+assigned: one in no layer fails the check, and so does a name in OWNS that is no module.
+Exit 1 if there is one."""
 import ast
-import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
-ORDER = ["rules", "ingest", "forecast", "decision", "board", "grading", "run"]
-OWNS = {**dict.fromkeys(["pricing", "parse", "text", "names", "stats", "source", "auth", "publish"], "rules"),
-        **dict.fromkeys(["ingest", "crosswalk", "league", "jornadas", "tidy", "identity", "state", "current",
-                         "season_facts", "ledger", "auction_facts", "conduct", "lockcheck", "sources", "footballdata", "futbolfantasy",
-                         "laliga_api", "source_health", "fitted", "signals"], "ingest"),
-        **dict.fromkeys(["forecast", "forecast_facts", "price_fold", "eleven"], "forecast"),
-        **dict.fromkeys(["auction", "auction_table", "inflow", "decision", "hurdle", "offers", "valuation", "worth", "approach", "recourse", "fixtures", "cashaudit", "cashloss", "decision_facts",
-                         "loader"], "decision"),
-        **dict.fromkeys(["board", "shadow"], "board"),
-        **dict.fromkeys(["grading", "salegrade", "pricegrade", "swapgrade", "availgrade", "availcal", "health", "odds", "reliagrade", "winprice", "shadowgrade"], "grading"),
-        **dict.fromkeys(["act", "run", "runstatus", "bidlimit", "bidcall"], "run")}
+ORDER = ["rules", "ingest", "run"]
+OWNS = {**dict.fromkeys(["parse", "text", "names", "source", "auth", "publish"], "rules"),
+        **dict.fromkeys(["ingest", "league", "tidy", "sources", "futbolfantasy", "laliga_api"], "ingest"),
+        **dict.fromkeys(["act", "unlike", "corestage", "run", "runstatus"], "run")}
 
 
 class Crossing(NamedTuple):
@@ -32,11 +22,6 @@ class Crossing(NamedTuple):
     line: int
     layer: str
     what: str
-
-
-def prod(text: str) -> str:
-    """A Python file's production code: its top-level _selftest functions blanked (line numbers kept)."""
-    return re.sub(r"(?ms)^def _selftest\w*\(.*?(?=^\S)", lambda m: re.sub(r"[^\n]", "", m.group()), text + "\nX")[:-2]
 
 
 def imported(tree: ast.AST, modules: set[str]) -> list[tuple[int, str]]:
@@ -58,30 +43,9 @@ def imported(tree: ast.AST, modules: set[str]) -> list[tuple[int, str]]:
     return sorted(set(out))
 
 
-def unpacks_inp(target: ast.expr, iterable: ast.expr) -> bool:
-    """A loop target that is a tuple or list, over an attribute of inp: the fields of an Inputs row read by position."""
-    return (isinstance(target, (ast.Tuple, ast.List)) and isinstance(iterable, ast.Attribute)
-            and isinstance(iterable.value, ast.Name) and iterable.value.id == "inp")
-
-
-def positional_reads(text: str) -> list[int]:
-    """The lines of a Python file with a for statement or comprehension that unpacks an Inputs row by position."""
-    hits = []
-    for n in ast.walk(ast.parse(prod(text))):
-        if isinstance(n, ast.For):
-            pairs = [(n.target, n.iter)]
-        elif isinstance(n, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
-            pairs = [(g.target, g.iter) for g in n.generators]
-        else:
-            continue
-        if any(unpacks_inp(t, i) for t, i in pairs):
-            hits.append(n.lineno)
-    return sorted(hits)
-
-
 def crossings(sources: Mapping[str, str]) -> list[Crossing]:
     """The crossings of the modules whose text is given, by module stem: each import of a later layer's module by a
-    module in an earlier one, each positional read of an Inputs row by a module in a layer."""
+    module in an earlier one."""
     stems = set(sources)
     found = []
     for stem, text in sorted(sources.items()):
@@ -91,7 +55,6 @@ def crossings(sources: Mapping[str, str]) -> list[Crossing]:
         for line, other in imported(ast.parse(text), stems):
             if ORDER.index(OWNS.get(other, layer)) > ORDER.index(layer):
                 found.append(Crossing(stem, line, layer, "imports %s, of the later layer %s" % (other, OWNS[other])))
-        found += [Crossing(stem, line, layer, "unpacks an Inputs row by position") for line in positional_reads(text)]
     return found
 
 
@@ -123,35 +86,16 @@ def dependents(graph: Mapping[str, set[str]], changed: set[str]) -> set[str]:
     return out
 
 
-def table() -> str:
-    rows = ["| Layer | Modules |", "|---|---|"]
-    rows += [f"| {m} | {', '.join(sorted(s for s, o in OWNS.items() if o == m))} |" for m in ORDER]
-    return "\n".join(rows)
-
-
 def _selftest() -> None:
-    """A later layer's import is a crossing, in any form and lazily; an earlier or same layer's, a utility's and a
-    self-test's are not; a clean graph has none."""
-    clean = {"state": "x = 1\n", "forecast_facts": "from ffcore import state\n", "auction": "from ffcore.forecast_facts import f\n",
-             "board": "import ffcore.auction\nfrom ffcore import state, auction\n", "grading": "from board import b\n",
-             "run": "import grading\n", "mystery": "import run\n"}
+    """A later layer's import is a crossing, in any form and lazily; an earlier or same layer's is not; a clean graph has none."""
+    clean = {"parse": "x = 1\n", "text": "from ffcore import parse\n", "tidy": "from ffcore.text import f\n", "ingest": "import ffcore.tidy\nfrom ffcore import parse\n",
+             "run": "import ingest\n", "mystery": "import run\n"}
     assert crossings(clean) == [], "earlier and same layers, and a module in no layer, cross nothing"
-    seeded = {**clean, "state": "def f():\n    from ffcore import forecast_facts\n",
-              "forecast_facts": "import ffcore.board\n", "auction": "from grading import g\n", "stats": "import state\n",
-              "hurdle": "import board\n", "grading": "import run\n"}
-    got = {(c.file, c.layer) for c in crossings(seeded)}
-    assert got == {("state", "ingest"), ("forecast_facts", "forecast"), ("auction", "decision"), ("stats", "rules"),
-                  ("hurdle", "decision"), ("grading", "grading")}, got
-    assert {c.line for c in crossings(seeded) if c.file == "state"} == {2}, "a lazy import inside a function is found, at its line"
-    assert [(c.file, c.line) for c in crossings({**clean, "state": "def _selftest():\n    import board\n\nX = 1\n"})] == [("state", 2)], \
+    seeded = {**clean, "parse": "def f():\n    from ffcore import tidy\n", "text": "import ffcore.tidy\n", "tidy": "from run import g\n"}
+    assert {(c.file, c.layer, c.line) for c in crossings(seeded)} == {("parse", "rules", 2), ("text", "rules", 1), ("tidy", "ingest", 1)}, "a lazy import is found, at its line"
+    assert [(c.file, c.line) for c in crossings({**clean, "tidy": "def _selftest():\n    import run\n\nX = 1\n"})] == [("tidy", 2)], \
         "a self-test's import of a later layer is a crossing, at its line"
-    assert crossings({**clean, "state": "import mystery\n"}) == [], "a module in no layer is not a crossing"
-    assert positional_reads("for a, b in inp.bids:\n    pass\n") == [1]
-    assert positional_reads("ys = [a for a, b in inp.bids]\n") == [1]
-    assert positional_reads("for c in inp.universe:\n    pass\n") == []
-    assert positional_reads("def _selftest():\n    for a, b in inp.bids:\n        pass\n\nX = 1\n") == []
-    assert [c.what for c in crossings({"board": "for a, b in inp.bids:\n    pass\n"})] == ["unpacks an Inputs row by position"]
-    assert prod("x\ndef _selftest():\n    import a\n\ny = 1\n").count("\n") == 5
+    assert crossings({**clean, "parse": "import mystery\n"}) == [], "a module in no layer is not a crossing"
     graph = {"a": {"b"}, "b": {"c"}, "c": set(), "d": {"c"}, "e": set()}
     assert dependents(graph, {"c"}) == {"a", "b", "c", "d"} and dependents(graph, {"e"}) == {"e"}, "importers, transitively, and the module itself"
     assert dependents(graph, set()) == set()
@@ -162,21 +106,17 @@ def _selftest() -> None:
 
 
 def main() -> int:
-    if "--table" in sys.argv:
-        print(table())
-        return 0
     files = tree_sources()
     found = crossings({stem: f.read_text() for stem, f in files.items()})
-    total = 0
     for layer in ORDER:
         mine = sorted(c for c in found if c.layer == layer)
         if mine:
-            total += len(mine)
             print(f"== {layer}: {len(mine)} crossings")
             print("\n".join(f"  {files[c.file].relative_to(ROOT)}:{c.line}  {c.what}" for c in mine))
-    print(f"crossings: {total}")
-    print("unassigned:", " ".join(sorted(s for s in files if s not in OWNS)) or "none")
-    return 1 if found else 0
+    print(f"crossings: {len(found)}")
+    odd = sorted(files.keys() ^ OWNS.keys())
+    print("in no layer, or no module:", " ".join(odd) or "none")
+    return 1 if found or odd else 0
 
 
 if __name__ == "__main__":

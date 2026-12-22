@@ -182,9 +182,9 @@ def _and(names: list[str]) -> str:
 
 
 def _old(board: Board) -> list[str]:
-    """That the advice rests on old news, when pages other than the account's were not read."""
+    """That the advice may be wrong, when a source other than the account's was not read or does not look like itself."""
     old = [NEWS.get(s["src"], s["src"]) for s in board["sources"] if s["status"] == "stale" and s["src"] not in PAGES]
-    return ["Careful: could not read %s in full, so this may rest on old news." % _and(old)] if old else []
+    return ["Careful: %s look old or wrong, so this may be wrong too." % _and(old)] if old else []
 
 
 def _login(ends: datetime | None, now: datetime) -> list[str]:
@@ -374,7 +374,7 @@ def _selftest_message() -> None:
         "Could not read your squad and your offers in the app: no advice from old data. Look in the app before Sat 2 Jan 14:00.", "the round may score 0: said while it can be mended"
 
     stale = [dict(src=x, status=y) for x, y in (("team", "stale"), ("points", "ok"), ("api_teams", "stale"))]
-    assert message(board(sources=stale), night) == "Careful: could not read the line-ups in full, so this may rest on old news.\n" + nothing, "old news is said before the advice that rests on it"
+    assert message(board(sources=stale), night) == "Careful: the line-ups look old or wrong, so this may be wrong too.\n" + nothing, "old news is said before the advice that rests on it"
     assert message(board(sources=stale), at("2026-12-22 10:03")) == ""
     assert "read your cash, the market and your squad in" in message(board(unread=["api_leagues", "api_market", "api_teams"]), night)
     dying, dead, mid = at("2026-12-23 08:20"), at("2026-12-22 20:16"), at("2026-12-22 10:03")

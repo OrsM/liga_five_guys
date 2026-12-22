@@ -72,6 +72,7 @@ One message (`publish.message`): what is still open before the next deadline, to
 - If a page of the app could not be read, or the run failed, it says so and gives no advice. It also says when the app login is about to
   end (at any hour, once) and when the reports have not reached GitHub for a day.
 - The box cannot say that it is off or without internet: then there is no message.
+- "Careful" comes before the advice when a public source was not read, or no longer looks as it has all season (`src/unlike.py`).
 - Refresh, a look and a run with `LFG_NO_PUBLISH=1` send nothing.
 
 ## The game's rules, as measured
