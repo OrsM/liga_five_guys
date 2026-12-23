@@ -21,6 +21,7 @@ from ffcore.tidy import root
 __all__ = ["PAGES", "board_path", "destination", "due", "failure", "last_board", "main", "message", "put", "say", "tell"]
 
 NOTIFY = "http://127.0.0.1:3000/api/fantasy-notify"
+APP = "https://fantasylaliga.onelink.me/k6nG"  # opens the game on the phone; it takes no link to a player
 HOST = "notes.lemonworlds.com"  # the site answers /api/ for this name only
 LEAD = timedelta(hours=3)  # how long before a deadline the message is always sent
 TRIES = 5  # a minute apart: the site restarts in seconds, Telegram's silences last minutes
@@ -293,12 +294,13 @@ def _board_before() -> Board | None:
 
 
 def tell(post: Post = _post, bonuses: int = 0) -> None:
-    """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim. A look (LFG_TRIGGER=look), minutes after the evening's message, speaks only when it asks for what the board before did not."""
-    now = datetime.now(timezone.utc)
-    if os.environ.get("LFG_TRIGGER") == "look" and (before := _board_before()) and asks(json.loads(board_path().read_text(encoding="utf-8"))) <= asks(before):
+    """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim and a link that opens the game when there is something to do there. A look (LFG_TRIGGER=look), minutes after the evening's message, speaks only when it asks for what the board before did not."""
+    now, board = datetime.now(timezone.utc), json.loads(board_path().read_text(encoding="utf-8"))
+    if os.environ.get("LFG_TRIGGER") == "look" and (before := _board_before()) and asks(board) <= asks(before):
         print("  (nothing new to do)")
         return
-    say(message(json.loads(board_path().read_text(encoding="utf-8")), now, _login_ends(now), _last_copy(), bonuses), post)
+    text = message(board, now, _login_ends(now), _last_copy(), bonuses)
+    say(text + ("\nOpen the app: " + APP if text and (asks(board) or bonuses) else ""), post)
 
 
 def _selftest_message() -> None:
