@@ -16,10 +16,11 @@ class Auctions:
         found = (apps.of(buys, "player_id") == pairs[:, :1]) & (moment - pairs[:, 1:] >= -10) & (moment - pairs[:, 1:] <= 60)
         self.paid, self.told = (np.where(found.any(1), x[found.argmax(1)], none) for x, none in ((buys["amount"], 0.0), (d.minutes[buys.held["observed_at"]], np.inf)))
     def known(self, now: float) -> tuple[Any, Any, Any, Any]:
-        """Every listing of a free player: his place among the app players, the minute the sale ends, the bids of others last shown and, when it was over before the activity was last read, the price another paid over the lowest bid,
+        """Every listing of a free player that was seen as long before its sale ended as the next one to end now is: his place among the app players, the minute the sale ends, the bids of others shown then and, when it was over before the activity was last read, the price another paid over the lowest bid,
         0 if none did, else nan. A player we won with no other bid shown is one nobody else bought."""
-        of, until = self.listing[:np.searchsorted(self.seen, now, "right")], self.reads[self.reads <= now][-1]
-        last = np.sort(len(of) - 1 - np.unique(of[::-1], return_index=True)[1])
+        rows, until = np.flatnonzero(self.seen <= now)[::-1], self.reads[self.reads <= now][-1]
+        rows = rows[self.seen[rows] <= self.end[rows] - min((self.end[rows][self.end[rows] > now] - now).tolist(), default=0.0)]
+        last = np.sort(rows[np.unique(self.listing[rows], return_index=True)[1]])
         paid, end = np.where(self.told[self.sale[last]] <= now, self.paid[self.sale[last]], 0.0), self.end[last]
         over = np.where((paid == self.own[last]) & (self.bids[last] <= 0), 0.0, paid / self.least[last])
         return self.player[last], end, self.bids[last], np.where(end < until, over, np.nan)
@@ -37,9 +38,8 @@ def rivals(listings: tuple[Any, Any, Any, Any], prices: forecast.Prices, now: fl
     player, end, shown, over = listings
     X, still, last = traits(player, end, shown), np.isnan(over), np.zeros(len(apps))
     last[player[still]] = shown[still]
-    ok = np.isfinite(X).all(1) & ~still
-    order = np.argsort(over[ok])
-    X, over = X[ok][order], over[ok][order]
+    order = np.argsort(over)[:np.sum(~still)]
+    X, over = (x[order[np.isfinite(X[order]).all(1)]] for x in (X, over))
     bids = np.unique(np.maximum(1.0, over))
     upto = np.searchsorted(over, bids, "right") - 1
     line = np.linalg.lstsq(X, over > 0, rcond=None)[0]
