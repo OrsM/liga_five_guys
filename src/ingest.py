@@ -281,6 +281,13 @@ def look() -> Path:
     return fetch(look=True)
 
 
+def public_stamp(pages: dict[str, dict[str, str]] | None = None) -> str:
+    """The snapshot that last asked for the public pages: the last one or, at a look, which asks only for the app's, the one that last read any of them."""
+    if os.environ.get("LFG_TRIGGER") != "look":
+        return latest_stamp() or ""
+    return max((r["seen"] for k, r in (state() if pages is None else pages).items() if not k.startswith("api_")), default="")
+
+
 LOG = "log.bin"
 
 
@@ -615,6 +622,9 @@ def _selftest() -> None:
             if not s.auth:
                 assert not requested(s._replace(cadence=cadence), {},
                                      "2026-08-15T2219Z", look=True), s.key
+    from unittest import mock
+    with mock.patch.dict(os.environ, {"LFG_TRIGGER": "look"}):
+        assert public_stamp({"market": {"seen": "2"}, "points": {"seen": "1"}, "api_market": {"seen": "3"}}) == "2", "points was not read by the run before the look, and stays old"
     _fetch_selftest()
     _selftest_parse()
 
