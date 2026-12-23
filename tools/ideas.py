@@ -1,10 +1,10 @@
 """The ideas for the engine that tools/replay.py judges: {name: the changes to its source, (file of core/, text, text in its place)}. An idea is tried by adding a line here; one that wins is made in core/ and taken out."""
 
-BETA, FIRST = "beta=max(0.0, float(slope))", "H, RIDGE, WEEK, GAP = 6,"
+BETA, FIRST = "after = left / horizon", "H, RIDGE, WEEK, GAP = 6,"
 
 IDEAS: dict[str, list[tuple[str, str, str]]] = {
-    "money x0.5": [("plan.py", BETA, "beta=0.5 * max(0.0, float(slope))")],
-    "money x2": [("plan.py", BETA, "beta=2 * max(0.0, float(slope))")],
+    "money x0.5": [("plan.py", BETA, "after = left / horizon / 2")],
+    "money x2": [("plan.py", BETA, "after = left / horizon * 2")],
     "men at their price in 14 days": [("plan.py", "7 * horizon))", "min(14, 7 * horizon)))")],
     "men at their price in 28 days": [("plan.py", "7 * horizon))", "min(28, 7 * horizon)))")],
     "horizon 4": [("forecast.py", FIRST, "H, RIDGE, WEEK, GAP = 4,")],

@@ -105,5 +105,7 @@ that ends). Release clauses are never recommended (decided).
     PYTHONPATH=src uv run python tools/replay.py data/tidy/log.bin             # every idea of tools/ideas.py: its forecasts against what came, then the season for those not left out
     PYTHONPATH=src uv run python tools/replay.py data/tidy/log.bin end NAME    # one idea, or another checkout, told that the season ends with the last finished jornada
 
+    PYTHONPATH=src uv run python tools/past.py data/tidy/log.bin ARCHIVE OUT SEED   # the whole season 2024-25 as a log for replay.py, played to its last jornada: judge there what trades money for points
+
 An engine change goes in when it scores more points in the replay than the engine it replaces, on a copy of the log. The
 season that ends decides: there the money left over buys nothing, so its points are the whole account.

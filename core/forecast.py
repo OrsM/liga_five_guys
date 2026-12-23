@@ -88,14 +88,12 @@ class Season:
 
 class Prices:
     """The log market values `logs` of each day and app player as the day ended, and what moves them: how far they have come in the last day, the last three and the last week, and one, each once more times the log value,
-    for a dear player moves otherwise than a cheap one. `sums` are those of the fit over the weeks that end by each day: from what moves a value at the start of the week to the share it changes by and what moves it at the end, each player counting by his value. `grown` are, for the weeks that end by each day, the values of the men the managers held as the week started, then and as it ended (and one, for a log without such a week): how money grows in their hands."""
+    for a dear player moves otherwise than a cheap one. `sums` are those of the fit over the weeks that end by each day: from what moves a value at the start of the week to the share it changes by and what moves it at the end, each player counting by his value."""
     def __init__(self, s: Season) -> None:
         self.panel, self.days = s.prices, np.unique(s.prices.seen // data.DAY)
         self.logs = np.log(s.prices.at((self.days + 1) * data.DAY - 1)[:, :-1, 0])
         self.moves = np.array([self.moved(t, x) for t, x in enumerate(self.logs)])
         self.sums = np.cumsum([self.week(t, x, m) for t, (x, m) in enumerate(zip(self.logs, self.moves))], 0)
-        held = data.Panel(s.log, "api_teams", s.apps.of(teams := s.log["api_teams"], "player_id"), len(s.apps), np.ones((len(teams["manager"]), 1))).at((self.days + 1) * data.DAY - 1)[:, :-1, 0]
-        self.grown = np.cumsum([(1.0, 1.0)] * WEEK + [np.nansum(np.exp([a, b]) * (h + 0 * a + 0 * b), 1) for a, b, h in zip(self.logs, self.logs[WEEK:], held)], 0)
     def moved(self, t: int, x: Any) -> Any:
         """What moves the log values x of day t."""
         m = np.column_stack([*(x - self.logs[t - g] if t >= g else x * np.nan for g in (1, 3, WEEK)), np.ones(len(x))])
