@@ -76,7 +76,7 @@ def home(call: Call, base: str) -> tuple[str, str]:
 
 
 def race(app: App, team: str, now: datetime) -> dict[str, Any]:
-    """The league as the page shows it: the `table` (name, points, place, value of the squad, whether it is yours), and `deals`, what each bought and sold since the close before last (name, who, what, amount, at), last first."""
+    """The league as the page shows it: the `table` (name, points, place, value of the squad, whether it is yours), and `deals`, what each bought and sold since the close before last (id, name, who, what, amount, at), last first."""
     teams, news = app.get(API_TEAMS_URL), app.get(API_ACTIVITY_URL, n=0)
     if not isinstance(teams, list) or not isinstance(news, list):
         raise ValueError("the league could not be read")
@@ -88,7 +88,16 @@ def race(app: App, team: str, now: datetime) -> dict[str, Any]:
     for p in {r["player_id"] for r in deals} - names.keys():
         names[p] = ((app.get(PLAYER_URL, player=p) or {}).get("playerMaster") or {}).get("nickname") or "a player"
     return dict(table=[dict(name=r["manager"], points=int(r["team_points"] or 0), place=int(r["position"] or 0), value=float(r["team_value"] or 0), mine=r["team_id"] == team) for r in sorted(table, key=lambda r: int(r["position"] or 0))],
-                deals=[dict(name=names[r["player_id"]], who=who[r["user_id"]]["manager"], mine=who[r["user_id"]]["team_id"] == team, what=r["kind"], amount=float(r["amount"] or 0), at=r["at"]) for r in sorted(deals, key=lambda r: r["at"], reverse=True)])
+                deals=[dict(id=r["player_id"], name=names[r["player_id"]], who=who[r["user_id"]]["manager"], mine=who[r["user_id"]]["team_id"] == team, what=r["kind"], amount=float(r["amount"] or 0), at=r["at"]) for r in sorted(deals, key=lambda r: r["at"], reverse=True)])
+
+
+def results(before: dict[str, Any] | None, deals: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """What came of the auctions that closed since the board `before` was made: a man you got, or bid for and did not, with who paid what for him (nobody and 0 when the league does not say)."""
+    if not before or not datetime.fromisoformat(before["generated_at"]) < (close := datetime.fromisoformat(before["close"])) <= now:
+        return []
+    sold = {d["id"]: d for d in deals if d["what"] == "buy" and abs(datetime.fromisoformat(d["at"]) - close) < timedelta(minutes=30)}
+    lost = [dict(name=m["name"], got=False, who=sold.get(m["id"], {}).get("who", ""), amount=sold.get(m["id"], {}).get("amount", 0.0)) for m in before["buys"] if m["placed"] and not sold.get(m["id"], {}).get("mine")]
+    return [*(dict(name=d["name"], got=True, who=d["who"], amount=d["amount"]) for d in sold.values() if d["mine"]), *lost]
 
 
 def bonuses_left(app: App, team: str) -> int:
@@ -268,16 +277,19 @@ def taps(login: Callable[[], Call], base: str) -> None:
 
 def tell() -> None:
     """The league for the page (`race`, with how many of today's bonuses are left: league.json) and the message of the run (publish.tell); when the app does not say, the run's log says why and the page keeps what it had."""
-    left = 0
+    left, came = 0, list[dict[str, Any]]()
     try:
         call, now = http_call(), datetime.now(timezone.utc)
         league, team = home(call, API_BASE)
         app = App(call, API_BASE, league)
         left = bonuses_left(app, team)
-        publish.put("league.json", json.dumps(dict(race(app, team, now), bonuses=left, at=now.strftime("%Y-%m-%dT%H:%MZ")), ensure_ascii=False))
+        league_now, kept = race(app, team, now), publish.destination() / "league.json"
+        came = results(publish.board_before(), league_now["deals"], now)
+        last = came or (json.loads(kept.read_text(encoding="utf-8")).get("results") if kept.exists() else None) or []
+        publish.put("league.json", json.dumps(dict(league_now, results=last, bonuses=left, at=now.strftime("%Y-%m-%dT%H:%MZ")), ensure_ascii=False))
     except Exception as e:
         print("league or daily bonus not read: %s: %s" % (type(e).__name__, e))
-    publish.tell(bonuses=left)
+    publish.tell(bonuses=left, came=came)
 
 
 def _selftest() -> None:
@@ -414,6 +426,10 @@ def _selftest_taps() -> None:
     teams = [{"id": "9", "position": 2, "teamPoints": 953, "teamValue": 4e8, "manager": {"id": 5, "managerName": "Me"}, "players": [{"playerTeamId": "1", "playerMaster": {"id": "3", "nickname": "Pedri"}}]}, {"id": "8", "position": 1, "teamPoints": 965, "teamValue": 7e8, "manager": {"id": 6, "managerName": "B"}, "players": []}]
     league = race(App(lambda m, u, b: (200, teams if u.endswith("/teams?x-lang=es") else news if "/activity/" in u else {"playerMaster": {"nickname": "Fornals"}} if "/player/" in u else []), "b", "77"), "9", now)
     assert [(r["name"], r["points"], r["mine"]) for r in league["table"]] == [("B", 965, False), ("Me", 953, True)] and [(r["name"], r["who"], r["what"], r["mine"]) for r in league["deals"]] == [("Fornals", "B", "sell", False), ("Pedri", "Me", "buy", True)], league
+    was = {"generated_at": "2026-12-22T21:19Z", "close": "2026-12-22T21:24Z", "buys": [dict(id="3", name="Pedri", placed=9e6), dict(id="4", name="Soler", placed=4e6), dict(id="5", name="Ruiz", placed=1e6), dict(id="6", name="Gil", placed=0.0)]}
+    deals = [*league["deals"], dict(id="4", name="Soler", who="B", mine=False, what="buy", amount=5e6, at="2026-12-22T22:24:08+01:00")]
+    assert [(r["name"], r["got"], r["who"], r["amount"]) for r in results(was, deals, now)] == [("Pedri", True, "Me", 9e6), ("Soler", False, "B", 5e6), ("Ruiz", False, "", 0.0)]
+    assert results({**was, "generated_at": "2026-12-22T21:40Z", "close": "2026-12-23T21:24Z"}, deals, now) == [] == results(None, deals, now), "said once, by the first run after the close"
     assert play(bid, takes=False)[:2] == (False, "sent, but the app does not show it yet: look there")
 
 

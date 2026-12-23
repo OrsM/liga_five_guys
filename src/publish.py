@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
@@ -20,7 +20,7 @@ from ffcore.auth import TokenStore
 from ffcore.parse import MADRID
 from ffcore.tidy import root
 
-__all__ = ["PAGES", "board_path", "destination", "due", "failure", "last_board", "main", "message", "put", "say", "tell"]
+__all__ = ["PAGES", "board_before", "board_path", "destination", "due", "failure", "last_board", "main", "message", "put", "say", "tell"]
 
 NOTIFY = "http://127.0.0.1:3000/api/fantasy-notify"
 APP = "https://fantasylaliga.onelink.me/k6nG"  # opens the game on the phone; it takes no link to a player
@@ -286,7 +286,7 @@ def asks(board: Board) -> set[tuple[Any, ...]]:
     return {(m["what"], m["name"], m["amount"]) for m in board["do"] if not m.get("settled")}
 
 
-def _board_before() -> Board | None:
+def board_before() -> Board | None:
     """The board of the run before this one, as it was committed; None when there is none."""
     got = subprocess.run(["git", "-C", str(board_path().parent), "show", "HEAD:./" + board_path().name], capture_output=True, text=True, check=False).stdout
     try:
@@ -308,13 +308,21 @@ def linked(text: str, board: Board) -> str:
     return out
 
 
-def tell(post: Post | None = None, bonuses: int = 0) -> None:
-    """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim and a link that opens the game when there is something to do there. A look (LFG_TRIGGER=look), minutes after the evening's message, speaks only when it asks for what the board before did not."""
+def outcome(came: list[Board]) -> str:
+    """What came of the auctions just closed, in words; "" when there were none of ours."""
+    got = ["%s for %s" % (r["name"], _money(r["amount"])) for r in came if r["got"]]
+    lost = ["%s went to %s for %s." % (r["name"], r["who"], _money(r["amount"])) if r["who"] else "You did not get %s." % r["name"] for r in came if not r["got"]]
+    return " ".join([*(["You got %s." % _and(got)] if got else []), *lost])
+
+
+def tell(post: Post | None = None, bonuses: int = 0, came: Sequence[Board] = ()) -> None:
+    """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim and a link that opens the game when there is something to do there. A look (LFG_TRIGGER=look), minutes after the evening's message, speaks only when it asks for what the board before did not. What `came` of the auctions (act.results) is said first, by whichever run learns it."""
     now, board = datetime.now(timezone.utc), json.loads(board_path().read_text(encoding="utf-8"))
-    if os.environ.get("LFG_TRIGGER") == "look" and (before := _board_before()) and asks(board) <= asks(before):
+    if os.environ.get("LFG_TRIGGER") == "look" and (before := board_before()) and asks(board) <= asks(before) and not came:
         print("  (nothing new to do)")
         return
     text = message(board, now, _login_ends(now), _last_copy(), bonuses)
+    text = "\n".join(filter(None, [outcome(list(came)), text]))
     text += "\nOpen the app: " + APP if text and (asks(board) or bonuses) else ""
     say(text, post or partial(_post, links=linked(text, board)))
 
@@ -379,6 +387,8 @@ def _selftest_message() -> None:
     nothing = "Nothing to do before 22:24.\nCash 12.8M"
     assert message(board(), night) == nothing, "always a message near the close"
     assert asks(board(do=[dict(bids[0], settled=True), bids[1]])) == {("bid", "Rüdiger", 16200000)} <= asks(board(do=bids)) and not asks(board(do=[bid("Pedri", 99e6, 0.9, 28.0)])) <= asks(board(do=bids)), "a bid done is not asked for; one that must be dearer is new"
+    assert outcome([dict(name="Bryan", got=True, who="me", amount=8.39e6), dict(name="Pedri", got=True, who="me", amount=1e8), dict(name="Ciss", got=False, who="Albert", amount=14.6e6), dict(name="Gil", got=False, who="", amount=0.0)]) == "You got Bryan for 8.4M and Pedri for 100.0M. Ciss went to Albert for 14.6M. You did not get Gil."
+    assert outcome([]) == ""
     moves = board(do=[dict(sales[0], id="7"), dict(bids[1], id="8")])
     got = linked(message(moves, night), moves)
     assert '<a href="https://notes.lemonworlds.com/fantasy?do=sell.7.71990000">Accept 72.0M Dean Huijsen (3.9)</a>' in got and 'do=bid.8.16200000">Bid 16.200.000 Rüdiger' in got and got.count("<a ") == 2, got
