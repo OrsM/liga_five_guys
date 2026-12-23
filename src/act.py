@@ -17,7 +17,6 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
-import odds
 import publish
 from ffcore.auth import API_BASE, TokenStore
 from ffcore.laliga_api import API_ACTIVITY_URL, API_LEAGUES_URL, API_MARKET_URL, API_OFFER_URL, API_TEAMS_URL, parse_api_activity, parse_api_leagues, parse_api_market, parse_api_offer, parse_api_teams
@@ -289,6 +288,7 @@ def tell() -> None:
         app = App(call, API_BASE, league)
         left = bonuses_left(app, team)
         league_now, kept = race(app, team, now), publish.destination() / "league.json"
+        import odds  # here alone: the listing every five minutes and a tap need none of the engine
         league_now["table"] = odds.title(league_now["table"])
         had = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else {}
         before = had.get("waits") or publish.board_before()
