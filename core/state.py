@@ -8,11 +8,10 @@ TABLES = {"api_teams": ("manager", "player_id", "player_name", "player_name_full
           "api_offer": ("player_team_id", "money", "status", "expires_at"), "api_activity": ("kind", "player_id", "at", "amount"), "api_players_all": ("player_id", "team_id", "market_value", "weeks"),
           "api_market": ("market_id", "player_id", "player_name", "player_name_full", "market_value", "sale_price", "seller", "status", "expires_at", "bids", "bid_money"), "market": ("ff_id", "name", "position", "value", "club"),
           "points": ("ff_id", "points", "games", "season", "player_name_full"), "team": ("team_slug", "player_slug", "player_name", "role", "start_pct", "status"), "calendario": ("match_id", "jornada", "home", "away", "score", "kickoff")}
-
 NUMBERS = frozenset({"market_value", "money", "team_value", "amount", "sale_price", "bids", "bid_money", "value", "points", "games", "start_pct", "jornada"})
 
 def rows(t: data.Table) -> list[dict[str, Any]]:
-    return [dict(zip(t, r)) for r in zip(*(v.tolist() for v in t.values()))]
+    return [dict(zip(t, r)) for r in zip(*(t[c].tolist() for c in t))]
 
 def free(d: data.Log) -> data.Table:
     """Every look at a free player on sale, the ones the game sells."""

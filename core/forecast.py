@@ -3,7 +3,7 @@ of this season and the last, the team pages' start chance, status and role: late
 Rounds are the last snapshot of each round, so every target is exactly one round's points; and each player's market value in the weeks to come. Nothing here knows about the account."""
 from typing import Any
 import numpy as np
-from . import data
+from . import data, ids
 
 H, RIDGE, WEEK, GAP = 6, 3.0, 7, 4 * data.DAY
 POSITIONS, STATUS = {"portero": "POR", "defensa": "DEF", "mediocampista": "MED", "delantero": "DEL"}, ("ok", "injured", "suspended")
@@ -33,14 +33,13 @@ class Calendar:
     def blocks(self, now: float) -> dict[int, list[float]]:
         """{jornada: the kickoffs of its main block, in order}, as last announced: its largest run of kickoffs no more than GAP apart. The app locks the jornada at the first; a match moved after the last pays nobody,
         one moved before the first pays who fields its players at the lock."""
-        rows = np.flatnonzero((self.seen <= now) & np.isfinite(self.kick))
-        last = np.unique(self.match[rows][::-1], return_index=True)[1]
-        rows = rows[::-1][last]
+        rows = np.flatnonzero((self.seen <= now) & np.isfinite(self.kick))[::-1]
+        rows = rows[np.unique(self.match[rows], return_index=True)[1]]
         kicks = {j: np.sort(self.kick[rows][self.round[rows] == j]) for j in set(self.round[rows].tolist())}
         return {j: max(np.split(ks, np.flatnonzero(np.diff(ks) > GAP) + 1), key=len).tolist() for j, ks in kicks.items()}
 
 class Season:
-    """What the log says of each man (a player of futbolfantasy: his place among `men`), of each app player (among `apps`) and of the clubs at every moment, as arrays made once. Whatever is asked of it `now` (a minute) rests on what was shown by then alone."""
+    """What the log says of each man (a player of futbolfantasy: his place among `men`), of each app player (among `apps`) and of the clubs at every moment, as arrays made once; who is who (`by`, the man each app player is, and `slug`, each man's team-page slug) and where he plays (`pos`, "" if not known). Whatever is asked of it `now` (a minute) rests on what was shown by then alone."""
     def __init__(self, d: data.Log) -> None:
         self.log, points, team, market, prices = d, *(d[t] for t in ("points", "team", "market", "api_players_all"))
         self.men, self.apps, self.slugs = data.Axis((market, "ff_id"), (points, "ff_id")), data.Axis(*((d[t], "player_id") for t in ("api_players_all", "api_teams", "api_market"))), data.Axis((team, "player_slug"))
@@ -52,6 +51,8 @@ class Season:
         self.market = data.Panel(d, "market", self.men.of(market, "ff_id"), len(self.men), np.column_stack([np.nan_to_num(market["value"]), self.clubs.of(market, "club")]))
         self.prices = data.Panel(d, "api_players_all", self.apps.of(prices, "player_id"), len(self.apps), prices["market_value"][:, None])
         self.team = data.Panel(d, "team", self.slugs.of(team, "player_slug"), len(self.slugs), np.column_stack([np.nan_to_num(team["start_pct"]) / 100, np.ones(len(team["role"])), team["role"] == "starter", *(team["status"] == x for x in STATUS)]).astype(np.float32))
+        self.by, self.slug = ids.registry(d, self.men, self.apps, self.slugs, self.prices, self.market)
+        self.pos = ids.latest(self.men.of(market, "ff_id"), np.array([POSITIONS.get(p, "") for p in market["position"]], object), len(self.men), "")
 
     def rounds(self, now: float) -> list[tuple[int, float]]:
         """[(round, minute)]: for each finished jornada, the first points snapshot after it. A jornada is finished when most of its matches have a score and none without one is
@@ -59,18 +60,18 @@ class Season:
         first = {j: t for j, end in sorted(self.calendar.done.items()) for t in self.points.seen[self.points.seen >= end][:1].tolist() if t <= now}
         return [(j, t) for j, t in first.items() if all(t < later for i, later in first.items() if i > j)]
 
-    def expected(self, now: float, h: list[tuple[int, float]], block: dict[int, list[float]], pos: Any, slug: Any, horizon: int, w: Any = None) -> tuple[Any, Any, Any]:
+    def expected(self, now: float, h: list[tuple[int, float]], block: dict[int, list[float]], horizon: int, w: Any = None) -> tuple[Any, Any, Any]:
         """(the men forecast, their expected points in each of the `horizon` rounds after the last of `h`, the finished ones (`rounds`), the weights `w` they rest on), each round on its own fixture (none without one), one further off than `H` otherwise as `H` is. The weights, unless given, are one ridge over every (round, rounds ahead) pair of
-        the log, on what was known when the round ended, for the players whose club played that round's match and no other between its two snapshots. `block` is what `Calendar.blocks` says, `pos` each man's position, "" if not known, and `slug` his team-page slug."""
+        the log, on what was known when the round ended, for the players whose club played that round's match and no other between its two snapshots. `block` is what `Calendar.blocks` says."""
         R, ends, last, cal, nowhere = np.array([j for j, _ in h]), np.array([t for _, t in h]), len(h) - 1, self.calendar, len(self.clubs)
         P, moments = self.points.at(ends)[:, :-1], np.append(ends[:-1], now)
-        known, market = np.flatnonzero((pos != "") & np.isfinite(P[..., 0]).any(0)), self.market.at(np.maximum(moments, self.market.seen[0]))[:, :-1]
+        known, market = np.flatnonzero((self.pos != "") & np.isfinite(P[..., 0]).any(0)), self.market.at(np.maximum(moments, self.market.seen[0]))[:, :-1]
         club, value = np.where(np.isfinite(market[..., 1]), market[..., 1], nowhere).astype(int), np.nan_to_num(market[..., 0])
         total = np.log([np.bincount(c, v, nowhere + 1) + 1 for c, v in zip(club, value)])
         power = np.where(total > 0, total - (total.sum(1) / (total > 0).sum(1))[:, None], 0)
-        P, club, news = P[:, known], club[:, known], np.nan_to_num(self.team.at(moments)[:, slug[known]])
+        P, club, news = P[:, known], club[:, known], np.nan_to_num(self.team.at(moments)[:, self.slug[known]])
         x = np.concatenate([np.nan_to_num(P) / R[:, None, None], np.sqrt(value[:, known, None] / 1e6), news, news.cumsum(0) / np.arange(1, last + 2)[:, None, None],
-                            np.broadcast_to(np.column_stack([self.before[known], *(pos[known] == q for q in POSITIONS.values())]), (last + 1, len(known), 6))], 2, dtype=np.float32)
+                            np.broadcast_to(np.column_stack([self.before[known], *(self.pos[known] == q for q in POSITIONS.values())]), (last + 1, len(known), 6))], 2, dtype=np.float32)
         rows, size = cal.shown(now), (max(cal.rounds, R[-1] + horizon + 1), nowhere + 1)
         rival, plays, j = np.full(size, nowhere), np.zeros(size, bool), cal.round[rows]
         for us, them in (cal.sides, cal.sides[::-1]):

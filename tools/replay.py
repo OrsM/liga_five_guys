@@ -188,9 +188,8 @@ def main(log: str, *names: str) -> None:
             show(name, ["same" if abs(x) < 1e-6 else "%+.2f (%.2f)" % (x, se) for x, se in less] + ([] if name in left else ["left out"]), width)
         print("\nThe season%s: what the engine makes of a play, and what each idea makes more (standard error between squads)" % (", told that it ends" if end else ""))
         show("", ["fair points", "points", "millions"], width)
-        plays = dict[str, Any]()
+        plays = dict(zip(left, apart(lambda name: play(trees[name], log, end), left, os.cpu_count() or 1)))
         for name in left:
-            plays[name] = apart(lambda name: play(trees[name], log, end), [name], 1)[0]
             show(name, ["%.1f" % x for x in np.mean(list(plays[name].values()), 0)] if name == "engine" else ["%+.1f (%.1f)" % x for x in zip(*gain(plays[name], plays["engine"], lambda k: k[1]))], width)
 
 

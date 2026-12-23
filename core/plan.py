@@ -1,6 +1,5 @@
 """The service's one decision, from the log as it stood at a cut: account -> forecasts (points, values, auction prices) -> the plan. `corestage` serves it and `tools/replay.py`
 plays it forward on what happened next, so the test tests exactly the code that serves."""
-from bisect import bisect_right
 from collections.abc import Iterable, Iterator
 from typing import Any
 import datetime as dt
@@ -17,31 +16,25 @@ def looks(d: data.Log) -> list[str]:
 def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
     """What the log of `s` said at each of `looks`, stamps in time order, whatever the account: the moment `when`, the next `lock` and its `jornada` (it locks at the first kickoff of its main block; once the last has locked, the one after it, at that lock), the forecasts `e` ({ff_id: points in each round from that one on}), the values `due` at the lock and `ends` at the `horizon`, the points a million `beta` (the slope, over the
     `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, the `prices` to come (`Prices.values`), and each player's position `pos` and ff_id `by`."""
-    d = s.log
-    links, auctions, market = ids.registry(s), clearing.Auctions(d, s.apps), d["market"]
-    places, of = np.array([forecast.POSITIONS.get(p, "") for p in market["position"]], object), s.men.of(market, "ff_id")
-    prices, done, w = forecast.Prices(s), list[Any](), None
+    auctions, prices, by, men, done, w = clearing.Auctions(s.log, s.apps), forecast.Prices(s), s.by, s.men.names, list[Any](), None
     for when in looks:
-        now, i = data.minute(when), bisect_right(d.stamps, when) - 1
-        (by, slug), block, before, done, rows = links(now), s.calendar.blocks(now), done, s.rounds(now), slice(int(np.searchsorted(market.held["observed_at"], i, "right")))
+        now, before = data.minute(when), done
+        block, done = s.calendar.blocks(now), s.rounds(now)
         jornada, lock = min(((j, ks[0]) for j, ks in block.items() if ks[0] > now), key=lambda x: x[1], default=(max(block) + 1, max(ks[0] for ks in block.values())))
-        pos = ids.latest(of[rows], places[rows], len(s.men), "")
         left, skip = max(1, int(s.calendar.round[s.calendar.seen <= now].max() - jornada + 1)), int(jornada - done[-1][0] - 1)
         horizon = min(forecast.H, left)
-        ks, points, w = s.expected(now, done, block, pos, slug, skip + left, w if done == before else None)
-        row, paid = ids.latest(ks, np.arange(len(ks)), len(s.men) + 1), data.at(d, "api_players_all", when)
-        said = [" " + x for x in paid["weeks"].tolist()]
-        everything = "".join(said)
-        for n, tag in ((n, tag) for n in range(skip + left) for tag in [" %d:" % (done[-1][0] + 1 + n)] if tag in everything):
-            for k, x in zip(row[by[s.apps.of(paid, "player_id")]].tolist(), said):
-                if k >= 0 and tag in x:
-                    points[k, n] = float(x.split(tag)[1].split()[0])
+        ks, points, w = s.expected(now, done, block, skip + left, w if done == before else None)
+        row, paid = ids.latest(ks, np.arange(len(ks)), len(men) + 1), data.at(s.log, "api_players_all", when)
+        for k, weeks in zip(row[by[s.apps.of(paid, "player_id")]].tolist(), paid["weeks"].tolist()):
+            for j, got in (x.split(":") for x in weeks.split() if k >= 0):
+                if 0 <= (n := int(j) - done[-1][0] - 1) < skip + left:
+                    points[k, n] = float(got)
         worth, due, ends = prices.values(now, (0, max(0, int((lock - now) // data.DAY)), 7 * horizon))
         mine = np.flatnonzero((row[by] >= 0) & np.isfinite(worth))
         e, slope = points[:, skip:], np.polyfit(worth[mine] / 1e6, points[row[by[mine]], skip + horizon:].sum(1), 1)[0]
-        yield dict(when=when, prices=functools.partial(prices.values, now), jornada=jornada, lock=dt.datetime.fromtimestamp(lock * 60, dt.UTC), e=dict(zip([s.men.names[k] for k in ks], e)), horizon=horizon, beta=max(0.0, float(slope)),
-                   **{k: {s.apps.names[a]: float(v[a]) for a in np.flatnonzero(np.isfinite(worth)).tolist()} for k, v in (("due", due), ("ends", ends))}, league={s.men.names[by[a]]: float(worth[a]) / 1e6 for a in mine.tolist()},
-                   rivals=clearing.rivals(auctions.known(now), prices, now, s.apps), pos=dict(zip(s.men.names, pos.tolist())), by={s.apps.names[a]: s.men.names[k] for a, k in enumerate(by.tolist()) if k >= 0})
+        yield dict(when=when, prices=functools.partial(prices.values, now), jornada=jornada, lock=dt.datetime.fromtimestamp(lock * 60, dt.UTC), e=dict(zip([men[k] for k in ks], e)), horizon=horizon, beta=max(0.0, float(slope)),
+                   **{k: {s.apps.names[a]: float(v[a]) for a in np.flatnonzero(np.isfinite(worth)).tolist()} for k, v in (("due", due), ("ends", ends))}, league={men[by[a]]: float(worth[a]) / 1e6 for a in mine.tolist()},
+                   rivals=clearing.rivals(auctions.known(now), prices, now, s.apps), pos=dict(zip(men, s.pos.tolist())), by={s.apps.names[a]: men[k] for a, k in enumerate(by.tolist()) if k >= 0})
 
 def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The plan of the evening `known` (from `walk`) for each of `accounts` (as `state.account` gives them), and all it rests on: what `walk` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app

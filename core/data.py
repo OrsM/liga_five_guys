@@ -10,12 +10,11 @@ import numpy as np
 OPEN, DAY = "9", 1440
 
 class Table(Mapping[str, Any]):
-    """The columns of a table, each made of its places in `of` when asked for: numbers, blank as nan, or text."""
+    """The columns of a table as `held`, each made of its places in `of` when asked for: numbers, blank as nan, or text."""
     def __init__(self, held: dict[str, Any], of: dict[str, Any]) -> None:
         self.held, self.of = held, of
     def __getitem__(self, c: str) -> Any:
-        x, words = self.held[c], self.of.get(c)
-        return x.astype(float) if words is None else words[x]
+        return self.held[c].astype(float) if c not in self.of else self.of[c][self.held[c]]
     def __iter__(self) -> Iterator[str]:
         return iter(self.held)
     def __len__(self) -> int:
