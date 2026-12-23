@@ -1,4 +1,4 @@
-"""Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and games of this season and the last, the team pages' start chance, status and role: latest and his own average, his market value) and the rival's strength in the round forecast.
+"""Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and games of this season, of its last H rounds and of the last season, the team pages' start chance, status and role: latest and his own average, his market value) and the rival's strength in the round forecast.
 Rounds are the last snapshot of each round, so every target is exactly one round's points; and each player's market value in the weeks to come. Nothing here knows about the account."""
 from typing import Any
 import numpy as np
@@ -64,7 +64,7 @@ class Season:
         total = np.log([np.bincount(c, v, nowhere + 1) + 1 for c, v in zip(club, value)])
         P, power, club, value, news = P[:, known], np.where(total > 0, total - (total.sum(1) / (total > 0).sum(1))[:, None], 0), club[:, known], value[:, known, None] / 1e6, np.nan_to_num(self.team.at(moments)[:, self.slug[known]])
         good = np.concatenate([value ** 0.25, np.sqrt(value), value / 100, np.nan_to_num(P[..., :1]) / np.maximum(1, np.nan_to_num(P[..., 1:2]))], 2)
-        x = np.concatenate([np.nan_to_num(P) / R[:, None, None], news, news.cumsum(0) / np.arange(1, last + 2)[:, None, None],
+        x = np.concatenate([(Q := np.nan_to_num(P)) / R[:, None, None], (Q - np.concatenate([0 * Q[:H], Q[:-H]])) / np.where(np.arange(last + 1) < H, R, H)[:, None, None], news, news.cumsum(0) / np.arange(1, last + 2)[:, None, None],
                             np.broadcast_to(np.column_stack([self.before[known], *(self.pos[known] == q for q in POSITIONS.values())]), (last + 1, len(known), 6))], 2, dtype=np.float32)
         rows, size = cal.shown(now), (max(cal.rounds, R[-1] + horizon + 1), nowhere + 1)
         rival, plays, j = np.full(size, nowhere), np.zeros(size, bool), cal.round[rows]

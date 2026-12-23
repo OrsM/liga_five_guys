@@ -22,4 +22,5 @@ IDEAS: dict[str, list[tuple[str, str, str]]] = {
     "points: stars as the others": [("forecast.py", "good[i, k], a[:, :1] * good[i, k], ", "good[i, k], ")],
     "prices: fit by root of value": [("forecast.py", 'np.exp(self.logs[t - WEEK]) / 1e6]', "np.exp(self.logs[t - WEEK] / 2) / 1e3]")],
     "prices: each man alike": [("forecast.py", 'np.exp(self.logs[t - WEEK]) / 1e6]', "np.exp(0 * self.logs[t - WEEK])]")],
+    "points: no recent form": [("forecast.py", "(Q - np.concatenate([0 * Q[:H], Q[:-H]]))", "(0 * Q)")],
 }

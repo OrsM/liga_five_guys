@@ -4,7 +4,7 @@
 
 ARCHIVE holds days.jsonl and weeks.jsonl (github.com/Mixtomeister/laliga-fantasy-api-archive, MIT, cut to what is read here) and es1.json (openfootball's fixtures). From them come the value, club, place and
 status of each man a day, his points and minutes in each jornada, and the matches. What the archive lacks is drawn from how LOG, the season being played, went: which free men are on sale, by how dear they are; the bids shown
-and what another paid, from the sales there most like each; the start chance the club pages give, by who then played; the offers over value; and the five squads and the cash as they stand now, by the rank in value of the men in them. These squads never trade."""
+and what another paid, from the sales there most like each; the start chance the club pages give, by who then played and who had the jornada before; the offers over value; and the five squads and the cash as they stand now, by the rank in value of the men in them. These squads never trade."""
 import datetime as dt
 import json
 import sys
@@ -49,13 +49,13 @@ class Now:
                 rows.append((rank(prices.logs[t][known])[known == p][0], prices.moves[t, p, 2], shown, paid))
         self.sales = np.array(rows)
         self.bins = np.histogram(self.sales[:, 0], 20, (0, 1))[0] / len(self.sales)
-        self.news = defaultdict[tuple[bool, bool], list[float]](list)
+        self.news = defaultdict[tuple[bool, ...], list[float]](list)
         rounds = s.rounds(np.inf)
-        for (_, a), (_, b) in zip(rounds, rounds[1:]):
-            x, y = (np.nan_to_num(q[:-1, 1]) for q in s.points.at(np.array([a, b])))
+        for (_, z), (_, a), (_, b) in zip(rounds, rounds[1:], rounds[2:]):
+            was, x, y = (np.nan_to_num(q[:-1, 1]) for q in s.points.at(np.array([z, a, b])))
             page = s.team.at(np.array([a + 2 * data.DAY]))[0][s.slug]
             for k in np.flatnonzero((s.slug >= 0) & np.isfinite(page[:, 0])).tolist():
-                self.news[bool(y[k] > x[k]), bool(page[k, 3] > 0)].append(float(page[k, 0]) * 100)
+                self.news[bool(y[k] > x[k]), bool(x[k] > was[k]), bool(page[k, 3] > 0)].append(float(page[k, 0]) * 100)
         place, team = rank(np.nan_to_num(prices.panel.at(np.inf)[:-1, 0])), data.at(d, "api_teams")
         self.cash = float(data.at(d, "api_leagues")["money"][0])
         self.squads = {m: [(float(place[p]), str(s.pos[s.by[p]])) for p, who in zip(s.apps.of(team, "player_id").tolist(), team["manager"].tolist()) if who == m and p >= 0 and s.by[p] >= 0] for m in sorted(set(team["manager"].tolist()))}
@@ -111,7 +111,7 @@ def main(log: str, archive: str, out: str, seed: str = "0") -> None:
             for p, r in men.items():
                 if CLUBS[r[3]][0] == club:
                     fit = r[4] == "ok"
-                    say = sorted(now.news[weeks.get(p, {}).get(n, (0, 0))[1] > 0, fit] or [0.0])
+                    say = sorted(now.news[weeks.get(p, {}).get(n, (0, 0))[1] > 0, weeks.get(p, {}).get(n - 1, (0, 0))[1] > 0, fit] or [0.0])
                     page.append((say[int(luck[p, n] * len(say))], p, r))
             page.sort(key=lambda x: (-x[0], x[1]))
             show("team_" + club, [dict(team_slug=club, player_slug=p, player_name=r[1], role="starter" if i < 11 else "sub", start_pct=chance, status=STATUS.get(r[4], "ok")) for i, (chance, p, r) in enumerate(page)])
