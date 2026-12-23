@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-23T17:45Z",
- "market_at": "2026-12-23T17:45Z",
+ "generated_at": "2026-12-23T17:46Z",
+ "market_at": "2026-12-23T17:46Z",
  "unread": [],
  "close": "2026-12-23T21:24Z",
  "lock": "2027-01-02T13:00Z",
@@ -25,6 +25,7 @@
    "at_value": false,
    "plan": true,
    "gain": 6.372344855203892,
+   "others": 0,
    "later": 13120741.052127235,
    "ways": [
     {
@@ -57,6 +58,7 @@
    "at_value": false,
    "plan": true,
    "gain": 2.0101456783119147,
+   "others": 1,
    "later": 9197888.84238826,
    "ways": [
     {
@@ -101,6 +103,7 @@
    "at_value": false,
    "plan": false,
    "gain": -0.0038507013773596555,
+   "others": 0,
    "later": 705451.6679606336,
    "ways": []
   },
@@ -121,6 +124,7 @@
    "at_value": false,
    "plan": false,
    "gain": -0.019115288338184655,
+   "others": 0,
    "later": 703777.3696850814,
    "ways": []
   },
@@ -141,6 +145,7 @@
    "at_value": false,
    "plan": false,
    "gain": -0.005561100997056201,
+   "others": 0,
    "later": 705232.8555556273,
    "ways": []
   },
@@ -161,6 +166,7 @@
    "at_value": true,
    "plan": false,
    "gain": -0.0320755451820105,
+   "others": 0,
    "later": 702714.7967204734,
    "ways": []
   },
@@ -181,6 +187,7 @@
    "at_value": true,
    "plan": false,
    "gain": -4.3556947081048065,
+   "others": 0,
    "later": 32817312.45657723,
    "ways": []
   },
@@ -201,6 +208,7 @@
    "at_value": true,
    "plan": false,
    "gain": -0.9839949403600485,
+   "others": 0,
    "later": 2675761.6124978024,
    "ways": []
   },
@@ -221,6 +229,7 @@
    "at_value": false,
    "plan": false,
    "gain": -0.004471264724656976,
+   "others": 0,
    "later": 705372.3932946001,
    "ways": []
   },
@@ -241,6 +250,7 @@
    "at_value": true,
    "plan": false,
    "gain": -0.9028936998520294,
+   "others": 0,
    "later": 1759989.6739898524,
    "ways": []
   },
@@ -261,6 +271,7 @@
    "at_value": true,
    "plan": false,
    "gain": -0.2850797916304373,
+   "others": 0,
    "later": 770189.7510927727,
    "ways": []
   },
@@ -281,6 +292,7 @@
    "at_value": false,
    "plan": true,
    "gain": 6.372344855203892,
+   "others": 0,
    "later": 13120741.052127235,
    "ways": [
     {
@@ -313,6 +325,7 @@
    "at_value": false,
    "plan": true,
    "gain": 2.0101456783119147,
+   "others": 1,
    "later": 9197888.84238826,
    "ways": [
     {
@@ -599,31 +612,31 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-23T17:45Z",
+   "at": "2026-12-23T17:46Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-23T17:45Z",
+   "at": "2026-12-23T17:46Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-23T17:45Z",
+   "at": "2026-12-23T17:46Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-23T17:45Z",
+   "at": "2026-12-23T17:46Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-23T17:45Z",
+   "at": "2026-12-23T17:46Z",
    "hours": 0.0,
    "status": "ok"
   },
@@ -635,7 +648,7 @@
   },
   {
    "src": "api_teams",
-   "at": "2026-12-23T17:45Z",
+   "at": "2026-12-23T17:46Z",
    "hours": 0.0,
    "status": "ok"
   },
@@ -648,13 +661,13 @@
   {
    "src": "market",
    "at": "2026-12-23T14:25Z",
-   "hours": 3.3,
+   "hours": 3.4,
    "status": "ok"
   },
   {
    "src": "points",
    "at": "2026-12-23T14:25Z",
-   "hours": 3.3,
+   "hours": 3.4,
    "status": "ok"
   },
   {
