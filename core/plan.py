@@ -1,30 +1,51 @@
 """The service's one decision, from the log as it stood at a cut: account -> forecasts (points, values, auction prices) -> the plan. `corestage` serves it and `tools/replay.py`
 plays it forward on what happened next, so the test tests exactly the code that serves."""
+from bisect import bisect_right
+from collections.abc import Iterable, Iterator
 from typing import Any
 import datetime as dt
-import functools
 import numpy as np
 from . import clearing, data, decide, forecast, ids, lineup, state
 
-@functools.lru_cache(1)
-def evening(d: data.Log) -> dict[str, Any]:
-    """What the log says when it ends, whatever the account: the next `lock` and its `jornada`, the forecasts `e` ({ff_id: points in each round from that one on}), the values `due` at the lock and `ends` at the `horizon`, the points a million `beta` (the slope, over the
-    `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, and each player's position `pos` and ff_id `by`."""
-    cut = dt.datetime.fromisoformat(max(d["fetch"]["observed_at"]))
-    (jornada, lock), (by, slug), rounds = state.lock(d, cut), ids.registry(d), forecast.rounds(d)
-    pos = {k: {"portero": "POR", "defensa": "DEF", "mediocampista": "MED", "delantero": "DEL"}.get(p, "") for k, p in zip(d["market"]["ff_id"], d["market"]["position"])}
-    left, skip = max(1, int(max(d["calendario"]["jornada"]) - jornada + 1)), int(jornada - rounds[-1][0] - 1)
-    horizon, known = min(forecast.H, left), forecast.history(d, by, slug)
-    e = {k: v[skip:] for k, v in forecast.expected(d, rounds, pos, by, slug, skip + left).items()}
-    now, due, ends = forecast.values(known, (0, max(0, (lock - cut).days), 7 * horizon))
-    league = {k: now[a] / 1e6 for a, k in by.items() if k in e and a in now}
-    beta = max(0.0, float(np.polyfit(list(league.values()), [e[k][horizon:].sum() for k in league], 1)[0]))
-    return dict(jornada=jornada, lock=lock, e=e, due=due, ends=ends, horizon=horizon, beta=beta, league=league, rivals=clearing.rivals(clearing.closed(d), forecast.trends(known)), pos=pos, by=by)
+def looks(d: data.Log) -> list[str]:
+    """The stamps of the evenings of the log, in order: the last look at the market before each close, once the values of all players are read, and the end of the log."""
+    ends, seen = np.unique([data.minute(t) for t in set(state.free(d)["expires_at"].tolist())]), data.fetches(d, "api_market")
+    last = np.searchsorted([data.minute(t) for t in seen], ends[ends <= d.minutes[-1]], "right") - 1
+    return sorted({seen[i] for i in last.tolist() if i >= 0 and seen[i] >= data.fetches(d, "api_players_all")[0]} | {d.stamps[-1]})
 
-def make(d: data.Log, acc: dict[str, Any]) -> dict[str, Any]:
-    """The plan of the evening for the account `acc` (as `state.account` gives it), and all it rests on: what `evening` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
+def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
+    """What the log of `s` said at each of `looks`, stamps in time order, whatever the account: the moment `when`, the next `lock` and its `jornada` (it locks at the first kickoff of its main block; once the last has locked, the one after it, at that lock), the forecasts `e` ({ff_id: points in each round from that one on}), the values `due` at the lock and `ends` at the `horizon`, the points a million `beta` (the slope, over the
+    `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, and each player's position `pos` and ff_id `by`."""
+    d = s.log
+    links, auctions, market = ids.registry(d, s.men, s.apps, s.slugs), clearing.Auctions(d, s.apps), d["market"]
+    places, of = np.array([forecast.POSITIONS.get(p, "") for p in market["position"]], object), s.men.of(market, "ff_id")
+    prices = forecast.Prices(s)
+    for when in looks:
+        now, i = data.minute(when), bisect_right(d.stamps, when) - 1
+        (by, slug), block, rounds, rows = links(i), s.calendar.blocks(now), s.rounds(now), slice(int(np.searchsorted(market.held["observed_at"], i, "right")))
+        jornada, lock = min(((j, ks[0]) for j, ks in block.items() if ks[0] > now), key=lambda x: x[1], default=(max(block) + 1, max(ks[0] for ks in block.values())))
+        pos = ids.latest(of[rows], places[rows], len(s.men), "")
+        left, skip = max(1, int(s.calendar.round[s.calendar.seen <= now].max() - jornada + 1)), int(jornada - rounds[-1][0] - 1)
+        horizon = min(forecast.H, left)
+        prices.step(now, by, slug)
+        ks, points = s.expected(now, block, pos, slug, skip + left)
+        row, paid = ids.latest(ks, np.arange(len(ks)), len(s.men) + 1), data.at(d, "api_players_all", when)
+        said = [" " + x for x in paid["weeks"].tolist()]
+        everything = "".join(said)
+        for n, tag in ((n, tag) for n in range(skip + left) for tag in [" %d:" % (rounds[-1][0] + 1 + n)] if tag in everything):
+            for k, x in zip(row[by[s.apps.of(paid, "player_id")]].tolist(), said):
+                if k >= 0 and tag in x:
+                    points[k, n] = float(x.split(tag)[1].split()[0])
+        worth, due, ends = prices.values((0, max(0, int((lock - now) // data.DAY)), 7 * horizon))
+        mine = np.flatnonzero((row[by] >= 0) & np.isfinite(worth))
+        e, slope = points[:, skip:], np.polyfit(worth[mine] / 1e6, points[row[by[mine]], skip + horizon:].sum(1), 1)[0]
+        yield dict(when=when, jornada=jornada, lock=dt.datetime.fromtimestamp(lock * 60, dt.UTC), e=dict(zip([s.men.names[k] for k in ks], e)), horizon=horizon, beta=max(0.0, float(slope)),
+                   **{k: {s.apps.names[a]: float(v[a]) for a in np.flatnonzero(np.isfinite(worth)).tolist()} for k, v in (("due", due), ("ends", ends))}, league={s.men.names[by[a]]: float(worth[a]) / 1e6 for a in mine.tolist()},
+                   rivals=clearing.rivals(auctions.known(now), prices, s.apps), pos=dict(zip(s.men.names, pos.tolist())), by={s.apps.names[a]: s.men.names[k] for a, k in enumerate(by.tolist()) if k >= 0})
+
+def make(known: dict[str, Any], acc: dict[str, Any]) -> dict[str, Any]:
+    """The plan of the evening `known` (from `walk`) for the account `acc` (as `state.account` gives it), and all it rests on: what `walk` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
     proposes, and `value_win` its chance), the next `close` of the market, the `search` and the plan `chosen`. A bid is priced at `beta` or, when it is more, at what a million `saved` for a later close adds to our own elevens up to the horizon."""
-    known = evening(d)
     e, pos, horizon, lock, beta, league, rivals = (known[x] for x in ("e", "pos", "horizon", "lock", "beta", "league", "rivals"))
     def row(r: dict[str, Any]) -> dict[str, Any]:
         k = known["by"].get(r["player_id"], "")
@@ -41,7 +62,7 @@ def make(d: data.Log, acc: dict[str, Any]) -> dict[str, Any]:
     ours, there = [*sq, *((k, pos[k], e[k][:horizon] * (np.arange(horizon) >= (not later))) for k in league)], np.eye(len(sq) + len(league), dtype=bool)[len(sq):] | (np.arange(len(sq) + len(league)) < len(sq))
     saved = max(beta, float(np.polyfit(list(league.values()), lineup.best(np.array([x[1] for x in ours]), np.array([x[2] for x in ours]), there, later)[0].sum(1), 1)[0]))
     for m, more, less in zip(market, having, without):
-        gain, others = more - less + beta * m["end"] / 1e6, rivals(m["app"], m["expires_at"][:10])
+        gain, others = more - less + beta * m["end"] / 1e6, rivals(m["app"], m["expires_at"])
         m["placed_win"], m["value_win"] = (clearing.chance(others, m[x] / m["ask"]) if m[x] else None for x in ("placed", "value"))
         over = clearing.best_bid(others, lambda q: gain - saved * m["ask"] * q / 1e6)
         m["price"] = m["ask"] if over == 1.0 else -(-round(m["ask"] * over) // 10000) * 1e4

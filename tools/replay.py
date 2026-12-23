@@ -35,28 +35,31 @@ Plays = dict[tuple[str, str], dict[int, Any]]
 
 def main(log: str, out: str, season: str = "") -> None:
     d = data.load(log)
-    hist, listings, looks = forecast.rounds(d), clearing.closed(d), data.fetches(d, "api_market")
-    points = {b[0]: {k: (p - was, (g - games) * hist[-1][2].get(k, (p, g))[0] / max(1.0, hist[-1][2].get(k, (p, g))[1])) for k, (p, g) in b[2].items() for was, games in [a[2].get(k, (0.0, 0.0))]} for a, b in zip(hist, hist[1:])}
-    paid, last = {(m.player, m.end): m.over for m in listings}, max(points) if season == "end" else max(d["calendario"]["jornada"])
+    s = forecast.Season(d)
+    hist, sales = s.rounds(np.inf), clearing.Auctions(d, s.apps).known(np.inf)
+    shown = np.nan_to_num(s.points.at([t for _, t in hist])[:, :-1])
+    fair = np.diff(shown[..., 1], axis=0) * shown[-1, :, 0] / np.maximum(1.0, shown[-1, :, 1])
+    points = {j: dict(zip(s.men.names, zip(got.tolist(), even.tolist()))) for (j, _), got, even in zip(hist[1:], np.diff(shown[..., 0], axis=0), fair)}
+    paid, last = {(s.apps.names[p], end): over for p, end, over in zip(sales.player.tolist(), sales.end.tolist(), sales.over.tolist())}, max(points) if season == "end" else s.calendar.rounds
     ratios = sorted(m / v for t in data.fetches(d, "api_offer") for q in [data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
                     for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
-    closes = sorted({(stamp(dt.datetime.fromisoformat(m.end)), m.end[:10]) for m in listings})
-    evenings = [(day, max(seen)) for (before, _), (close, day) in itertools.pairwise(closes) for seen in [[t for t in looks if before < t <= close]] if seen and before >= data.fetches(d, "api_players_all")[0]]
+    ends = np.unique(sales.end)
+    evenings = [(dt.datetime.fromtimestamp(ends[i] * 60, dt.UTC).date().isoformat(), t) for t in plan.looks(d) for i in [np.searchsorted(ends, data.minute(t))] if i < len(ends)]
     warm = [(day, look) for day, look in evenings if (dt.date.fromisoformat(day) - dt.date.fromisoformat(evenings[0][0])).days >= WARM]
-    accounts = list(itertools.product([day for day, _ in warm[::EVERY][:STARTS]], sorted(set(data.at(d, "api_teams")["manager"]))))
+    accounts = list(itertools.product([day for day, _ in warm[::EVERY][:STARTS]], sorted(set(data.at(d, "api_teams")["manager"].tolist()))))
     live = list[dict[str, Any]]()
 
-    def night(x: dict[str, Any], day: str, q: data.Log, real: dict[str, Any], value: dict[str, float], following: str) -> dict[str, Any]:
-        """The account x played from this evening's look at the log, `q`, where the owner's account is `real`, to the look `following`."""
+    def night(x: dict[str, Any], day: str, known: dict[str, Any], real: dict[str, Any], value: dict[str, float], following: str) -> dict[str, Any]:
+        """The account x played from this evening, `known`, where the owner's account is `real`, to the look `following`."""
         stood = {r["player_id"]: o["money"] for o in real["offers"] for r in real["squad"] if r["player_team_id"] == o["player_team_id"]}
         def offer(p: str) -> float:
             return float(stood.get(p) or value.get(p, 0.0) * ratios[int(random.Random(p + day).random() * len(ratios))])
         squad = [dict(r, market_value=value.get(r["player_id"], 0.0)) for r in x["squad"]]
         offers = [dict(player_team_id=r["player_team_id"], money=offer(r["player_id"]), expires_at="") for r in squad if r["player_id"] not in x["fresh"] and r["market_value"]]
-        p = plan.make(q, dict(real, cash=x["cash"], squad=squad, offers=offers if x["act"] else [], market=[dict(m, bid_money=0.0) for m in real["market"]] if x["act"] else []))
+        p = plan.make(known, dict(real, cash=x["cash"], squad=squad, offers=offers if x["act"] else [], market=[dict(m, bid_money=0.0) for m in real["market"]] if x["act"] else []))
         sold, bids = p["chosen"][1]
         men, cash = [r for r in p["squad"] if r["name"] not in sold], x["cash"] + sum(o["money"] for o in p["offers"] if o["name"] in sold)
-        won = [m for m in p["market"] if m["name"] in bids and clearing.chance((np.array([paid[m["app"], m["expires_at"]]]), np.ones(1)), m["price"] / m["ask"])]
+        won = [m for m in p["market"] if m["name"] in bids and clearing.chance((np.array([paid[m["app"], data.minute(m["expires_at"])]]), np.ones(1)), m["price"] / m["ask"])]
         rows = {r["player_id"]: r for r in [*(dict(m, player_team_id=m["player_id"]) for m in real["market"]), *squad]}
         x.update(cash=cash - sum(m["price"] for m in won), squad=[rows[r["app"]] for r in men + won], fresh={m["app"] for m in won})
         if stamp(p["lock"]) <= following and p["jornada"] in points:
@@ -69,15 +72,13 @@ def main(log: str, out: str, season: str = "") -> None:
             x["trace"].append((int(p["jornada"]), got, (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6, fair))
         return x
 
-    for (day, look), (_, following) in itertools.pairwise(warm):
-        if look >= hist[-1][1]:
-            break
-        q = data.upto(d, look)
-        q = data.Log(q.stamps, {**q, "calendario": q["calendario"].take(q["calendario"]["jornada"] <= last)})
-        real, prices = state.account(q), data.at(q, "api_players_all")
-        live += [dict(start=day, who=m, act=act, squad=state.account(q, m)["squad"], cash=max(real["cash"], 0.0), fresh=set[str](), trace=[], elevens=[]) for start, m in accounts if start == day for act in (False, True)]
-        plan.make(q, real)
-        live = _each(functools.partial(night, day=day, q=q, real=real, value=dict(zip(prices["player_id"], prices["market_value"].tolist())), following=following), live)
+    played = [((day, look), after) for (day, look), (_, after) in itertools.pairwise(warm) if data.minute(look) < hist[-1][1]]
+    if season == "end":
+        s = forecast.Season(data.Log(d.stamps, {**d, "calendario": d["calendario"].take(d["calendario"]["jornada"] <= last)}))
+    for ((day, look), following), known in zip(played, plan.walk(s, [look for (_, look), _ in played])):
+        real, prices = state.account(d, look), data.at(d, "api_players_all", look)
+        live += [dict(start=day, who=m, act=act, squad=state.account(d, look, m)["squad"], cash=max(real["cash"], 0.0), fresh=set[str](), trace=[], elevens=[]) for start, m in accounts if start == day for act in (False, True)]
+        live = _each(functools.partial(night, day=day, known=known, real=real, value=dict(zip(prices["player_id"], prices["market_value"].tolist())), following=following), live)
     rows = sorted((x for x in live if x["trace"]), key=lambda x: (x["who"], x["start"], x["act"]))
     Path(out).write_text("".join(json.dumps({c: x[c] for c in ("start", "who", "act", "trace", "elevens")}) + "\n" for x in rows))
 

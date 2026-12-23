@@ -232,7 +232,7 @@ def _selftest_account() -> None:
     account = state.account(log)
     assert [o["money"] for o in account["offers"]] == [4e6] and account["eleven"] == ["A"], account
     assert [r["player_id"] for r in account["market"]] == ["3"], "only what the game sells can be bought, not what a manager lists"
-    assert [r["player_id"] for r in state.account(log, "rival")["squad"]] == ["2"], "any manager's squad is read the same way"
+    assert [r["player_id"] for r in state.account(log, who="rival")["squad"]] == ["2"], "any manager's squad is read the same way"
 
 
 def _selftest_log() -> None:
@@ -453,6 +453,7 @@ def _selftest_season() -> None:
     import tempfile
     import corestage  # noqa: F401 -- puts core/ on the path
     from datetime import datetime, timezone
+    import numpy as np
     from core import board, data, forecast, plan, state
     from publish import message
 
@@ -462,21 +463,29 @@ def _selftest_season() -> None:
     def points(p: dict[str, Any], club: int, jornada: int) -> list[float]:
         """What the plan expects of the men of a club in a jornada."""
         return [float(p["e"]["f%d-%d" % (club, i)][jornada - int(p["jornada"])]) for i in range(12)]
-    early = plan.make(then := data.upto(log, "2026-09-30T2045Z"), state.account(then))
+    season = forecast.Season(log)
+
+    def plan_at(when: str, **change: float) -> dict[str, Any]:
+        return plan.make(next(plan.walk(season, [when])), {**state.account(log, when), **change})
+    early = plan_at("2026-09-30T2045Z")
     assert (early["jornada"], len(early["squad"][0]["e"]), early["beta"]) == (8, 5, 0.0), "five jornadas left: all are planned and no money is worth keeping for after them"
-    poor = plan.make(then, {**state.account(then), "cash": 0.0})
-    assert poor["e"] is early["e"] and (poor["search"].cash, early["search"].cash) == (0.0, 5e6), "another account on the same evening rests on the same forecasts, worked out once"
+    looks = plan.looks(log)
+    assert looks == log.stamps, "an evening for each close, the last one now"
+    whole = dict(zip(looks[60:80], plan.walk(season, looks[60:80])))
+    apart = next(plan.walk(forecast.Season(data.upto(log, looks[70])), looks[70:71]))
+    assert all(np.allclose([*whole[looks[70]][x].values()], [*apart[x].values()]) and whole[looks[70]][x].keys() == apart[x].keys() for x in ("ends", "due")) and all(np.allclose(whole[looks[70]]["e"][k], x) for k, x in apart["e"].items()), \
+        "an evening knows nothing of what came after it, and is the same alone or on the way"
     ahead, late, dateless = ((0, 1 + (4 + j) % 5) for j in (10, 9, 11))
     known = {r: dict(w.split(":") for w in ws.split()).get("10") for r, ws in zip(*(data.at(log, "api_players_all", "2026-09-30T2045Z")[c] for c in ("player_id", "weeks")))}
     assert all(points(early, c, 10) == [float(known["%d%02d" % (c, i)] or 0) for i in range(12)] for c in ahead), "a match played ahead of its jornada pays what it gave"
     assert not any(sum(points(early, c, 9)) for c in late), "a match moved after its jornada pays nothing"
     assert all(sum(points(early, c, j)) > 0 for c, j in ((late[1], 8), (dateless[1], 11))), "a match without a date is still expected"
     assert all(m["price"] == m["ask"] for m in early["market"][1:]), "with closes to come nobody is bid far over the least that is likely to win: the money saved buys points later"
-    assert [j for j, *_ in forecast.rounds(data.upto(log, "2026-10-12T2045Z"))] == [1, 2, 3, 4, 5, 6, 7, 8, 9], "neither a score that never comes nor a match moved away holds a jornada back"
-    end = plan.make(then := data.upto(log, "2026-10-30T2045Z"), state.account(then))
+    assert [j for j, _ in season.rounds(data.minute("2026-10-12T2045Z"))] == [1, 2, 3, 4, 5, 6, 7, 8, 9], "neither a score that never comes nor a match moved away holds a jornada back"
+    end = plan_at("2026-10-30T2045Z")
     assert (end["jornada"], len(end["squad"][0]["e"]), end["beta"]) == (12, 1, 0.0) and sum(points(end, 0, 12)) > 0, "the last jornada"
     assert all(m["price"] == m["ask"] or m["price"] % 10000 == 0 and m["price"] > m["ask"] for m in end["market"]) and any(m["price"] > m["ask"] for m in end["market"]), "at the last close money is good for nothing else"
-    over = plan.make(then := data.upto(log, "2026-11-01T2045Z"), state.account(then))
+    over = plan_at("2026-11-01T2045Z")
     made = {"generated_at": "2026-11-01T20:46Z", "unread": [], "sources": [], **board.make(over)}
     assert over["chosen"] == (0.0, (frozenset(), frozenset())) and made["do"] == [], "the season over, nothing to do"
     assert message(made, datetime(2026, 11, 1, 20, 47, tzinfo=timezone.utc)) == "", "nor to say"

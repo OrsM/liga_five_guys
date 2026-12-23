@@ -6,13 +6,13 @@ import publish
 from ffcore.parse import snapshot_stamp
 from sources import source_for
 from unlike import unlike  # puts core/ on the path
-from core import board, data, plan, state
+from core import board, data, forecast, plan, state
 
 def main() -> None:
     """Write reports/decisions.json from the log as it stands: the board, when the pages of each table were last read (`sources`; stale when one due in the last fetch was not, or when it is `unlike` itself), and which of the account's are stale, in words (`unread`)."""
     now, pages, last = datetime.now(timezone.utc), ingest.state(), ingest.latest_stamp() or ""
     d = data.load(str(ingest.TIDY / ingest.LOG))
-    p = plan.make(d, state.account(d))
+    p = plan.make(next(plan.walk(forecast.Season(d), plan.looks(d)[-1:])), state.account(d))
     wrong = unlike(d, (*publish.NEWS, "api_leagues", "api_market", "api_offer"))
     fresh = {k for k, r in pages.items() if r["sig"] and (page := source_for(k)) and (r["seen"] == last or not k.startswith(tuple(publish.PAGES)) and not ingest.due(page, pages, last))}
     wanted = {t: set(d[t]["page"]) for t in state.TABLES} | {"api_offer": {"api_offer_" + r["player_team_id"] for r in p["acc"]["squad"]}}

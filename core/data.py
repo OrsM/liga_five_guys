@@ -3,10 +3,11 @@ showed it: from `observed_at` until the first version of the page without it (`u
 from bisect import bisect_right
 from collections.abc import Iterator, Mapping
 from typing import Any
+import datetime as dt
 import json
 import numpy as np
 
-OPEN = "9"
+OPEN, DAY = "9", 1440
 
 class Table(Mapping[str, Any]):
     """The columns of a table, each made of its places in `of` when asked for: numbers, blank as nan, or text."""
@@ -14,7 +15,7 @@ class Table(Mapping[str, Any]):
         self.held, self.of = held, of
     def __getitem__(self, c: str) -> Any:
         x, words = self.held[c], self.of.get(c)
-        return x.astype(float) if words is None else words[np.minimum(x.astype(int), len(words) - 1) if c == "until" else x]
+        return x.astype(float) if words is None else words[x]
     def __iter__(self) -> Iterator[str]:
         return iter(self.held)
     def __len__(self) -> int:
@@ -29,7 +30,11 @@ class Log(dict[str, Table]):
     def __init__(self, stamps: list[str], tables: Mapping[str, Table]) -> None:
         times = np.array([*stamps, OPEN], object)
         super().__init__({t: Table(x.held, {**x.of, "observed_at": times, **({"until": times} if "until" in x else {})}) for t, x in tables.items()})
-        self.stamps = stamps
+        self.stamps, self.minutes = stamps, np.array([minute(t) for t in stamps])
+
+def minute(t: str) -> float:
+    """The minute a moment is, however it is written; nan when blank."""
+    return dt.datetime.fromisoformat(t).timestamp() / 60 if t else np.nan
 
 def load(path: str) -> Log:
     """The log in the file `path`."""
@@ -47,11 +52,37 @@ def fetches(d: Log, t: str) -> list[str]:
     return [d.stamps[i] for i in np.unique(x.held["observed_at"][x["table"] == t]).tolist()]
 
 def at(d: Log, t: str, when: str = OPEN) -> Table:
-    """Table t as it stood at stamp `when`; by default at the end of the log."""
+    """Table t as it stood at stamp `when`, which does not say how long it would; by default at the end of the log."""
     x, i = d[t], bisect_right(d.stamps, when) - 1
-    return x.take(np.flatnonzero((x.held["observed_at"] <= i) & (x.held["until"] > i)))
+    rows = np.flatnonzero((x.held["observed_at"] <= i) & (x.held["until"] > i))
+    return Table({c: v[rows] for c, v in x.held.items() if c != "until"}, x.of)
 
 def upto(d: Log, when: str) -> Log:
     """The log as it stood at stamp `when`: the rows seen by then, those that left later still there."""
     n = bisect_right(d.stamps, when)
-    return Log(d.stamps[:n], {t: x.take(slice(int(np.searchsorted(x.held["observed_at"], n)))) for t, x in d.items()})
+    cut = {t: x.take(slice(int(np.searchsorted(x.held["observed_at"], n)))) for t, x in d.items()}
+    return Log(d.stamps[:n], {t: Table({c: np.minimum(v, n) if c == "until" else v for c, v in x.held.items()}, x.of) for t, x in cut.items()})
+
+class Axis:
+    """The words that columns hold, each with its place: `of` gives those of a column's rows. The place -1 is nobody's."""
+    def __init__(self, *columns: tuple[Table, str]) -> None:
+        self.words, self.codes = columns[0][0].of[columns[0][1]], np.unique(np.concatenate([x.held[c] for x, c in columns]).astype(int))
+        self.names, self.places = self.words[self.codes].tolist(), np.full(len(self.words), -1)
+        self.places[self.codes] = np.arange(len(self.codes))
+    def of(self, x: Table, c: str) -> Any:
+        return self.places[x.held[c]]
+    def place(self, name: str) -> int:
+        return self.names.index(name) if name in self.names else -1
+    def __len__(self) -> int:
+        return len(self.codes)
+
+class Panel:
+    """A table at every fetch at once: the numbers `values` (a row for each of its rows) of each man (`who`, his place among `size`, -1 to leave the row out), nan where he is not shown. `at` minutes, how it stood: nothing before the first fetch, nothing for man -1."""
+    def __init__(self, d: Log, t: str, who: Any, size: int, values: Any) -> None:
+        seen = np.array([d.stamps.index(s) for s in fetches(d, t)])
+        first, gone = (np.searchsorted(seen, d[t].held[c]) * (who >= 0) for c in ("observed_at", "until"))
+        rows = np.repeat(np.arange(len(who)), gone - first)
+        self.seen, self.x = d.minutes[seen], np.full((len(seen) + 1, size + 1, values.shape[1]), np.nan, values.dtype)
+        self.x[np.arange(len(rows)) - np.repeat(np.cumsum(gone - first) - gone, gone - first) + 1, who[rows]] = values[rows]
+    def at(self, minutes: Any) -> Any:
+        return self.x[np.searchsorted(self.seen, minutes, "right")]
