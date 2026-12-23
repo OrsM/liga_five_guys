@@ -13,7 +13,7 @@ def looks(d: data.Log) -> list[str]:
 
 def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
     """What the log of `s` said at each of `looks`, stamps in time order, whatever the account: the moment `when`, the next `lock` and its `jornada` (it locks at the first kickoff of its main block; once the last has locked, the one after it, at that lock), the forecasts `e` ({ff_id: points in each round from that one on}), the values `due` at the lock and `ends` at the `horizon`, the points a million `beta` (the slope, over the
-    `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, the `prices` to come (`Prices.values`), and each player's position `pos` and ff_id `by`."""
+    `league`'s market values in millions, of the points after the horizon, each round's as many times more as money in the managers' hands has `grown` by then, a week a round), what the `rivals` pay, the `prices` to come (`Prices.values`), and each player's position `pos` and ff_id `by`."""
     auctions, prices, by, men, done, w = clearing.Auctions(s.log, s.apps), forecast.Prices(s), s.by, s.men.names, list[Any](), None
     for when in looks:
         now, before = data.minute(when), done
@@ -28,8 +28,8 @@ def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
                 if 0 <= (n := int(j) - done[-1][0] - 1) < skip + left:
                     points[k, n] = float(got)
         worth, due, ends = prices.values(now, (0, max(0, int((lock - now) // data.DAY)), 7 * horizon))
-        mine = np.flatnonzero((row[by] >= 0) & np.isfinite(worth))
-        e, slope = points[:, skip:], np.polyfit(worth[mine] / 1e6, points[row[by[mine]], skip + horizon:].sum(1), 1)[0]
+        mine, (was, came) = np.flatnonzero((row[by] >= 0) & np.isfinite(worth)), prices.grown[prices.at(now)[0] - 1]
+        e, slope = points[:, skip:], np.polyfit(worth[mine] / 1e6, points[row[by[mine]], skip + horizon:] @ (came / was) ** np.arange(1, left - horizon + 1), 1)[0]
         yield dict(when=when, prices=lambda days, now=now: prices.values(now, days), jornada=jornada, lock=dt.datetime.fromtimestamp(lock * 60, dt.UTC), e=dict(zip([men[k] for k in ks], e)), horizon=horizon, beta=max(0.0, float(slope)),
                    **{k: {s.apps.names[a]: float(v[a]) for a in np.flatnonzero(np.isfinite(worth)).tolist()} for k, v in (("due", due), ("ends", ends))}, league={men[by[a]]: float(worth[a]) / 1e6 for a in mine.tolist()},
                    rivals=clearing.rivals(auctions.known(now), prices, now, s.apps), pos=dict(zip(men, s.pos.tolist())), by={s.apps.names[a]: men[k] for a, k in enumerate(by.tolist()) if k >= 0})
