@@ -394,8 +394,9 @@ def _selftest_search() -> None:
         assert less and max(search.worths(less)) <= worth + 1e-9, "a move that the plan is better without is dropped"
         small = dict(market[0], name="small", e=np.array([0.0, 0.0]), price=1e6, win=1.0)
         for placed in (0.0, 1e6):
-            stands = decide.Search(squad, [dict(name=n, money=m) for n, m in offers.items()], [*market, dict(small, placed=placed)], 2e6, ends | {"small": 1.2e6}, .1, ends, 40e6, True).best()[1][1]
-            assert ("small" in stands) == (placed > 0), "a gain too small to ask for is no reason to withdraw the bid that has it"
+            again = decide.Search(squad, [dict(name=n, money=m) for n, m in offers.items()], [*market, dict(small, placed=placed)], 2e6, ends | {"small": 1.2e6}, .1, ends, 40e6, True)
+            _, (sold, bids) = again.best()
+            assert ("small" in bids) == (placed > 0) or placed and not again.allowed((sold, bids | {"small"})), "a gain too small to ask for is no reason to withdraw the bid that has it, unless its money is wanted"
 
 
 def _made_up_season(folder: Path) -> Any:
