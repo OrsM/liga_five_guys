@@ -41,8 +41,7 @@ def rivals(listings: tuple[Any, Any, Any, Any], prices: forecast.Prices, now: fl
     order = np.argsort(over)[:np.sum(~still)]
     X, over = (x[order[np.isfinite(X[order]).all(1)]] for x in (X, over))
     bids = np.unique(np.maximum(1.0, over))
-    upto = np.searchsorted(over, bids, "right") - 1
-    line = np.linalg.lstsq(X, over > 0, rcond=None)[0]
+    upto, line = np.searchsorted(over, bids, "right") - 1, np.linalg.lstsq(X, over > 0, rcond=None)[0]
     likely, size = X @ line, (X @ line).std() * len(X) ** -0.2 + 1e-9
     def of(p: str, moment: str) -> tuple[Any, Any]:
         i = apps.names.index(p)

@@ -14,12 +14,12 @@ import math
 import sys
 import time
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
 import publish
 from ffcore.auth import API_BASE, TokenStore
-from ffcore.laliga_api import API_LEAGUES_URL, API_MARKET_URL, API_OFFER_URL, API_TEAMS_URL, parse_api_leagues, parse_api_market, parse_api_offer, parse_api_teams
+from ffcore.laliga_api import API_ACTIVITY_URL, API_LEAGUES_URL, API_MARKET_URL, API_OFFER_URL, API_TEAMS_URL, parse_api_activity, parse_api_leagues, parse_api_market, parse_api_offer, parse_api_teams
 from ingest import HEADERS, TIMEOUT
 
 TEAM_SELLER, GAME_SELLER = "marketPlayerTeam", "marketPlayerLeague"
@@ -73,12 +73,25 @@ def home(call: Call, base: str) -> tuple[str, str]:
     return got[0]
 
 
-def bonuses_left(login: Callable[[], Call], base: str) -> int:
+def race(app: App, team: str, now: datetime) -> dict[str, Any]:
+    """The league as the page shows it: the `table` (name, points, place, value of the squad, whether it is yours), and `deals`, what each bought and sold since the close before last (name, who, what, amount, at), last first."""
+    teams, news = app.get(API_TEAMS_URL), app.get(API_ACTIVITY_URL, n=0)
+    if not isinstance(teams, list) or not isinstance(news, list):
+        raise ValueError("the league could not be read")
+    rows = parse_api_teams(json.dumps(teams), "")
+    table = [r for r in rows if r["table"] == "api_standings"]
+    who = {r["user_id"]: r for r in table}
+    names = {r["player_id"]: r["player_name"] for r in [*rows, *parse_api_market(json.dumps(app.get(API_MARKET_URL) or []), "")] if r.get("player_id")}
+    deals = [r for r in parse_api_activity(json.dumps(news), "") if r["kind"] in ("buy", "sell") and r["user_id"] in who and now - datetime.fromisoformat(r["at"]) < timedelta(hours=36)]
+    for p in {r["player_id"] for r in deals} - names.keys():
+        names[p] = ((app.get(PLAYER_URL, player=p) or {}).get("playerMaster") or {}).get("nickname") or "a player"
+    return dict(table=[dict(name=r["manager"], points=int(r["team_points"] or 0), place=int(r["position"] or 0), value=float(r["team_value"] or 0), mine=r["team_id"] == team) for r in sorted(table, key=lambda r: int(r["position"] or 0))],
+                deals=[dict(name=names[r["player_id"]], who=who[r["user_id"]]["manager"], mine=who[r["user_id"]]["team_id"] == team, what=r["kind"], amount=float(r["amount"] or 0), at=r["at"]) for r in sorted(deals, key=lambda r: r["at"], reverse=True)])
+
+
+def bonuses_left(app: App, team: str) -> int:
     """How many of today's bonuses, each for an advert watched in the app, are still to be claimed there. This only reads: the claim is the owner's."""
-    call = login()
-    league, team = home(call, base)
-    app = App(call, base, league)
-    status, said = call("GET", app.url(CLAIMED_URL, team=team), None)
+    status, said = app.call("GET", app.url(CLAIMED_URL, team=team), None)
     if status == 400 and ALL_CLAIMED in json.dumps(said):
         return 0
     kinds = app.get(REWARDS_URL)
@@ -154,14 +167,14 @@ def http_call() -> Call:
 
 
 def carry_out(tap: dict[str, Any], board: dict[str, Any], app: App, team: str, now: datetime, nap: Callable[[float], None] = time.sleep) -> tuple[bool, str]:
-    """Does what a tap asked, (what, id, amount), and says what came of it. Only a move the board asks for now, at that amount and before its deadline, on the auction or the offer as the app shows it at this
+    """Does what a tap asked, (what, id, amount), and says what came of it. Only a move the board asks for now, at its amount or one of the `ways` to bid it gives, and before its deadline, on the auction or the offer as the app shows it at this
     moment; a move already made is done, and is not made twice. A bid or a withdrawal is read back from the market before it is called done."""
-    line = next((d for d in board["do"] if all(d.get(k) == tap.get(k) for k in ("what", "id", "amount"))), None)
+    line = next((d for d in board["do"] if all(d.get(k) == tap.get(k) for k in ("what", "id")) and tap["amount"] in (d["amount"], *(w["amount"] for w in d.get("ways", ())))), None)
     if line is None or board["unread"]:
         return False, "the board no longer asks for this: open it again"
     if datetime.fromisoformat(line["until"]) <= now:
         return False, "too late: that closed"
-    what, name, money = line["what"], line["name"], math.ceil(line["amount"])
+    what, name, money = line["what"], line["name"], math.ceil(tap["amount"])
 
     def listing(seller: str) -> dict[str, Any] | None:
         market = app.get(API_MARKET_URL)
@@ -222,12 +235,16 @@ def taps(login: Callable[[], Call], base: str) -> None:
 
 
 def tell() -> None:
-    """The message of the run (publish.tell), with how many of today's bonuses are left; when the app does not say, the run's log says why."""
+    """The league for the page (`race`, with how many of today's bonuses are left: league.json) and the message of the run (publish.tell); when the app does not say, the run's log says why and the page keeps what it had."""
+    left = 0
     try:
-        left = bonuses_left(http_call, API_BASE)
+        call, now = http_call(), datetime.now(timezone.utc)
+        league, team = home(call, API_BASE)
+        app = App(call, API_BASE, league)
+        left = bonuses_left(app, team)
+        publish.put("league.json", json.dumps(dict(race(app, team, now), bonuses=left, at=now.strftime("%Y-%m-%dT%H:%MZ")), ensure_ascii=False))
     except Exception as e:
-        left = 0
-        print("daily bonus not read: %s: %s" % (type(e).__name__, e))
+        print("league or daily bonus not read: %s: %s" % (type(e).__name__, e))
     publish.tell(bonuses=left)
 
 
@@ -297,7 +314,7 @@ def _selftest() -> None:
         def call(method: str, url: str, body: dict[str, Any] | None) -> tuple[int, Any]:
             assert method == "GET", "the bonus is only read"
             return (200, [{"id": 77, "team": {"id": me}}]) if "/leagues?" in url else (200, [{"leagueType": "private", "dailyLimit": 2}]) if "/daily-reward" in url else (status, said)
-        return bonuses_left(lambda: call, base)
+        return bonuses_left(App(call, base, "77"), me)
     assert (left(200, {"dailyRewardsRedeemed": 0}), left(200, {"dailyRewardsRedeemed": 1}), left(400, {"errorCode": ALL_CLAIMED})) == (2, 1, 0)
     _selftest_taps()
     print("act self-test OK")
@@ -333,9 +350,16 @@ def _selftest_taps() -> None:
     assert play(bid, {"1": 7890000.0}) == (True, "bid of 7.89M on Bryan placed", []), "the second tap sends nothing"
     assert play(off, {"2": 5e6}) == (True, "the bid on Soler is withdrawn", [("DELETE", "/market/m2/bid/x2/cancel", None)]) and play(off)[2] == []
     assert play(sell) == (True, "Koski sold for 32.00M", [("POST", "/market/m3/offer/o9/accept", {"offerMoney": 32000000})])
+    board["do"][0]["ways"] = [dict(amount=8390000.0, win=0.9, gain=2.0)]
+    assert play({**bid, "amount": 8390000})[2] == [("POST", "/market/m1/bid", {"money": 8390000})], "another price the board gives"
     late, gone = datetime(2026, 12, 23, 21, 24, tzinfo=timezone.utc), {**bid, "amount": 9e6}
     for got in (play(gone), play({**bid, "id": "7"}), play(bid, at=late), play(bid, unread=("the market",)), play(bid, sale=False), play(sell, offer=31e6)):
         assert not got[0] and got[2] == [], ("nothing is sent for what the board does not ask, too late, unread, not on sale or at another price", got)
+    news = [{"id": "1", "activityTypeId": 31, "user1Id": 5, "playerMasterId": 3, "amount": 9e6, "createdAt": "2026-12-22T22:24:07+01:00"}, {"id": "2", "activityTypeId": 33, "user1Id": 6, "playerMasterId": 8, "amount": 7e6, "createdAt": "2026-12-23T01:00:00+01:00"},
+            {"id": "3", "activityTypeId": 31, "user1Id": 5, "playerMasterId": 3, "amount": 1e6, "createdAt": "2026-12-20T22:24:07+01:00"}]
+    teams = [{"id": "9", "position": 2, "teamPoints": 953, "teamValue": 4e8, "manager": {"id": 5, "managerName": "Me"}, "players": [{"playerTeamId": "1", "playerMaster": {"id": "3", "nickname": "Pedri"}}]}, {"id": "8", "position": 1, "teamPoints": 965, "teamValue": 7e8, "manager": {"id": 6, "managerName": "B"}, "players": []}]
+    league = race(App(lambda m, u, b: (200, teams if u.endswith("/teams?x-lang=es") else news if "/activity/" in u else {"playerMaster": {"nickname": "Fornals"}} if "/player/" in u else []), "b", "77"), "9", now)
+    assert [(r["name"], r["points"], r["mine"]) for r in league["table"]] == [("B", 965, False), ("Me", 953, True)] and [(r["name"], r["who"], r["what"], r["mine"]) for r in league["deals"]] == [("Fornals", "B", "sell", False), ("Pedri", "Me", "buy", True)], league
     assert play(bid, takes=False)[:2] == (False, "sent, but the app does not show it yet: look there")
 
 

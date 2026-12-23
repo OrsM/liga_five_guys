@@ -73,14 +73,12 @@ class Table:
         cash, beta, row, one = self.left(who, has)[0], self.beta[who, None] / 1e6, np.arange(len(who)), np.eye(has.shape[1], dtype=bool) & (np.arange(has.shape[1]) < has.shape[1] - 1)
         loss, more = (self.change(who, has, x) for x in (False, True))
         free, flow, size = self.free[who] | ~one.any(0), np.where(has, 1, -1) * np.abs(self.moves[who]), np.where(has, -1, 1) * one.any(0)
-        alone = np.where(has, -loss + beta * (flow - self.ends[who]), self.win[who] * (more + beta * (flow + self.ends[who])))
-        v, cost = has * self.now[who], loss + beta * (self.ends[who] - self.now[who])
+        alone, v, cost = np.where(has, -loss + beta * (flow - self.ends[who]), self.win[who] * (more + beta * (flow + self.ends[who]))), has * self.now[who], loss + beta * (self.ends[who] - self.now[who])
         paid, costs = (np.append(np.zeros((len(who), 1)), np.take_along_axis(x, np.where(v > 0, cost, np.inf).argsort(1), 1).cumsum(1), 1) for x in (v, cost * (v > 0)))
         g, i, j = np.nonzero(free[:, :, None] & free[:, None] & np.triu(np.ones((has.shape[1],) * 2, bool), 1) & (cash[:, None, None] + flow[:, :, None] + flow[:, None] + self.credit[who, None, None] >= 0)
                              & (has.sum(1)[:, None, None] + size[:, :, None] + size[:, None] <= self.room[who, None, None]))
         then, now = (costs[n, np.minimum(np.searchsorted((paid + 1e12 * row[:, None]).ravel(), np.maximum(0, -left) + 1e12 * n) - n * paid.shape[1], has.shape[1])] for n, left in ((g, cash[g] + flow[g, i] + flow[g, j]), (row, cash)))
-        gain = alone[g, i] + alone[g, j] + now[g] - then
-        single, part = j == has.shape[1] - 1, np.zeros(has.shape)
+        gain, single, part = alone[g, i] + alone[g, j] + now[g] - then, j == has.shape[1] - 1, np.zeros(has.shape)
         part[g[single], i[single]] = gain[single]
         good = gain > np.where(single, 0, np.maximum(0, np.maximum(part[g, i], part[g, j]))) + SHOWN
         return g[good], has[g[good]] ^ one[i[good]] ^ one[j[good]], gain[good]

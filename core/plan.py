@@ -34,7 +34,7 @@ def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
                    rivals=clearing.rivals(auctions.known(now), prices, now, s.apps), pos=dict(zip(men, s.pos.tolist())), by={s.apps.names[a]: men[k] for a, k in enumerate(by.tolist()) if k >= 0})
 
 def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The plan of the evening `known` (from `walk`) for each of `accounts` (as `state.account` gives them), and all it rests on: what `walk` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
+    """The plan of the evening `known` (from `walk`) for each of `accounts` (as `state.account` gives them), and all it rests on: what `walk` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `ways`, others and theirs: the lowest taken and what wins one time in two, nine in ten and 99 in 100; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
     proposes, and `value_win` its chance), the next `close` of the market, what `decide.Table` asks for and the plan `chosen`. A `million` adds to our own elevens up to the horizon the slope of what each man of the league would, over his market value: the richer the squad the less. The
     points a million `beta` of what is held at the horizon are as much again for each round left, since it can be spent before too, and none when the horizon is the end. A bid is priced at `beta` or, when it is more, at what a million kept for a later close adds before."""
     e, pos, horizon, lock, league = (known[x] for x in ("e", "pos", "horizon", "lock", "league"))
@@ -53,8 +53,7 @@ def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str
         made.append(dict(known, beta=0.0, acc=acc, squad=squad, offers=offers, market=market, close=close, cash=acc["cash"], later=later, credit=decide.DEBT * later * sum(r["market_value"] for r in acc["squad"])))
     table, who, there = decide.Table(made), np.arange(len(made)), [np.array([pos[k] == q for k in league]) for q in lineup.PLACES]
     ours = lineup.changed(table.tops(who, table.mine), [(np.array([e[k][:horizon] for k in league]).T * (np.arange(horizon) >= ~table.later[:, None])[..., None])[:, :, at] for at in there], True)
-    million = np.maximum(0, np.polyfit(np.concatenate([np.array(list(league.values()))[at] for at in there]), ours.T, 1)[0])
-    after = left / horizon if (left := len(next(iter(e.values())))) > horizon else 0.0
+    million, after = np.maximum(0, np.polyfit(np.concatenate([np.array(list(league.values()))[at] for at in there]), ours.T, 1)[0]), left / horizon if (left := len(next(iter(e.values())))) > horizon else 0.0
     others = {x: known["rivals"](*x) for x in {(m["app"], m["expires_at"]) for p in made for m in p["market"]}}
     adds = np.where(table.placed, *(table.change(who, table.mine | table.placed, more) for more in (False, True))).tolist()
     for p, add, more in zip(made, million.tolist(), map(dict, map(zip, table.names, adds))):
@@ -64,5 +63,5 @@ def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str
             m["placed_win"], m["value_win"] = (clearing.chance(rivals, m[x] / ask) if m[x] else None for x in ("placed", "value"))
             over = clearing.best_bid(rivals, lambda q: gain - price * ask * q / 1e6)
             m["price"] = ask if over == 1.0 else -(-round(ask * over) // 10000) * 1e4
-            m["win"] = clearing.chance(rivals, m["price"] / ask)
+            m["win"], m["ways"] = clearing.chance(rivals, m["price"] / ask), [(a, clearing.chance(rivals, a / ask)) for a in [ask, *(-(-round(ask * rivals[0][min(np.searchsorted(rivals[1], c), len(rivals[0]) - 1)]) // 10000) * 1e4 for c in (0.5, 0.9, 0.99))]]
     return [dict(p, chosen=chosen) for p, chosen in zip(made, decide.Table(made).best())]

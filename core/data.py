@@ -71,8 +71,7 @@ class Panel:
     def __init__(self, d: Log, t: str, who: Any, size: int, values: Any) -> None:
         seen = np.array([d.stamps.index(s) for s in fetches(d, t)])
         first, gone = (np.searchsorted(seen, d[t].held[c]) * (who >= 0) for c in ("observed_at", "until"))
-        rows = np.repeat(np.arange(len(who)), gone - first)
-        self.seen, self.x = d.minutes[seen], np.full((len(seen) + 1, size + 1, values.shape[1]), np.nan, values.dtype)
+        rows, self.seen, self.x = np.repeat(np.arange(len(who)), gone - first), d.minutes[seen], np.full((len(seen) + 1, size + 1, values.shape[1]), np.nan, values.dtype)
         self.x[np.arange(len(rows)) - np.repeat(np.cumsum(gone - first) - gone, gone - first) + 1, who[rows]] = values[rows]
     def at(self, minutes: Any) -> Any:
         return self.x[np.searchsorted(self.seen, minutes, "right")]

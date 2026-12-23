@@ -17,10 +17,15 @@ def make(p: dict[str, Any]) -> dict[str, Any]:
         """The worth of the chosen plan with a move less without it, the other moves unchanged, `other` being the plan on the other side of the move, our bid on `left` as it was placed; None when that is not allowed."""
         without = decide.worth(dict(p, market=[dict(r, price=r["placed"], win=r["placed_win"]) if left and r is left else r for r in p["market"]]), other)
         return None if without is None else (worth - without) * (1 if plan else -1)
+    def ways(m: dict[str, Any], gained: float | None) -> list[dict[str, float]]:
+        """The bids there are to choose from for a man of the plan, cheapest first, one for each ten percent of chance: the advised one, and `m['ways']`, each with the points it adds as the advised one's are counted."""
+        some = {round(10 * win): (amount, win, decide.worth(dict(p, market=[dict(r, price=amount, win=win) if r is m else r for r in p["market"]]), (sold, bought))) for amount, win in [*reversed(m["ways"]), (m["price"], m["win"])]}
+        return sorted((dict(amount=a, win=win, gain=gained + w - worth) for a, win, w in some.values() if w is not None and gained is not None), key=lambda x: x["amount"])
     def row(what: str, label: str, name: str, amount: float, until: str) -> dict[str, Any]:
         return dict(what=what, id=ids[name], name=shown[name], amount=amount, until=utc(dt.datetime.fromisoformat(until)), label=label % (amount / 1e6, shown[name]))
     buys = [dict(row("bid", "bid %.2f million on %s", m["name"], m["price"], m["expires_at"]), pos=m["pos"], asking=m["ask"], win=m["win"], placed=m["placed"], placed_win=m["placed_win"], value=m["value"],
                  value_win=m["value_win"], settled=ok, at_value=value_ok and m["value"] <= m["price"], plan=m["name"] in bought, gain=gain((sold, bought), True, m) if m["name"] in bought and m["placed"] and not ok else gain((sold, bought ^ {m["name"]}), m["name"] in bought)) for m in p["market"] for ok, value_ok in [[m[bid] > 0 and round(100 * m[bid + "_win"]) >= round(100 * m["win"]) for bid in ("placed", "value")]]]
+    buys = [dict(r, ways=ways(m, r["gain"]) if r["plan"] else []) for r, m in zip(buys, p["market"])]
     sells = [dict(row("sell", "accept %.2f million for %s", r["name"], o["money"], o["expires_at"]), pos=r["pos"], plan=r["name"] in sold, pays=r["name"] in pays, gain=gain((sold ^ {r["name"]}, bought), r["name"] in sold)) for r in p["squad"] for o in p["offers"] if o["name"] == r["name"]]
     do = [r for r in sells if r["plan"] or r["pays"]] + [dict(row("withdraw", "withdraw %.2f million on %s", m["name"], m["placed"], m["expires_at"]), gain=gain((sold, bought | {m["name"]}), True, m)) for m in p["market"] if m["placed"] and m["name"] not in bought]
     do += sorted((r for r in buys if r["plan"]), key=lambda r: -(r["gain"] or 0.0))

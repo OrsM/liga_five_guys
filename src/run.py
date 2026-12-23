@@ -309,7 +309,7 @@ def _selftest_board() -> None:
         """An account whose players the app shows with the case of their names swapped."""
         return dict(cash=cash, eleven=eleven, **{k: [dict(player_name_full=r["name"], player_name=str(r["name"]).swapcase(), player_id="id " + str(r["name"])) for r in rows] for k, rows in (("squad", men), ("market", market))})
     def on_sale(name: str, placed: float, chance: float | None, value_win: float = 0.41) -> dict[str, Any]:
-        return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, value=3642259.0, value_win=value_win, expires_at=close.isoformat())
+        return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, value=3642259.0, value_win=value_win, expires_at=close.isoformat(), ways=[(3642259.0, 0.41), (3.9e6, 0.99)])
     market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.874, 0.874), on_sale("none", 0.0, None, 0.876), dict(on_sale("off", 3.7e6, 0.9, 0.9), value=3.66e6)]
 
     def hunt(market: list[dict[str, Any]]) -> dict[str, Any]:
