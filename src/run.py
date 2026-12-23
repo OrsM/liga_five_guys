@@ -399,8 +399,8 @@ def _selftest_search() -> None:
             assert ("small" in bids) == (placed > 0) or placed and not again.allowed((sold, bids | {"small"})), "a gain too small to ask for is no reason to withdraw the bid that has it, unless its money is wanted"
 
 
-def _made_up_season(folder: Path) -> Any:
-    """The log of a season of 12 jornadas, one a week from 15 August, six clubs of twelve men, seen every day at 20:45 UTC, an hour after the kickoffs. One match of jornada 7 never gets its score; one of
+def _made_up_season(folder: Path, last: str = "9") -> Any:
+    """The log up to the stamp `last` of a season of 12 jornadas, one a week from 15 August, six clubs of twelve men, seen every day at 20:45 UTC, an hour after the kickoffs. One match of jornada 7 never gets its score; one of
     jornada 9 is moved to December on 20 September; one of jornada 10 is played ahead of its time, on 23 September, and one of jornada 11 has no date from then on."""
     import corestage  # noqa: F401 -- puts core/ on the path
     from datetime import date, datetime, timedelta, timezone
@@ -446,7 +446,7 @@ def _made_up_season(folder: Path) -> Any:
                                      bids=int(n == 0), bid_money=0.0) for n, m in enumerate(sale)],
                  **{"team_club%d" % c: [dict(team_slug="club%d" % c, player_slug="s%d-%d" % m, player_name=name[m], role="starter", start_pct=80, status="ok") for m in men if m[0] == c] for c in range(6)}}
         days[now] = pages
-    return _log(folder, days)
+    return _log(folder, {when: pages for when, pages in days.items() if when <= last})
 
 
 def _selftest_season() -> None:
@@ -460,6 +460,8 @@ def _selftest_season() -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         log = _made_up_season(Path(tmp))
+        looks = plan.looks(log)
+        before = _made_up_season(Path(tmp), looks[70])
 
     def points(p: dict[str, Any], club: int, jornada: int) -> list[float]:
         """What the plan expects of the men of a club in a jornada."""
@@ -470,10 +472,9 @@ def _selftest_season() -> None:
         return plan.make(next(plan.walk(season, [when])), [{**state.account(log, when), **change}])[0]
     early = plan_at("2026-09-30T2045Z")
     assert (early["jornada"], len(early["squad"][0]["e"]), early["beta"]) == (8, 5, 0.0), "five jornadas left: all are planned and no money is worth keeping for after them"
-    looks = plan.looks(log)
     assert looks == log.stamps, "an evening for each close, the last one now"
     whole = dict(zip(looks[60:80], plan.walk(season, looks[60:80])))
-    apart = next(plan.walk(forecast.Season(data.upto(log, looks[70])), looks[70:71]))
+    apart = next(plan.walk(forecast.Season(before), looks[70:71]))
     assert all(np.allclose([*whole[looks[70]][x].values()], [*apart[x].values()]) and whole[looks[70]][x].keys() == apart[x].keys() for x in ("ends", "due")) and all(np.allclose(whole[looks[70]]["e"][k], x) for k, x in apart["e"].items()), \
         "an evening knows nothing of what came after it, and is the same alone or on the way"
     ahead, late, dateless = ((0, 1 + (4 + j) % 5) for j in (10, 9, 11))

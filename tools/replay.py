@@ -60,14 +60,15 @@ def apart(work: Callable[[Any], Any], xs: list[Any], most: int) -> list[Any]:
 
 class World:
     """The season as it came, for the engine of the checkout `at`, which is loaded here: the evenings (look, the next one) from WARM days on to the last finished jornada, the `walk` through them, the `points` ({jornada: (points, fair points) of each man, nan
-    where he was not listed}) and the `sales`."""
+    where he was not listed}) and the sales: who was `sold`, when it `ends`, the price another paid `over` the lowest."""
 
     def __init__(self, at: Path, log: str, end: bool) -> None:
         sys.path.insert(0, str(at))
         self.data, self.plan, self.lineup, self.state, clearing, forecast = (importlib.import_module("core." + m) for m in ("data", "plan", "lineup", "state", "clearing", "forecast"))
         d = self.log = self.data.load(log)
         s = self.season = forecast.Season(d)
-        rounds, self.sales = s.rounds(np.inf), clearing.Auctions(d, s.apps).known(np.inf)
+        rounds, sales = s.rounds(np.inf), clearing.Auctions(d, s.apps).known(np.inf)
+        self.sold, self.ends, _, self.over = sales
         held = s.points.at([t for _, t in rounds])[:, :-1]
         got, games = np.moveaxis(np.diff(np.nan_to_num(held), axis=0), 2, 0)
         points, played = np.nan_to_num(held[-1]).T
@@ -81,7 +82,7 @@ class World:
 
     def close(self, look: str) -> float:
         """The minute of the first close after a look."""
-        return float(self.sales.end[self.sales.end >= self.data.minute(look)].min())
+        return float(self.ends[self.ends >= self.data.minute(look)].min())
 
 
 def score(at: Path, log: str, end: bool) -> Scores:
@@ -106,9 +107,9 @@ def score(at: Path, log: str, end: bool) -> Scores:
                 came = s.prices.at((day + days + 1) * DAY - 1)[:-1, 0]
                 ok = np.isfinite(worth) & np.isfinite(came)
                 said.setdefault(("prices %dd" % days, day // 7), []).append(float(((then - came)[ok] ** 2).sum() / ((worth - came)[ok] ** 2).sum()))
-        for i in np.flatnonzero((w.sales.end > now) & (w.sales.end <= w.data.minute(after)) & np.isfinite(w.sales.over)).tolist():
-            over, weight = k["rivals"](s.apps.names[w.sales.player[i]], dt.datetime.fromtimestamp(w.sales.end[i] * 60, dt.UTC).isoformat())
-            said.setdefault(("auctions", day // 7), []).append(float((((over[:, None] <= GRID).T @ weight - (w.sales.over[i] <= GRID)) ** 2).mean()))
+        for i in np.flatnonzero((w.ends > now) & (w.ends <= w.data.minute(after)) & np.isfinite(w.over)).tolist():
+            over, weight = k["rivals"](s.apps.names[w.sold[i]], dt.datetime.fromtimestamp(w.ends[i] * 60, dt.UTC).isoformat())
+            said.setdefault(("auctions", day // 7), []).append(float((((over[:, None] <= GRID).T @ weight - (w.over[i] <= GRID)) ** 2).mean()))
     out: Scores = {}
     for (name, group), xs in said.items():
         out.setdefault(name, {})[group] = float(np.mean(xs))
@@ -119,7 +120,7 @@ def play(at: Path, log: str, end: bool) -> dict[tuple[str, str], tuple[float, fl
     """{(start, manager): (fair points, points, millions at the end)} of each account, played by the engine."""
     w = World(at, log, end)
     d, places = w.log, {k: i for i, k in enumerate(w.season.men.names)}
-    paid = {(w.season.apps.names[p], t): over for p, t, over in zip(w.sales.player.tolist(), w.sales.end.tolist(), w.sales.over.tolist())}
+    paid = {(w.season.apps.names[p], t): over for p, t, over in zip(w.sold.tolist(), w.ends.tolist(), w.over.tolist())}
     ratios = sorted(m / v for t in w.data.fetches(d, "api_offer") for q in [w.data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
                     for o in [w.data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
     managers = sorted(set(w.data.at(d, "api_teams")["manager"].tolist()))

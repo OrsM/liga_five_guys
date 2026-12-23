@@ -1,5 +1,5 @@
 """Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and games
-of this season and the last, the team pages' start chance, status and role: latest and his own average, his market value) and the fixture of the round forecast (home or away, the rival's strength).
+of this season and the last, the team pages' start chance, status and role: latest and his own average, his market value) and the rival's strength in the round forecast.
 Rounds are the last snapshot of each round, so every target is exactly one round's points; and each player's market value in the weeks to come. Nothing here knows about the account."""
 from typing import Any
 import numpy as np
@@ -7,15 +7,6 @@ from . import data
 
 H, RIDGE, WEEK, GAP = 6, 3.0, 7, 4 * data.DAY
 POSITIONS, STATUS = {"portero": "POR", "defensa": "DEF", "mediocampista": "MED", "delantero": "DEL"}, ("ok", "injured", "suspended")
-
-def learn(X: Any, y: Any, g: Any) -> Any:
-    """The weights that predict any quantity `y` from features `X`, the last of which is one: a ridge, scaled and shifted by the line that takes what it predicts out of sample (each group `g` of rows, say
-    one round, together in X and left out of its own fit) to what came out. That shrinks the forecasts that have not earned their size, so a plan that picks the most extreme is not picking the most flattered."""
-    cuts = np.flatnonzero(np.diff(g)) + 1
-    parts = [(x, x.T @ x, x.T @ z) for x, z in zip(np.split(X, cuts), np.split(y, cuts))]
-    A, B = sum((a for _, a, _ in parts), RIDGE * np.eye(X.shape[1])), sum((b for _, _, b in parts), np.zeros(X.shape[1]))
-    scale, shift = np.polyfit(np.concatenate([x @ np.linalg.solve(A - a, B - b) for x, a, b in parts]), y, 1)
-    return scale * np.linalg.solve(A, B) + shift * (np.arange(X.shape[1]) == X.shape[1] - 1)
 
 class Calendar:
     """The matches: jornada, both clubs (places among `clubs`), kickoff (a minute) and score of each row, and what was known of them by a minute."""
@@ -56,7 +47,8 @@ class Season:
         self.clubs = data.Axis((market, "club"), (d["calendario"], "home"), (d["calendario"], "away"))
         self.calendar, of, won = Calendar(d, self.clubs), self.men.of(points, "ff_id"), np.nan_to_num(np.column_stack([points["points"], points["games"]]))
         this = points["season"] == max(points["season"])
-        self.before, self.points = (data.Panel(d, "points", np.where(which, of, -1), len(self.men), won) for which in (~this, this))
+        self.before, self.points = np.zeros((len(self.men), 2)), data.Panel(d, "points", np.where(this, of, -1), len(self.men), won)
+        self.before[of[~this]] = won[~this]
         self.market = data.Panel(d, "market", self.men.of(market, "ff_id"), len(self.men), np.column_stack([np.nan_to_num(market["value"]), self.clubs.of(market, "club")]))
         self.prices = data.Panel(d, "api_players_all", self.apps.of(prices, "player_id"), len(self.apps), prices["market_value"][:, None])
         self.team = data.Panel(d, "team", self.slugs.of(team, "player_slug"), len(self.slugs), np.column_stack([np.nan_to_num(team["start_pct"]) / 100, np.ones(len(team["role"])), team["role"] == "starter", *(team["status"] == x for x in STATUS)]).astype(np.float32))
@@ -68,7 +60,7 @@ class Season:
         return [(j, t) for j, t in first.items() if all(t < later for i, later in first.items() if i > j)]
 
     def expected(self, now: float, h: list[tuple[int, float]], block: dict[int, list[float]], pos: Any, slug: Any, horizon: int, w: Any = None) -> tuple[Any, Any, Any]:
-        """(the men forecast, their expected points in each of the `horizon` rounds after the last of `h`, the finished ones (`rounds`), the weights `w` they rest on), each round on its own fixture (none without one), one further off than `H` otherwise as `H` is. The weights, unless given, are one fit over every (round, rounds ahead) pair of
+        """(the men forecast, their expected points in each of the `horizon` rounds after the last of `h`, the finished ones (`rounds`), the weights `w` they rest on), each round on its own fixture (none without one), one further off than `H` otherwise as `H` is. The weights, unless given, are one ridge over every (round, rounds ahead) pair of
         the log, on what was known when the round ended, for the players whose club played that round's match and no other between its two snapshots. `block` is what `Calendar.blocks` says, `pos` each man's position, "" if not known, and `slug` his team-page slug."""
         R, ends, last, cal, nowhere = np.array([j for j, _ in h]), np.array([t for _, t in h]), len(h) - 1, self.calendar, len(self.clubs)
         P, moments = self.points.at(ends)[:, :-1], np.append(ends[:-1], now)
@@ -76,24 +68,25 @@ class Season:
         club, value = np.where(np.isfinite(market[..., 1]), market[..., 1], nowhere).astype(int), np.nan_to_num(market[..., 0])
         total = np.log([np.bincount(c, v, nowhere + 1) + 1 for c, v in zip(club, value)])
         power = np.where(total > 0, total - (total.sum(1) / (total > 0).sum(1))[:, None], 0)
-        P, club, news, last_season = P[:, known], club[:, known], np.nan_to_num(self.team.at(moments)[:, slug[known]]), np.nan_to_num(self.before.at(now)[known])
+        P, club, news = P[:, known], club[:, known], np.nan_to_num(self.team.at(moments)[:, slug[known]])
         x = np.concatenate([np.nan_to_num(P) / R[:, None, None], np.sqrt(value[:, known, None] / 1e6), news, news.cumsum(0) / np.arange(1, last + 2)[:, None, None],
-                            np.broadcast_to(np.column_stack([last_season, *(pos[known] == q for q in POSITIONS.values())]), (last + 1, len(known), 6))], 2, dtype=np.float32)
+                            np.broadcast_to(np.column_stack([self.before[known], *(pos[known] == q for q in POSITIONS.values())]), (last + 1, len(known), 6))], 2, dtype=np.float32)
         rows, size = cal.shown(now), (max(cal.rounds, R[-1] + horizon + 1), nowhere + 1)
-        rival, home, plays, j = np.full(size, nowhere), np.full(size, 0.5), np.zeros(size, bool), cal.round[rows]
-        for us, them, at_home in ((*cal.sides, 1.0), (*cal.sides[::-1], 0.0)):
-            rival[j, us[rows]], home[j, us[rows]] = them[rows], at_home
+        rival, plays, j = np.full(size, nowhere), np.zeros(size, bool), cal.round[rows]
+        for us, them in (cal.sides, cal.sides[::-1]):
+            rival[j, us[rows]] = them[rows]
             plays[j, us[rows]] = cal.open[rows] & ~(cal.kick[rows] > np.array([block.get(n, [np.inf])[-1] for n in j.tolist()]))
         def ahead(i: Any, k: Any, r: Any) -> Any:
-            """What is known of the men k at round i, with the news (his start chance first) once more as it fades with every round, and the fixture of r rounds later scaled by the start chance."""
-            near, a, there = np.minimum(r, H), news[i, k], (R[i] + r, club[i, k])
-            return np.concatenate([x[i, k], a / near[:, None], np.column_stack([near, a[:, 0] * home[there], a[:, 0] * power[i, rival[there]], np.ones(len(k))])], 1, dtype=np.float32)
+            """What is known of the men k at round i, with the news (his start chance first) once more as it fades with every round, and the strength of the rival r rounds later scaled by the start chance."""
+            a = news[i, k]
+            return np.concatenate([x[i, k], a / np.minimum(r, H)[:, None], (a[:, 0] * power[i, rival[R[i] + r, club[i, k]]])[:, None], np.ones((len(k), 1))], 1, dtype=np.float32)
         if w is None:
             n, i = np.array([(n, i) for n in range(1, last + 1) if R[n] - R[n - 1] == 1 for i in range(max(0, n - H), n)]).T
             played, listed = (cal.scored > ends[:-1, None, None]) & (cal.scored <= ends[1:, None, None]), np.isfinite(P[..., 0])
             once = np.column_stack([(played.sum(1) == 1) & played[np.arange(last), R[1:]], np.zeros(last, bool)])
             at, k = np.nonzero(listed[i] & listed[n] & listed[n - 1] & np.take_along_axis(once[n - 1], club[i], 1))
-            w = learn(ahead(i[at], k, R[n[at]] - R[i[at]]), P[n[at], k, 0] - P[n[at] - 1, k, 0], n[at])
+            X = ahead(i[at], k, R[n[at]] - R[i[at]])
+            w = np.linalg.solve(X.T @ X + RIDGE * np.eye(X.shape[1]), X.T @ (P[n[at], k, 0] - P[n[at] - 1, k, 0]))
         k = np.flatnonzero(np.isfinite(P[last, :, 0]))
         points = ahead(np.full(len(k) * horizon, last), np.repeat(k, horizon), np.tile(np.arange(1, horizon + 1), len(k))) @ w
         return known[k], np.maximum(0.0, points.reshape(len(k), horizon)) * plays[R[last] + 1:R[last] + 1 + horizon, club[last, k]].T, w

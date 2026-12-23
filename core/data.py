@@ -25,8 +25,7 @@ class Table(Mapping[str, Any]):
         return Table({c: x[m] for c, x in self.held.items()}, self.of)
 
 class Log(dict[str, Table]):
-    """The tables up to the last of `stamps`; it does not change once made and is known by its identity, so what is worked out from it can be kept."""
-    __hash__ = object.__hash__  # type: ignore[assignment]
+    """The tables up to the last of `stamps`; it does not change once made."""
     def __init__(self, stamps: list[str], tables: Mapping[str, Table]) -> None:
         times = np.array([*stamps, OPEN], object)
         super().__init__({t: Table(x.held, {**x.of, "observed_at": times, **({"until": times} if "until" in x else {})}) for t, x in tables.items()})
@@ -57,12 +56,6 @@ def at(d: Log, t: str, when: str = OPEN) -> Table:
     rows = np.flatnonzero((x.held["observed_at"] <= i) & (x.held["until"] > i))
     return Table({c: v[rows] for c, v in x.held.items() if c != "until"}, x.of)
 
-def upto(d: Log, when: str) -> Log:
-    """The log as it stood at stamp `when`: the rows seen by then, those that left later still there."""
-    n = bisect_right(d.stamps, when)
-    cut = {t: x.take(slice(int(np.searchsorted(x.held["observed_at"], n)))) for t, x in d.items()}
-    return Log(d.stamps[:n], {t: Table({c: np.minimum(v, n) if c == "until" else v for c, v in x.held.items()}, x.of) for t, x in cut.items()})
-
 class Axis:
     """The words that columns hold, each with its place: `of` gives those of a column's rows. The place -1 is nobody's."""
     def __init__(self, *columns: tuple[Table, str]) -> None:
@@ -71,8 +64,6 @@ class Axis:
         self.places[self.codes] = np.arange(len(self.codes))
     def of(self, x: Table, c: str) -> Any:
         return self.places[x.held[c]]
-    def place(self, name: str) -> int:
-        return self.names.index(name) if name in self.names else -1
     def __len__(self) -> int:
         return len(self.codes)
 
