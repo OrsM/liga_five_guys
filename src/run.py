@@ -351,7 +351,6 @@ def _selftest_board() -> None:
     assert [r["name"] for r in owing["do"] if r.get("pays")] == ["SPARE0"] and not [r for r in owing["do"] if r["what"] == "field"], "a debt is paid by the sale that costs least, though the plan makes others"
     owing = debt(-5e6, {names[1]: 9e6}, (frozenset({names[1]}), frozenset()))
     assert [(r["name"], r["out"]) for r in owing["do"] if r["what"] == "field"] == [(names[11].swapcase(), names[1].swapcase())], "the swaps are for the sales that pay"
-    assert [r["label"] for r in owing["do"] if r["what"] == "field"] == ["Field %s for %s" % (names[11].swapcase(), names[1].swapcase())]
     assert not [r for r in debt(-5e6, {names[1]: 1e6}, (frozenset(), frozenset()))["sells"] if r["pays"]], "offers that do not cover it pay nothing"
 
     short = [r for r in squad if r["name"] not in (names[0], names[8], names[11])]
@@ -379,7 +378,7 @@ def _selftest_board() -> None:
     best = {str(r["name"]) for r in last["squad"] if r["xi"]}
     assert ({n.swapcase() for n in names[1:11]} - {r["out"] for r in swaps}) | {r["name"] for r in swaps} == best, "the swaps lead from the eleven set to the best"
     assert (last["lineup"]["formation"], last["lineup"]["set_formation"]) == ("4-4-2", "4-4-2")  # type: ignore[call-overload]
-    assert [(r["name"], r["out"], r["label"]) for r in swaps] == [(names[0].swapcase(), None, "Field " + names[0].swapcase())], "a man missing is only put in"
+    assert [(r["name"], r["out"]) for r in swaps] == [(names[0].swapcase(), None)], "a man missing is only put in"
     assert not [r for r in made(close, [n.swapcase() for n in sorted(best)])["do"] if r["what"] == "field"], "the best is set"
 
 

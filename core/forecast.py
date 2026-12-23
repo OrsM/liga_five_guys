@@ -11,8 +11,7 @@ class Calendar:
     """The matches: jornada, both clubs (places among `clubs`), kickoff (a minute) and score of each row, and what was known of them by a minute."""
     def __init__(self, d: data.Log, clubs: data.Axis) -> None:
         x = d["calendario"]
-        self.log, self.round, self.sides = d, x["jornada"].astype(int), [clubs.of(x, c) for c in ("home", "away")]
-        self.seen, self.kick, self.open = d.minutes[x.held["observed_at"]], np.array([data.minute(k) for k in x["kickoff"]]), x["score"] == ""
+        self.log, self.round, self.sides, self.seen, self.kick, self.open = d, x["jornada"].astype(int), [clubs.of(x, c) for c in ("home", "away")], d.minutes[x.held["observed_at"]], np.array([data.minute(k) for k in x["kickoff"]]), x["score"] == ""
         self.match, self.rounds = np.unique(x.held["match_id"], return_inverse=True)[1], int(max(self.round)) + 1
         self.scored = np.full((self.rounds, len(clubs)), np.inf)
         for side in self.sides:

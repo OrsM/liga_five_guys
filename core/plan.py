@@ -53,9 +53,7 @@ def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str
         made.append(dict(known, beta=0.0, acc=acc, squad=squad, offers=offers, market=market, close=close, cash=acc["cash"], later=later, credit=decide.DEBT * later * sum(r["market_value"] for r in acc["squad"])))
     table, who, there = decide.Table(made), np.arange(len(made)), [np.array([pos[k] == q for k in league]) for q in lineup.PLACES]
     ours = lineup.changed(table.tops(who, table.mine), [(np.array([e[k][:horizon] for k in league]).T * (np.arange(horizon) >= ~table.later[:, None])[..., None])[:, :, at] for at in there], True)
-    million, after = np.maximum(0, np.polyfit(np.concatenate([np.array(list(league.values()))[at] for at in there]), ours.T, 1)[0]), left / horizon if (left := len(next(iter(e.values())))) > horizon else 0.0
-    others = {x: known["rivals"](*x) for x in {(m["app"], m["expires_at"]) for p in made for m in p["market"]}}
-    adds = np.where(table.placed, *(table.change(who, table.mine | table.placed, more) for more in (False, True))).tolist()
+    million, after, others, adds = np.maximum(0, np.polyfit(np.concatenate([np.array(list(league.values()))[at] for at in there]), ours.T, 1)[0]), left / horizon if (left := len(next(iter(e.values())))) > horizon else 0.0, {x: known["rivals"](*x) for x in {(m["app"], m["expires_at"]) for p in made for m in p["market"]}}, np.where(table.placed, *(table.change(who, table.mine | table.placed, more) for more in (False, True))).tolist()
     for p, add, more in zip(made, million.tolist(), map(dict, map(zip, table.names, adds))):
         p["beta"], price = add * after, add * max(1.0, after)
         for m in p["market"]:

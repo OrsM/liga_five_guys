@@ -21,7 +21,6 @@ def free(d: data.Log) -> data.Table:
 def account(d: data.Log, when: str = data.OPEN, who: str = ME) -> dict[str, Any]:
     """At the stamp `when` the `squad` of the manager `who`, and what only the owner's pages show: the highest standing offer for each of its players, the `eleven` set in the app (names), the cash and the `market`: the free players the game sells, since a manager lists a player to sell him back to the game and not to another."""
     teams, bids, sales = (data.at(d, t, when) for t in ("api_teams", "api_offer", "api_market"))
-    squad = rows(teams.take((teams["manager"] == who) & (teams["player_id"] != "")))
-    offers = {r["player_team_id"]: r for r in sorted(rows(bids.take(bids["status"] == "pending")), key=lambda r: float(r["money"]))}
+    squad, offers = rows(teams.take((teams["manager"] == who) & (teams["player_id"] != ""))), {r["player_team_id"]: r for r in sorted(rows(bids.take(bids["status"] == "pending")), key=lambda r: float(r["money"]))}
     return dict(cash=float(data.at(d, "api_leagues", when)["money"][0]), squad=squad, eleven=[r["player_name_full"] for r in squad if r["player_id"] in data.at(d, "api_lineup", when)["player_id"]],
                 offers=[o for t, o in offers.items() if t in [r["player_team_id"] for r in squad]], market=rows(sales.take(sales["seller"] == GAME)))
