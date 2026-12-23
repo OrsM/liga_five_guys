@@ -24,7 +24,7 @@ fi
 
 export PYTHONPATH=src
 if [ "${LFG_LOOK:-}" = 1 ]; then
-    export LFG_STAGES=parse LFG_TRIGGER=look
+    export LFG_TRIGGER=look LFG_NOTIFY=1
 fi
 
 log() { printf '%s  %s\n' "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')" "$*"; }
@@ -55,7 +55,7 @@ else
     ST_PID=$!
 fi
 
-# LFG_STAGES (the look, or by hand): just those stages of src/run.py, on the data as it is.
+# LFG_STAGES (by hand): just those stages of src/run.py, on the data as it is.
 STAGES="${LFG_STAGES:-}"
 if [ "${LFG_LOOK:-}" = 1 ]; then
     log "look"

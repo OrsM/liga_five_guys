@@ -278,9 +278,26 @@ def _last_copy() -> datetime | None:
     return datetime.fromtimestamp(int(got), timezone.utc) if got else None
 
 
+def asks(board: Board) -> set[tuple[Any, ...]]:
+    """The moves the board asks for that are not done."""
+    return {(m["what"], m["name"], m["amount"]) for m in board["do"] if not m.get("settled")}
+
+
+def _board_before() -> Board | None:
+    """The board of the run before this one, as it was committed; None when there is none."""
+    got = subprocess.run(["git", "-C", str(board_path().parent), "show", "HEAD:./" + board_path().name], capture_output=True, text=True, check=False).stdout
+    try:
+        return dict(json.loads(got))
+    except ValueError:
+        return None
+
+
 def tell(post: Post = _post, bonuses: int = 0) -> None:
-    """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim."""
+    """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim. A look (LFG_TRIGGER=look), minutes after the evening's message, speaks only when it asks for what the board before did not."""
     now = datetime.now(timezone.utc)
+    if os.environ.get("LFG_TRIGGER") == "look" and (before := _board_before()) and asks(json.loads(board_path().read_text(encoding="utf-8"))) <= asks(before):
+        print("  (nothing new to do)")
+        return
     say(message(json.loads(board_path().read_text(encoding="utf-8")), now, _login_ends(now), _last_copy(), bonuses), post)
 
 
@@ -343,6 +360,7 @@ def _selftest_message() -> None:
 
     nothing = "Nothing to do before 22:24.\nCash 12.8M"
     assert message(board(), night) == nothing, "always a message near the close"
+    assert asks(board(do=[dict(bids[0], settled=True), bids[1]])) == {("bid", "Rüdiger", 16200000)} <= asks(board(do=bids)) and not asks(board(do=[bid("Pedri", 99e6, 0.9, 28.0)])) <= asks(board(do=bids)), "a bid done is not asked for; one that must be dearer is new"
     assert message(board(), night, bonuses=2) == nothing + "\nDaily bonus: 2 left to claim in the app." and message(board(), at("2026-12-22 10:03"), bonuses=2) == "", "said with the rest, never alone"
     assert message(board(), at("2026-12-22 19:24")) == nothing and message(board(), at("2026-12-22 19:23:59")) == "", "from LEAD before, to the second"
     assert message(board(cash=-5e6, do=sales, lineup={"set": best[:9]}), at("2026-12-22 10:03")) == "", "in debt with closes left before the lock: silence"

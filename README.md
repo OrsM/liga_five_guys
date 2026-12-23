@@ -17,7 +17,7 @@ then `src/run.py`, then commits and pushes the report. The page is notes.lemonwo
 | unit | what it does |
 |---|---|
 | `lfg` (10:00, 22:35), `lfg-flip` (21:45) | the whole run |
-| `lfg-look` (22:04, 22:14, 22:19) | stores a look at the open auctions before they close |
+| `lfg-look` (22:04, 22:14, 22:19) | reads the app again before the auctions close, makes the board anew, and sends a message when it asks for something the board before did not |
 | `lfg-list` (every 5 min) | lists every squad player that has no listing |
 | `lfg-watch` (every minute) | runs when the page's Refresh was pressed, and once in the 3 hours before the lock |
 
@@ -73,7 +73,7 @@ One message (`publish.message`): what is still open before the next deadline, to
   end (at any hour, once) and when the reports have not reached GitHub for a day.
 - The box cannot say that it is off or without internet: then there is no message.
 - "Careful" comes before the advice when a public source was not read, or no longer looks as it has all season (`src/unlike.py`).
-- Refresh, a look and a run with `LFG_NO_PUBLISH=1` send nothing.
+- Refresh and a run with `LFG_NO_PUBLISH=1` send nothing; a look (22:04, 22:14, 22:19) only what is new.
 
 ## The game's rules, as measured
 

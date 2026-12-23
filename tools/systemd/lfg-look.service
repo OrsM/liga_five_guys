@@ -1,5 +1,5 @@
 [Unit]
-Description=liga_five_guys — store a look at the open auctions before they close
+Description=liga_five_guys — the board made anew from the app just before the auctions close
 
 [Service]
 Type=oneshot

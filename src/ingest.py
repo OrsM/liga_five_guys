@@ -144,20 +144,17 @@ def carry_matches(rows: list[dict[str, str]], prev: dict[str, dict[str, str]]
                    if MATCH_KEY_RE.match(page) and page not in have]
 
 
-LOOK_KEYS = ("api_leagues", "api_market")
-
-
 def requested(src: Source, prev: dict[str, dict[str, str]], now: str,
-              only: tuple[str, ...] | None) -> bool:
-    """Whether fetch asks for this source now: it is in `only` (None means any) and due."""
-    return (only is None or src.key in only) and due(src, prev, now)
+              look: bool = False) -> bool:
+    """Whether fetch asks for this source now: it is due and, at a look, a page of the app."""
+    return (src.auth or not look) and due(src, prev, now)
 
 
 SILENT = 3
 
 
-def fetch(only: tuple[str, ...] | None = None) -> Path:
-    """Ask for every page that is due (of `only`, when given) and store what came as one raw snapshot. A page that fails is asked for once more,
+def fetch(look: bool = False) -> Path:
+    """Ask for every page that is due (at a `look`, of the app's alone) and store what came as one raw snapshot. A page that fails is asked for once more,
     after the others; a host that refuses us (403, 429) or leaves SILENT requests without an answer is asked for nothing more, and the other
     hosts go on. A page that never came is not in the snapshot, so the board shows it as not read."""
     import httpx
@@ -191,7 +188,7 @@ def fetch(only: tuple[str, ...] | None = None) -> Path:
         again: set[str] = set()
         while queue:
             src = queue.pop(0)
-            if not requested(src, prev, stamp, only):
+            if not requested(src, prev, stamp, look):
                 if src.key in prev:
                     rows.append(dict(prev[src.key]))
                 skipped += 1
@@ -280,8 +277,8 @@ def fetch(only: tuple[str, ...] | None = None) -> Path:
 
 
 def look() -> Path:
-    """Fetch only LOOK_KEYS into one raw snapshot; every other source carries forward unrequested."""
-    return fetch(only=LOOK_KEYS)
+    """Fetch the app's pages, which are quick and tell what the last minutes changed, into one raw snapshot; every other source carries forward unrequested."""
+    return fetch(look=True)
 
 
 LOG = "log.bin"
@@ -392,7 +389,7 @@ def fingerprint(fn: object) -> str:
 
 
 def _fetch_selftest() -> None:
-    """With stubs and no network, fetch(only=LOOK_KEYS) asks for exactly the look sources and writes one raw snapshot, nothing else."""
+    """With stubs and no network, a look asks for exactly the app's pages and writes one raw snapshot, nothing else."""
     import re
     import tempfile
     from unittest import mock
@@ -441,14 +438,14 @@ def _fetch_selftest() -> None:
         _write(RAW / "dt=2026-11-12T2200Z.tar.xz",
                {MANIFEST: csv_string(prev, MANIFEST_FIELDS)})
         with contextlib.redirect_stdout(io.StringIO()):
-            fetch(only=LOOK_KEYS)
+            fetch(look=True)
         look_saw = list(saw)
         written = sorted(str(p.relative_to(tmp)) for p in Path(tmp).rglob("*")
                          if p.is_file())
         want = {re.sub(r"\d{4}-\d{2}-\d{2}", "D",
                        s.url.format(date="D", base=API_BASE))
                 for s in [*sources(), *league_sources(_API_LEAGUES_FIXTURE)]
-                if s.key in LOOK_KEYS}
+                if s.auth}
         _write(RAW / "dt=2026-11-12T2200Z.tar.xz", {MANIFEST: csv_string([], MANIFEST_FIELDS)})
         public = "https://www.futbolfantasy.com/"
         for bad, most in ((403, 1), (httpx.ReadTimeout("slow"), SILENT), (500, 99)):
@@ -612,12 +609,12 @@ def _selftest() -> None:
 
     from ffcore.laliga_api import _API_LEAGUES_FIXTURE, league_sources
     feeds = [*sources(), *league_sources(_API_LEAGUES_FIXTURE)]
-    assert set(LOOK_KEYS) <= {s.key for s in feeds}, {s.key for s in feeds}
+    assert {"api_leagues", "api_market", "api_teams"} <= {s.key for s in feeds if requested(s, {}, "2026-08-15T2219Z", look=True)}, "a look reads the squad with the cash and the market"
     for cadence in ("once", "every_run", "daily", "twice_daily"):
         for s in feeds:
-            if s.key not in LOOK_KEYS:
+            if not s.auth:
                 assert not requested(s._replace(cadence=cadence), {},
-                                     "2026-08-15T2219Z", LOOK_KEYS), s.key
+                                     "2026-08-15T2219Z", look=True), s.key
     _fetch_selftest()
     _selftest_parse()
 
