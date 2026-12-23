@@ -126,8 +126,9 @@ def history(d: dict[str, Any], by: dict[str, str], slug: dict[str, str]) -> tupl
 
 def values(known: tuple[Any, ...], days: tuple[int, ...]) -> list[dict[str, float]]:
     """{app player_id: expected market value} each of `days` days, whole weeks, after the last snapshot (0: now), week after week: one ridge on every week of the log, each player counting by his value, gives
-    the share his value changes by in a week and `history`'s features at its end, from those at its start. All the values together stay as they are, as the game's do: what one gains others lose."""
-    _, pi, V, F = known
+    the share his value changes by in a week and `history`'s features at its end, from those at its start, each once more times his log value, for a dear player moves otherwise than a cheap one. All the values together stay as they are, as the game's do: what one gains others lose."""
+    _, pi, V, plain = known
+    F = np.concatenate([plain, plain * np.log(V)[..., None]], 2)
     X, Y = F[:-WEEK], np.concatenate([(V[WEEK:] / V[:-WEEK] - 1)[..., None], F[WEEK:]], 2)
     ok = np.isfinite(X).all(2) & np.isfinite(Y).all(2)
     A = X[ok] * V[:-WEEK][ok][:, None] / 1e6
