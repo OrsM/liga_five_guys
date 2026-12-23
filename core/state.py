@@ -19,8 +19,7 @@ def free(d: data.Log) -> data.Table:
     return x.take(np.flatnonzero((x["seller"] == GAME) & (x["sale_price"] > 0)))
 
 def account(d: data.Log, when: str = data.OPEN, who: str = ME) -> dict[str, Any]:
-    """At the stamp `when` the `squad` of the manager `who`, and what only the owner's pages show: the highest standing offer for each of its players, the `eleven` set in the app (names), the cash and the `market`: the free players
-    the game sells, since a manager lists a player to sell him back to the game and not to another."""
+    """At the stamp `when` the `squad` of the manager `who`, and what only the owner's pages show: the highest standing offer for each of its players, the `eleven` set in the app (names), the cash and the `market`: the free players the game sells, since a manager lists a player to sell him back to the game and not to another."""
     teams, bids, sales = (data.at(d, t, when) for t in ("api_teams", "api_offer", "api_market"))
     squad = rows(teams.take((teams["manager"] == who) & (teams["player_id"] != "")))
     offers = {r["player_team_id"]: r for r in sorted(rows(bids.take(bids["status"] == "pending")), key=lambda r: float(r["money"]))}

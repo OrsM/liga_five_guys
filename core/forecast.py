@@ -1,5 +1,4 @@
-"""Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and games
-of this season and the last, the team pages' start chance, status and role: latest and his own average, his market value) and the rival's strength in the round forecast.
+"""Each player's points in each of the rounds to come, forecast directly: one ridge regression over every round ahead at once, from generic summaries of every series we hold on him (points and games of this season and the last, the team pages' start chance, status and role: latest and his own average, his market value) and the rival's strength in the round forecast.
 Rounds are the last snapshot of each round, so every target is exactly one round's points; and each player's market value in the weeks to come. Nothing here knows about the account."""
 from typing import Any
 import numpy as np
@@ -25,11 +24,9 @@ class Calendar:
                 waits = self.kick[m][(self.round[m] == j) & self.open[m]]
                 if 2 * len(waits) < (self.round[m] == j).sum() and not (abs(waits - now) <= GAP).any():
                     self.done[j] = now
-
     def shown(self, now: float) -> Any:
         """The rows of the calendar as it stood."""
         return np.flatnonzero((self.seen <= now) & (np.append(self.log.minutes, np.inf)[self.log["calendario"].held["until"]] > now))
-
     def blocks(self, now: float) -> dict[int, list[float]]:
         """{jornada: the kickoffs of its main block, in order}, as last announced: its largest run of kickoffs no more than GAP apart. The app locks the jornada at the first; a match moved after the last pays nobody,
         one moved before the first pays who fields its players at the lock."""
@@ -53,13 +50,11 @@ class Season:
         self.team = data.Panel(d, "team", self.slugs.of(team, "player_slug"), len(self.slugs), np.column_stack([np.nan_to_num(team["start_pct"]) / 100, np.ones(len(team["role"])), team["role"] == "starter", *(team["status"] == x for x in STATUS)]).astype(np.float32))
         self.by, self.slug = ids.registry(d, self.men, self.apps, self.slugs, self.prices, self.market)
         self.pos = ids.latest(self.men.of(market, "ff_id"), np.array([POSITIONS.get(p, "") for p in market["position"]], object), len(self.men), "")
-
     def rounds(self, now: float) -> list[tuple[int, float]]:
         """[(round, minute)]: for each finished jornada, the first points snapshot after it. A jornada is finished when most of its matches have a score and none without one is
         within GAP: a match moved further away is not waited for, as the app does not, nor one whose score never comes."""
         first = {j: t for j, end in sorted(self.calendar.done.items()) for t in self.points.seen[self.points.seen >= end][:1].tolist() if t <= now}
         return [(j, t) for j, t in first.items() if all(t < later for i, later in first.items() if i > j)]
-
     def expected(self, now: float, h: list[tuple[int, float]], block: dict[int, list[float]], horizon: int, w: Any = None) -> tuple[Any, Any, Any]:
         """(the men forecast, their expected points in each of the `horizon` rounds after the last of `h`, the finished ones (`rounds`), the weights `w` they rest on), each round on its own fixture (none without one), one further off than `H` otherwise as `H` is. The weights, unless given, are one ridge over every (round, rounds ahead) pair of
         the log, on what was known when the round ended, for the players whose club played that round's match and no other between its two snapshots. `block` is what `Calendar.blocks` says."""
@@ -100,23 +95,19 @@ class Prices:
         self.logs = np.log(s.prices.at((self.days + 1) * data.DAY - 1)[:, :-1, 0])
         self.moves = np.array([self.moved(t, x) for t, x in enumerate(self.logs)])
         self.sums = np.cumsum([self.week(t, x, m) for t, (x, m) in enumerate(zip(self.logs, self.moves))], 0)
-
     def moved(self, t: int, x: Any) -> Any:
         """What moves the log values x of day t."""
         m = np.column_stack([*(x - self.logs[t - g] if t >= g else x * np.nan for g in (1, 3, WEEK)), np.ones(len(x))])
         return np.concatenate([m, m * x[:, None]], 1)
-
     def week(self, t: int, x: Any, m: Any) -> Any:
         """The sums of the week that ends on day t with the log values x, moved by m: of what moves them at its start with that itself, the share they change by and m."""
         rows = np.column_stack([self.moves[t - WEEK], np.expm1(x - self.logs[t - WEEK]), m, np.exp(self.logs[t - WEEK]) / 1e6]) * (1 if t >= WEEK else np.nan)
         rows = rows[np.isfinite(rows).all(1)]
         return (rows[:, :8] * rows[:, -1:]).T @ rows[:, :-1]
-
     def at(self, now: float) -> tuple[int, Any, Any]:
         """(the place of the day `now`, its log values so far, what moves them)."""
         t, x = int(np.searchsorted(self.days, self.panel.seen[self.panel.seen <= now][-1] // data.DAY)), np.log(self.panel.at(now)[:-1, 0])
         return t, x, self.moved(t, x)
-
     def values(self, now: float, days: tuple[int, ...]) -> list[Any]:
         """The expected market value of each app player each of `days` days, whole weeks, after `now` (0), week after week. All the values together stay as they are, as the game's do: what one gains others lose."""
         t, logs, x = self.at(now)

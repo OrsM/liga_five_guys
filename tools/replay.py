@@ -108,8 +108,8 @@ def score(at: Path, log: str, end: bool) -> Scores:
                 ok = np.isfinite(worth) & np.isfinite(came)
                 said.setdefault(("prices %dd" % days, day // 7), []).append(float(((then - came)[ok] ** 2).sum() / ((worth - came)[ok] ** 2).sum()))
         for i in np.flatnonzero((w.ends > now) & (w.ends <= w.data.minute(after)) & np.isfinite(w.over)).tolist():
-            over, weight = k["rivals"](s.apps.names[w.sold[i]], dt.datetime.fromtimestamp(w.ends[i] * 60, dt.UTC).isoformat())
-            said.setdefault(("auctions", day // 7), []).append(float((((over[:, None] <= GRID).T @ weight - (w.over[i] <= GRID)) ** 2).mean()))
+            bids, wins = k["rivals"](s.apps.names[w.sold[i]], dt.datetime.fromtimestamp(w.ends[i] * 60, dt.UTC).isoformat())
+            said.setdefault(("auctions", day // 7), []).append(float(((wins[np.searchsorted(bids, GRID, "right") - 1] - (w.over[i] <= GRID)) ** 2).mean()))
     out: Scores = {}
     for (name, group), xs in said.items():
         out.setdefault(name, {})[group] = float(np.mean(xs))
@@ -142,7 +142,7 @@ def play(at: Path, log: str, end: bool) -> dict[tuple[str, str], tuple[float, fl
         x.update(cash=cash - sum(m["price"] for m in won), squad=[rows[r["app"]] for r in men + won], fresh={m["app"] for m in won})
         if p["lock"].timestamp() / 60 <= w.data.minute(after) and p["jornada"] in w.points:
             held, money = (men + won, x["cash"]) if p["close"] < p["lock"] else (men, cash)
-            plays = w.lineup.best(np.array([r["pos"] for r in held]), np.array([r["e"] for r in held]), np.array([[bool(r["pos"]) for r in held]]), False)[1][0] if money >= 0 else [False] * len(held)
+            plays = w.lineup.best(np.array([r["pos"] for r in held]), np.array([r["e"][0] for r in held]))[1] if money >= 0 else [False] * len(held)
             fair, got = (float(np.nansum(of[[places[r["ff"]] for r, on in zip(held, plays) if on]])) if any(plays) else 0.0 for of in reversed(w.points[p["jornada"]]))
             x.update(cash=x["cash"] + 1e5 * got, got=x["got"] + got, fair=x["fair"] + fair)
             x["worth"] = (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6

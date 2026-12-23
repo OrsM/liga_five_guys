@@ -1,9 +1,8 @@
-"""What it takes to win an auction, learned from every closed listing of a free player: what the others paid over the lowest bid the game takes, mostly 0, for nobody. The bids the page shows on him, how
-his value has been moving and how dear he is say how likely another buys him; each player on sale is judged by the listings most like him in that."""
+"""What it takes to win an auction, learned from every closed listing of a free player: what the others paid over the lowest bid the game takes, mostly 0, for nobody. The bids the page shows on him, how his value has been moving and how dear he is say how likely another buys him; each player on sale is judged by the listings most like him in that."""
 from collections.abc import Callable
 from typing import Any
 import numpy as np
-from . import data, forecast, ids, state
+from . import data, forecast, state
 
 class Auctions:
     """Every look at a free player on sale, and what was bought; `known` tells what they said by a minute."""
@@ -16,19 +15,17 @@ class Auctions:
         pairs, self.sale = np.unique(np.column_stack([self.player, self.end]), axis=0, return_inverse=True)
         found = (apps.of(buys, "player_id") == pairs[:, :1]) & (moment - pairs[:, 1:] >= -10) & (moment - pairs[:, 1:] <= 60)
         self.paid, self.told = (np.where(found.any(1), x[found.argmax(1)], none) for x, none in ((buys["amount"], 0.0), (d.minutes[buys.held["observed_at"]], np.inf)))
-
     def known(self, now: float) -> tuple[Any, Any, Any, Any]:
         """Every listing of a free player: his place among the app players, the minute the sale ends, the bids of others last shown and, when it was over before the activity was last read, the price another paid over the lowest bid,
         0 if none did, else nan. A player we won with no other bid shown is one nobody else bought."""
         of, until = self.listing[:np.searchsorted(self.seen, now, "right")], self.reads[self.reads <= now][-1]
-        last = ids.latest(of, np.arange(len(of)), int(of.max()) + 1)
-        last = np.sort(last[last >= 0])
+        last = np.sort(len(of) - 1 - np.unique(of[::-1], return_index=True)[1])
         paid, end = np.where(self.told[self.sale[last]] <= now, self.paid[self.sale[last]], 0.0), self.end[last]
         over = np.where((paid == self.own[last]) & (self.bids[last] <= 0), 0.0, paid / self.least[last])
         return self.player[last], end, self.bids[last], np.where(end < until, over, np.nan)
 
 def rivals(listings: tuple[Any, Any, Any, Any], prices: forecast.Prices, now: float, apps: data.Axis) -> Callable[[str, str], tuple[Any, Any]]:
-    """(player_id, moment) -> what others would pay for him then: the prices over the lowest bid of the closed `listings` (`Auctions.known`), each with its weight. One line through the bids shown, his value and how it moved that day (today for one to come)
+    """(player_id, moment) -> (bids over the lowest, the chance that each wins): what others would pay for him then, by the closed `listings` (`Auctions.known`), each with its weight. One line through the bids shown, his value and how it moved that day (today for one to come)
     says how likely each listing was to be bought by another; the weight falls with how far that was from his, by a normal kernel as wide as Scott's rule says; all weigh the same when his is not known."""
     today, logs, moves = prices.at(now)
     def traits(player: Any, end: Any, shown: Any) -> Any:
@@ -41,7 +38,10 @@ def rivals(listings: tuple[Any, Any, Any, Any], prices: forecast.Prices, now: fl
     X, still, last = traits(player, end, shown), np.isnan(over), np.zeros(len(apps))
     last[player[still]] = shown[still]
     ok = np.isfinite(X).all(1) & ~still
-    X, over = X[ok], over[ok]
+    order = np.argsort(over[ok])
+    X, over = X[ok][order], over[ok][order]
+    bids = np.unique(np.maximum(1.0, over))
+    upto = np.searchsorted(over, bids, "right") - 1
     line = np.linalg.lstsq(X, over > 0, rcond=None)[0]
     likely, size = X @ line, (X @ line).std() * len(X) ** -0.2 + 1e-9
     def of(p: str, moment: str) -> tuple[Any, Any]:
@@ -49,17 +49,15 @@ def rivals(listings: tuple[Any, Any, Any, Any], prices: forecast.Prices, now: fl
         x = traits(np.array([i]), np.array([data.minute(moment)]), last[[i]])[0]
         far = ((likely - x @ line) / size) ** 2 / 2 if np.isfinite(x).all() else np.zeros(len(X))
         w = np.exp(far.min() - far)
-        return over, w / w.sum()
+        return bids, w.cumsum()[upto] / w.sum()
     return of
 
 def chance(r: tuple[Any, Any], bid: float) -> float:
     """The chance that `bid` over the lowest wins, as others would pay no more."""
-    return float(r[1][r[0] <= bid].sum())
+    return float(r[1][max(0, np.searchsorted(r[0], bid, "right") - 1)])
 
-def best_bid(r: tuple[Any, Any], gain: Callable[[Any], Any]) -> Any:
-    """The bid over the lowest that maximises win chance times `gain(bids over the lowest)`, for each row of it; a candidate whose gain is never positive gets the lowest bid that wins as often as not."""
-    order = np.argsort(r[0])
-    bids, wins = np.unique(np.maximum(1.0, r[0])), np.append(0.0, np.cumsum(r[1][order]))
-    wins, worth = wins[np.searchsorted(r[0][order], bids, "right")], gain(bids)
-    best = np.argmax(np.round(wins * worth, 6), 1)
-    return bids[np.where(worth[np.arange(len(best)), best] > 0, best, np.argmax(wins >= 0.5))]
+def best_bid(r: tuple[Any, Any], gain: Callable[[Any], Any]) -> float:
+    """The bid over the lowest that maximises win chance times `gain(bids over the lowest)`; a candidate whose gain is never positive gets the lowest bid that wins as often as not."""
+    worth = gain(r[0])
+    best = np.argmax(np.round(r[1] * worth, 6))
+    return float(r[0][best if worth[best] > 0 else np.argmax(r[1] >= 0.5)])
