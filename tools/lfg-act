@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Make the moves tapped on the page or on a link of the message (src/act.py taps), then have the board made anew.
+#
+# Its own unit (lfg-act.path starts it the moment a tap lands in the page's folder); it waits for no run in flight.
+
+set -uo pipefail
+
+cd "$(dirname "$(readlink -f "$0")")/.."
+PYTHONPATH=src "$HOME/.local/bin/uv" run --frozen python src/act.py taps
+RC=$?
+systemctl --user start --no-block lfg-look.service
+exit "$RC"

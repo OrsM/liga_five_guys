@@ -1,31 +1,40 @@
-"""The account in the app: the one thing the tool does there is to list your players for sale at their value; it also reads which daily bonuses are left.
+"""The account in the app: what this tool does there. By itself it only lists your players for sale at their value and reads which daily bonuses are left.
+A bid is placed, changed or withdrawn and an offer accepted only for a tap of the owner on the page or on a link of the message: `carry_out` does what one tap asked, if the board still advises it.
 
-It reads the squad and the market from the app as they stand, never the board or the store. The calls are the app's own
+It reads the squad and the market from the app as they stand, never the store. The calls are the app's own
 (fantasy-api.llt-services.com, as LaLigaApp makes them).
 
     python src/act.py ensure    # what lfg-list runs: the squad's unlisted players listed; one JSON line, none when there was nothing to do
-
-This module sends no bid and accepts no offer.
+    python src/act.py taps      # what lfg-act runs: the taps waiting in the page's folder, each done or refused, the answers put beside the board
 """
 from __future__ import annotations
 
 import json
+import math
 import sys
+import time
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import Any, NamedTuple
 
 import publish
 from ffcore.auth import API_BASE, TokenStore
-from ffcore.laliga_api import API_LEAGUES_URL, API_MARKET_URL, API_TEAMS_URL, parse_api_leagues, parse_api_market, parse_api_teams
+from ffcore.laliga_api import API_LEAGUES_URL, API_MARKET_URL, API_OFFER_URL, API_TEAMS_URL, parse_api_leagues, parse_api_market, parse_api_offer, parse_api_teams
 from ingest import HEADERS, TIMEOUT
 
-TEAM_SELLER = "marketPlayerTeam"
+TEAM_SELLER, GAME_SELLER = "marketPlayerTeam", "marketPlayerLeague"
 
 # One call to the app: (method, url, JSON body or None) to (status, JSON reply).
 Call = Callable[[str, str, dict[str, Any] | None], tuple[int, Any]]
 
 LEAGUE = "{base}/v1/competition/1/league/{league}"
 SELL_URL = LEAGUE + "/market/sell?x-lang=es"
+BID_URL = LEAGUE + "/market/{market}/bid?x-lang=es"
+REBID_URL = LEAGUE + "/market/{market}/bid/{bid}?x-lang=es"
+UNBID_URL = LEAGUE + "/market/{market}/bid/{bid}/cancel?x-lang=es"
+ACCEPT_URL = LEAGUE + "/market/{market}/offer/{offer}/accept?x-lang=es"
+READS = 5  # the market shows a change some seconds late
+KEPT = 30  # answers the page can still ask for
 REWARDS_URL = "{base}/v1/competition/1/daily-reward?x-lang=es"
 CLAIMED_URL = LEAGUE + "/team/{team}/check-daily-reward?x-lang=es"
 ALL_CLAIMED = "050.01.04"
@@ -144,6 +153,74 @@ def http_call() -> Call:
     return call
 
 
+def carry_out(tap: dict[str, Any], board: dict[str, Any], app: App, team: str, now: datetime, nap: Callable[[float], None] = time.sleep) -> tuple[bool, str]:
+    """Does what a tap asked, (what, id, amount), and says what came of it. Only a move the board asks for now, at that amount and before its deadline, on the auction or the offer as the app shows it at this
+    moment; a move already made is done, and is not made twice. A bid or a withdrawal is read back from the market before it is called done."""
+    line = next((d for d in board["do"] if all(d.get(k) == tap.get(k) for k in ("what", "id", "amount"))), None)
+    if line is None or board["unread"]:
+        return False, "the board no longer asks for this: open it again"
+    if datetime.fromisoformat(line["until"]) <= now:
+        return False, "too late: that closed"
+    what, name, money = line["what"], line["name"], math.ceil(line["amount"])
+
+    def listing(seller: str) -> dict[str, Any] | None:
+        market = app.get(API_MARKET_URL)
+        if not isinstance(market, list):
+            raise ValueError("the market could not be read")
+        return next((r for r in parse_api_market(json.dumps(market), "") if r["seller"] == seller and r["player_id"] == line["id"]), None)
+
+    if what == "sell":
+        teams = app.get(API_TEAMS_URL)
+        if not isinstance(teams, list):
+            raise ValueError("the squad could not be read")
+        mine = next((r["player_team_id"] for r in parse_api_teams(json.dumps(teams), "") if r["table"] == "api_teams" and r["team_id"] == team and r["player_id"] == line["id"]), None)
+        if not mine:
+            return True, "%s is sold already" % name
+        offers = parse_api_offer(json.dumps(app.get(API_OFFER_URL, n=mine)), "", "api_offer_" + mine)
+        offer = next((o["offer_id"] for o in offers if o["status"] == "pending" and float(o["money"] or 0) == line["amount"]), None)
+        on = listing(TEAM_SELLER)
+        if not offer or not on:
+            return False, "that offer for %s is gone" % name
+        why = app.send("POST", ACCEPT_URL, {"offerMoney": money}, market=on["market_id"], offer=offer)
+        return (False, why) if why else (True, "%s sold for %.2fM" % (name, money / 1e6))
+    on = listing(GAME_SELLER)
+    if on is None:
+        return False, "%s is not on sale any more" % name
+    want = "" if what == "withdraw" else str(money)
+
+    def stands(r: dict[str, Any] | None) -> bool:
+        return r is not None and (not r["bid_id"] if not want else bool(r["bid_id"]) and float(r["bid_money"] or 0) == money)
+    said = "the bid on %s is withdrawn" % name if not want else "bid of %.2fM on %s placed" % (money / 1e6, name)
+    if stands(on):
+        return True, said
+    ids = dict(market=on["market_id"], bid=on["bid_id"])
+    why = app.send("DELETE", UNBID_URL, None, **ids) if not want else app.send("PUT" if on["bid_id"] else "POST", REBID_URL if on["bid_id"] else BID_URL, {"money": money}, **ids)
+    if why:
+        return False, why
+    for n in range(READS):
+        if stands(listing(GAME_SELLER)):
+            return True, said
+        nap(n + 1.0)
+    return False, "sent, but the app does not show it yet: look there"
+
+
+def taps(login: Callable[[], Call], base: str) -> None:
+    """The taps waiting in the folder `act` of the page (publish.destination()), oldest first: each taken out before it is tried, so none is made twice, and its answer put in acted.json."""
+    for f in sorted((publish.destination() / "act").glob("*.json")):
+        tap = json.loads(f.read_text(encoding="utf-8"))
+        f.unlink()
+        try:
+            call = login()
+            league, team = home(call, base)
+            ok, said = carry_out(tap, publish.last_board() or {"do": [], "unread": []}, App(call, base, league), team, datetime.now(timezone.utc))
+        except Exception as e:
+            ok, said = False, "not known whether it was done, look in the app: %s: %s" % (type(e).__name__, e)
+        kept = publish.destination() / "acted.json"
+        before = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else []
+        publish.put("acted.json", json.dumps([*before, {**tap, "ok": ok, "said": said}][-KEPT:], ensure_ascii=False))
+        print(json.dumps({**tap, "ok": ok, "said": said}, ensure_ascii=False))
+
+
 def tell() -> None:
     """The message of the run (publish.tell), with how many of today's bonuses are left; when the app does not say, the run's log says why."""
     try:
@@ -222,12 +299,51 @@ def _selftest() -> None:
             return (200, [{"id": 77, "team": {"id": me}}]) if "/leagues?" in url else (200, [{"leagueType": "private", "dailyLimit": 2}]) if "/daily-reward" in url else (status, said)
         return bonuses_left(lambda: call, base)
     assert (left(200, {"dailyRewardsRedeemed": 0}), left(200, {"dailyRewardsRedeemed": 1}), left(400, {"errorCode": ALL_CLAIMED})) == (2, 1, 0)
+    _selftest_taps()
     print("act self-test OK")
+
+
+def _selftest_taps() -> None:
+    now = datetime(2026, 12, 23, 21, 0, tzinfo=timezone.utc)
+    until = "2026-12-23T21:24Z"
+    board = {"unread": [], "do": [dict(what="bid", id="1", name="Bryan", amount=7890000.0, until=until), dict(what="withdraw", id="2", name="Soler", amount=5e6, until=until), dict(what="sell", id="3", name="Koski", amount=32e6, until=until)]}
+
+    def play(tap: dict[str, Any], bids: dict[str, float] | None = None, offer: float = 32e6, sale: bool = True, takes: bool = True, at: datetime = now, unread: tuple[str, ...] = ()) -> tuple[bool, str, list[tuple[str, str, Any]]]:
+        held, sent = dict(bids or {}), list[tuple[str, str, Any]]()
+
+        def call(method: str, url: str, body: dict[str, Any] | None) -> tuple[int, Any]:
+            path = url.removeprefix("b/v1/competition/1/league/77").split("?")[0]
+            if method == "GET":
+                if path.endswith("/market"):
+                    return 200, [{"id": "m" + p, "discr": GAME_SELLER, "playerMaster": {"id": p}, "bid": {"id": "x" + p, "money": held[p]} if p in held else None} for p in ("1", "2") if sale] + [{"id": "m3", "discr": TEAM_SELLER, "playerMaster": {"id": "3"}}]
+                if path.endswith("/offer"):
+                    return 200, [{"id": "o9", "money": offer, "status": "pending"}]
+                return 200, [{"id": "9", "players": [{"playerTeamId": "103", "playerMaster": {"id": "3"}}]}]
+            sent.append((method, path, body))
+            who = path.split("/")[2][1:]
+            if takes and method == "DELETE":
+                held.pop(who)
+            elif takes and body and "money" in body:
+                held[who] = body["money"]
+            return 200, {}
+        return *carry_out(tap, {**board, "unread": list(unread)}, App(call, "b", "77"), "9", at, lambda _s: None), sent
+    bid, off, sell = (dict(what=d["what"], id=d["id"], amount=d["amount"]) for d in board["do"])
+    assert play(bid) == (True, "bid of 7.89M on Bryan placed", [("POST", "/market/m1/bid", {"money": 7890000})])
+    assert play(bid, {"1": 7e6})[2] == [("PUT", "/market/m1/bid/x1", {"money": 7890000})], "a bid that stands is changed, not doubled"
+    assert play(bid, {"1": 7890000.0}) == (True, "bid of 7.89M on Bryan placed", []), "the second tap sends nothing"
+    assert play(off, {"2": 5e6}) == (True, "the bid on Soler is withdrawn", [("DELETE", "/market/m2/bid/x2/cancel", None)]) and play(off)[2] == []
+    assert play(sell) == (True, "Koski sold for 32.00M", [("POST", "/market/m3/offer/o9/accept", {"offerMoney": 32000000})])
+    late, gone = datetime(2026, 12, 23, 21, 24, tzinfo=timezone.utc), {**bid, "amount": 9e6}
+    for got in (play(gone), play({**bid, "id": "7"}), play(bid, at=late), play(bid, unread=("the market",)), play(bid, sale=False), play(sell, offer=31e6)):
+        assert not got[0] and got[2] == [], ("nothing is sent for what the board does not ask, too late, unread, not on sale or at another price", got)
+    assert play(bid, takes=False)[:2] == (False, "sent, but the app does not show it yet: look there")
 
 
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         _selftest()
+    elif sys.argv[1:2] == ["taps"]:
+        taps(http_call, API_BASE)
     elif sys.argv[1:2] == ["ensure"]:
         done = ensure(http_call, API_BASE)
         if done.listed or done.refused:

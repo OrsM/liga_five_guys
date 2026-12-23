@@ -1,0 +1,8 @@
+[Unit]
+Description=A move tapped on the report page
+
+[Path]
+PathExistsGlob=%h/list-data/fantasy/act/*.json
+
+[Install]
+WantedBy=paths.target

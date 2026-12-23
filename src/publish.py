@@ -3,6 +3,7 @@ service (LFG_NOTIFY=1), what is still open before the next deadline, through the
 Standard library only, so that src/runstatus.py can tell of a failed run when the environment is broken."""
 from __future__ import annotations
 
+import html
 import json
 import os
 import subprocess
@@ -11,6 +12,7 @@ import time
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -34,9 +36,9 @@ Post = Callable[[str], str]
 Board = dict[str, Any]
 
 
-def _post(text: str, url: str = NOTIFY) -> str:
-    """The site's answer to the message; it waits for Telegram, so the wait is long: a message given up on may still have gone."""
-    request = urllib.request.Request(url, data=json.dumps({"text": text}).encode(), headers={"Host": HOST, "Content-Type": "application/json"}, method="POST")
+def _post(text: str, url: str = NOTIFY, links: str = "") -> str:
+    """The site's answer to the message, with its `links` in html; it waits for Telegram, so the wait is long: a message given up on may still have gone."""
+    request = urllib.request.Request(url, data=json.dumps({"text": text, "html": links}).encode(), headers={"Host": HOST, "Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(request, timeout=60) as answer:  # noqa: S310 -- a fixed http address on this machine
         return str(answer.read().decode("utf-8", "replace"))
 
@@ -293,14 +295,25 @@ def _board_before() -> Board | None:
         return None
 
 
-def tell(post: Post = _post, bonuses: int = 0) -> None:
+def linked(text: str, board: Board) -> str:
+    """The message in html, each move of the board in it a link that makes it: it opens the page, which places, changes or withdraws the bid at once and asks once more before a sale."""
+    out, bids = html.escape(text, quote=False), any(r["what"] == "bid" for r in board["do"])
+    for r in board["do"]:
+        if r["what"] != "field" and not r.get("settled"):
+            line = html.escape(_todo(r, bids), quote=False)
+            out = out.replace(line, '<a href="https://%s/fantasy?do=%s.%s.%s">%s</a>' % (HOST, r["what"], r["id"], repr(float(r["amount"])).removesuffix(".0"), line))
+    return out
+
+
+def tell(post: Post | None = None, bonuses: int = 0) -> None:
     """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim and a link that opens the game when there is something to do there. A look (LFG_TRIGGER=look), minutes after the evening's message, speaks only when it asks for what the board before did not."""
     now, board = datetime.now(timezone.utc), json.loads(board_path().read_text(encoding="utf-8"))
     if os.environ.get("LFG_TRIGGER") == "look" and (before := _board_before()) and asks(board) <= asks(before):
         print("  (nothing new to do)")
         return
     text = message(board, now, _login_ends(now), _last_copy(), bonuses)
-    say(text + ("\nOpen the app: " + APP if text and (asks(board) or bonuses) else ""), post)
+    text += "\nOpen the app: " + APP if text and (asks(board) or bonuses) else ""
+    say(text, post or partial(_post, links=linked(text, board)))
 
 
 def _selftest_message() -> None:
@@ -363,6 +376,9 @@ def _selftest_message() -> None:
     nothing = "Nothing to do before 22:24.\nCash 12.8M"
     assert message(board(), night) == nothing, "always a message near the close"
     assert asks(board(do=[dict(bids[0], settled=True), bids[1]])) == {("bid", "Rüdiger", 16200000)} <= asks(board(do=bids)) and not asks(board(do=[bid("Pedri", 99e6, 0.9, 28.0)])) <= asks(board(do=bids)), "a bid done is not asked for; one that must be dearer is new"
+    moves = board(do=[dict(sales[0], id="7"), dict(bids[1], id="8")])
+    got = linked(message(moves, night), moves)
+    assert '<a href="https://notes.lemonworlds.com/fantasy?do=sell.7.71990000">Accept 72.0M Dean Huijsen (3.9)</a>' in got and 'do=bid.8.16200000">Bid 16.200.000 Rüdiger' in got and got.count("<a ") == 2, got
     assert message(board(), night, bonuses=2) == nothing + "\nDaily bonus: 2 left to claim in the app." and message(board(), at("2026-12-22 10:03"), bonuses=2) == "", "said with the rest, never alone"
     assert message(board(), at("2026-12-22 19:24")) == nothing and message(board(), at("2026-12-22 19:23:59")) == "", "from LEAD before, to the second"
     assert message(board(cash=-5e6, do=sales, lineup={"set": best[:9]}), at("2026-12-22 10:03")) == "", "in debt with closes left before the lock: silence"
@@ -464,7 +480,7 @@ def _selftest_say(tmp: Path) -> None:
         say("", post)
         assert not seen, "nothing to say"
         say("ñ\nb", post)
-        assert seen == [("/api/fantasy-notify", HOST, {"text": "ñ\nb"})]
+        assert seen == [("/api/fantasy-notify", HOST, {"text": "ñ\nb", "html": ""})]
         for answer in ([502, b'{"sent": false}'], [200, b'{"sent": false}'], [200, b"<html>"], [404, b""]):
             reply[:] = answer
             seen.clear()
