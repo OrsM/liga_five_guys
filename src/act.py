@@ -280,7 +280,7 @@ def taps(login: Callable[[], Call], base: str) -> None:
 
 
 def tell() -> None:
-    """The league for the page (`race`, with the `results` of the last close, the board that `waits` for them when it is too soon, and how many of today's bonuses are left: league.json) and the message of the run (publish.tell); when the app does not say, the run's log says why and the page keeps what it had."""
+    """The league for the page (`race`, with the `results` of the last close, the board that `waits` for them to be told, when it is too soon or this run sends no message, and how many of today's bonuses are left: league.json) and the message of the run (publish.tell); when the app does not say, the run's log says why and the page keeps what it had."""
     left, came = 0, list[dict[str, Any]]()
     try:
         call, now = http_call(), datetime.now(timezone.utc)
@@ -293,7 +293,7 @@ def tell() -> None:
         had = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else {}
         before = had.get("waits") or publish.board_before()
         told = results(before, league_now["deals"], now)
-        came, waits = told or [], {k: before[k] for k in ("generated_at", "close", "buys")} if told is None and before else None
+        came, waits = told or [], {k: before[k] for k in ("generated_at", "close", "buys")} if before and (told is None or told and not publish.speaks()) else None
         publish.put("league.json", json.dumps(dict(league_now, results=came or had.get("results") or [], waits=waits, bonuses=left, at=now.strftime("%Y-%m-%dT%H:%MZ")), ensure_ascii=False))
     except Exception as e:
         print("league or daily bonus not read: %s: %s" % (type(e).__name__, e))
@@ -369,7 +369,30 @@ def _selftest() -> None:
         return bonuses_left(App(call, base, "77"), me)
     assert (left(200, {"dailyRewardsRedeemed": 0}), left(200, {"dailyRewardsRedeemed": 1}), left(400, {"errorCode": ALL_CLAIMED})) == (2, 1, 0)
     _selftest_taps()
+    _selftest_told()
     print("act self-test OK")
+
+
+def _selftest_told() -> None:
+    """The night of 23 December: a refresh of the page, which sends nothing, saw the result first, and nobody was told."""
+    import os
+    import tempfile
+    from unittest import mock
+
+    now = datetime.now(timezone.utc)
+    before = {"generated_at": (now - timedelta(minutes=30)).isoformat(), "close": (now - timedelta(minutes=20)).isoformat(), "buys": [dict(id="1", name="Bryan", placed=8e6)]}
+    league = dict(table=[], deals=[dict(id="1", name="Bryan", who="Me", mine=True, what="buy", amount=8e6, at=before["close"])])
+    said = list[list[str]]()
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"LFG_PUBLISH_DEST": tmp, "LFG_NOTIFY": "", "LFG_NO_PUBLISH": ""}), mock.patch.object(publish, "board_before", lambda: before), \
+            mock.patch.object(publish, "tell", lambda bonuses, came: said.append([r["name"] for r in came] if publish.speaks() else [])), mock.patch.dict(sys.modules, {"odds": mock.Mock(title=lambda t: t)}), \
+            mock.patch.multiple(sys.modules[__name__], http_call=lambda: None, home=lambda c, b: ("77", "9"), bonuses_left=lambda a, t: 0, race=lambda a, t, n: dict(league)):
+        tell()
+        assert [r["name"] for r in json.loads((publish.destination() / "league.json").read_text())["results"]] == ["Bryan"], "the page has it at once"
+        os.environ["LFG_NOTIFY"] = "1"
+        with mock.patch.object(publish, "board_before", lambda: {**before, "generated_at": now.isoformat(), "close": (now + timedelta(days=1)).isoformat()}):
+            tell()
+            tell()
+    assert said == [[], ["Bryan"], []], said
 
 
 def _selftest_taps() -> None:

@@ -20,7 +20,7 @@ from ffcore.auth import TokenStore
 from ffcore.parse import MADRID
 from ffcore.tidy import root
 
-__all__ = ["PAGES", "board_before", "board_path", "destination", "due", "failure", "last_board", "main", "message", "put", "say", "tell"]
+__all__ = ["PAGES", "board_before", "board_path", "destination", "due", "failure", "last_board", "main", "message", "put", "say", "speaks", "tell"]
 
 NOTIFY = "http://127.0.0.1:3000/api/fantasy-notify"
 APP = "https://fantasylaliga.onelink.me/k6nG"  # opens the game on the phone; it takes no link to a player
@@ -43,10 +43,15 @@ def _post(text: str, url: str = NOTIFY, links: str = "") -> str:
         return str(answer.read().decode("utf-8", "replace"))
 
 
+def speaks() -> bool:
+    """Whether this run sends messages: LFG_NOTIFY=1, as the service's do and a refresh of the page does not, and not LFG_NO_PUBLISH=1."""
+    return os.environ.get("LFG_NOTIFY") == "1" and os.environ.get("LFG_NO_PUBLISH") != "1"
+
+
 def say(text: str, post: Post = _post, wait: Callable[[float], None] = time.sleep) -> None:
     """Send text, when there is one and this run is to send (LFG_NOTIFY=1, not LFG_NO_PUBLISH=1). One the site says did not go is tried again,
     TRIES times in all; one that may have gone (no answer in time) is not. A message not sent fails the stage."""
-    if not text or os.environ.get("LFG_NOTIFY") != "1" or os.environ.get("LFG_NO_PUBLISH") == "1":
+    if not text or not speaks():
         print("  (no message)")
         return
     for left in reversed(range(TRIES)):
