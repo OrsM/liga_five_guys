@@ -17,4 +17,6 @@ IDEAS: dict[str, list[tuple[str, str, str]]] = {
     "prices: stay": [("forecast.py", "then = path[-1] * (1 + change[:, 0])", "then = path[-1] * (1 + 0 * change[:, 0])")],
     "auctions: all listings alike": [("clearing.py", "w = np.exp(far.min() - far)", "w = np.ones(len(X))")],
     "auctions: narrower": [("clearing.py", "len(X) ** -0.2", "len(X) ** -0.2 / 2")],
+    "search wider": [("decide.py", "0.05, 3, 15", "0.05, 8, 40")],
+    "bids at what we get later too": [("plan.py", "add * max(1.0, after)", "add * (1.0 + after)")],
 }

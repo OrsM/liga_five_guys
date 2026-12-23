@@ -2,9 +2,9 @@
 went for. An idea that forecasts worse, or otherwise but no better, is left out there; the others play the season beside the engine: the squads of the five managers as they stood before one of the first
 STARTS closes, EVERY few closes apart, that have WARM days of log behind them, with the owner's cash or none if he owed, played to the last finished jornada by the service's own `plan.make`, whose word holds: the close and the lock ahead, the prices bid, the sales made.
 
-    python tools/replay.py LOG [end] [IDEA...]        # the ideas of tools/ideas.py, or those named; another checkout may be named, and is always played
+    python tools/replay.py LOG... [DAYS] [end] [IDEA...]        # the ideas of tools/ideas.py, or those named; another checkout may be named, and is always played
 
-LOG is the store ingest.parse keeps. With `end` the engine is told that the season ends with the last finished jornada: its points are then the whole account, while a season that goes on leaves out what the millions held will still buy.
+LOG is the store ingest.parse keeps, or one of tools/past.py; the plays of several are taken together, each squad of each log a play of its own. DAYS of log before the first play, instead of WARM: 105 of a past season is mid December. With `end` the engine is told that the season ends with the last finished jornada: its points are then the whole account, while a season that goes on leaves out what the millions held will still buy.
 Only the offer for a player who had none is made up here: drawn from the real offers over value (by rank, so the same for every engine that evening), from the second evening after he was bought. Then the world answers: a bid wins if it reaches what the
 auction really went for, each round fields the best eleven of the men held at its lock, a lock in debt scores 0, and every point pays 100,000. `fair` points give each man who played his mean a game over the season instead of that match's, which leaves out
 most of the luck of a match and none of the choice of men. The number of an idea is what it gains on the engine, on the same evenings and accounts, with the standard error between rounds, weeks or squads.
@@ -63,7 +63,7 @@ class World:
     """The season as it came, for the engine of the checkout `at`, which is loaded here: the evenings (look, the next one) from WARM days on to the last finished jornada, the `walk` through them, the `points` ({jornada: (points, fair points) of each man, nan
     where he was not listed}) and the sales: who was `sold`, when it `ends`, the price another paid `over` the lowest."""
 
-    def __init__(self, at: Path, log: str, end: bool) -> None:
+    def __init__(self, at: Path, log: str, end: bool, warm: int) -> None:
         sys.path.insert(0, str(at))
         self.data, self.plan, self.lineup, self.state, clearing, forecast = (importlib.import_module("core." + m) for m in ("data", "plan", "lineup", "state", "clearing", "forecast"))
         d = self.log = self.data.load(log)
@@ -75,7 +75,7 @@ class World:
         points, played = np.nan_to_num(held[-1]).T
         self.points = {j: (np.where(np.isfinite(held[n:n + 2, :, 0]).all(0), got[n], np.nan), games[n] * points / np.maximum(1.0, played)) for n, (j, _) in enumerate(rounds[1:])}
         looks = self.plan.looks(d)
-        first = self.close(looks[0]) // DAY + WARM
+        first = self.close(looks[0]) // DAY + warm
         self.evenings = [(t, after) for t, after in itertools.pairwise(looks) if self.close(t) // DAY >= first and self.data.minute(t) < rounds[-1][1]]
         if end:
             s = forecast.Season(self.data.Log(d.stamps, {**d, "calendario": d["calendario"].take(d["calendario"]["jornada"] <= rounds[-1][0])}))
@@ -86,10 +86,10 @@ class World:
         return float(self.ends[self.ends >= self.data.minute(look)].min())
 
 
-def score(at: Path, log: str, end: bool) -> Scores:
+def score(at: Path, log: str, end: bool, warm: int) -> Scores:
     """{forecast: {round or week: its error}}: of points, squared, by the rounds ahead and for the dearer 40% of the men; of prices, squared, as a share of the squared change that came;
     of auctions, squared, of the chance to win with a bid of each of GRID times the lowest."""
-    w = World(at, log, end)
+    w = World(at, log, end, warm)
     said = dict[tuple[str, Any], list[float]]()
     s = w.season
     places = {k: i for i, k in enumerate(s.men.names)}
@@ -117,9 +117,9 @@ def score(at: Path, log: str, end: bool) -> Scores:
     return out
 
 
-def play(at: Path, log: str, end: bool) -> tuple[dict[tuple[str, str], tuple[float, float, float]], dict[str, dict[int, Any]]]:
+def play(at: Path, log: str, end: bool, warm: int) -> tuple[dict[tuple[str, str], tuple[float, float, float]], dict[str, dict[int, Any]]]:
     """{(start, manager): (fair points, points, millions at the end)} of each account, played by the engine; and {name: {jornada: (fair points, points)}}: of `engine`, the mean of the accounts that start as the owner's, and of what each manager really held."""
-    w = World(at, log, end)
+    w = World(at, log, end, warm)
     d, places = w.log, {k: i for i, k in enumerate(w.season.men.names)}
     paid = {(w.season.apps.names[p], t): over for p, t, over in zip(w.sold.tolist(), w.ends.tolist(), w.over.tolist())}
     ratios = sorted(m / v for t in w.data.fetches(d, "api_offer") for q in [w.data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
@@ -185,13 +185,23 @@ def show(name: str, cells: list[str], width: int) -> None:
     print(name.ljust(width) + "".join(x.rjust(15) for x in cells), flush=True)
 
 
-def main(log: str, *names: str) -> None:
+def main(*args: str) -> None:
     """Prints what the engine scores and what each idea gains on it."""
-    end, asked = "end" in names, ["engine", *([n for n in names if n != "end"] or IDEAS)]
+    logs, warm, end = [a for a in args if a.endswith(".bin")], next((int(a) for a in args if a.isdigit()), WARM), "end" in args
+    asked = ["engine", *([a for a in args if a not in logs and a != "end" and not a.isdigit()] or IDEAS)]
     width = max(map(len, asked)) + 1
     with tempfile.TemporaryDirectory() as tmp:
         trees = {name: tree(name, Path(tmp) / str(n)) for n, name in enumerate(asked)}
-        scores = dict(zip(asked, apart(lambda name: score(trees[name], log, end), asked, os.cpu_count() or 1)))
+
+        def each(work: Callable[..., Any], names: list[str]) -> dict[str, list[Any]]:
+            """What the work says of each name on each log."""
+            said = iter(apart(lambda x: work(trees[x[0]], x[1], end, warm), [(name, log) for name in names for log in logs], os.cpu_count() or 1))
+            return {name: [next(said) for _ in logs] for name in names}
+
+        def joined(parts: list[dict[Any, Any]]) -> dict[Any, Any]:
+            """One of what several logs say, each key with the log's place."""
+            return {(n, k): x for n, part in enumerate(parts) for k, x in part.items()}
+        scores = {name: {k: joined([part[k] for part in parts]) for k in parts[0]} for name, parts in each(score, asked).items()}
         live, left = scores["engine"], ["engine"]
         print("The forecasts: the error of the engine, and by how many percent of it each idea makes it smaller (standard error)")
         show("", list(live), width)
@@ -203,10 +213,11 @@ def main(log: str, *names: str) -> None:
             show(name, ["same" if abs(x) < 1e-6 else "%+.2f (%.2f)" % (x, se) for x, se in less] + ([] if name in left else ["left out"]), width)
         print("\nThe season%s: what the engine makes of a play, and what each idea makes more (standard error between squads)" % (", told that it ends" if end else ""))
         show("", ["fair points", "points", "millions"], width)
-        plays = dict(zip(left, apart(lambda name: play(trees[name], log, end), left, os.cpu_count() or 1)))
+        said = each(play, left)
+        plays = {name: joined([x for x, _ in parts]) for name, parts in said.items()}
         for name in left:
-            show(name, ["%.1f" % x for x in np.mean(list(plays[name][0].values()), 0)] if name == "engine" else ["%+.1f (%.1f)" % x for x in zip(*gain(plays[name][0], plays["engine"][0], lambda k: k[1]))], width)
-        made = plays["engine"][1]
+            show(name, ["%.1f" % x for x in np.mean(list(plays[name].values()), 0)] if name == "engine" else ["%+.1f (%.1f)" % x for x in zip(*gain(plays[name], plays["engine"], lambda k: (k[0], k[1][1])))], width)
+        made = {name: joined([x[name] for _, x in said["engine"]]) for name in said["engine"][0][1]}
         print("\nThe engine from the owner's squad: its points a jornada, and what it makes more than each manager really did (standard error between the %d jornadas)" % len(made["engine"]))
         show("", ["fair points", "points"], width)
         show("engine", ["%.1f" % x for x in np.mean(list(made["engine"].values()), 0)], width)
