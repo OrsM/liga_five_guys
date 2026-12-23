@@ -56,7 +56,7 @@ def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str
         if lost := [r["name"] for r in squad if not r["ff"]]:
             raise SystemExit("players not linked across the sources: %s" % lost)
         offers = [dict(name=r["player_name_full"], money=o["money"], expires_at=o["expires_at"]) for o in acc["offers"] for r in acc["squad"] if r["player_team_id"] == o["player_team_id"]]
-        market = [dict(row(m), ask=min(m[x] for x in state.LEAST), value=m["market_value"], placed=max(m["bid_money"], 0.0), expires_at=m["expires_at"], closes=dt.datetime.fromisoformat(m["expires_at"])) for m in acc["market"] if m["player_id"] not in mine]
+        market = [dict(row(m), ask=min(m[x] for x in state.LEAST), value=m["market_value"], placed=m["bid_money"] if m["bid_money"] > 0 else 0.0, expires_at=m["expires_at"], closes=dt.datetime.fromisoformat(m["expires_at"])) for m in acc["market"] if m["player_id"] not in mine]
         market = [m if m["closes"] < lock else dict(m, e=m["e"] * (np.arange(horizon) > 0)) for m in market if m["pos"]]
         close = min((m["closes"] for m in market), default=lock)
         search = decide.Search([(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]], offers, market, acc["cash"], {r["name"]: r["end"] for r in squad + market}, beta,

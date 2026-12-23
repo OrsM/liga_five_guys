@@ -75,5 +75,5 @@ def best_bid(r: tuple[Any, Any], gain: Callable[[Any], Any]) -> Any:
     order = np.argsort(r[0])
     bids, wins = np.unique(np.maximum(1.0, r[0])), np.append(0.0, np.cumsum(r[1][order]))
     wins, worth = wins[np.searchsorted(r[0][order], bids, "right")], gain(bids)
-    best = np.argmax(np.round(wins * worth, 9), 1)
+    best = np.argmax(np.round(wins * worth, 6), 1)
     return bids[np.where(worth[np.arange(len(best)), best] > 0, best, np.argmax(wins >= 0.5))]
