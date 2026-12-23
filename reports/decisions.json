@@ -648,13 +648,13 @@
    "src": "market",
    "at": "2026-12-23T21:26Z",
    "hours": 0.0,
-   "status": "ok"
+   "status": "stale"
   },
   {
    "src": "points",
    "at": "2026-12-23T21:26Z",
    "hours": 0.0,
-   "status": "ok"
+   "status": "stale"
   },
   {
    "src": "team",
