@@ -62,9 +62,9 @@ class Season:
         known, market = np.flatnonzero((self.pos != "") & np.isfinite(P[..., 0]).any(0)), self.market.at(np.maximum(moments, self.market.seen[0]))[:, :-1]
         club, value = np.where(np.isfinite(market[..., 1]), market[..., 1], nowhere).astype(int), np.nan_to_num(market[..., 0])
         total = np.log([np.bincount(c, v, nowhere + 1) + 1 for c, v in zip(club, value)])
-        power = np.where(total > 0, total - (total.sum(1) / (total > 0).sum(1))[:, None], 0)
-        P, club, news = P[:, known], club[:, known], np.nan_to_num(self.team.at(moments)[:, self.slug[known]])
-        x = np.concatenate([np.nan_to_num(P) / R[:, None, None], np.sqrt(value[:, known, None] / 1e6), news, news.cumsum(0) / np.arange(1, last + 2)[:, None, None],
+        P, power, club, value, news = P[:, known], np.where(total > 0, total - (total.sum(1) / (total > 0).sum(1))[:, None], 0), club[:, known], value[:, known, None] / 1e6, np.nan_to_num(self.team.at(moments)[:, self.slug[known]])
+        good = np.concatenate([np.sqrt(value), value / 100, np.nan_to_num(P[..., :1]) / np.maximum(1, np.nan_to_num(P[..., 1:2]))], 2)
+        x = np.concatenate([np.nan_to_num(P) / R[:, None, None], news, news.cumsum(0) / np.arange(1, last + 2)[:, None, None],
                             np.broadcast_to(np.column_stack([self.before[known], *(self.pos[known] == q for q in POSITIONS.values())]), (last + 1, len(known), 6))], 2, dtype=np.float32)
         rows, size = cal.shown(now), (max(cal.rounds, R[-1] + horizon + 1), nowhere + 1)
         rival, plays, j = np.full(size, nowhere), np.zeros(size, bool), cal.round[rows]
@@ -72,9 +72,9 @@ class Season:
             rival[j, us[rows]] = them[rows]
             plays[j, us[rows]] = cal.open[rows] & ~(cal.kick[rows] > np.array([block.get(n, [np.inf])[-1] for n in j.tolist()]))
         def ahead(i: Any, k: Any, r: Any) -> Any:
-            """What is known of the men k at round i, with the news (his start chance first) once more as it fades with every round, and the strength of the rival r rounds later scaled by the start chance."""
+            """What is known of the men k at round i, how `good` he is (his value, its root, his points a game played) and that times his start chance, for a star who plays brings more than both apart say, the news (the start chance first) once more as it fades with every round, and the strength of the rival r rounds later scaled by the start chance."""
             a = news[i, k]
-            return np.concatenate([x[i, k], a / np.minimum(r, H)[:, None], (a[:, 0] * power[i, rival[R[i] + r, club[i, k]]])[:, None], np.ones((len(k), 1))], 1, dtype=np.float32)
+            return np.concatenate([x[i, k], good[i, k], a[:, :1] * good[i, k], a / np.minimum(r, H)[:, None], (a[:, 0] * power[i, rival[R[i] + r, club[i, k]]])[:, None], np.ones((len(k), 1))], 1, dtype=np.float32)
         if w is None:
             n, i = np.array([(n, i) for n in range(1, last + 1) if R[n] - R[n - 1] == 1 for i in range(max(0, n - H), n)]).T
             played, listed = (cal.scored > ends[:-1, None, None]) & (cal.scored <= ends[1:, None, None]), np.isfinite(P[..., 0])
