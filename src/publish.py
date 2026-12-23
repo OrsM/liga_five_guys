@@ -296,10 +296,13 @@ def _board_before() -> Board | None:
 
 
 def linked(text: str, board: Board) -> str:
-    """The message in html, each move of the board in it a link that makes it: it opens the page, which places, changes or withdraws the bid at once and asks once more before a sale."""
+    """The message in html, each move of the board in it a link that makes it: it opens the page, which places, changes or withdraws the bid or sets the eleven at once and asks once more before a sale."""
     out, bids = html.escape(text, quote=False), any(r["what"] == "bid" for r in board["do"])
     for r in board["do"]:
-        if r["what"] != "field" and not r.get("settled"):
+        if r["what"] == "field":
+            line = html.escape("Field %s%s." % (r["name"], " for " + r["out"] if r["out"] else ""), quote=False)
+            out = out.replace(line, '<a href="https://%s/fantasy?do=lineup.%d.0">%s</a>' % (HOST, board["jornada"], line))
+        elif not r.get("settled"):
             line = html.escape(_todo(r, bids), quote=False)
             out = out.replace(line, '<a href="https://%s/fantasy?do=%s.%s.%s">%s</a>' % (HOST, r["what"], r["id"], repr(float(r["amount"])).removesuffix(".0"), line))
     return out

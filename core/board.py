@@ -36,5 +36,5 @@ def make(p: dict[str, Any]) -> dict[str, Any]:
     enter, leave = ([shown[r["name"]] for r in sorted(p["squad"], key=lambda r: str(r["pos"])) if r["name"] in ours and r["name"] not in other] for ours, other in ((xi, acc["eleven"]), (acc["eleven"], xi)))
     do += [dict(what="field", name=n, out=out, until=utc(p["lock"]), label="Field " + n + (" for " + out if out else "")) for n, out in zip(enter, [*leave, *[None] * len(enter)]) if last and any(r["e"][0] for r in p["squad"])]
     return dict(close=utc(p["close"]), lock=utc(p["lock"]), jornada=int(p["jornada"]), cash=acc["cash"], can_bid=acc["cash"] + p["credit"], do=do, buys=buys, sells=sells,
-                squad=[dict(name=shown[r["name"]], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi) for r in p["squad"]],
+                squad=[dict(name=shown[r["name"]], id=ids[r["name"]], pos=r["pos"], next=float(r["e"][0]), xi=r["name"] in xi) for r in p["squad"]],
                 lineup=dict(points=points, formation=formations[0], set_formation=formations[1], set=[shown[n] for n in acc["eleven"]], unmapped=[shown[r["name"]] for r in p["squad"] if not r["pos"]]))

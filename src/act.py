@@ -32,6 +32,8 @@ SELL_URL = LEAGUE + "/market/sell?x-lang=es"
 BID_URL = LEAGUE + "/market/{market}/bid?x-lang=es"
 REBID_URL = LEAGUE + "/market/{market}/bid/{bid}?x-lang=es"
 UNBID_URL = LEAGUE + "/market/{market}/bid/{bid}/cancel?x-lang=es"
+LINEUP_URL = "{base}/v1/competition/1/teams/{team}/lineup?x-lang=es"
+LINES = {"DEF": "defender", "MED": "midfield", "DEL": "striker"}
 ACCEPT_URL = LEAGUE + "/market/{market}/offer/{offer}/accept?x-lang=es"
 READS = 5  # the market shows a change some seconds late
 KEPT = 30  # answers the page can still ask for
@@ -166,9 +168,39 @@ def http_call() -> Call:
     return call
 
 
+def set_eleven(tap: dict[str, Any], board: dict[str, Any], app: App, team: str, now: datetime) -> tuple[bool, str]:
+    """Sets the board's best eleven for its jornada, `id`, in the app, if that has not locked and each man is still in the squad; read back before it is called done. It costs nothing and can be set again."""
+    best = [r for r in board["squad"] if r["xi"]]
+    if board["unread"] or tap["id"] != str(board["jornada"]) or len(best) != 11:
+        return False, "the board has no eleven for this: open it again"
+    if datetime.fromisoformat(board["lock"]) <= now:
+        return False, "too late: the jornada is locked"
+    teams = app.get(API_TEAMS_URL)
+    if not isinstance(teams, list):
+        raise ValueError("the squad could not be read")
+    place = {r["player_id"]: r["player_team_id"] for r in parse_api_teams(json.dumps(teams), "") if r["table"] == "api_teams" and r["team_id"] == team}
+    if gone := [r["name"] for r in best if not place.get(r["id"])]:
+        return False, "%s is not in the squad any more: open the board again" % gone[0]
+    want = {name: sorted(place[r["id"]] for r in best if r["pos"] == pos) for pos, name in LINES.items()}
+    keeper = next(place[r["id"]] for r in best if r["pos"] == "POR")
+
+    def stands() -> bool:
+        form = (app.get(LINEUP_URL, team=team) or {}).get("formation") or {}
+        return {name: sorted(str((p or {}).get("playerTeamId")) for p in form.get(name) or []) for name in ("goalkeeper", *want)} == {"goalkeeper": [keeper], **want}
+    done = "the best eleven for jornada %s is set, %s" % (tap["id"], "-".join(str(len(x)) for x in want.values()))
+    if stands():
+        return True, done
+    why = app.send("PUT", LINEUP_URL, {"goalkeeper": keeper, **want, "tactical_formation": [len(x) for x in want.values()]}, team=team)
+    if why:
+        return False, why
+    return (True, done) if stands() else (False, "sent, but the app does not show it yet: look there")
+
+
 def carry_out(tap: dict[str, Any], board: dict[str, Any], app: App, team: str, now: datetime, nap: Callable[[float], None] = time.sleep) -> tuple[bool, str]:
     """Does what a tap asked, (what, id, amount), and says what came of it. Only a move the board asks for now, at its amount or one of the `ways` to bid it gives, and before its deadline, on the auction or the offer as the app shows it at this
     moment; a move already made is done, and is not made twice. A bid or a withdrawal is read back from the market before it is called done."""
+    if tap["what"] == "lineup":
+        return set_eleven(tap, board, app, team, now)
     line = next((d for d in board["do"] if all(d.get(k) == tap.get(k) for k in ("what", "id")) and tap["amount"] in (d["amount"], *(w["amount"] for w in d.get("ways", ())))), None)
     if line is None or board["unread"]:
         return False, "the board no longer asks for this: open it again"
@@ -355,6 +387,28 @@ def _selftest_taps() -> None:
     late, gone = datetime(2026, 12, 23, 21, 24, tzinfo=timezone.utc), {**bid, "amount": 9e6}
     for got in (play(gone), play({**bid, "id": "7"}), play(bid, at=late), play(bid, unread=("the market",)), play(bid, sale=False), play(sell, offer=31e6)):
         assert not got[0] and got[2] == [], ("nothing is sent for what the board does not ask, too late, unread, not on sale or at another price", got)
+    men = [("POR", 1), *(("DEF", n) for n in range(2, 6)), *(("MED", n) for n in range(6, 9)), *(("DEL", n) for n in range(9, 12)), ("DEL", 12)]
+    xi: dict[str, Any] = {"unread": [], "do": [], "jornada": 18, "lock": "2027-01-02T13:00Z", "squad": [dict(name="P%d" % n, id=str(n), pos=pos, xi=n < 12) for pos, n in men]}
+    kept: dict[str, Any] = {"goalkeeper": ["101"], "defender": ["102"]}
+    puts = list[Any]()
+
+    def team_app(method: str, url: str, body: dict[str, Any] | None) -> tuple[int, Any]:
+        if method == "PUT":
+            puts.append((url, body))
+            kept.clear()
+            kept.update({k: v if isinstance(v, list) else [v] for k, v in (body or {}).items()})
+            return 200, {}
+        if "/lineup?" in url:
+            return 200, {"formation": {k: [{"playerTeamId": p} for p in v] for k, v in kept.items() if k != "tactical_formation"}}
+        return 200, [{"id": "9", "players": [{"playerTeamId": str(100 + n), "playerMaster": {"id": str(n)}} for _, n in men]}]
+    best = dict(what="lineup", id="18", amount=0)
+    for _ in range(2):
+        assert carry_out(best, xi, App(team_app, "b", "77"), "9", now) == (True, "the best eleven for jornada 18 is set, 4-3-3")
+    assert puts == [("b/v1/competition/1/teams/9/lineup?x-lang=es", {"goalkeeper": "101", "defender": ["102", "103", "104", "105"], "midfield": ["106", "107", "108"], "striker": ["109", "110", "111"], "tactical_formation": [4, 3, 3]})], "set once, as the app takes it"
+    for bad, when in (({**best, "id": "17"}, now), (best, datetime(2027, 1, 2, 13, 0, tzinfo=timezone.utc))):
+        assert not carry_out(bad, xi, App(team_app, "b", "77"), "9", when)[0] and len(puts) == 1
+    sold = {**xi, "squad": [*xi["squad"][1:], dict(name="Gone", id="99", pos="POR", xi=True)]}
+    assert carry_out(best, sold, App(team_app, "b", "77"), "9", now) == (False, "Gone is not in the squad any more: open the board again") and len(puts) == 1
     news = [{"id": "1", "activityTypeId": 31, "user1Id": 5, "playerMasterId": 3, "amount": 9e6, "createdAt": "2026-12-22T22:24:07+01:00"}, {"id": "2", "activityTypeId": 33, "user1Id": 6, "playerMasterId": 8, "amount": 7e6, "createdAt": "2026-12-23T01:00:00+01:00"},
             {"id": "3", "activityTypeId": 31, "user1Id": 5, "playerMasterId": 3, "amount": 1e6, "createdAt": "2026-12-20T22:24:07+01:00"}]
     teams = [{"id": "9", "position": 2, "teamPoints": 953, "teamValue": 4e8, "manager": {"id": 5, "managerName": "Me"}, "players": [{"playerTeamId": "1", "playerMaster": {"id": "3", "nickname": "Pedri"}}]}, {"id": "8", "position": 1, "teamPoints": 965, "teamValue": 7e8, "manager": {"id": 6, "managerName": "B"}, "players": []}]
