@@ -17,12 +17,12 @@ def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
     """What the log of `s` said at each of `looks`, stamps in time order, whatever the account: the moment `when`, the next `lock` and its `jornada` (it locks at the first kickoff of its main block; once the last has locked, the one after it, at that lock), the forecasts `e` ({ff_id: points in each round from that one on}), the values `due` at the lock and `ends` at the `horizon`, the points a million `beta` (the slope, over the
     `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, and each player's position `pos` and ff_id `by`."""
     d = s.log
-    links, auctions, market = ids.registry(d, s.men, s.apps, s.slugs), clearing.Auctions(d, s.apps), d["market"]
+    links, auctions, market = ids.registry(s), clearing.Auctions(d, s.apps), d["market"]
     places, of = np.array([forecast.POSITIONS.get(p, "") for p in market["position"]], object), s.men.of(market, "ff_id")
     prices = forecast.Prices(s)
     for when in looks:
         now, i = data.minute(when), bisect_right(d.stamps, when) - 1
-        (by, slug), block, rounds, rows = links(i), s.calendar.blocks(now), s.rounds(now), slice(int(np.searchsorted(market.held["observed_at"], i, "right")))
+        (by, slug), block, rounds, rows = links(now), s.calendar.blocks(now), s.rounds(now), slice(int(np.searchsorted(market.held["observed_at"], i, "right")))
         jornada, lock = min(((j, ks[0]) for j, ks in block.items() if ks[0] > now), key=lambda x: x[1], default=(max(block) + 1, max(ks[0] for ks in block.values())))
         pos = ids.latest(of[rows], places[rows], len(s.men), "")
         left, skip = max(1, int(s.calendar.round[s.calendar.seen <= now].max() - jornada + 1)), int(jornada - rounds[-1][0] - 1)
