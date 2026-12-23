@@ -38,8 +38,8 @@ class Search:
         return np.unpackbits(np.frombuffer(b"".join(g.to_bytes(len(self.names) // 8 + 1, "little") for g in moved), np.uint8).reshape(len(moved), -1), 1, len(self.names), "little").astype(bool)
 
     def outcomes(self, moved: list[int]) -> list[float]:
-        """The worth of having sold or won each of the groups `moved`; those not met before are valued together."""
-        if new := list({g for g in moved if g not in self.seen}):
+        """The worth of having sold or won each of the groups `moved`; those not met before are valued together, as many at once as fit in little memory."""
+        for new in map(list, itertools.batched({g: 0 for g in moved if g not in self.seen}, 4096)):
             move = self.among(new)
             has, cash = self.mine ^ move, self.cash + move @ self.moves
             has, cash = self.settle(has, cash, self.now) if self.later else (has, cash)
