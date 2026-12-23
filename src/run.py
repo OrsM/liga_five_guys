@@ -31,7 +31,7 @@ STAGES = [
     Stage("parse", "ingest:parse", True),
     Stage("board", "corestage:main", True),
     Stage("publish", "publish:main", False),
-    Stage("message", "publish:tell", False),
+    Stage("message", "act:tell", False),
 ]
 
 

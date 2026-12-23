@@ -1,4 +1,4 @@
-"""Act on the account: the one thing the tool does there, listing your players for sale at their value.
+"""The account in the app: the one thing the tool does there is to list your players for sale at their value; it also reads which daily bonuses are left.
 
 It reads the squad and the market from the app as they stand, never the board or the store. The calls are the app's own
 (fantasy-api.llt-services.com, as LaLigaApp makes them).
@@ -14,6 +14,7 @@ import sys
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
+import publish
 from ffcore.auth import API_BASE, TokenStore
 from ffcore.laliga_api import API_LEAGUES_URL, API_MARKET_URL, API_TEAMS_URL, parse_api_leagues, parse_api_market, parse_api_teams
 from ingest import HEADERS, TIMEOUT
@@ -25,6 +26,9 @@ Call = Callable[[str, str, dict[str, Any] | None], tuple[int, Any]]
 
 LEAGUE = "{base}/v1/competition/1/league/{league}"
 SELL_URL = LEAGUE + "/market/sell?x-lang=es"
+REWARDS_URL = "{base}/v1/competition/1/daily-reward?x-lang=es"
+CLAIMED_URL = LEAGUE + "/team/{team}/check-daily-reward?x-lang=es"
+ALL_CLAIMED = "050.01.04"
 PLAYER_URL = "{base}/v1/competition/1/player/{player}/league/{league}?x-lang=es"
 OK = (200, 201, 204)
 ALREADY_LISTED = "030.01.52"
@@ -58,6 +62,20 @@ def home(call: Call, base: str) -> tuple[str, str]:
     if len(got) != 1:
         raise ValueError("the app's leagues: %s" % (status if status != 200 else "%d, not one" % len(got)))
     return got[0]
+
+
+def bonuses_left(login: Callable[[], Call], base: str) -> int:
+    """How many of today's bonuses, each for an advert watched in the app, are still to be claimed there. This only reads: the claim is the owner's."""
+    call = login()
+    league, team = home(call, base)
+    app = App(call, base, league)
+    status, said = call("GET", app.url(CLAIMED_URL, team=team), None)
+    if status == 400 and ALL_CLAIMED in json.dumps(said):
+        return 0
+    kinds = app.get(REWARDS_URL)
+    if status != 200 or not kinds:
+        raise ValueError("the daily bonus: the app said %d" % status)
+    return max(0, next(int(k["dailyLimit"]) for k in kinds if k["leagueType"] == "private") - int(said["dailyRewardsRedeemed"]))
 
 
 def list_player(app: App, player: dict[str, Any]) -> str | None:
@@ -126,6 +144,16 @@ def http_call() -> Call:
     return call
 
 
+def tell() -> None:
+    """The message of the run (publish.tell), with how many of today's bonuses are left; when the app does not say, the run's log says why."""
+    try:
+        left = bonuses_left(http_call, API_BASE)
+    except Exception as e:
+        left = 0
+        print("daily bonus not read: %s: %s" % (type(e).__name__, e))
+    publish.tell(bonuses=left)
+
+
 def _selftest() -> None:
     base, me = "https://api", "9"
     squad = {"1": ("Ana", 5e6), "2": ("Beto", 2e6), "3": ("Cai", 3e6), "4": ("Dan", 4e6)}
@@ -188,6 +216,12 @@ def _selftest() -> None:
     def no_login() -> Call:
         raise OSError("no token")
     assert ensure(no_login, base) == Ensured([], [("the app", "OSError: no token")], 0), "nor without a login"
+    def left(status: int, said: Any) -> int:
+        def call(method: str, url: str, body: dict[str, Any] | None) -> tuple[int, Any]:
+            assert method == "GET", "the bonus is only read"
+            return (200, [{"id": 77, "team": {"id": me}}]) if "/leagues?" in url else (200, [{"leagueType": "private", "dailyLimit": 2}]) if "/daily-reward" in url else (status, said)
+        return bonuses_left(lambda: call, base)
+    assert (left(200, {"dailyRewardsRedeemed": 0}), left(200, {"dailyRewardsRedeemed": 1}), left(400, {"errorCode": ALL_CLAIMED})) == (2, 1, 0)
     print("act self-test OK")
 
 

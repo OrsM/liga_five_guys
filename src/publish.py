@@ -194,17 +194,17 @@ def _copied(at: datetime | None, now: datetime) -> list[str]:
     return ["The data was last copied to GitHub " + _day(at.astimezone(MADRID)) + "."] if at and now - at > timedelta(days=1) else []
 
 
-def message(board: Board, now: datetime, ends: datetime | None = None, copied: datetime | None = None) -> str:
+def message(board: Board, now: datetime, ends: datetime | None = None, copied: datetime | None = None, bonuses: int = 0) -> str:
     """What is still open before the next deadline, the close of the market or the lock, whichever is first; "" is silence. Within LEAD of it there is
     always a message, even with nothing to do. Earlier only when no close is left before the lock and the round would score 0, or may
     (pages of the app not read: then no advice is given, only that), or, for that alone, when the login is about to end (`ends`, see _login). Always
-    silent after the season: a board made after its own lock knows of no other."""
+    silent after the season: a board made after its own lock knows of no other. `bonuses` are those of the day not yet claimed."""
     if _at(board["lock"]) <= _at(board["generated_at"]):
         return ""
     when, lock = _deadline(board, now)
     if when - now > LEAD and not (lock and (board["unread"] or not _scores(board))):
         return "\n".join(_login(ends, now)) if ends and ends > now else ""
-    return "\n".join([*_login(ends, now), _advice(board, now), *_copied(copied, now)])
+    return "\n".join([*_login(ends, now), _advice(board, now), *(["Daily bonus: %d left to claim in the app." % bonuses] if bonuses else []), *_copied(copied, now)])
 
 
 def _advice(board: Board, now: datetime) -> str:
@@ -278,10 +278,10 @@ def _last_copy() -> datetime | None:
     return datetime.fromtimestamp(int(got), timezone.utc) if got else None
 
 
-def tell(post: Post = _post) -> None:
-    """Send the message of the board just made, whether or not it was copied."""
+def tell(post: Post = _post, bonuses: int = 0) -> None:
+    """Send the message of the board just made, whether or not it was copied, with the `bonuses` of the day left to claim."""
     now = datetime.now(timezone.utc)
-    say(message(json.loads(board_path().read_text(encoding="utf-8")), now, _login_ends(now), _last_copy()), post)
+    say(message(json.loads(board_path().read_text(encoding="utf-8")), now, _login_ends(now), _last_copy(), bonuses), post)
 
 
 def _selftest_message() -> None:
@@ -343,6 +343,7 @@ def _selftest_message() -> None:
 
     nothing = "Nothing to do before 22:24.\nCash 12.8M"
     assert message(board(), night) == nothing, "always a message near the close"
+    assert message(board(), night, bonuses=2) == nothing + "\nDaily bonus: 2 left to claim in the app." and message(board(), at("2026-12-22 10:03"), bonuses=2) == "", "said with the rest, never alone"
     assert message(board(), at("2026-12-22 19:24")) == nothing and message(board(), at("2026-12-22 19:23:59")) == "", "from LEAD before, to the second"
     assert message(board(cash=-5e6, do=sales, lineup={"set": best[:9]}), at("2026-12-22 10:03")) == "", "in debt with closes left before the lock: silence"
     assert message(board(), at("2026-12-22 22:24")) == "", "a close that has come is not announced; the next is a day away"

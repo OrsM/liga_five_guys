@@ -86,7 +86,7 @@ One message (`publish.message`): what is still open before the next deadline, to
 - **Points are paid only with cash at 0 or more at the lock and a full legal eleven**; otherwise the jornada scores 0.
 - **No automatic substitutions** (12 of 12 jornadas): a starter who does not play scores 0.
 - **Each jornada pays 100,000 x the team's points**, about 04:40 Madrid after its last match. The other +100k or +200k
-  credits are a daily bonus claimed by hand.
+  credits are the daily bonus, two of 100,000 each for an advert, claimed by hand; the evening message says how many are left.
 - **Auctions close at 22:24**, and the game's offers come then, for listed players only, good until the next close. A
   rival's direct offer lasts 48 h. Offers centre on market value (sd about 6%) and one night's
   says nothing about the next, so waiting for a good one pays.
