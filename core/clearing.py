@@ -70,10 +70,10 @@ def chance(r: tuple[Any, Any], bid: float) -> float:
     """The chance that `bid` over the lowest wins, as others would pay no more."""
     return float(r[1][r[0] <= bid].sum())
 
-def best_bid(r: tuple[Any, Any], gain: Callable[[Any], Any]) -> float:
-    """The bid over the lowest that maximises win chance times `gain(bid over the lowest)`; a candidate whose gain is never positive gets the lowest bid that wins as often as not."""
+def best_bid(r: tuple[Any, Any], gain: Callable[[Any], Any]) -> Any:
+    """The bid over the lowest that maximises win chance times `gain(bids over the lowest)`, for each row of it; a candidate whose gain is never positive gets the lowest bid that wins as often as not."""
     order = np.argsort(r[0])
     bids, wins = np.unique(np.maximum(1.0, r[0])), np.append(0.0, np.cumsum(r[1][order]))
     wins, worth = wins[np.searchsorted(r[0][order], bids, "right")], gain(bids)
-    best = np.argmax(np.round(wins * worth, 9))
-    return float(bids[best if worth[best] > 0 else np.argmax(wins >= 0.5)])
+    best = np.argmax(np.round(wins * worth, 9), 1)
+    return bids[np.where(worth[np.arange(len(best)), best] > 0, best, np.argmax(wins >= 0.5))]

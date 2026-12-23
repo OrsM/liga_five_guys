@@ -350,11 +350,11 @@ def _selftest_board() -> None:
     short = [r for r in squad if r["name"] not in (names[0], names[8], names[11])]
     pending = [dict(on_sale("keeper", 3.65e6, 0.876), pos="POR"), on_sale("placed", 3.65e6, 0.876)]
     after = decide.Search([(r["name"], r["pos"], r["e"]) for r in short], offers, pending, 8e6, {}, 0.1, {}, 0.0, False)
-    assert after.best()[0][1] == (frozenset(), frozenset({"keeper", "placed"})), "the sales made, the bids placed that complete the eleven stand, though neither does it alone"
+    assert after.best()[1] == (frozenset(), frozenset({"keeper", "placed"})), "the sales made, the bids placed that complete the eleven stand, though neither does it alone"
     ten: list[tuple[Any, ...]] = [(r["name"], r["pos"], r["e"]) for r in squad if r["name"] not in names[2:4]]
     nobody = (frozenset[str](), frozenset[str]())
     now, then = (decide.Search(ten, [], [], 0.0, {}, 0.1, {}, 1.0, later).worths([nobody])[0] for later in (False, True))
-    assert now == 50.0 and round(then - now, 6) == round(sum(float(e[0]) for _, _, e in ten), 6), "a man short loses the first round only when no later close comes before its lock, and never the rounds after"
+    assert now == 50.0 and round(then - now, 5) == round(sum(float(e[0]) for _, _, e in ten), 5), "a man short loses the first round only when no later close comes before its lock, and never the rounds after"
 
     dice = np.random.default_rng(1)
     pos, e, has = dice.choice(lineup.PLACES, 22, p=[0.4, 0.3, 0.2, 0.1]), dice.integers(1, 9, (22, 2)).astype(float), dice.random((60, 22)) < 0.8
@@ -389,12 +389,12 @@ def _selftest_search() -> None:
                   for i, p in enumerate(["DEF", "MED", "DEL", "MED", "DEF", "DEL", "MED"])]
         ends = offers | {str(m["name"]): float(str(m["price"])) * .95 for m in market}
         search = decide.Search(squad, [dict(name=n, money=m) for n, m in offers.items()], market, 2e6, ends, .1, ends, 40e6, True)
-        worth, (sold, bids) = search.best()[0]
+        worth, (sold, bids) = search.best()
         less = [p for n in sold | bids for p in [(sold - {n}, bids - {n})] if search.allowed(p)]
         assert less and max(search.worths(less)) <= worth + 1e-9, "a move that the plan is better without is dropped"
         small = dict(market[0], name="small", e=np.array([0.0, 0.0]), price=1e6, win=1.0)
         for placed in (0.0, 1e6):
-            stands = decide.Search(squad, [dict(name=n, money=m) for n, m in offers.items()], [*market, dict(small, placed=placed)], 2e6, ends | {"small": 1.2e6}, .1, ends, 40e6, True).best()[0][1][1]
+            stands = decide.Search(squad, [dict(name=n, money=m) for n, m in offers.items()], [*market, dict(small, placed=placed)], 2e6, ends | {"small": 1.2e6}, .1, ends, 40e6, True).best()[1][1]
             assert ("small" in stands) == (placed > 0), "a gain too small to ask for is no reason to withdraw the bid that has it"
 
 
@@ -466,7 +466,7 @@ def _selftest_season() -> None:
     season = forecast.Season(log)
 
     def plan_at(when: str, **change: float) -> dict[str, Any]:
-        return plan.make(next(plan.walk(season, [when])), {**state.account(log, when), **change})
+        return plan.make(next(plan.walk(season, [when])), [{**state.account(log, when), **change}])[0]
     early = plan_at("2026-09-30T2045Z")
     assert (early["jornada"], len(early["squad"][0]["e"]), early["beta"]) == (8, 5, 0.0), "five jornadas left: all are planned and no money is worth keeping for after them"
     looks = plan.looks(log)

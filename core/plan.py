@@ -6,7 +6,7 @@ from typing import Any
 import datetime as dt
 import functools
 import numpy as np
-from . import clearing, data, decide, forecast, ids, lineup, state
+from . import clearing, data, decide, forecast, ids, state
 
 def looks(d: data.Log) -> list[str]:
     """The stamps of the evenings of the log, in order: the last look at the market before each close, once the values of all players are read, and the end of the log."""
@@ -43,32 +43,38 @@ def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
                    **{k: {s.apps.names[a]: float(v[a]) for a in np.flatnonzero(np.isfinite(worth)).tolist()} for k, v in (("due", due), ("ends", ends))}, league={s.men.names[by[a]]: float(worth[a]) / 1e6 for a in mine.tolist()},
                    rivals=clearing.rivals(auctions.known(now), prices, now, s.apps), pos=dict(zip(s.men.names, pos.tolist())), by={s.apps.names[a]: s.men.names[k] for a, k in enumerate(by.tolist()) if k >= 0})
 
-def make(known: dict[str, Any], acc: dict[str, Any]) -> dict[str, Any]:
-    """The plan of the evening `known` (from `walk`) for the account `acc` (as `state.account` gives it), and all it rests on: what `walk` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
+def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The plan of the evening `known` (from `walk`) for each of `accounts` (as `state.account` gives them), and all it rests on: what `walk` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
     proposes, and `value_win` its chance), the next `close` of the market, the `search` and the plan `chosen`. A bid is priced at `beta` or, when it is more, at what a million `saved` for a later close adds to our own elevens up to the horizon."""
-    e, pos, horizon, lock, beta, league, rivals = (known[x] for x in ("e", "pos", "horizon", "lock", "beta", "league", "rivals"))
+    e, pos, horizon, lock, beta, league = (known[x] for x in ("e", "pos", "horizon", "lock", "beta", "league"))
     def row(r: dict[str, Any]) -> dict[str, Any]:
         k = known["by"].get(r["player_id"], "")
         return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(horizon))[:horizon], ff=k, app=r["player_id"], end=known["ends"].get(r["player_id"], 0.0), due=known["due"].get(r["player_id"], 0.0))
-    squad = [row(r) for r in acc["squad"]]
-    offers = [dict(name=r["player_name_full"], money=o["money"], expires_at=o["expires_at"]) for o in acc["offers"] for r in acc["squad"] if r["player_team_id"] == o["player_team_id"]]
-    market = [dict(row(m), ask=min(m[x] for x in state.LEAST), value=m["market_value"], placed=m["bid_money"] if m["bid_money"] > 0 else 0.0, expires_at=m["expires_at"], closes=dt.datetime.fromisoformat(m["expires_at"])) for m in acc["market"] if m["player_id"] not in {r["player_id"] for r in acc["squad"]}]
-    market = [m if m["closes"] < lock else dict(m, e=m["e"] * (np.arange(horizon) > 0)) for m in market if m["pos"]]
-    close = min((m["closes"] for m in market), default=lock)
-    later = lock - close > dt.timedelta(days=1)
-    sq = [(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]]
-    men, held, own = sq + [(m["name"], m["pos"], m["e"]) for m in market], np.array([True] * len(sq) + [m["placed"] > 0 for m in market]), np.eye(len(sq) + len(market), dtype=bool)[len(sq):]
-    having, without = lineup.best(np.array([x[1] for x in men]), np.array([x[2] for x in men]), np.concatenate([held | own, held & ~own]), later)[0].sum(1).reshape(2, -1).tolist()
-    top, points = lineup.tops(np.array([x[1] for x in sq]), np.array([x[2] for x in sq]), np.ones((1, len(sq)), bool), later)
-    ours = np.maximum(0, (points[:, :, None] + lineup.more(top, lineup.places([pos[k] for k in league]), (np.array([e[k][:horizon] for k in league]) * (np.arange(horizon) >= (not later))).T)).max(3))
-    saved = max(beta, float(np.polyfit(list(league.values()), ours[0].sum(0), 1)[0]))
-    for m, more, less in zip(market, having, without):
-        gain, others = more - less + beta * m["end"] / 1e6, rivals(m["app"], m["expires_at"])
-        m["placed_win"], m["value_win"] = (clearing.chance(others, m[x] / m["ask"]) if m[x] else None for x in ("placed", "value"))
-        over = clearing.best_bid(others, lambda q: gain - saved * m["ask"] * q / 1e6)
-        m["price"] = m["ask"] if over == 1.0 else -(-round(m["ask"] * over) // 10000) * 1e4
-        m["win"] = clearing.chance(others, m["price"] / m["ask"])
-    search = decide.Search(sq, offers, market, acc["cash"], {r["name"]: r["end"] for r in squad + market}, beta, {r["name"]: r["due"] for r in squad + market}, decide.DEBT * sum(r["market_value"] for r in acc["squad"]), later)
-    if lost := [r["name"] for r in squad if not r["ff"]]:
-        raise SystemExit("players not linked across the sources: %s" % lost)
-    return dict(known, acc=acc, squad=squad, offers=offers, market=market, close=close, search=search, chosen=search.best()[0])
+    made = []
+    for acc in accounts:
+        mine, squad = {r["player_id"] for r in acc["squad"]}, [row(r) for r in acc["squad"]]
+        if lost := [r["name"] for r in squad if not r["ff"]]:
+            raise SystemExit("players not linked across the sources: %s" % lost)
+        offers = [dict(name=r["player_name_full"], money=o["money"], expires_at=o["expires_at"]) for o in acc["offers"] for r in acc["squad"] if r["player_team_id"] == o["player_team_id"]]
+        market = [dict(row(m), ask=min(m[x] for x in state.LEAST), value=m["market_value"], placed=max(m["bid_money"], 0.0), expires_at=m["expires_at"], closes=dt.datetime.fromisoformat(m["expires_at"])) for m in acc["market"] if m["player_id"] not in mine]
+        market = [m if m["closes"] < lock else dict(m, e=m["e"] * (np.arange(horizon) > 0)) for m in market if m["pos"]]
+        close = min((m["closes"] for m in market), default=lock)
+        search = decide.Search([(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]], offers, market, acc["cash"], {r["name"]: r["end"] for r in squad + market}, beta,
+                               {r["name"]: r["due"] for r in squad + market}, decide.DEBT * sum(r["market_value"] for r in acc["squad"]), lock - close > dt.timedelta(days=1))
+        made.append(dict(known, acc=acc, squad=squad, offers=offers, market=market, close=close, search=search))
+    table, rich = decide.Table([p["search"] for p in made]), np.array(list(league.values()))
+    gains, ours = table.gains(np.array([pos[k] for k in league]), np.array([e[k][:horizon] for k in league]))
+    saved = np.maximum(beta, (ours - ours.mean(1, keepdims=True)) @ (rich - rich.mean()) / ((rich - rich.mean()) ** 2).sum())
+    sale = dict[tuple[str, str], list[Any]]()
+    for p, points, million in zip(made, gains, saved.tolist()):
+        for m, more in zip(p["market"], points):
+            sale.setdefault((m["app"], m["expires_at"]), []).append((m, more + beta * m["end"] / 1e6, million))
+    for listing, asked in sale.items():
+        others, ask = known["rivals"](*listing), asked[0][0]["ask"]
+        over = clearing.best_bid(others, lambda q: np.array([[x[1]] for x in asked]) - np.array([[x[2]] for x in asked]) * ask * q / 1e6)
+        for (m, _, _), bid in zip(asked, over.tolist()):
+            m["placed_win"], m["value_win"] = (clearing.chance(others, m[x] / ask) if m[x] else None for x in ("placed", "value"))
+            m["price"] = ask if bid == 1.0 else -(-round(ask * bid) // 10000) * 1e4
+            m["win"] = clearing.chance(others, m["price"] / ask)
+    table.price()
+    return [dict(p, chosen=chosen) for p, chosen in zip(made, table.best())]

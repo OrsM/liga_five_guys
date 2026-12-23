@@ -9,7 +9,6 @@ Only the offer for a player who had none is made up here: drawn from the real of
 auction really went for, each round fields the best eleven of the men held at its lock, a lock in debt scores 0, and every point pays 100,000. `fair` points give each man who played his mean a game over the season instead of that match's, which leaves out
 most of the luck of a match and none of the choice of men. The number of an idea is what it gains on the engine, on the same evenings and accounts, with the standard error between rounds, weeks or squads."""
 import datetime as dt
-import functools
 import importlib
 import itertools
 import multiprocessing
@@ -125,18 +124,20 @@ def play(at: Path, log: str, end: bool) -> dict[tuple[str, str], tuple[float, fl
                     for o in [w.data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
     managers = sorted(set(w.data.at(d, "api_teams")["manager"].tolist()))
 
-    def night(x: dict[str, Any], known: dict[str, Any], real: dict[str, Any], value: dict[str, float], after: str) -> dict[str, Any]:
-        """The account x from this evening, `known`, where the owner's account is `real`, to the look `after`."""
-        day = dt.datetime.fromtimestamp(w.close(known["when"]) * 60, dt.UTC).date().isoformat()
+    def asked(x: dict[str, Any], day: str, real: dict[str, Any], value: dict[str, float]) -> dict[str, Any]:
+        """The account x as the engine sees it on `day`, where the owner's account is `real`."""
         stood = {r["player_id"]: o["money"] for o in real["offers"] for r in real["squad"] if r["player_team_id"] == o["player_team_id"]}
         squad = [dict(r, market_value=value.get(r["player_id"], 0.0)) for r in x["squad"]]
         offers = [dict(player_team_id=r["player_team_id"], money=float(stood.get(r["player_id"]) or r["market_value"] * ratios[int(random.Random(r["player_id"] + day).random() * len(ratios))]), expires_at="")
                   for r in squad if r["player_id"] not in x["fresh"] and r["market_value"]]
-        p = w.plan.make(known, dict(real, cash=x["cash"], squad=squad, offers=offers, market=[dict(m, bid_money=0.0) for m in real["market"]]))
+        return dict(real, cash=x["cash"], squad=squad, offers=offers, market=[dict(m, bid_money=0.0) for m in real["market"]])
+
+    def night(x: dict[str, Any], p: dict[str, Any], value: dict[str, float], after: str) -> None:
+        """Plays the plan `p` of the account x to the look `after`."""
         sold, bids = p["chosen"][1]
         men, cash = [r for r in p["squad"] if r["name"] not in sold], x["cash"] + sum(o["money"] for o in p["offers"] if o["name"] in sold)
         won = [m for m in p["market"] if m["name"] in bids and paid[m["app"], w.data.minute(m["expires_at"])] <= m["price"] / m["ask"]]
-        rows = {r["player_id"]: r for r in [*(dict(m, player_team_id=m["player_id"]) for m in real["market"]), *squad]}
+        rows = {r["player_id"]: r for r in [*(dict(m, player_team_id=m["player_id"]) for m in p["acc"]["market"]), *p["acc"]["squad"]]}
         x.update(cash=cash - sum(m["price"] for m in won), squad=[rows[r["app"]] for r in men + won], fresh={m["app"] for m in won})
         if p["lock"].timestamp() / 60 <= w.data.minute(after) and p["jornada"] in w.points:
             held, money = (men + won, x["cash"]) if p["close"] < p["lock"] else (men, cash)
@@ -144,14 +145,14 @@ def play(at: Path, log: str, end: bool) -> dict[tuple[str, str], tuple[float, fl
             fair, got = (float(np.nansum(of[[places[r["ff"]] for r, on in zip(held, plays) if on]])) if any(plays) else 0.0 for of in reversed(w.points[p["jornada"]]))
             x.update(cash=x["cash"] + 1e5 * got, got=x["got"] + got, fair=x["fair"] + fair)
             x["worth"] = (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6
-        return x
 
-    live, cores, starts = list[dict[str, Any]](), os.cpu_count() or 1, [look for look, _ in w.evenings[::EVERY][:STARTS]]
+    live, starts = list[dict[str, Any]](), [look for look, _ in w.evenings[::EVERY][:STARTS]]
     for (look, after), known in zip(w.evenings, w.walk):
         real, prices = w.state.account(d, look), w.data.at(d, "api_players_all", look)
         live += [dict(key=(look, m), squad=w.state.account(d, look, m)["squad"], cash=max(real["cash"], 0.0), fresh=set[str](), got=0.0, fair=0.0, worth=0.0) for m in managers if look in starts]
-        one = functools.partial(night, known=known, real=real, value=dict(zip(prices["player_id"], prices["market_value"].tolist())), after=after)
-        live = [x for part in apart(lambda part: [one(x) for x in part], [live[n::cores] for n in range(cores) if live[n::cores]], cores) for x in part]
+        value, day = dict(zip(prices["player_id"], prices["market_value"].tolist())), dt.datetime.fromtimestamp(w.close(look) * 60, dt.UTC).date().isoformat()
+        for x, p in zip(live, w.plan.make(known, [asked(x, day, real, value) for x in live])):
+            night(x, p, value, after)
     return {x["key"]: (x["fair"], x["got"], x["worth"]) for x in live}
 
 
