@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["rules", "ingest", "run"]
-OWNS = {**dict.fromkeys(["parse", "text", "names", "source", "auth", "tidy", "publish"], "rules"),
+OWNS = {**dict.fromkeys(["parse", "text", "names", "source", "store", "auth", "tidy", "publish"], "rules"),
         **dict.fromkeys(["ingest", "sources", "futbolfantasy", "laliga_api"], "ingest"),
         **dict.fromkeys(["act", "unlike", "corestage", "run", "runstatus"], "run")}
 

@@ -13,7 +13,7 @@ class Listing(NamedTuple):
     shown: float
     over: float | None
 
-def closed(d: dict[str, Any]) -> list[Listing]:
+def closed(d: data.Log) -> list[Listing]:
     """Every listing of a free player, those open when the activity was last read with the bids last shown, and those closed by then with the bids shown as long before their end as the last look at the
     market is before the next one. A player we won with no other bid shown is one nobody else bought."""
     activity, time, soon, late, looks = d["api_activity"], dt.datetime.fromisoformat, dt.timedelta(minutes=-10), dt.timedelta(hours=1), dict[str, list[dict[str, Any]]]()

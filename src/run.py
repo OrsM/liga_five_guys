@@ -201,22 +201,34 @@ def _selftest_runs() -> None:
             assert all(r["commit"] and r["peak_mb"] for r in runs), "commit and memory recorded"
 
 
+def _log(folder: Path, days: dict[str, dict[str, list[dict[str, Any]]]], tables: dict[str, tuple[str, ...]] | None = None) -> Any:
+    """The log of made-up days ({stamp: {page: rows}}), written and read as the real one is."""
+    import corestage  # noqa: F401 -- puts core/ on the path
+    from core import data, state
+    from ffcore.store import Store
+    made = Store(folder / "log.bin", tables or state.TABLES, state.NUMBERS, anew=True)
+    for when, pages in days.items():
+        made.cover(when, 1)
+        for page, rows in sorted(pages.items()):
+            made.show(when, page, when, rows)
+    made.save()
+    return data.load(str(made.path))
+
+
 def _selftest_account() -> None:
     """Of two standing offers for a player the higher counts, whichever is listed last."""
     import corestage  # noqa: F401 -- puts core/ on the path
-    import numpy as np
+    import tempfile
     from core import state
 
-    def table(page: str, **cols: list[Any]) -> dict[str, Any]:
-        n = len(next(iter(cols.values())))
-        text: Any = object
-        return {k: np.array(v, text if isinstance(v[0], str) else float) for k, v in {"observed_at": ["2026-12-22T0900Z"] * n, "until": ["9"] * n, "page": [page] * n, **cols}.items()}
-    pages = ("api_teams", "api_leagues", "api_offer", "api_market", "api_lineup")
-    log = {"fetch": {"observed_at": np.array(["2026-12-22T0900Z"] * 5, object), "table": np.array(pages, object), "page": np.array(pages, object)},
-           "api_teams": table("api_teams", manager=[state.ME, "rival"], player_id=["1", "2"], player_name=["A.", "B."], player_name_full=["A", "B"], market_value=[1.0] * 2, player_team_id=["7", "8"]),
-           "api_leagues": table("api_leagues", money=[5.0]), "api_lineup": table("api_lineup", player_id=["1"]),
-           "api_offer": table("api_offer", player_team_id=["7", "7", "7", "8"], money=[3e6, 4e6, 2e6, 9e6], status=["pending"] * 4, expires_at=["x"] * 4),
-           "api_market": table("api_market", player_id=["1", "2", "3"], player_name=["A.", "B.", "C."], player_name_full=["A", "B", "C"], market_value=[1.0] * 3, sale_price=[1.0] * 3, seller=[*["marketPlayerTeam"] * 2, state.GAME], status=["on_sale"] * 3, expires_at=["x"] * 3, bid_money=[0.0] * 3)}
+    def men(**cols: list[Any]) -> list[dict[str, Any]]:
+        return [dict(zip(cols, r)) for r in zip(*cols.values())]
+    with tempfile.TemporaryDirectory() as tmp:
+        log = _log(Path(tmp), {"2026-12-22T0900Z": {
+            "api_teams": men(manager=[state.ME, "rival"], player_id=["1", "2"], player_name=["A.", "B."], player_name_full=["A", "B"], market_value=[1.0] * 2, player_team_id=["7", "8"]),
+            "api_leagues": men(money=[5.0]), "api_lineup": men(player_id=["1"]),
+            "api_offer": men(player_team_id=["7", "7", "7", "8"], money=[3e6, 4e6, 2e6, 9e6], status=["pending"] * 4, expires_at=["x"] * 4),
+            "api_market": men(player_id=["1", "2", "3"], player_name=["A.", "B.", "C."], player_name_full=["A", "B", "C"], market_value=[1.0] * 3, sale_price=[1.0] * 3, seller=[*["marketPlayerTeam"] * 2, state.GAME], status=["on_sale"] * 3, expires_at=["x"] * 3, bid_money=[0.0] * 3)}})
     account = state.account(log)
     assert [o["money"] for o in account["offers"]] == [4e6] and account["eleven"] == ["A"], account
     assert [r["player_id"] for r in account["market"]] == ["3"], "only what the game sells can be bought, not what a manager lists"
@@ -228,53 +240,47 @@ def _selftest_log() -> None:
     import corestage  # noqa: F401 -- puts core/ on the path
     import tempfile
     from core import data
-    tables: dict[str, tuple[str, ...]] = {"api_offer": ("money",)}
-    docs = {"none": "", "low": "1", "high": "2"}
-    shown = [("2026-01-01T0000Z", {"api_offer_1": "none", "api_offer_2": "low"}), ("2026-01-02T0000Z", {"api_offer_1": "high", "api_offer_2": "low"}), ("2026-01-03T0000Z", {"api_offer_1": "none", "api_offer_2": "low"})]
-    want = [["1", ""], ["1", "2"], ["1", ""]]
+    from ffcore.store import Store
+    docs: dict[str, list[dict[str, Any]]] = {"none": [{"money": ""}], "low": [{"money": 1}], "high": [{"money": "2"}], "broken": []}
+    shown = [("2026-01-01T0000Z", {"api_offer_1": "none", "api_offer_2": "low"}), ("2026-01-02T0000Z", {"api_offer_1": "high"}), ("2026-01-03T0000Z", {"api_offer_1": "none", "api_offer_2": "broken"})]
+    want = [["", "1"], ["1", "2"], ["", "1"]]
     with tempfile.TemporaryDirectory() as tmp:
-        log, index, written = Path(tmp) / "parsed.jsonl", Path(tmp) / "snapindex.json", set[str]()
-        log.write_text("")
-        for n, (when, pages) in enumerate(shown):
-            with log.open("a") as f:
-                for page, doc in sorted(pages.items()):
-                    if page + doc not in written:
-                        written.add(page + doc)
-                        f.write(json.dumps({"k": "%s:%s:p" % (page, doc), "r": [{"observed_at": when, "money": docs[doc]}]}) + "\n")
-            index.write_text(json.dumps({"snaps": {w: {"pages": {p: ["%s:%s" % (p, doc), w] for p, doc in v.items()}} for w, v in shown[:n + 1]}}))
-            for cache in ("kept", "new%d" % n):
-                got = data.at(data.load(str(log), tables, str(Path(tmp) / cache)), "api_offer")["money"].tolist()
-                assert sorted("" if x != x else "%.0f" % x for x in got) == sorted(want[n]), (when, cache, got)
+        whole, path = Store(Path(tmp) / "whole", {"api_offer": ("money",)}, {"money"}), Path(tmp) / "kept"
+        for (when, pages), money in zip(shown, want):
+            kept = Store(path, {"api_offer": ("money",)}, {"money"})
+            for log in (kept, whole):
+                log.cover(when, 1)
+                for page, doc in pages.items():
+                    log.show(when, page, doc, docs[doc])
+                log.save()
+                got = data.at(data.load(str(log.path)), "api_offer")["money"].tolist()
+                assert sorted("" if x != x else "%.0f" % x for x in got) == money, (when, got)
+        assert [data.at(data.load(str(path)), "api_offer", when)["page"].tolist() for when, _ in shown] == [["api_offer_1", "api_offer_2"], ["api_offer_2", "api_offer_1"], ["api_offer_2", "api_offer_1"]], "every moment is read back"
+        assert data.fetches(data.load(str(path)), "api_offer") == [when for when, _ in shown], "a page that could not be read was not seen"
 
 
 def _selftest_unlike() -> None:
     """A table that goes on as before is like itself; one that loses a word, a column, a club or some rows, that changes unit or stops moving is not, the next day too, and a change as large as those of the season is."""
     import corestage  # noqa: F401 -- puts core/ on the path
+    import tempfile
     from datetime import date, timedelta
-    import numpy as np
     from unlike import WARM, unlike
-    text: Any = object
     days = [(date(2026, 9, 1) + timedelta(n)).isoformat() + "T0900Z" for n in range(WARM + 10)]
-    clubs = np.array(["a", "b", "c", "d"] * 6, text)
+    folder = tempfile.TemporaryDirectory()
 
-    def log(change: dict[str, Any], since: int, keep: int = 24, stop: int = 99) -> dict[str, Any]:
+    def log(change: dict[str, Any], since: int, keep: int = 24, stop: int = 99) -> Any:
         """A page of 24 players a day whose values wander, showing `change` and its first `keep` rows from day `since` on, and not moving after day `stop`; another table is read every day."""
-        rows: list[dict[str, Any]] = []
-        shown = [n for n in range(len(days)) if n <= stop]
-        for n, i in enumerate(shown):
-            full = {"club": clubs, "status": np.array(["ok"] * (22 + i % 2) + ["injured"] * (2 - i % 2), text), "value": np.arange(1.0, 25) * 1e6 * (1 + i % 3 / 10), **(change if i >= since else {})}
-            size = keep if i >= since else 24
-            rows.append({**{c: v[:size] for c, v in full.items()}, "observed_at": np.array([days[i]] * size, text), "until": np.array([days[shown[n + 1]] if n + 1 < len(shown) else "9"] * size, text), "page": np.array(["market"] * size, text)})
-        seen = [(days[i], "market") for i in shown] + [(day, "other") for day in days]
-        return {"market": {c: np.concatenate([r[c] for r in rows]) for c in rows[0]}, "fetch": {"observed_at": np.array([a for a, _ in seen], text), "table": np.array([b for _, b in seen], text)}}
+        def page(i: int) -> list[dict[str, Any]]:
+            full = {"ff_id": list(range(24)), "club": ["a", "b", "c", "d"] * 6, "status": ["ok"] * (22 + i % 2) + ["injured"] * (2 - i % 2), "value": [n * 1e6 * (1 + i % 3 / 10) for n in range(1, 25)], **(change if i >= since else {})}
+            return [dict(zip(full, r)) for r in zip(*full.values())][:keep if i >= since else 24]
+        return _log(Path(folder.name), {day: {"other": [{"club": "x"}], **({"market": page(i)} if i <= stop else {})} for i, day in enumerate(days)}, {"market": ("ff_id", "club", "status", "value"), "other": ("club",)})
     last = len(days) - 1
     assert not unlike(log({}, 99), ("market",)) and not unlike(log({}, 99, stop=last - 1), ("market",)), "as before, and not read yet today"
-    wrong: list[dict[str, Any]] = [{"status": np.array([""] * 24, text)}, {"status": np.array(["fit"] * 24, text)}, {"value": np.zeros(24)}, {"value": np.arange(1.0, 25) * 1e3},
-                                   {"value": np.arange(1.0, 25) * 1e9}, {"club": np.array(["a", "b", "c", "e"] * 6, text)}]
+    wrong: list[dict[str, Any]] = [{"status": [""] * 24}, {"status": ["fit"] * 24}, {"value": [0] * 24}, {"value": [n * 1e3 for n in range(1, 25)]}, {"value": [n * 1e9 for n in range(1, 25)]}, {"club": ["a", "b", "c", "e"] * 6}]
     for since in (last, last - 1, last - 5):
         assert all(unlike(log(x, since), ("market",)) for x in wrong) and unlike(log({}, since, keep=12), ("market",)), since
     assert unlike(log({}, 99, stop=last - 2), ("market",)), "a page that moved every day has not for a whole one"
-    assert not unlike(log({"value": np.arange(1.0, 25) * 1.25e6}, last), ("market",)), "no more than the season's own ups and downs"
+    assert not unlike(log({"value": [n * 1.25e6 for n in range(1, 25)]}, last), ("market",)), "no more than the season's own ups and downs"
 
 
 def _selftest_board() -> None:
@@ -398,13 +404,13 @@ def _made_up_season(folder: Path) -> Any:
     import corestage  # noqa: F401 -- puts core/ on the path
     from datetime import date, datetime, timedelta, timezone
     from random import Random
-    from core import data, state
+    from core import state
 
     men = [(c, i) for c in range(6) for i in range(12)]
     places = ["portero"] * 2 + ["defensa"] * 4 + ["mediocampista"] * 4 + ["delantero"] * 2
     mine = [(0, 0), (0, 2), (0, 6), (1, 2), (1, 6), (1, 10), (2, 3), (2, 7), (2, 10), (3, 3), (3, 7), (4, 2), (4, 10), (5, 6)]
     first, off, moved = datetime(2026, 8, 15, 19, tzinfo=timezone.utc), date(2026, 9, 20), datetime(2026, 9, 23, 19, tzinfo=timezone.utc)
-    rows: list[dict[str, Any]] = []
+    days = dict[str, dict[str, list[dict[str, Any]]]]()
     for day in (first - timedelta(days=20) + timedelta(days=n) for n in range(110)):
         now = day.strftime("%Y-%m-%dT2045Z")
         matches, weeks = [], dict[tuple[int, int], dict[int, int]]()
@@ -438,13 +444,8 @@ def _made_up_season(folder: Path) -> Any:
                  "api_market": [dict(market_id=now + str(n), player_id="%d%02d" % m, player_name=name[m], player_name_full=name[m], market_value=worth[m], sale_price=worth[m], seller="marketPlayerLeague", status="on_sale", expires_at=end,
                                      bids=int(n == 0), bid_money=0.0) for n, m in enumerate(sale)],
                  **{"team_club%d" % c: [dict(team_slug="club%d" % c, player_slug="s%d-%d" % m, player_name=name[m], role="starter", start_pct=80, status="ok") for m in men if m[0] == c] for c in range(6)}}
-        rows += [{"k": "%s:%s:x" % (page, now), "r": [{"observed_at": now, **r} for r in of]} for page, of in pages.items()]
-    (folder / "parsed.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    shown: dict[str, dict[str, Any]] = {}
-    for page, now, _ in (str(r["k"]).split(":") for r in rows):
-        shown.setdefault(now, {"pages": {}})["pages"][page] = ["%s:%s" % (page, now), now]
-    (folder / "snapindex.json").write_text(json.dumps({"snaps": shown}))
-    return data.load(str(folder / "parsed.jsonl"), state.TABLES, str(folder / "rows.pkl"))
+        days[now] = pages
+    return _log(folder, days)
 
 
 def _selftest_season() -> None:

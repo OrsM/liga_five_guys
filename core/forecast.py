@@ -12,19 +12,19 @@ H, BACK, RIDGE, WEEK, GAP = 6, 3, 3.0, 7, dt.timedelta(days=4)
 POSITIONS, STATUS = ("POR", "DEF", "MED", "DEL"), ("ok", "injured", "suspended")
 OFF = np.zeros(3 + len(STATUS))
 
-def record(d: dict[str, Any], t: str) -> dict[str, tuple[float, float]]:
+def record(d: data.Log, t: str) -> dict[str, tuple[float, float]]:
     """{ff_id: (points, games)} of the season as shown at stamp t."""
     now, season = data.at(d, "points", t), max(d["points"]["season"])
     return {k: (p, g) for k, s, p, g in zip(now["ff_id"], now["season"], np.nan_to_num(now["points"]).tolist(), np.nan_to_num(now["games"]).tolist()) if s == season}
 
-def blocks(d: dict[str, Any]) -> dict[Any, list[dt.datetime]]:
+def blocks(d: data.Log) -> dict[Any, list[dt.datetime]]:
     """{jornada: the kickoffs of its main block, in order}, as last announced: its largest run of kickoffs no more than GAP apart. The app locks the jornada at the first; a match moved after the last pays nobody, one
     moved before the first pays who fields its players at the lock."""
     kick = {m: (j, dt.datetime.fromisoformat(k)) for m, j, k in zip(*(d["calendario"][c] for c in ("match_id", "jornada", "kickoff"))) if k}
     return {j: max((ks[a:b] for a, b in itertools.pairwise([0, *(i for i in range(1, len(ks)) if ks[i] - ks[i - 1] > GAP), len(ks)])), key=len)
             for j in {j for j, _ in kick.values()} for ks in [sorted(k for i, k in kick.values() if i == j)]}
 
-def rounds(d: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, float]]]]:
+def rounds(d: data.Log) -> list[tuple[Any, str, dict[str, tuple[float, float]]]]:
     """[(round, stamp, {ff_id: (points, games)})]: for each finished jornada, the first points snapshot after it. A jornada is finished when most of its matches have a score and none without one is
     within GAP: a match moved further away is not waited for, as the app does not, nor one whose score never comes."""
     done: dict[Any, str] = {}
@@ -41,18 +41,18 @@ def rounds(d: dict[str, Any]) -> list[tuple[Any, str, dict[str, tuple[float, flo
             out.insert(0, (j, t, record(d, t)))
     return out
 
-def team_news(d: dict[str, Any], stamps: list[str]) -> list[dict[str, Any]]:
+def team_news(d: data.Log, stamps: list[str]) -> list[dict[str, Any]]:
     """[{player_slug: [start chance, 1, starter, each of STATUS]}] one per stamp: the row of each player on a team page at that stamp; one with no start chance is out."""
     return [dict(zip(t["player_slug"], np.column_stack([np.nan_to_num(t["start_pct"]) / 100, np.ones(len(t["role"])), t["role"] == "starter", *(t["status"] == x for x in STATUS)]).astype(float)))
             for t in (data.at(d, "team", when) for when in stamps)]
 
-def fixtures(d: dict[str, Any]) -> dict[tuple[Any, str], tuple[str, float, bool]]:
+def fixtures(d: data.Log) -> dict[tuple[Any, str], tuple[str, float, bool]]:
     """{(jornada, club): (opponent, 1 at home or 0 away, still to be played in time to pay)} of the last calendar."""
     c, block = data.at(d, "calendario"), blocks(d)
     rows = [(j, h, a, s == "" and (not k or dt.datetime.fromisoformat(k) <= block[j][-1])) for j, h, a, s, k in zip(*(c[x] for x in ("jornada", "home", "away", "score", "kickoff")))]
     return {(j, h): (a, 1.0, s) for j, h, a, s in rows} | {(j, a): (h, 0.0, s) for j, h, a, s in rows}
 
-def clubs(d: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], dict[str, float], dict[str, float]]]:
+def clubs(d: data.Log, stamps: list[str]) -> list[tuple[dict[str, str], dict[str, float], dict[str, float]]]:
     """[({ff_id: club}, {club: strength}, {ff_id: root of his market value in millions})] one per stamp, from the last market snapshot by then: strength is the log of the club's total market value, less the mean club's."""
     out = []
     for t in stamps:
@@ -62,7 +62,7 @@ def clubs(d: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], di
         out.append((dict(zip(market["ff_id"], market["club"])), dict(zip(names, total - total.mean())), dict(zip(market["ff_id"], np.sqrt(np.nan_to_num(market["value"]) / 1e6).tolist()))))
     return out
 
-def news_stamps(h: list[Any], calendar: dict[str, Any], now: str) -> list[str]:
+def news_stamps(h: list[Any], calendar: data.Table, now: str) -> list[str]:
     """One stamp per round of `h`: as long after the round's end as `now` is after the last one's, but before the first score of the next round. A past round is then learned from with news as
     fresh as today's, and never with news of the matches it forecasts."""
     time, form = dt.datetime.fromisoformat, "%Y-%m-%dT%H%MZ"
@@ -80,7 +80,7 @@ def learn(X: Any, y: Any, g: Any) -> Any:
     scale, shift = np.polyfit(out, y, 1)
     return scale * np.linalg.solve(A, B) + shift * (np.arange(X.shape[1]) == X.shape[1] - 1)
 
-def expected(d: dict[str, Any], h: list[Any], pos: dict[str, str], by: dict[str, str], slug: dict[str, str], horizon: int) -> dict[str, Any]:
+def expected(d: data.Log, h: list[Any], pos: dict[str, str], by: dict[str, str], slug: dict[str, str], horizon: int) -> dict[str, Any]:
     """{ff_id: expected points in each of the `horizon` rounds after the last of `h` (`rounds`)}, each round on its own fixture (what the app gave him once it is played, none without one), one further off than `H` otherwise as `H` is: one fit over every (round, rounds ahead) pair of
     the log `d`, for the players whose club played that round's match and no other between its two snapshots."""
     last, ends, news = len(h) - 1, [t for _, t, _ in h], news_stamps(h, d["calendario"], data.fetches(d, "team")[-1])
@@ -114,7 +114,7 @@ def expected(d: dict[str, Any], h: list[Any], pos: dict[str, str], by: dict[str,
     return {k: np.array([known.get((k, j), x * fixture.get((j, C[last][0].get(k, "")), ("", 0.5, False))[2]) for j, x in zip(itertools.count(int(h[last][0]) + 1), points)])
             for k in h[last][2] if pos.get(k) for f in [features(k, last)] for points in [np.maximum(0.0, np.array([ahead(f, k, last, r) for r in range(1, horizon + 1)], float) @ w)]}
 
-def history(d: dict[str, Any], by: dict[str, str], slug: dict[str, str]) -> tuple[Any, ...]:
+def history(d: data.Log, by: dict[str, str], slug: dict[str, str]) -> tuple[Any, ...]:
     """(row of each day, column of each app player_id, market values, each day's features of every player): what moves a price, namely how far his log value and his record of points and games have moved in the
     last day, the last three and the last week, his start chance, and one."""
     days = {t[:10]: dict(zip(now["player_id"], now["market_value"])) for t in data.fetches(d, "api_players_all") for now in [data.at(d, "api_players_all", t)]}

@@ -1,7 +1,6 @@
 """Link the app's players to futbolfantasy's by name: exact on the accent-free lowercase full name, else the one ff name whose words contain, or are contained in, the app's."""
 from bisect import bisect_left
 from collections import Counter
-from typing import Any
 import unicodedata
 from . import data
 
@@ -20,7 +19,7 @@ def link(app_names: list[str], ff: dict[str, list[str]]) -> dict[str, str]:
             for a in set(app_names) for w in [norm(a).split()]}
     return {a: k for a, ks in hits.items() if len(ks) == 1 for k in ks}
 
-def by_value(d: dict[str, Any]) -> dict[str, str]:
+def by_value(d: data.Log) -> dict[str, str]:
     """{app player_id: ff_id}: an app id is the futbolfantasy player whose market value it equalled on the most distinct days, when that player is the one best match both ways and neither has a tie."""
     def shown(t: str, key: str, value: str) -> set[tuple[str, str, float]]:
         x, seen = d[t], data.fetches(d, t)
@@ -36,7 +35,7 @@ def by_value(d: dict[str, Any]) -> dict[str, str]:
             rows.setdefault(side, []).append(c)
     return {a: k for (a, k), c in sorted(count.items()) if all(x[0] == c and x[1:2] != [c] for x in (rows[0, a], rows[1, k]))}
 
-def registry(d: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
+def registry(d: data.Log) -> tuple[dict[str, str], dict[str, str]]:
     """({app player_id: ff_id}, {ff_id: team-page slug}) from the log alone. App ids link by market value (`by_value`); one that has no value match yet links by name within his club, the club being
     the futbolfantasy club most of his app team's value-linked players have. Team-page slugs link by name within the club (`link` over that club's players)."""
     club = dict(zip(d["market"]["ff_id"], d["market"]["club"]))

@@ -6,7 +6,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 
 - The systemd timers run from this working tree and each run commits `report:` commits. Never leave it red or dirty.
 - Code changes are made in a git worktree and merged when green. Verify on a copy of `data/tidy` with `FF_ROOT` and `LFG_PUBLISH_DEST` pointing at it (scratch under `~/.cache`, never `/tmp`, never `data/`). Delete scratch copies when done.
-- Each finished run adds one line to `store/runs.jsonl` (`src/runstatus.py`). The parse cache (`data/tidy/parsed.jsonl`, `snapindex.json`) is written by `ingest.parse` and read only by `core/data.py`. Nothing opens a database.
+- Each finished run adds one line to `store/runs.jsonl` (`src/runstatus.py`). The log (`data/tidy/log.bin`, each fact once) is written by `ingest.parse` and read only by `core/data.py`. Nothing opens a database.
 - Do not touch the account (bids, accepting offers) without Miguel's explicit go.
 
 ## Principles
@@ -38,7 +38,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 - Scopes of agents running together do not overlap. Each has its own worktree and `TMPDIR` under `~/.cache` (`/tmp` is a small tmpfs).
 - Agent worktrees start from `origin/main`: push main before spawning.
 - The brief names these commands: `tools/gate --changed` per commit, `tools/gate --full` before the merge.
-- On a copy, bring `parsed.jsonl` and `snapindex.json` along: without them every raw snapshot is parsed again (9 minutes, 28 on a busy box).
+- On a copy, bring `data/tidy/log.bin` along: without it every raw snapshot is parsed again (minutes).
 - Every heavy or long job that is not `lfg.service` runs bare through `tools/gate` or `tools/locked-run CMD` (the shared lock and `tools/capped`, `LFG_CAP`, default 1500M): never an uncapped job, and never your own `flock` or `capped` chain around the gate. The box has 3.8 GB: on 2026-11-17 an uncapped sweep run made the OOM killer take down the Remote Control server and archive the phone session. Run at most two heavy jobs at once.
 - Report the lock wait apart from the run time (the gate and `tools/locked-run` print both): a slow run behind another job is not a slow change.
 - Never run a tool against the live `data/` or `store/`: use a scratch copy, with `FF_ROOT` under `~/.cache`.

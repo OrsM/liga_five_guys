@@ -18,7 +18,7 @@ WORDS = {"team_slug", "role", "status", "position", "club", "seller", "kind", "s
 WARM = 21
 
 
-def _measures(x: dict[str, Any], still: int) -> tuple[dict[Any, float], dict[Any, float]]:
+def _measures(x: data.Table, still: int) -> tuple[dict[Any, float], dict[Any, float]]:
     """(the shares, the sizes) of the rows x of one table, by name or (column, word): how many rows say anything but whose they are, the days it has stood `still`, negated, the share of those
     rows that each column fills and the share of these that hold each of its WORDS; the typical size of each number, on a log scale, with both signs. Of each, too low is what is wrong."""
     filled = {c: x[c] != "" if x[c].dtype == object else np.nan_to_num(x[c]) != 0 for c in x.keys() - {"observed_at", "until", "page"}}
@@ -41,7 +41,7 @@ def _known(m: tuple[dict[Any, float], dict[Any, float]], i: int, k: Any) -> bool
     return m[0].get(k[0], 0.0) > 0 if i == 0 and isinstance(k, tuple) else k in m[i]
 
 
-def unlike(d: dict[str, Any], tables: tuple[str, ...]) -> set[str]:
+def unlike(d: data.Log, tables: tuple[str, ...]) -> set[str]:
     """Those of `tables` that have, as they stand at the end of the log d, a measure under all those of the days up to a WEEK before, by more than these differ among themselves: what is wrong
     is said for a week before it is taken for usual. A table with fewer than WARM such days is not judged."""
     days = {day: i for i, day in enumerate(sorted({s[:10] for s in d["fetch"]["observed_at"].tolist()}))}

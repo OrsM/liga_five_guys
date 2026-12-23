@@ -17,7 +17,6 @@ import time
 import types
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 from urllib.parse import urlparse
 
 
@@ -29,8 +28,12 @@ from sources import source, source_for, sources
 from ffcore.parse import Row, snapshot_stamp
 from ffcore.parse import stamp as to_stamp
 from ffcore.source import Source
-__all__ = ["snapshots", "state", "doc_keys", "documents", "due",
-          "fetch", "parse"]
+from ffcore.store import Store, number, table
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # core/ sits beside src/
+from core.state import NUMBERS, TABLES  # noqa: E402
+
+__all__ = ["snapshots", "state", "due", "fetch", "parse"]
 
 RAW = root() / "raw"
 
@@ -102,70 +105,6 @@ def state() -> dict[str, dict[str, str]]:
     if not snaps:
         return {}
     return {r["page"]: r for r in _manifest(_read(snaps[-1]))}
-
-
-_INDEX = "snapindex.json"
-
-
-def _read_json(path: Path, default: Any) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
-
-
-def _write_json(path: Path, obj: object) -> None:
-    TIDY.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    try:
-        tmp.write_text(json.dumps(obj), encoding="utf-8")
-        tmp.replace(path)
-    except OSError:
-        pass
-
-
-def doc_keys() -> list[tuple[str, dict[str, tuple[str, str]]]]:
-    idx = _read_json(TIDY / _INDEX, {}).get("snaps", {})
-    out: list[tuple[str, dict[str, tuple[str, str]]]] = []
-    carried: dict[str, tuple[str, str]] = {}
-    keys = Sigs()
-    fresh: dict[str, dict[str, Any]] = {}
-    opened = 0
-    for snap in snapshots():
-        stamp = _stamp_of(snap)
-        size = snap.stat().st_size
-        have = idx.get(stamp)
-        if have is not None and have.get("size") == size:
-            resolved = {p: (v[0], v[1]) for p, v in have["pages"].items()}
-        else:
-            opened += 1
-            members = _read(snap)
-            carried.update({
-                k.removesuffix(".html"): (keys.of(k.removesuffix(".html"), v),
-                                          stamp)
-                for k, v in members.items() if k.endswith(".html")})
-            present = [r["page"] for r in _manifest(members)]
-            resolved = {p: carried[p] for p in present if p in carried}
-        carried.update(resolved)
-        fresh[stamp] = {"size": size,
-                        "pages": {p: list(v) for p, v in resolved.items()}}
-        out.append((stamp, resolved))
-    if fresh != idx:
-        _write_json(TIDY / _INDEX, {"snaps": fresh})
-    if opened:
-        print("  read %d of %d snapshots from disk" % (opened, len(out)))
-    return out
-
-
-def documents(need: dict[str, set[str]]) -> Iterator[tuple[str, str, str]]:
-    for snap in snapshots():
-        stamp = _stamp_of(snap)
-        want = need.get(stamp)
-        if not want:
-            continue
-        for name, html in _read(snap, {"%s.html" % p for p in want}).items():
-            if name.endswith(".html"):
-                yield stamp, name.removesuffix(".html"), html
 
 
 TWICE_DAILY_HOURS = 6.0
@@ -345,81 +284,75 @@ def look() -> Path:
     return fetch(only=LOOK_KEYS)
 
 
+LOG = "log.bin"
+
+
 def parse() -> dict[str, int]:
-    """Bring the parse cache (_CACHE: one record per document, its key and the rows the page's parser emits, and
-    _INDEX, which document each page had at each snapshot) up to the raw snapshots: every document of every
-    snapshot whose key (the document's hash and its parser's fingerprint) the cache lacks is parsed and appended, a
-    record the snapshots no longer use is dropped, and nothing else is written. A cache emptied is rebuilt whole,
-    one that has all keys is left as it is. How many snapshots had a document parsed, how many documents and how
-    many rows."""
-    walk = doc_keys()
-    held = _keys_held()
-    cached = set(held)
-    used: set[str] = set()
-    origins: set[str] = set()
-    parsed = rows_out = market_rows = 0
-    for i in range(0, len(walk), CHUNK):
-        need: dict[str, set[str]] = {}
-        for _stamp, docs in walk[i:i + CHUNK]:
-            for page, (ck, origin) in docs.items():
-                if not source_for(page):
-                    continue
-                key = _parsed_key(page, ck)
-                used.add(key)
-                if key not in cached:
-                    cached.add(key)
-                    need.setdefault(origin, set()).add(page)
-        fresh = _parse_all(need)
-        origins.update(origin for origin, pages in need.items() if pages)
-        parsed += len(fresh)
-        rows_out += sum(len(rows) for rows in fresh.values())
-        market_rows += sum(len(rows) for key, rows in fresh.items() if key.startswith("market:"))
-        TIDY.mkdir(parents=True, exist_ok=True)
-        with (TIDY / _CACHE).open("a", encoding="utf-8") as fh:
-            for key, rows in fresh.items():
-                fh.write(json.dumps({"k": key, "r": rows}) + "\n")
-    if cached - used:
-        _keep_cache(used)
-    if not parsed:
+    """Bring the log (LOG, a `Store` of the columns the engine reads) up to the raw snapshots: the pages stored in the snapshots it does not cover are parsed and shown to it in time order; a table whose
+    parser or columns have changed is read again from the first snapshot, the others are not. Without a log, or when the snapshots it covers are not the first ones here, all is read. The log is replaced
+    once it is whole, and left as it is when there is nothing new. How many snapshots were read, how many pages parsed and how many rows they had."""
+    walk = {_stamp_of(p): p for p in snapshots()}
+    log = Store(TIDY / LOG, TABLES, NUMBERS)
+    if any((s, n) != (t, p.stat().st_size) for (s, n), (t, p) in itertools.zip_longest(log.snaps.items(), itertools.islice(walk.items(), len(log.snaps)), fillvalue=("", RAW))):
+        log = Store(TIDY / LOG, TABLES, NUMBERS, anew=True)
+    from_nothing = not log.snaps
+    again = dict[str, set[str]]()
+    for t, seen in list(log.versions.items()):
+        if t in TABLES and log.prints.get(t) != made_by(seen[0][1]):
+            log.forget(t)
+            for stamp, page in seen:
+                again.setdefault(stamp, set()).add(page)
+    need: dict[str, set[str] | None] = {**again, **dict.fromkeys(list(walk)[len(log.snaps):])}
+    if not need:
         print("  nothing new to parse (%d snapshots)" % len(walk))
         return {"snapshots": 0, "documents": 0, "rows": 0}
-    print("  %d snapshot(s): %d document(s) parsed, %d row(s)" % (len(origins), parsed, rows_out))
-    if not held and not market_rows:
+    pages = rows = market = 0
+    for stamp, docs in _read_all([(walk[s], only) for s, only in sorted(need.items())]):
+        if stamp not in log.snaps:
+            log.cover(stamp, walk[stamp].stat().st_size)
+        for page, (sig, got) in sorted(docs.items()):
+            log.show(stamp, page, sig, got)
+            if table(page) in TABLES:
+                log.prints[table(page)] = made_by(page)
+                pages, rows, market = pages + 1, rows + len(got), market + (len(got) if page == "market" else 0)
+    print("  %d snapshot(s): %d page(s) parsed, %d row(s)" % (len(need), pages, rows))
+    if from_nothing and not market:
         sys.exit("ERROR: market parse produced 0 rows — the markup changed.")
-    return {"snapshots": len(origins), "documents": parsed, "rows": rows_out}
+    log.save()
+    return {"snapshots": len(need), "documents": pages, "rows": rows}
 
 
-CHUNK = 25
-_CACHE = "parsed.jsonl"
+def made_by(page: str) -> str:
+    """What the rows of a page's table are made by: its parser and the columns kept."""
+    return fingerprint(source(page).parse) + ":" + ",".join(c + "#" * (c in NUMBERS) for c in TABLES[table(page)])
 
 
-def _key_of(record: bytes) -> str:
-    """The key of a record of the parse cache, without reading its rows."""
-    return record[7:record.find(b'"', 7)].decode()
+def _parsed(task: tuple[Path, set[str] | None]) -> tuple[str, dict[str, tuple[str, list[Row]]]]:
+    """(stamp, {page: (hash of its text, its rows)}) of the pages a snapshot stores, or of `only` those; a page of no table of the engine has no rows, nor one its parser fails on or whose numbers are none."""
+    path, only = task
+    out: dict[str, tuple[str, list[Row]]] = {}
+    for name, text in _read(path, None if only is None else {p + ".html" for p in only}).items():
+        page = name.removesuffix(".html")
+        if name == page or not (src := source_for(page)):
+            continue
+        rows: list[Row] = []
+        try:
+            keep = TABLES.get(table(page), ())
+            rows = [{c: number(r.get(c)) if c in NUMBERS else r.get(c) for c in keep} for r in (src.parse(text, _stamp_of(path), page) if keep else [])]
+        except Exception as e:
+            print(f"  warn: {_stamp_of(path)}/{page}: {type(e).__name__}: {e}")
+        out[page] = hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=12).hexdigest(), rows
+    return _stamp_of(path), out
 
 
-def _keys_held() -> list[str]:
-    """The key of each record of the parse cache, in order (none without one). A last record left half written, by a run that was killed or a
-    full disk, is cut off: the next would be written onto it."""
-    keys, whole = [], 0
-    try:
-        with (TIDY / _CACHE).open("rb+") as fh:
-            for line in fh:
-                if line.endswith(b"\n"):
-                    keys.append(_key_of(line))
-                    whole += len(line)
-            fh.truncate(whole)
-    except FileNotFoundError:
-        pass
-    return keys
-
-
-def _keep_cache(keys: set[str]) -> None:
-    path = TIDY / _CACHE
-    tmp = path.with_suffix(".tmp")
-    with path.open("rb") as src, tmp.open("wb") as dst:
-        dst.writelines(line for line in src if _key_of(line) in keys)
-    tmp.replace(path)
+def _read_all(tasks: list[tuple[Path, set[str] | None]]) -> Iterator[tuple[str, dict[str, tuple[str, list[Row]]]]]:
+    """`_parsed` of each task, in order; many are shared among processes."""
+    if len(tasks) < 8:
+        yield from map(_parsed, tasks)
+        return
+    import multiprocessing as mp
+    with mp.get_context("fork").Pool(max(1, (os.cpu_count() or 2) // 2)) as pool:
+        yield from pool.imap(_parsed, tasks, chunksize=4)
 
 
 def _leaf(x: object) -> str:
@@ -456,51 +389,6 @@ def fingerprint(fn: object) -> str:
             [(isinstance(c, types.CodeType), c) for c in code.co_consts]
             + [(True, glb[name]) for name in code.co_names if name in glb]))
     return h.hexdigest()
-
-
-def _parsed_key(page: str, ck: str) -> str:
-    return "%s:%s" % (ck, fingerprint(source(page).parse))
-
-
-def _parse_origin(task: tuple[str, set[str]]) -> dict[str, list[Row]]:
-    origin, want = task
-    out: dict[str, list[Row]] = {}
-    for stamp, page, html in documents({origin: want}):
-        try:
-            rows = source(page).parse(html, stamp, page)
-        except Exception as e:
-            print(f"  warn: {stamp}/{page}: {type(e).__name__}: {e}")
-            rows = []
-        out[_parsed_key(page, Sigs().of(page, html))] = rows
-    return out
-
-
-def _parse_all(need: dict[str, set[str]]) -> dict[str, list[Row]]:
-    tasks = sorted(need.items())
-    if sum(len(v) for v in need.values()) < 24:
-        return {k: v for t in tasks for k, v in _parse_origin(t).items()}
-    import concurrent.futures as cf
-    import multiprocessing as mp
-    out: dict[str, list[Row]] = {}
-    with cf.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2),
-                                mp_context=mp.get_context("fork")) as ex:
-        for part in ex.map(_parse_origin, tasks):
-            out.update(part)
-    return out
-
-
-class Sigs:
-
-    def __init__(self) -> None:
-        self._at: dict[tuple[str, int, int], str] = {}
-
-    def of(self, page: str, html: str) -> str:
-        k = (page, len(html), hash(html))
-        ck = self._at.get(k)
-        if ck is None:
-            ck = self._at[k] = "%s:%s" % (page, hashlib.blake2b(
-                html.encode("utf-8", "replace"), digest_size=12).hexdigest())
-        return ck
 
 
 def _fetch_selftest() -> None:
@@ -580,57 +468,55 @@ def _fetch_selftest() -> None:
 
 
 def _selftest_parse() -> None:
-    """parse leaves exactly one record per document the snapshots use, rebuilds what is missing to the same bytes,
-    drops what is not used, and parses nothing when the cache has every key."""
+    """parse adds what the new snapshots store to the log, reads the same whether they come at once or one by one, reads a table whose parser changed again and no other, and leaves the file whole when cut off."""
     import contextlib
     import tempfile
     from unittest import mock
 
-    from ffcore.futbolfantasy import _FIXTURE
+    from core import data
+    from ffcore.futbolfantasy import _FIXTURE, _MARKET_FIXTURE
 
     def manifest(*pages: str) -> str:
         return csv_string([{"page": p, "sig": "s", "stored": "t", "seen": "t"} for p in pages], MANIFEST_FIELDS)
 
-    def run() -> tuple[dict[str, int], str]:
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            counts = parse()
-        return counts, out.getvalue()
+    def run() -> dict[str, int]:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return parse()
+
+    def held() -> dict[str, dict[str, list[str]]]:
+        """The log as text, whatever the order its words were met in."""
+        return {t: {c: [str(x) for x in v.tolist()] for c, v in cols.items()} for t, cols in data.load(str(TIDY / LOG)).items()}
+
+    other = _FIXTURE.replace("70%%", "60%")
+    days = [{"team_celta.html": _FIXTURE, "market.html": _MARKET_FIXTURE}, {}, {"team_celta.html": other}, {"team_celta.html": _FIXTURE}]
     with tempfile.TemporaryDirectory() as tmp, \
             mock.patch.object(sys.modules[__name__], "RAW", Path(tmp) / "raw"), \
             mock.patch.object(sys.modules[__name__], "TIDY", Path(tmp) / "tidy"):
-        _write(RAW / "dt=2026-01-01T0000Z.tar.xz", {"team_celta.html": _FIXTURE, MANIFEST: manifest("team_celta")})
-        _write(RAW / "dt=2026-01-02T0000Z.tar.xz", {MANIFEST: manifest("team_celta")})
-        _write(RAW / "dt=2026-01-03T0000Z.tar.xz", {"team_celta.html": _FIXTURE.replace("70%%", "60%"),
-                                                    MANIFEST: manifest("team_celta")})
-        cache = TIDY / _CACHE
-        try:
-            run()
-        except SystemExit:
-            pass
-        else:
-            raise AssertionError("a cache built from nothing that holds no market rows is refused")
-        counts, said = run()
-        full = cache.read_bytes()
-        assert counts["documents"] == 0 and "nothing new" in said, "a cache that has every key is left alone"
-        assert len(full.splitlines()) == 2 and counts["snapshots"] == 0, "one record per distinct document"
-        cache.write_bytes(full.splitlines(keepends=True)[0])
-        counts, _ = run()
-        assert (counts["documents"], counts["snapshots"]) == (1, 1) and cache.read_bytes() == full, \
-            "the missing record is parsed again and appended: the same bytes"
-        first = full.index(b"\n") + 1
-        for cut in (first + 60, len(full) - 1):
-            cache.write_bytes(full[:cut])
-            counts, _ = run()
-            assert counts["documents"] == 1 and cache.read_bytes() == full, "a record half written is parsed again, not written onto"
-        assert cache.read_bytes() == full
-        cache.write_bytes(full + b'{"k": "team_celta:gone", "r": []}\n')
-        run()
-        assert cache.read_bytes() == full, "a record no snapshot uses is dropped"
-        cache.unlink()
+        def snap(n: int, pages: dict[str, str]) -> None:
+            _write(RAW / ("dt=2026-01-0%dT0000Z.tar.xz" % (n + 1)), {**pages, MANIFEST: manifest("team_celta", "market")})
+        snap(0, {"team_celta.html": _FIXTURE})
         with contextlib.suppress(SystemExit):
             run()
-        assert cache.read_bytes() == full, "an empty cache is rebuilt whole, to the same bytes"
+            raise AssertionError("a log made from nothing that holds no market rows is refused")
+        assert not (TIDY / LOG).exists(), "and not written"
+        for n, pages in enumerate(days):
+            snap(n, pages)
+            assert run()["snapshots"] == 1 and run()["snapshots"] == 0, "only the new snapshot is read, and once"
+        step, whole = held(), (TIDY / LOG).read_bytes()
+        assert sorted(set(step["team"]["observed_at"])) == ["2026-01-01T0000Z", "2026-01-03T0000Z", "2026-01-04T0000Z"] and "2026-01-04T0000Z" in step["team"]["until"], "a page back to what it showed shows it again"
+        with mock.patch("os.fsync", side_effect=OSError("full")), contextlib.suppress(OSError):
+            snap(4, {"team_celta.html": other})
+            run()
+        assert (TIDY / LOG).read_bytes() == whole, "a run cut off leaves the log as it was"
+        (RAW / "dt=2026-01-05T0000Z.tar.xz").unlink()
+        made = made_by
+        with mock.patch.object(sys.modules[__name__], "made_by", lambda page: made(page) + "new" * (page == "team_celta")):
+            again = run()
+            assert (again["snapshots"], again["documents"], run()["snapshots"]) == (3, 3, 0) and held() == step, "a changed parser reads its own pages again and no other"
+        (TIDY / LOG).unlink()
+        assert run()["snapshots"] == 4 and held() == step, "at once or one by one, the same log"
+        snap(1, {"team_celta.html": other})
+        assert run()["snapshots"] == 4, "a snapshot that is not the one read before: all is read"
 
 
 def _selftest() -> None:
@@ -643,9 +529,9 @@ def _selftest() -> None:
     assert len(set(at.values())) == 1, \
         "a module is fingerprinted by name, not by where it is installed"
     import subprocess
-    other = subprocess.run([sys.executable, "-c", "import ingest; print(ingest._parsed_key('market', 'k'))"],
+    other = subprocess.run([sys.executable, "-c", "import ingest; print(ingest.made_by('market'))"],
                            capture_output=True, text=True, check=True).stdout.strip()
-    assert other == _parsed_key("market", "k"), "a document's parsed key is the same in every process"
+    assert other == made_by("market"), "a parser is known by the same print in every process"
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -664,44 +550,6 @@ def _selftest() -> None:
         q = Path(tmp) / "dt=2026-01-02T0000Z.tar.xz"
         _write(q, members)
         assert p.read_bytes() == q.read_bytes(), "archive not reproducible"
-
-    import io as _io
-    import contextlib
-
-    global RAW, TIDY
-    _raw, _tidy = RAW, TIDY
-    with tempfile.TemporaryDirectory() as tmp:
-        RAW, TIDY = Path(tmp) / "raw", Path(tmp) / "tidy"
-        RAW.mkdir(parents=True)
-        man = csv_string([{"page": "market", "sig": "s", "stored": "t",
-                           "seen": "t"}], MANIFEST_FIELDS)
-        _write(RAW / "dt=2026-01-01T0000Z.tar.xz",
-               {"market.html": "<html>a</html>", MANIFEST: man})
-        _write(RAW / "dt=2026-01-02T0000Z.tar.xz", {MANIFEST: man})
-
-        cold = doc_keys()
-        assert [st for st, _ in cold] == ["2026-01-01T0000Z",
-                                          "2026-01-02T0000Z"], cold
-        assert cold[1][1]["market"] == cold[0][1]["market"], "carry-forward lost"
-        assert cold[1][1]["market"][1] == "2026-01-01T0000Z", "wrong origin"
-
-        buf = _io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            warm = doc_keys()
-        assert warm == cold, (warm, cold)
-        assert "read" not in buf.getvalue(), "archives re-read on a warm index"
-
-        _write(RAW / "dt=2026-01-02T0000Z.tar.xz",
-               {"market.html": "<html>bb</html>", MANIFEST: man})
-        buf = _io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            again = doc_keys()
-        assert "read 1 of 2" in buf.getvalue(), buf.getvalue()
-        assert again[1][1]["market"] != cold[1][1]["market"], again
-
-        got = list(documents({"2026-01-01T0000Z": {"market"}}))
-        assert got == [("2026-01-01T0000Z", "market", "<html>a</html>")], got
-    RAW, TIDY = _raw, _tidy
 
     rows = [{"page": "market", "sig": "s1", "stored": "t0", "seen": "t1"}]
     assert _manifest({MANIFEST: csv_string(rows, MANIFEST_FIELDS)}) == rows

@@ -7,11 +7,11 @@ in debt scores 0, and every point pays 100,000. The same elevens are also counte
 instead of that match's, which leaves out most of the luck of a single match and none of the choice of men. Standing still is the same play with nothing on sale and no offers.
 The engine works out what an evening says of the league once, for the first account asked, and every other finds it.
 
-    python tools/replay.py TREE LOG CACHE OUT         # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
-    python tools/replay.py TREE LOG CACHE OUT end     # the same, the engine told that the season ends with the last finished jornada
+    python tools/replay.py TREE LOG OUT         # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
+    python tools/replay.py TREE LOG OUT end     # the same, the engine told that the season ends with the last finished jornada
     python tools/replay.py OLD_OUT NEW_OUT            # what each engine gains over standing still, and the new one over the old, by jornada and over the season
 
-TREE is any checkout whose engine is asked in this way, so two engines are compared by running it on each, both ways: the points of a season that ends are the whole account, those of one that goes on leave out what
+LOG is the store ingest.parse keeps. TREE is any checkout whose engine is asked in this way, so two engines are compared by running it on each, both ways: the points of a season that ends are the whole account, those of one that goes on leave out what
 the millions held will still buy. Standard errors are between squads: the starts overlap, so they add no independent plays."""
 import datetime as dt
 import functools
@@ -25,7 +25,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [sys.argv[1]] if len(sys.argv) > 4 else [str(Path(__file__).resolve().parents[1])]
+sys.path[:0] = [sys.argv[1]] if len(sys.argv) > 3 and Path(sys.argv[1]).is_dir() else [str(Path(__file__).resolve().parents[1])]
 import numpy as np  # noqa: E402
 from core import clearing, data, forecast, lineup, plan, state  # noqa: E402
 
@@ -33,8 +33,8 @@ WARM, EVERY, STARTS = 21, 3, 5
 Plays = dict[tuple[str, str], dict[int, Any]]
 
 
-def main(log: str, cache: str, out: str, season: str = "") -> None:
-    d = data.load(log, state.TABLES, cache)
+def main(log: str, out: str, season: str = "") -> None:
+    d = data.load(log)
     hist, listings, looks = forecast.rounds(d), clearing.closed(d), data.fetches(d, "api_market")
     points = {b[0]: {k: (p - was, (g - games) * hist[-1][2].get(k, (p, g))[0] / max(1.0, hist[-1][2].get(k, (p, g))[1])) for k, (p, g) in b[2].items() for was, games in [a[2].get(k, (0.0, 0.0))]} for a, b in zip(hist, hist[1:])}
     paid, last = {(m.player, m.end): m.over for m in listings}, max(points) if season == "end" else max(d["calendario"]["jornada"])
@@ -73,7 +73,7 @@ def main(log: str, cache: str, out: str, season: str = "") -> None:
         if look >= hist[-1][1]:
             break
         q = data.upto(d, look)
-        q = data.Log(q, calendario={c: v[q["calendario"]["jornada"] <= last] for c, v in q["calendario"].items()})
+        q = data.Log(q.stamps, {**q, "calendario": q["calendario"].take(q["calendario"]["jornada"] <= last)})
         real, prices = state.account(q), data.at(q, "api_players_all")
         live += [dict(start=day, who=m, act=act, squad=state.account(q, m)["squad"], cash=max(real["cash"], 0.0), fresh=set[str](), trace=[], elevens=[]) for start, m in accounts if start == day for act in (False, True)]
         plan.make(q, real)
@@ -128,7 +128,7 @@ def compare(old: str, new: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 4:
+    if len(sys.argv) > 3 and Path(sys.argv[1]).is_dir():
         main(*sys.argv[2:])
     elif len(sys.argv) == 3:
         compare(*sys.argv[1:])
