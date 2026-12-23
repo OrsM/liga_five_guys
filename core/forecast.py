@@ -52,14 +52,14 @@ def fixtures(d: dict[str, Any]) -> dict[tuple[Any, str], tuple[str, float, bool]
     rows = [(j, h, a, s == "" and (not k or dt.datetime.fromisoformat(k) <= block[j][-1])) for j, h, a, s, k in zip(*(c[x] for x in ("jornada", "home", "away", "score", "kickoff")))]
     return {(j, h): (a, 1.0, s) for j, h, a, s in rows} | {(j, a): (h, 0.0, s) for j, h, a, s in rows}
 
-def clubs(d: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], dict[str, float]]]:
-    """[({ff_id: club}, {club: strength})] one per stamp, from the last market snapshot by then: strength is the log of the club's total market value, less the mean club's."""
+def clubs(d: dict[str, Any], stamps: list[str]) -> list[tuple[dict[str, str], dict[str, float], dict[str, float]]]:
+    """[({ff_id: club}, {club: strength}, {ff_id: root of his market value in millions})] one per stamp, from the last market snapshot by then: strength is the log of the club's total market value, less the mean club's."""
     out = []
     for t in stamps:
         market = data.at(d, "market", max(t, data.fetches(d, "market")[0]))
         names, j = np.unique(market["club"], return_inverse=True)
         total = np.log(np.bincount(j, np.nan_to_num(market["value"])) + 1)
-        out.append((dict(zip(market["ff_id"], market["club"])), dict(zip(names, total - total.mean()))))
+        out.append((dict(zip(market["ff_id"], market["club"])), dict(zip(names, total - total.mean())), dict(zip(market["ff_id"], np.sqrt(np.nan_to_num(market["value"]) / 1e6).tolist()))))
     return out
 
 def news_stamps(h: list[Any], calendar: dict[str, Any], now: str) -> list[str]:
@@ -87,16 +87,16 @@ def expected(d: dict[str, Any], h: list[Any], pos: dict[str, str], by: dict[str,
     p, old = d["points"], d["points"]["season"] < max(d["points"]["season"])
     before = dict(zip(p["ff_id"][old], zip(np.nan_to_num(p["points"][old]).tolist(), np.nan_to_num(p["games"][old]).tolist())))
     S, N, C, fixture = team_news(d, ends), team_news(d, news), clubs(d, news), fixtures(d)
-    def features(k: str, i: int) -> tuple[list[Any], float]:
-        """(what is known of player k at round i, his start chance)"""
+    def features(k: str, i: int) -> tuple[list[Any], Any]:
+        """(what is known of player k at round i, the last news of him, his start chance first)"""
         R, (p, g), (pp, gp) = h[i][0], h[i][2][k], h[i - BACK][2].get(k, (0.0, 0.0))
         a = np.array([x.get(slug.get(k, ""), OFF) for x in S[:i] + [N[i]]])
-        return [p / max(R, 1), g / max(R, 1), (p - pp) / BACK, (g - gp) / BACK, p / max(g, 1) * (g > 0), *before.get(k, (0.0, 0.0)), *a[-1], *a.mean(0), *a[-BACK:].mean(0), *[pos.get(k) == q for q in POSITIONS]], a[-1][0]
-    def ahead(f: tuple[list[Any], float], k: str, i: int, r: int) -> list[Any]:
-        """`features` f of player k at round i, with the fixture of r rounds later scaled by his start chance."""
-        (x, start), club, power = f, C[i][0].get(k, ""), C[i][1]
+        return [p / max(R, 1), g / max(R, 1), (p - pp) / BACK, (g - gp) / BACK, p / max(g, 1) * (g > 0), *before.get(k, (0.0, 0.0)), C[i][2].get(k, 0.0), *a[-1], *a.mean(0), *a[-BACK:].mean(0), *[pos.get(k) == q for q in POSITIONS]], a[-1]
+    def ahead(f: tuple[list[Any], Any], k: str, i: int, r: int) -> list[Any]:
+        """`features` f of player k at round i, with the fixture of r rounds later scaled by his start chance, and the news once more as it fades with every round."""
+        (x, news), club, power = f, C[i][0].get(k, ""), C[i][1]
         rival, home, _ = fixture.get((h[i][0] + r, club), ("", 0.5, True))
-        return [*x, min(r, H), start * home, start * power.get(club, 0.0), start * power.get(rival, 0.0), 1.0]
+        return [*x, *news / min(r, H), min(r, H), *news[0] * np.array([home, power.get(club, 0.0), power.get(rival, 0.0)]), 1.0]
     X, y, g = [], [], []
     scored = {(j, c): t for t, j, a, b, s in sorted(zip(*(d["calendario"][c] for c in ("observed_at", "jornada", "home", "away", "score"))), reverse=True) if s != "" for c in (a, b)}
     for i in range(BACK, last):
