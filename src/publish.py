@@ -116,7 +116,7 @@ def _todo(row: Board, bids: bool) -> str:
     lost = ("needed for the bids" if bids else "pays the debt") if row["gain"] is None else _points(row["gain"])
     if row["what"] != "bid":
         return "%s %s %s (%s)" % ("Accept" if row["what"] == "sell" else "Withdraw the bid of", _money(row["amount"]), row["name"], lost)
-    wins = "%s, wins %d%%" % (lost, _percent(row["win"]))
+    wins = "%s, wins %d%%%s" % (lost, _percent(row["win"]), ", %d other bid%s" % (row["others"], "s" * (row["others"] > 1)) if row.get("others") else "")
     if row["placed"]:
         return "Raise to %s %s (%s, yours %d%%)" % (_typed(row["amount"]), row["name"], wins, _percent(row["placed_win"]))
     if row["value"] > row["amount"]:
@@ -389,6 +389,7 @@ def _selftest_message() -> None:
     assert asks(board(do=[dict(bids[0], settled=True), bids[1]])) == {("bid", "Rüdiger", 16200000)} <= asks(board(do=bids)) and not asks(board(do=[bid("Pedri", 99e6, 0.9, 28.0)])) <= asks(board(do=bids)), "a bid done is not asked for; one that must be dearer is new"
     assert outcome([dict(name="Bryan", got=True, who="me", amount=8.39e6), dict(name="Pedri", got=True, who="me", amount=1e8), dict(name="Ciss", got=False, who="Albert", amount=14.6e6), dict(name="Gil", got=False, who="", amount=0.0)]) == "You got Bryan for 8.4M and Pedri for 100.0M. Ciss went to Albert for 14.6M. You did not get Gil."
     assert outcome([]) == ""
+    assert "wins 90%, 2 other bids" in _todo(dict(bids[1], others=2), True) and "other" not in _todo(dict(bids[1], others=0), True)
     moves = board(do=[dict(sales[0], id="7"), dict(bids[1], id="8")])
     got = linked(message(moves, night), moves)
     assert '<a href="https://notes.lemonworlds.com/fantasy?do=sell.7.71990000">Accept 72.0M Dean Huijsen (3.9)</a>' in got and 'do=bid.8.16200000">Bid 16.200.000 Rüdiger' in got and got.count("<a ") == 2, got
