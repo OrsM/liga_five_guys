@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ORDER = ["rules", "ingest", "run"]
 OWNS = {**dict.fromkeys(["parse", "text", "names", "source", "store", "auth", "tidy", "publish"], "rules"),
         **dict.fromkeys(["ingest", "sources", "futbolfantasy", "laliga_api"], "ingest"),
-        **dict.fromkeys(["act", "unlike", "corestage", "run", "runstatus"], "run")}
+        **dict.fromkeys(["act", "odds", "unlike", "corestage", "run", "runstatus"], "run")}
 
 
 class Crossing(NamedTuple):

@@ -55,4 +55,4 @@ dev = [
 [tool.setuptools]
 package-dir = {"" = "src"}
 packages = ["ffcore"]
-py-modules = ["act", "corestage", "ingest", "publish", "run", "runstatus", "sources", "unlike"]
+py-modules = ["act", "corestage", "ingest", "odds", "publish", "run", "runstatus", "sources", "unlike"]
