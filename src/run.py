@@ -340,7 +340,7 @@ def _selftest_board() -> None:
         other = (sold ^ {name}, bought) if r["what"] == "sell" else (sold, bought ^ {name})
         at = search
         if name == "low":
-            other, at = chosen, hunt([dict(m, price=3.65e6, win=0.874) if m["name"] == name else m for m in market])
+            other, at = chosen, hunt([dict(m, price=3.65e6, win=0.5) if m["name"] == name else m for m in market])
         whole, without = decide.worth(search, chosen), decide.worth(at, other)
         assert whole and r["gain"] == (None if without is None else (whole - without) * (1 if r["plan"] else -1)), "the plan with the move less without it; without a raise the bid stands as placed"
     kept = (chosen[0], chosen[1] | {"off"})
