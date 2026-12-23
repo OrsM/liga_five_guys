@@ -310,7 +310,7 @@ def _selftest_board() -> None:
         return dict(cash=cash, eleven=eleven, **{k: [dict(player_name_full=r["name"], player_name=str(r["name"]).swapcase(), player_id="id " + str(r["name"])) for r in rows] for k, rows in (("squad", men), ("market", market))})
     def on_sale(name: str, placed: float, chance: float | None, value_win: float = 0.41) -> dict[str, Any]:
         return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, value=3642259.0, value_win=value_win, expires_at=close.isoformat(), ways=[(3642259.0, 0.41), (3.9e6, 0.99)])
-    market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.874, 0.874), on_sale("none", 0.0, None, 0.876), dict(on_sale("off", 3.7e6, 0.9, 0.9), value=3.66e6)]
+    market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.5, 0.874), on_sale("none", 0.0, None, 0.876), dict(on_sale("off", 3.7e6, 0.9, 0.9), value=3.66e6)]
 
     def hunt(market: list[dict[str, Any]]) -> dict[str, Any]:
         return _account([(r["name"], r["pos"], r["e"]) for r in squad], offers, market, 5e6, {}, 0.1, {}, 0.0, False)
@@ -328,7 +328,9 @@ def _selftest_board() -> None:
     first = made(close + timedelta(days=9), names[1:11])
     assert [r["name"] for r in first["squad"]] == [n.swapcase() for n in names] and first["lineup"]["set"] == [n.swapcase() for n in names[1:11]], "every player as the app shows him"  # type: ignore[call-overload]
     rows = {str(r["name"]).swapcase(): r for r in first["buys"]}
-    assert {n: r["settled"] for n, r in rows.items()} == {"same": True, "low": False, "none": False, "off": True}, "88% is not below 88%, 87% is; no bid stands for nothing"
+    near = dict(search, acc=account(5e6, names[:11], squad, [on_sale("low", 3.65e6, 0.874)]), market=hunt([on_sale("low", 3.65e6, 0.874)])["market"], chosen=(0.0, (frozenset[str](), frozenset({"low"}))), close=close, lock=close + timedelta(days=9), jornada=18.0)
+    assert [r["settled"] for r in board.make(near)["buys"]] == [True], "a raise that adds next to nothing is not asked for"
+    assert {n: r["settled"] for n, r in rows.items()} == {"same": True, "low": False, "none": False, "off": True}, "88% is not below 88%, 50% is; no bid stands for nothing"
     assert [n for n, r in rows.items() if r["at_value"]] == ["none"], "his value does as well by the same rule, and costs no more than the bid"
     assert [r["what"] for r in first["do"]] == ["sell", "withdraw", "bid", "bid", "bid"] and first["do"][1]["name"] == "OFF", "money is freed before it is bid; no swap while a close is left"
     assert all(any(r is x for x in (*first["buys"], *first["sells"])) for r in first["do"] if r["what"] != "withdraw"), "a move is one row"
