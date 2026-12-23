@@ -59,8 +59,9 @@ def make(known: dict[str, Any], acc: dict[str, Any]) -> dict[str, Any]:
     sq = [(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]]
     men, held, own = sq + [(m["name"], m["pos"], m["e"]) for m in market], np.array([True] * len(sq) + [m["placed"] > 0 for m in market]), np.eye(len(sq) + len(market), dtype=bool)[len(sq):]
     having, without = lineup.best(np.array([x[1] for x in men]), np.array([x[2] for x in men]), np.concatenate([held | own, held & ~own]), later)[0].sum(1).reshape(2, -1).tolist()
-    ours, there = [*sq, *((k, pos[k], e[k][:horizon] * (np.arange(horizon) >= (not later))) for k in league)], np.eye(len(sq) + len(league), dtype=bool)[len(sq):] | (np.arange(len(sq) + len(league)) < len(sq))
-    saved = max(beta, float(np.polyfit(list(league.values()), lineup.best(np.array([x[1] for x in ours]), np.array([x[2] for x in ours]), there, later)[0].sum(1), 1)[0]))
+    top, points = lineup.tops(np.array([x[1] for x in sq]), np.array([x[2] for x in sq]), np.ones((1, len(sq)), bool), later)
+    ours = np.maximum(0, (points[:, :, None] + lineup.more(top, lineup.places([pos[k] for k in league]), (np.array([e[k][:horizon] for k in league]) * (np.arange(horizon) >= (not later))).T)).max(3))
+    saved = max(beta, float(np.polyfit(list(league.values()), ours[0].sum(0), 1)[0]))
     for m, more, less in zip(market, having, without):
         gain, others = more - less + beta * m["end"] / 1e6, rivals(m["app"], m["expires_at"])
         m["placed_win"], m["value_win"] = (clearing.chance(others, m[x] / m["ask"]) if m[x] else None for x in ("placed", "value"))
