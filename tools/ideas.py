@@ -10,7 +10,7 @@ IDEAS: dict[str, list[tuple[str, str, str]]] = {
     "horizon 4": [("forecast.py", FIRST, "H, RIDGE, WEEK, GAP = 4,")],
     "horizon 8": [("forecast.py", FIRST, "H, RIDGE, WEEK, GAP = 8,")],
     "points: ridge 30": [("forecast.py", "RIDGE * np.eye(X.shape[1])", "30 * np.eye(X.shape[1])")],
-    "points: no value": [("forecast.py", "np.concatenate([np.sqrt(value), value / 100,", "np.concatenate([0 * value, 0 * value,")],
+    "points: no value": [("forecast.py", "np.concatenate([value ** 0.25, np.sqrt(value), value / 100,", "np.concatenate([0 * value, 0 * value, 0 * value,")],
     "points: news as strong far ahead": [("forecast.py", "a / np.minimum(r, H)[:, None]", "a")],
     "prices: ridge 300": [("forecast.py", "RIDGE * np.eye(8)", "300 * np.eye(8)")],
     "prices: dear as cheap": [("forecast.py", "np.concatenate([m, m * x[:, None]], 1)", "np.concatenate([m, 0 * m * x[:, None]], 1)")],
@@ -20,4 +20,6 @@ IDEAS: dict[str, list[tuple[str, str, str]]] = {
     "search wider": [("decide.py", "0.05, 3, 15", "0.05, 8, 40")],
     "bids at what we get later too": [("plan.py", "add * max(1.0, after)", "add * (1.0 + after)")],
     "points: stars as the others": [("forecast.py", "good[i, k], a[:, :1] * good[i, k], ", "good[i, k], ")],
+    "prices: fit by root of value": [("forecast.py", 'np.exp(self.logs[t - WEEK]) / 1e6]', "np.exp(self.logs[t - WEEK] / 2) / 1e3]")],
+    "prices: each man alike": [("forecast.py", 'np.exp(self.logs[t - WEEK]) / 1e6]', "np.exp(0 * self.logs[t - WEEK])]")],
 }
