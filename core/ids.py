@@ -33,8 +33,8 @@ def latest(places: Any, values: Any, size: int, none: Any = -1) -> Any:
     return out
 
 def registry(s: forecast.Season) -> Callable[[float], tuple[Any, Any]]:
-    """The links as known at a minute, asked in time order: (the man each app player is, the team-page slug each man has), as places, -1 for none. An app player is the man whose market value his equalled on the most
-    days, when each is the other's one best match; one that has no value match yet links by name within his club, the club being the futbolfantasy club most of his app team's value-linked players have.
+    """The links as known at a minute: (the man each app player is, the team-page slug each man has), as places, -1 for none. An app player is the man who showed the same market value on most
+    of the days when nobody else had it; one that has no value match yet links by name within his club, the club being the futbolfantasy club most of his app team's value-linked players have.
     Team-page slugs link by name within the club."""
     d, men, apps = s.log, s.men, s.apps
     market, points, team, prices = (d[t] for t in ("market", "points", "team", "api_players_all"))
@@ -43,16 +43,19 @@ def registry(s: forecast.Season) -> Callable[[float], tuple[Any, Any]]:
     spelled = [(k, d.minutes[when]) for (k, _), when in called.items()]
     hits = dict(zip(named, ([(*spelled[i], equal) for i, equal in found] for found in alike(men.words[named].tolist(), [men.words[n] for _, n in called]))))
     _, first, person = np.unique(team.held["team_slug"].astype(int) * len(men.words) + team.held["player_slug"], return_index=True, return_inverse=True)
-    slug_of, day, days = s.slugs.of(team, "player_slug"), int(s.prices.seen[0] // data.DAY), np.zeros((len(apps), len(men)), np.int16)
-    def same(now: float) -> Any:
-        """Whether each app player shows the value of each man."""
-        ours, theirs = s.prices.at(now)[:-1], s.market.at(now)[:-1, 0]
-        return (ours == theirs) & (theirs > 0)
+    slug_of, days = s.slugs.of(team, "player_slug"), np.unique(s.prices.seen // data.DAY)
+    def same(now: float) -> tuple[Any, Any]:
+        """(the app players whose value nobody else had, the pairs, a number each, of such a player and the one man who showed the same)."""
+        (v, a), (u, k) = ((v[n == 1], i[n == 1]) for x in (s.prices.at(now)[:-1, 0], s.market.at(now)[:-1, 0]) for v, i, n in [np.unique(np.nan_to_num(x), return_index=True, return_counts=True)])
+        _, i, j = np.intersect1d(v, u, True, True)
+        return a, a[i] * len(men) + k[j]
+    met = [same((day + 1) * data.DAY - 1) for day in days]
     def known(now: float) -> tuple[Any, Any]:
-        nonlocal day, days
-        for day in range(day, int(now // data.DAY)):
-            days += same((day + 1) * data.DAY - 1)
-        day, count = int(now // data.DAY), days + same(now)
+        alone, pairs = (np.concatenate(x) for x in zip(*met[:np.searchsorted(days, now // data.DAY)], same(now)))
+        pairs, count = np.unique(pairs, return_counts=True)
+        a, k = np.divmod(pairs, len(men))
+        often = 2 * count > np.bincount(alone, minlength=len(apps))[a]
+        by = latest(a[often], k[often], len(apps))
         m, p, t, ours, sold = (slice(int(np.searchsorted(d.minutes[x.held["observed_at"]], now, "right"))) for x in (market, prices, team, d["api_teams"], d["api_market"]))
         club = latest(men.of(market, "ff_id")[m], market.held["club"][m], len(men), 0).tolist()
         def one(name: int, within: int | None) -> int:
@@ -60,10 +63,8 @@ def registry(s: forecast.Season) -> Callable[[float], tuple[Any, Any]]:
             ks = [(k, equal) for k, since, equal in hits[name] if since <= now and within in (None, club[k])]
             best = {k for k, equal in ks if equal} or {k for k, _ in ks}
             return best.pop() if len(best) == 1 else -1
-        top = [(count > 0) & (count == count.max(i, keepdims=True)) for i in (0, 1)]
-        a, k = np.nonzero(top[0] & top[1] & (top[0].sum(0) == 1) & (top[1].sum(1, keepdims=True) == 1))
-        by, side, name = latest(a, k, len(apps)), latest(apps.of(prices, "player_id")[p], prices.held["team_id"][p], len(apps)), np.full(len(apps), -1)
-        votes = Counter(zip(side[a].tolist(), (club[i] for i in k.tolist())))
+        side, name, a = latest(apps.of(prices, "player_id")[p], prices.held["team_id"][p], len(apps)), np.full(len(apps), -1), np.flatnonzero(by >= 0)
+        votes = Counter(zip(side[a].tolist(), (club[i] for i in by[a].tolist())))
         for x, seen in ((d["api_teams"], ours), (d["api_market"], sold)):
             name[apps.of(x, "player_id")[seen]] = x.held["player_name_full"][seen]
         for i in np.flatnonzero((name >= 0) & (by < 0)).tolist():

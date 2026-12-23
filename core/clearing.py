@@ -42,16 +42,16 @@ class Auctions:
         over = np.where((paid == self.own[last]) & (self.bids[last] <= 0), 0.0, paid / self.least[last])
         return Listings(self.player[last], end, self.bids[early], np.where(end < until, over, np.nan))
 
-def rivals(m: Listings, prices: forecast.Prices, apps: data.Axis) -> Callable[[str, str], tuple[Any, Any]]:
-    """(player_id, moment) -> what others would pay for him then: the prices over the lowest bid of the closed listings `m`, each with its weight. One line through the bids shown and the features of his value that day (`prices`, the last day standing
-    for those after it) says how likely each listing was to be bought by another; the weight falls with how far that was from his, by a normal kernel as wide as Scott's
-    rule says; all weigh the same when his is not known."""
-    days = prices.days[:prices.n]
+def rivals(m: Listings, prices: forecast.Prices, now: float, apps: data.Axis) -> Callable[[str, str], tuple[Any, Any]]:
+    """(player_id, moment) -> what others would pay for him then: the prices over the lowest bid of the closed listings `m`, each with its weight. One line through the bids shown, his value and how it moved that day (today for one to come)
+    says how likely each listing was to be bought by another; the weight falls with how far that was from his, by a normal kernel as wide as Scott's rule says; all weigh the same when his is not known."""
+    today, logs, moves = prices.at(now)
     def traits(player: Any, end: Any, shown: Any) -> Any:
-        """The value features, the log value and the bids shown of each player on the day of his sale, nan when not known."""
-        day = np.minimum(end // data.DAY, days[-1])
-        t = np.searchsorted(days, day)
-        return np.column_stack([prices.features[t, player], prices.series[t, player, 0], shown]) + np.where(days[t] == day, 0.0, np.nan)[:, None]
+        """What moves the value, the log value and the bids shown of each player on the day of his sale, nan when not known."""
+        day = end // data.DAY
+        t = np.minimum(np.searchsorted(prices.days, day), today)
+        said = np.where((t == today)[:, None], np.column_stack([moves[player, :4], logs[player]]), np.column_stack([prices.moves[t, player, :4], prices.logs[t, player]]))
+        return np.column_stack([said, shown]) + np.where((t == today) | (prices.days[t] == day), 0.0, np.nan)[:, None]
     X, last = traits(m.player, m.end, m.shown), np.zeros(len(apps))
     ok = np.isfinite(X).all(1) & np.isfinite(m.over)
     X, over = X[ok], m.over[ok]
@@ -75,5 +75,5 @@ def best_bid(r: tuple[Any, Any], gain: Callable[[Any], Any]) -> float:
     order = np.argsort(r[0])
     bids, wins = np.unique(np.maximum(1.0, r[0])), np.append(0.0, np.cumsum(r[1][order]))
     wins, worth = wins[np.searchsorted(r[0][order], bids, "right")], gain(bids)
-    best = np.argmax(wins * worth)
+    best = np.argmax(np.round(wins * worth, 9))
     return float(bids[best if worth[best] > 0 else np.argmax(wins >= 0.5)])

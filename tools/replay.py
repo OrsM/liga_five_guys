@@ -2,7 +2,7 @@
 went for. An idea that forecasts worse, or otherwise but no better, is left out there; the others play the season beside the engine: the squads of the five managers as they stood before one of the first
 STARTS closes, EVERY few closes apart, that have WARM days of log behind them, with the owner's cash or none if he owed, played to the last finished jornada by the service's own `plan.make`, whose word holds: the close and the lock ahead, the prices bid, the sales made.
 
-    python tools/replay.py LOG [end] [IDEA...]        # the ideas of tools/ideas.py, or those named; a name may be another checkout
+    python tools/replay.py LOG [end] [IDEA...]        # the ideas of tools/ideas.py, or those named; another checkout may be named, and is always played
 
 LOG is the store ingest.parse keeps. With `end` the engine is told that the season ends with the last finished jornada: its points are then the whole account, while a season that goes on leaves out what the millions held will still buy.
 Only the offer for a player who had none is made up here: drawn from the real offers over value (by rank, so the same for every engine that evening), from the second evening after he was bought. Then the world answers: a bid wins if it reaches what the
@@ -182,7 +182,7 @@ def main(log: str, *names: str) -> None:
         for name in asked[1:]:
             less = [tuple(100 * x / np.mean(list(of.values())) for x in gain(of, scores[name][k])) for k, of in live.items()]
             same, better, worse = all(abs(x) < 1e-6 for x, _ in less), any(x > 2 * se for x, se in less), any(x < -2 * se for x, se in less)
-            left += [name] if same or better and not worse else []
+            left += [name] if same or better and not worse or name not in IDEAS else []
             show(name, ["same" if abs(x) < 1e-6 else "%+.2f (%.2f)" % (x, se) for x, se in less] + ([] if name in left else ["left out"]), width)
         print("\nThe season%s: what the engine makes of a play, and what each idea makes more (standard error between squads)" % (", told that it ends" if end else ""))
         show("", ["fair points", "points", "millions"], width)
