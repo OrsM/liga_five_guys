@@ -3,7 +3,6 @@ lose: the best eleven of each round up to the horizon, plus `beta` points a mill
 after it. The sales stand whether or not the bids win, since an offer lapses at the close that decides the bids. The only limits are the game's: the squad size, a legal eleven, and money: bids may
 run into `debt` when a close comes `later` than this one and before the lock, and what is owed is paid by then by selling the players it costs least to lose at `worths`, their value by then; with none later, debt loses the round. A place left empty costs its points when a later close can fill it, else the round."""
 from typing import Any
-import datetime as dt
 import itertools
 import math
 import numpy as np
@@ -11,10 +10,6 @@ from . import lineup
 
 SQUAD, DEBT = 24, 0.2
 Plan = tuple[frozenset[str], frozenset[str]]
-
-def closes(close: dt.datetime, lock: dt.datetime) -> int:
-    """How many closes of the market are left before the lock: there is one a day, the next at `close`."""
-    return max(0, math.ceil((lock - close) / dt.timedelta(days=1)))
 
 class Search:
     """The plans open to `squad` (rows of name, pos, points a round) with `cash`, `offers` and the `market` (rows with price and win chance). A group of players is a number, a bit for each name."""

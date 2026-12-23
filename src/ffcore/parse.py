@@ -6,8 +6,11 @@ from collections.abc import Mapping
 from typing import Any
 from datetime import date, datetime, timezone
 from functools import lru_cache
+from zoneinfo import ZoneInfo
 
-__all__ = ["INSTANTS", "Row", "ratio", "count", "text", "snapshot_stamp"]
+__all__ = ["INSTANTS", "MADRID", "Row", "ratio", "count", "text", "snapshot_stamp"]
+
+MADRID = ZoneInfo("Europe/Madrid")
 
 _CLEAN = str.maketrans({"\u00a0": "", " ": "", "\u202f": ""})
 

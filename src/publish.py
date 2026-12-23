@@ -13,16 +13,15 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from ffcore.auth import TokenStore
+from ffcore.parse import MADRID
 from ffcore.tidy import root
 
 __all__ = ["PAGES", "board_path", "destination", "due", "failure", "last_board", "main", "message", "put", "say", "tell"]
 
 NOTIFY = "http://127.0.0.1:3000/api/fantasy-notify"
 HOST = "notes.lemonworlds.com"  # the site answers /api/ for this name only
-MADRID = ZoneInfo("Europe/Madrid")
 LEAD = timedelta(hours=3)  # how long before a deadline the message is always sent
 TRIES = 5  # a minute apart: the site restarts in seconds, Telegram's silences last minutes
 ELEVEN = 11

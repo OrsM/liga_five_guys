@@ -22,32 +22,31 @@ def evening(d: data.Log) -> dict[str, Any]:
     return dict(jornada=jornada, lock=lock, e=e, due=due, ends=ends, horizon=horizon, beta=beta, league=league, rivals=clearing.rivals(clearing.closed(d), forecast.trends(known)), pos=pos, by=by)
 
 def make(d: data.Log, acc: dict[str, Any]) -> dict[str, Any]:
-    """The plan of the evening for the account `acc` (as `state.account` gives it), and all it rests on: what `evening` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
-    proposes, and `value_win` its chance), `end` (value at the horizon), the next `close` of the market, the `search` and the plan `chosen`. A bid is priced at `beta` or, when it is more, at what a million `saved` for a later close adds to our own elevens up to the horizon."""
+    """The plan of the evening for the account `acc` (as `state.account` gives it), and all it rests on: what `evening` says, my `squad`, standing `offers`, the `market` free to buy (rows of name, pos, e, ff, app, `end`, his value at the horizon, and `due`, at the lock; `price` is the bid to make, the lowest taken or one over it rounded up to 0.01 million, and `win` its chance; `placed` is our bid, 0 if none, and `placed_win` its chance; `value` is his market value, the bid the app
+    proposes, and `value_win` its chance), the next `close` of the market, the `search` and the plan `chosen`. A bid is priced at `beta` or, when it is more, at what a million `saved` for a later close adds to our own elevens up to the horizon."""
     known = evening(d)
     e, pos, horizon, lock, beta, league, rivals = (known[x] for x in ("e", "pos", "horizon", "lock", "beta", "league", "rivals"))
     def row(r: dict[str, Any]) -> dict[str, Any]:
         k = known["by"].get(r["player_id"], "")
-        return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(horizon))[:horizon], ff=k, app=r["player_id"])
+        return dict(name=r["player_name_full"], pos=pos.get(k, ""), e=e.get(k, np.zeros(horizon))[:horizon], ff=k, app=r["player_id"], end=known["ends"].get(r["player_id"], 0.0), due=known["due"].get(r["player_id"], 0.0))
     squad = [row(r) for r in acc["squad"]]
     offers = [dict(name=r["player_name_full"], money=o["money"], expires_at=o["expires_at"]) for o in acc["offers"] for r in acc["squad"] if r["player_team_id"] == o["player_team_id"]]
     market = [dict(row(m), ask=min(m[x] for x in state.LEAST), value=m["market_value"], placed=m["bid_money"] if m["bid_money"] > 0 else 0.0, expires_at=m["expires_at"], closes=dt.datetime.fromisoformat(m["expires_at"])) for m in acc["market"] if m["player_id"] not in {r["player_id"] for r in acc["squad"]}]
     market = [m if m["closes"] < lock else dict(m, e=m["e"] * (np.arange(horizon) > 0)) for m in market if m["pos"]]
     close = min((m["closes"] for m in market), default=lock)
-    later = decide.closes(close, lock) > 1
-    end = {r["name"]: known["ends"].get(r["app"], 0.0) for r in squad + market}
+    later = lock - close > dt.timedelta(days=1)
     sq = [(r["name"], r["pos"], r["e"]) for r in squad if r["pos"]]
     men, held, own = sq + [(m["name"], m["pos"], m["e"]) for m in market], np.array([True] * len(sq) + [m["placed"] > 0 for m in market]), np.eye(len(sq) + len(market), dtype=bool)[len(sq):]
     having, without = lineup.best(np.array([x[1] for x in men]), np.array([x[2] for x in men]), np.concatenate([held | own, held & ~own]), later)[0].sum(1).reshape(2, -1).tolist()
     ours, there = [*sq, *((k, pos[k], e[k][:horizon] * (np.arange(horizon) >= (not later))) for k in league)], np.eye(len(sq) + len(league), dtype=bool)[len(sq):] | (np.arange(len(sq) + len(league)) < len(sq))
     saved = max(beta, float(np.polyfit(list(league.values()), lineup.best(np.array([x[1] for x in ours]), np.array([x[2] for x in ours]), there, later)[0].sum(1), 1)[0]))
     for m, more, less in zip(market, having, without):
-        gain, others = more - less + beta * end[m["name"]] / 1e6, rivals(m["app"], m["expires_at"][:10])
+        gain, others = more - less + beta * m["end"] / 1e6, rivals(m["app"], m["expires_at"][:10])
         m["placed_win"], m["value_win"] = (clearing.chance(others, m[x] / m["ask"]) if m[x] else None for x in ("placed", "value"))
         over = clearing.best_bid(others, lambda q: gain - saved * m["ask"] * q / 1e6)
         m["price"] = m["ask"] if over == 1.0 else -(-round(m["ask"] * over) // 10000) * 1e4
         m["win"] = clearing.chance(others, m["price"] / m["ask"])
-    search = decide.Search(sq, offers, market, acc["cash"], end, beta, {r["name"]: known["due"].get(r["app"], 0.0) for r in squad + market}, decide.DEBT * sum(r["market_value"] for r in acc["squad"]), later)
-    if [r for r in squad if not r["ff"]]:
-        raise SystemExit("players not linked across the sources: %s" % [r["name"] for r in squad if not r["ff"]])
-    return dict(known, acc=acc, squad=squad, offers=offers, market=market, end=end, close=close, search=search, chosen=search.best()[0])
+    search = decide.Search(sq, offers, market, acc["cash"], {r["name"]: r["end"] for r in squad + market}, beta, {r["name"]: r["due"] for r in squad + market}, decide.DEBT * sum(r["market_value"] for r in acc["squad"]), later)
+    if lost := [r["name"] for r in squad if not r["ff"]]:
+        raise SystemExit("players not linked across the sources: %s" % lost)
+    return dict(known, acc=acc, squad=squad, offers=offers, market=market, close=close, search=search, chosen=search.best()[0])

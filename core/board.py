@@ -11,7 +11,7 @@ def utc(t: dt.datetime) -> str:
 
 def make(p: dict[str, Any]) -> dict[str, Any]:
     """The board dict for plan `p` (from plan.make). `placed` is our bid as it stands, `value` the bid the app proposes, `settled` when its chance, in whole percent, is not below the advised one, `at_value` when that holds of the value and it costs no more. Once no close is left before the lock, an offer that `pays` is one of the sales that clear the debt at the least cost: only those leave the eleven, any other can wait for after the lock. With no points ahead of anybody, the season over, no swap is made."""
-    acc, search, last, (worth, (sold, bought)) = p["acc"], p["search"], not decide.closes(p["close"], p["lock"]), p["chosen"]
+    acc, search, last, (worth, (sold, bought)) = p["acc"], p["search"], p["lock"] <= p["close"], p["chosen"]
     pays, shown = search.owed() if last else frozenset[str](), {r["player_name_full"]: r["player_name"] for r in acc["squad"] + acc["market"]}
     def gain(other: decide.Plan, plan: bool, left: dict[str, Any] | None = None) -> float | None:
         """The worth of the chosen plan with a move less without it, the other moves unchanged, `other` being the plan on the other side of the move, our bid on `left` as it was placed; None when that is not allowed."""
