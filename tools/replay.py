@@ -27,6 +27,7 @@ import numpy as np  # noqa: E402
 from ideas import IDEAS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+ME = "miguel_autentico"  # as core.state has it, which is not loaded here: each idea loads its own core
 WARM, EVERY, STARTS, DAY = 21, 3, 5, 1440
 GRID = np.array([1, 1.02, 1.05, 1.1, 1.2, 1.35, 1.5, 2, 3])
 AHEAD = {"next": range(1), "2-3": range(1, 3), "4-6": range(3, 6)}
@@ -120,6 +121,7 @@ def score(at: Path, log: str, end: bool, warm: int) -> Scores:
 def play(at: Path, log: str, end: bool, warm: int) -> tuple[dict[tuple[str, str], tuple[float, float, float]], dict[str, dict[int, Any]]]:
     """{(start, manager): (fair points, points, millions at the end)} of each account, played by the engine; and {name: {jornada: (fair points, points)}}: of `engine`, the mean of the accounts that start as the owner's, and of what each manager really held."""
     w = World(at, log, end, warm)
+    assert w.state.ME == ME
     d, places = w.log, {k: i for i, k in enumerate(w.season.men.names)}
     paid = {(w.season.apps.names[p], t): over for p, t, over in zip(w.sold.tolist(), w.ends.tolist(), w.over.tolist())}
     ratios = sorted(m / v for t in w.data.fetches(d, "api_offer") for q in [w.data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
@@ -217,6 +219,11 @@ def main(*args: str) -> None:
         plays = {name: joined([x for x, _ in parts]) for name, parts in said.items()}
         for name in left:
             show(name, ["%.1f" % x for x in np.mean(list(plays[name].values()), 0)] if name == "engine" else ["%+.1f (%.1f)" % x for x in zip(*gain(plays[name], plays["engine"], lambda k: (k[0], k[1][1])))], width)
+        print("\nThe race when all play as the engine does: what a play from the owner's squad makes more than one from each other's, with the owner's cash (standard error between logs and starts)")
+        show("", ["fair points", "points", "millions"], width)
+        by = {m: {(n, look): x for (n, (look, who)), x in plays["engine"].items() if who == m} for m in {who for _, (_, who) in plays["engine"]}}
+        for name in by.keys() - {ME}:
+            show(name, ["%+.1f (%.1f)" % x for x in zip(*gain(by[ME], by[name]))], width)
         made = {name: joined([x[name] for _, x in said["engine"]]) for name in said["engine"][0][1]}
         print("\nThe engine from the owner's squad: its points a jornada, and what it makes more than each manager really did (standard error between the %d jornadas)" % len(made["engine"]))
         show("", ["fair points", "points"], width)
