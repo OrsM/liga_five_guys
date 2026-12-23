@@ -1,135 +1,196 @@
-"""The test of the engine: play real squads forward through the season, one plan for each close of the market, and count the points. An account is any of the five managers' squads as it stood before one of the
-first STARTS closes, EVERY few closes apart, that have WARM closes of log behind them, with the owner's cash or none if he owed; it is played to the last finished jornada. The plan is the service's own, `plan.make` of
-the log as it stood at the last look before the close and of the account, and what it says holds here: the close and the lock ahead, the prices bid, the sales made. Only what the log cannot say of a played account is
-made up here: a player who had no offer gets one drawn from the real offers over value (by rank, so the same for every engine that evening, and nearly so when the log gains or loses a few), from the second evening
-after he was bought (his first offer comes at the next close). Then the world answers: a bid wins if it reaches what the auction really went for, each round fields the best eleven of the men held at its lock, a lock
-in debt scores 0, and every point pays 100,000. The same elevens are also counted `fair`: each man who played gets his mean points a game over the season
-instead of that match's, which leaves out most of the luck of a single match and none of the choice of men. Standing still is the same play with nothing on sale and no offers.
-The engine works out what an evening says of the league once, for the first account asked, and every other finds it.
+"""The test of the engine and of every idea for it, on one walk through the season (`plan.walk`). First the forecasts of each evening are held against what came: the points of the men, the prices of all players, what auctions
+went for. An idea that forecasts worse, or otherwise but no better, is left out there; the others play the season beside the engine: the squads of the five managers as they stood before one of the first
+STARTS closes, EVERY few closes apart, that have WARM days of log behind them, with the owner's cash or none if he owed, played to the last finished jornada by the service's own `plan.make`, whose word holds: the close and the lock ahead, the prices bid, the sales made.
 
-    python tools/replay.py TREE LOG OUT         # plays TREE's engine and standing still from every start and account; a line each, kept in OUT
-    python tools/replay.py TREE LOG OUT end     # the same, the engine told that the season ends with the last finished jornada
-    python tools/replay.py OLD_OUT NEW_OUT            # what each engine gains over standing still, and the new one over the old, by jornada and over the season
+    python tools/replay.py LOG [end] [IDEA...]        # the ideas of tools/ideas.py, or those named; a name may be another checkout
 
-LOG is the store ingest.parse keeps. TREE is any checkout whose engine is asked in this way, so two engines are compared by running it on each, both ways: the points of a season that ends are the whole account, those of one that goes on leave out what
-the millions held will still buy. Standard errors are between squads: the starts overlap, so they add no independent plays."""
+LOG is the store ingest.parse keeps. With `end` the engine is told that the season ends with the last finished jornada: its points are then the whole account, while a season that goes on leaves out what the millions held will still buy.
+Only the offer for a player who had none is made up here: drawn from the real offers over value (by rank, so the same for every engine that evening), from the second evening after he was bought. Then the world answers: a bid wins if it reaches what the
+auction really went for, each round fields the best eleven of the men held at its lock, a lock in debt scores 0, and every point pays 100,000. `fair` points give each man who played his mean a game over the season instead of that match's, which leaves out
+most of the luck of a match and none of the choice of men. The number of an idea is what it gains on the engine, on the same evenings and accounts, with the standard error between rounds, weeks or squads."""
 import datetime as dt
 import functools
+import importlib
 import itertools
-import json
 import multiprocessing
 import os
 import random
+import shutil
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [sys.argv[1]] if len(sys.argv) > 3 and Path(sys.argv[1]).is_dir() else [str(Path(__file__).resolve().parents[1])]
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np  # noqa: E402
-from core import clearing, data, forecast, lineup, plan, state  # noqa: E402
+from ideas import IDEAS  # noqa: E402
 
-WARM, EVERY, STARTS = 21, 3, 5
-Plays = dict[tuple[str, str], dict[int, Any]]
+ROOT = Path(__file__).resolve().parents[1]
+WARM, EVERY, STARTS, DAY = 21, 3, 5, 1440
+GRID = np.array([1, 1.02, 1.05, 1.1, 1.2, 1.35, 1.5, 2, 3])
+AHEAD = {"next": range(1), "2-3": range(1, 3), "4-6": range(3, 6)}
+WEEKS = (7, 14, 28, 42)
+Scores = dict[str, dict[Any, float]]
 
 
-def main(log: str, out: str, season: str = "") -> None:
-    d = data.load(log)
-    s = forecast.Season(d)
-    hist, sales = s.rounds(np.inf), clearing.Auctions(d, s.apps).known(np.inf)
-    shown = np.nan_to_num(s.points.at([t for _, t in hist])[:, :-1])
-    fair = np.diff(shown[..., 1], axis=0) * shown[-1, :, 0] / np.maximum(1.0, shown[-1, :, 1])
-    points = {j: dict(zip(s.men.names, zip(got.tolist(), even.tolist()))) for (j, _), got, even in zip(hist[1:], np.diff(shown[..., 0], axis=0), fair)}
-    paid, last = {(s.apps.names[p], end): over for p, end, over in zip(sales.player.tolist(), sales.end.tolist(), sales.over.tolist())}, max(points) if season == "end" else s.calendar.rounds
-    ratios = sorted(m / v for t in data.fetches(d, "api_offer") for q in [data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
-                    for o in [data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
-    ends = np.unique(sales.end)
-    evenings = [(dt.datetime.fromtimestamp(ends[i] * 60, dt.UTC).date().isoformat(), t) for t in plan.looks(d) for i in [np.searchsorted(ends, data.minute(t))] if i < len(ends)]
-    warm = [(day, look) for day, look in evenings if (dt.date.fromisoformat(day) - dt.date.fromisoformat(evenings[0][0])).days >= WARM]
-    accounts = list(itertools.product([day for day, _ in warm[::EVERY][:STARTS]], sorted(set(data.at(d, "api_teams")["manager"].tolist()))))
-    live = list[dict[str, Any]]()
+def tree(name: str, folder: Path) -> Path:
+    """The checkout an idea is: this one with its changes made, in `folder`, or the one it names."""
+    if name not in IDEAS and name != "engine":
+        return Path(name).resolve(strict=True)
+    shutil.copytree(ROOT / "core", folder / "core", ignore=shutil.ignore_patterns("__pycache__"))
+    for file, old, new in IDEAS.get(name, []):
+        text = (folder / "core" / file).read_text()
+        if text.count(old) != 1:
+            raise SystemExit("%s: %s does not say this once: %s" % (name, file, old))
+        (folder / "core" / file).write_text(text.replace(old, new))
+    return folder
 
-    def night(x: dict[str, Any], day: str, known: dict[str, Any], real: dict[str, Any], value: dict[str, float], following: str) -> dict[str, Any]:
-        """The account x played from this evening, `known`, where the owner's account is `real`, to the look `following`."""
+
+def apart(work: Callable[[Any], Any], xs: list[Any], most: int) -> list[Any]:
+    """work(x) of each x, each in a process forked now, which finds all that is worked out here, `most` at a time."""
+    fork, out = multiprocessing.get_context("fork"), list[Any]()
+    for some in itertools.batched(xs, most):
+        ends = [fork.Pipe(False) for _ in some]
+        for x, (_, its) in zip(some, ends):
+            fork.Process(target=lambda x, its: its.send(work(x)), args=(x, its)).start()
+            its.close()
+        out += [mine.recv() for mine, _ in ends]
+    return out
+
+
+class World:
+    """The season as it came, for the engine of the checkout `at`, which is loaded here: the evenings (look, the next one) from WARM days on to the last finished jornada, the `walk` through them, the `points` ({jornada: (points, fair points) of each man, nan
+    where he was not listed}) and the `sales`."""
+
+    def __init__(self, at: Path, log: str, end: bool) -> None:
+        sys.path.insert(0, str(at))
+        self.data, self.plan, self.lineup, self.state, clearing, forecast = (importlib.import_module("core." + m) for m in ("data", "plan", "lineup", "state", "clearing", "forecast"))
+        d = self.log = self.data.load(log)
+        s = self.season = forecast.Season(d)
+        rounds, self.sales = s.rounds(np.inf), clearing.Auctions(d, s.apps).known(np.inf)
+        held = s.points.at([t for _, t in rounds])[:, :-1]
+        got, games = np.moveaxis(np.diff(np.nan_to_num(held), axis=0), 2, 0)
+        points, played = np.nan_to_num(held[-1]).T
+        self.points = {j: (np.where(np.isfinite(held[n:n + 2, :, 0]).all(0), got[n], np.nan), games[n] * points / np.maximum(1.0, played)) for n, (j, _) in enumerate(rounds[1:])}
+        looks = self.plan.looks(d)
+        first = self.close(looks[0]) // DAY + WARM
+        self.evenings = [(t, after) for t, after in itertools.pairwise(looks) if self.close(t) // DAY >= first and self.data.minute(t) < rounds[-1][1]]
+        if end:
+            s = forecast.Season(self.data.Log(d.stamps, {**d, "calendario": d["calendario"].take(d["calendario"]["jornada"] <= rounds[-1][0])}))
+        self.walk = self.plan.walk(s, [t for t, _ in self.evenings])
+
+    def close(self, look: str) -> float:
+        """The minute of the first close after a look."""
+        return float(self.sales.end[self.sales.end >= self.data.minute(look)].min())
+
+
+def score(at: Path, log: str, end: bool) -> Scores:
+    """{forecast: {round or week: its error}}: of points, squared, by the rounds ahead and for the dearer 40% of the men; of prices, squared, as a share of the squared change that came;
+    of auctions, squared, of the chance to win with a bid of each of GRID times the lowest."""
+    w = World(at, log, end)
+    said = dict[tuple[str, Any], list[float]]()
+    s = w.season
+    places = {k: i for i, k in enumerate(s.men.names)}
+    for (look, after), k in zip(w.evenings, w.walk):
+        now = w.data.minute(look)
+        day, men, e = int(now // DAY), np.array([places[x] for x in k["e"]]), np.array(list(k["e"].values()))
+        value, worth = s.market.at(now)[men, 0], s.prices.at(now)[:-1, 0]
+        dear = value >= np.nanquantile(value, 0.6)
+        for n in range(min(6, e.shape[1])):
+            if k["jornada"] + n in w.points:
+                off = (e[:, n] - w.points[k["jornada"] + n][0][men]) ** 2
+                said.setdefault(("points " + next(x for x, r in AHEAD.items() if n in r), k["jornada"] + n), []).append(float(np.nanmean(off)))
+                said.setdefault(("points dear", k["jornada"] + n), []).append(float(np.nanmean(off[dear])))
+        for days, then in zip(WEEKS, k["prices"](WEEKS)):
+            if day + days <= s.prices.seen[-1] // DAY:
+                came = s.prices.at((day + days + 1) * DAY - 1)[:-1, 0]
+                ok = np.isfinite(worth) & np.isfinite(came)
+                said.setdefault(("prices %dd" % days, day // 7), []).append(float(((then - came)[ok] ** 2).sum() / ((worth - came)[ok] ** 2).sum()))
+        for i in np.flatnonzero((w.sales.end > now) & (w.sales.end <= w.data.minute(after)) & np.isfinite(w.sales.over)).tolist():
+            over, weight = k["rivals"](s.apps.names[w.sales.player[i]], dt.datetime.fromtimestamp(w.sales.end[i] * 60, dt.UTC).isoformat())
+            said.setdefault(("auctions", day // 7), []).append(float((((over[:, None] <= GRID).T @ weight - (w.sales.over[i] <= GRID)) ** 2).mean()))
+    out: Scores = {}
+    for (name, group), xs in said.items():
+        out.setdefault(name, {})[group] = float(np.mean(xs))
+    return out
+
+
+def play(at: Path, log: str, end: bool) -> dict[tuple[str, str], tuple[float, float, float]]:
+    """{(start, manager): (fair points, points, millions at the end)} of each account, played by the engine."""
+    w = World(at, log, end)
+    d, places = w.log, {k: i for i, k in enumerate(w.season.men.names)}
+    paid = {(w.season.apps.names[p], t): over for p, t, over in zip(w.sales.player.tolist(), w.sales.end.tolist(), w.sales.over.tolist())}
+    ratios = sorted(m / v for t in w.data.fetches(d, "api_offer") for q in [w.data.at(d, "api_teams", t)] for v_of in [dict(zip(q["player_team_id"], q["market_value"].tolist()))]
+                    for o in [w.data.at(d, "api_offer", t)] for p, m in zip(o["player_team_id"], o["money"].tolist()) for v in [v_of.get(p, 0.0)] if v > 0 and m > 0)
+    managers = sorted(set(w.data.at(d, "api_teams")["manager"].tolist()))
+
+    def night(x: dict[str, Any], known: dict[str, Any], real: dict[str, Any], value: dict[str, float], after: str) -> dict[str, Any]:
+        """The account x from this evening, `known`, where the owner's account is `real`, to the look `after`."""
+        day = dt.datetime.fromtimestamp(w.close(known["when"]) * 60, dt.UTC).date().isoformat()
         stood = {r["player_id"]: o["money"] for o in real["offers"] for r in real["squad"] if r["player_team_id"] == o["player_team_id"]}
-        def offer(p: str) -> float:
-            return float(stood.get(p) or value.get(p, 0.0) * ratios[int(random.Random(p + day).random() * len(ratios))])
         squad = [dict(r, market_value=value.get(r["player_id"], 0.0)) for r in x["squad"]]
-        offers = [dict(player_team_id=r["player_team_id"], money=offer(r["player_id"]), expires_at="") for r in squad if r["player_id"] not in x["fresh"] and r["market_value"]]
-        p = plan.make(known, dict(real, cash=x["cash"], squad=squad, offers=offers if x["act"] else [], market=[dict(m, bid_money=0.0) for m in real["market"]] if x["act"] else []))
+        offers = [dict(player_team_id=r["player_team_id"], money=float(stood.get(r["player_id"]) or r["market_value"] * ratios[int(random.Random(r["player_id"] + day).random() * len(ratios))]), expires_at="")
+                  for r in squad if r["player_id"] not in x["fresh"] and r["market_value"]]
+        p = w.plan.make(known, dict(real, cash=x["cash"], squad=squad, offers=offers, market=[dict(m, bid_money=0.0) for m in real["market"]]))
         sold, bids = p["chosen"][1]
         men, cash = [r for r in p["squad"] if r["name"] not in sold], x["cash"] + sum(o["money"] for o in p["offers"] if o["name"] in sold)
-        won = [m for m in p["market"] if m["name"] in bids and clearing.chance((np.array([paid[m["app"], data.minute(m["expires_at"])]]), np.ones(1)), m["price"] / m["ask"])]
+        won = [m for m in p["market"] if m["name"] in bids and paid[m["app"], w.data.minute(m["expires_at"])] <= m["price"] / m["ask"]]
         rows = {r["player_id"]: r for r in [*(dict(m, player_team_id=m["player_id"]) for m in real["market"]), *squad]}
         x.update(cash=cash - sum(m["price"] for m in won), squad=[rows[r["app"]] for r in men + won], fresh={m["app"] for m in won})
-        if stamp(p["lock"]) <= following and p["jornada"] in points:
+        if p["lock"].timestamp() / 60 <= w.data.minute(after) and p["jornada"] in w.points:
             held, money = (men + won, x["cash"]) if p["close"] < p["lock"] else (men, cash)
-            plays = lineup.best(np.array([r["pos"] for r in held]), np.array([r["e"] for r in held]), np.array([[bool(r["pos"]) for r in held]]), False)[1][0] if money >= 0 else [False] * len(held)
-            eleven = [r["ff"] for r, on in zip(held, plays) if on]
-            got, fair = (sum(points[p["jornada"]].get(k, (0.0, 0.0))[i] for k in eleven) for i in (0, 1))
-            x["cash"] += 1e5 * got
-            x["elevens"].append(eleven)
-            x["trace"].append((int(p["jornada"]), got, (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6, fair))
+            plays = w.lineup.best(np.array([r["pos"] for r in held]), np.array([r["e"] for r in held]), np.array([[bool(r["pos"]) for r in held]]), False)[1][0] if money >= 0 else [False] * len(held)
+            fair, got = (float(np.nansum(of[[places[r["ff"]] for r, on in zip(held, plays) if on]])) if any(plays) else 0.0 for of in reversed(w.points[p["jornada"]]))
+            x.update(cash=x["cash"] + 1e5 * got, got=x["got"] + got, fair=x["fair"] + fair)
+            x["worth"] = (x["cash"] + sum(value.get(r["player_id"], 0.0) for r in x["squad"])) / 1e6
         return x
 
-    played = [((day, look), after) for (day, look), (_, after) in itertools.pairwise(warm) if data.minute(look) < hist[-1][1]]
-    if season == "end":
-        s = forecast.Season(data.Log(d.stamps, {**d, "calendario": d["calendario"].take(d["calendario"]["jornada"] <= last)}))
-    for ((day, look), following), known in zip(played, plan.walk(s, [look for (_, look), _ in played])):
-        real, prices = state.account(d, look), data.at(d, "api_players_all", look)
-        live += [dict(start=day, who=m, act=act, squad=state.account(d, look, m)["squad"], cash=max(real["cash"], 0.0), fresh=set[str](), trace=[], elevens=[]) for start, m in accounts if start == day for act in (False, True)]
-        live = _each(functools.partial(night, day=day, known=known, real=real, value=dict(zip(prices["player_id"], prices["market_value"].tolist())), following=following), live)
-    rows = sorted((x for x in live if x["trace"]), key=lambda x: (x["who"], x["start"], x["act"]))
-    Path(out).write_text("".join(json.dumps({c: x[c] for c in ("start", "who", "act", "trace", "elevens")}) + "\n" for x in rows))
+    live, cores, starts = list[dict[str, Any]](), os.cpu_count() or 1, [look for look, _ in w.evenings[::EVERY][:STARTS]]
+    for (look, after), known in zip(w.evenings, w.walk):
+        real, prices = w.state.account(d, look), w.data.at(d, "api_players_all", look)
+        live += [dict(key=(look, m), squad=w.state.account(d, look, m)["squad"], cash=max(real["cash"], 0.0), fresh=set[str](), got=0.0, fair=0.0, worth=0.0) for m in managers if look in starts]
+        one = functools.partial(night, known=known, real=real, value=dict(zip(prices["player_id"], prices["market_value"].tolist())), after=after)
+        live = [x for part in apart(lambda part: [one(x) for x in part], [live[n::cores] for n in range(cores) if live[n::cores]], cores) for x in part]
+    return {x["key"]: (x["fair"], x["got"], x["worth"]) for x in live}
 
 
-def _each(work: Callable[[Any], Any], xs: list[Any]) -> list[Any]:
-    """work(x) of each x, in no order, shared among the cores by processes forked now, which find all that is worked out here."""
-    fork, cores = multiprocessing.get_context("fork"), os.cpu_count() or 1
-    def part(n: int, result: Any) -> None:
-        result.send([work(x) for x in xs[n::cores]])
-    ends = list[Any]()
-    for n in range(cores):
-        mine, its = fork.Pipe(False)
-        fork.Process(target=part, args=(n, its)).start()
-        its.close()
-        ends.append(mine)
-    return [x for end in ends for x in end.recv()]
+def gain(new: dict[Any, Any], old: dict[Any, Any], by: Callable[[Any], Any] = lambda k: k) -> tuple[Any, Any]:
+    """What `new` has more than `old`, the mean over what both have, and its standard error between the groups `by`."""
+    of = dict[Any, list[Any]]()
+    for k in new.keys() & old.keys():
+        of.setdefault(by(k), []).append(np.subtract(new[k], old[k]))
+    means = np.array([np.mean(x, 0) for x in of.values()])
+    return means.mean(0), means.std(0, ddof=1) / len(means) ** 0.5
 
 
-def stamp(t: dt.datetime) -> str:
-    """A moment as the log writes it."""
-    return t.astimezone(dt.UTC).strftime("%Y-%m-%dT%H%MZ")
+def show(name: str, cells: list[str], width: int) -> None:
+    print(name.ljust(width) + "".join(x.rjust(15) for x in cells), flush=True)
 
 
-def report(name: str, old: Plays, new: Plays) -> None:
-    """Prints what the plays `new` ({(start, squad): {jornada: (points, millions, fair)}}) gain on `old`: the mean of each in every jornada, then the points of a play, drawn and `fair`,
-    and the millions it ends with, with the standard error between squads."""
-    gain = {k: {j: np.subtract(new[k][j], old[k][j]) for j in sorted(new[k].keys() & old[k].keys())} for k in new.keys() & old.keys()}
-    jornadas = sorted({j for g in gain.values() for j in g})
-    means = np.array([np.mean([g[j] for g in gain.values() if j in g], 0) for j in jornadas])
-    print("%s\n  %-9s" % (name, "jornada") + "".join("%7d" % j for j in jornadas))
-    for label, xs in zip(("points", "millions", "fair"), means.T):
-        print("  %-9s" % label + "".join("%+7.1f" % x for x in xs))
-    for label, of in (("points a play", {k: sum(x[0] for x in g.values()) for k, g in gain.items()}), ("fair points a play", {k: sum(x[2] for x in g.values()) for k, g in gain.items()}), ("millions at the end", {k: g[max(g)][1] for k, g in gain.items()})):
-        squads = [np.mean([x for (_, who), x in of.items() if who == w]) for w in sorted({who for _, who in of})]
-        print("  %s %+.1f (se %.1f)" % (label, np.mean(squads), np.std(squads, ddof=1) / len(squads) ** 0.5))
-
-
-def compare(old: str, new: str) -> None:
-    """Reports each output against standing still and the new against the old, on the starts and accounts they share."""
-    was, now = ([json.loads(x) for x in Path(p).read_text().splitlines()] for p in (old, new))
-
-    def plays(rows: list[dict[str, Any]], act: bool) -> Plays:
-        return {(x["start"], x["who"]): {j: tuple(rest) for j, *rest in x["trace"]} for x in rows if x["act"] == act}
-
-    report("old over standing still", plays(was, False), plays(was, True))
-    report("new over standing still", plays(now, False), plays(now, True))
-    report("new over old", plays(was, True), plays(now, True))
+def main(log: str, *names: str) -> None:
+    """Prints what the engine scores and what each idea gains on it."""
+    end, asked = "end" in names, ["engine", *([n for n in names if n != "end"] or IDEAS)]
+    width = max(map(len, asked)) + 1
+    with tempfile.TemporaryDirectory() as tmp:
+        trees = {name: tree(name, Path(tmp) / str(n)) for n, name in enumerate(asked)}
+        scores = dict(zip(asked, apart(lambda name: score(trees[name], log, end), asked, os.cpu_count() or 1)))
+        live, left = scores["engine"], ["engine"]
+        print("The forecasts: the error of the engine, and by how many percent of it each idea makes it smaller (standard error)")
+        show("", list(live), width)
+        show("engine", ["%.4f" % np.mean(list(x.values())) for x in live.values()], width)
+        for name in asked[1:]:
+            less = [tuple(100 * x / np.mean(list(of.values())) for x in gain(of, scores[name][k])) for k, of in live.items()]
+            same, better, worse = all(abs(x) < 1e-6 for x, _ in less), any(x > 2 * se for x, se in less), any(x < -2 * se for x, se in less)
+            left += [name] if same or better and not worse else []
+            show(name, ["same" if abs(x) < 1e-6 else "%+.2f (%.2f)" % (x, se) for x, se in less] + ([] if name in left else ["left out"]), width)
+        print("\nThe season%s: what the engine makes of a play, and what each idea makes more (standard error between squads)" % (", told that it ends" if end else ""))
+        show("", ["fair points", "points", "millions"], width)
+        plays = dict[str, Any]()
+        for name in left:
+            plays[name] = apart(lambda name: play(trees[name], log, end), [name], 1)[0]
+            show(name, ["%.1f" % x for x in np.mean(list(plays[name].values()), 0)] if name == "engine" else ["%+.1f (%.1f)" % x for x in zip(*gain(plays[name], plays["engine"], lambda k: k[1]))], width)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 3 and Path(sys.argv[1]).is_dir():
-        main(*sys.argv[2:])
-    elif len(sys.argv) == 3:
-        compare(*sys.argv[1:])
+    main(*sys.argv[1:])

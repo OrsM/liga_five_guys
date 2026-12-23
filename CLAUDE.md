@@ -21,7 +21,7 @@ A forecasting-and-decision system for a LaLiga Fantasy league. State and open wo
 4. **Simplest correct change.** Old code is not the spec; old numbers are a score to beat, not to match.
 5. **Tests assert general behaviour and invariants**, not one fixture's wording. Untested changes do not go live.
 6. **Profile before commit.** Time the board on a scratch copy; a slowdown is a regression.
-7. **Judge by decisions**, on `tools/replay.py`. A model change is for better buys, sales and elevens, not a narrower error.
+7. **Judge by decisions**, on `tools/replay.py`: an idea is a line in `tools/ideas.py`, never a script of its own. A model change is for better buys, sales and elevens, not a narrower error.
 
 ## Working by issues
 

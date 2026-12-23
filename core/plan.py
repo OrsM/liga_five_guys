@@ -15,7 +15,7 @@ def looks(d: data.Log) -> list[str]:
 
 def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
     """What the log of `s` said at each of `looks`, stamps in time order, whatever the account: the moment `when`, the next `lock` and its `jornada` (it locks at the first kickoff of its main block; once the last has locked, the one after it, at that lock), the forecasts `e` ({ff_id: points in each round from that one on}), the values `due` at the lock and `ends` at the `horizon`, the points a million `beta` (the slope, over the
-    `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, and each player's position `pos` and ff_id `by`."""
+    `league`'s market values in millions, of the points after the horizon), what the `rivals` pay, the `prices` to come (`Prices.values`, until the next evening), and each player's position `pos` and ff_id `by`."""
     d = s.log
     links, auctions, market = ids.registry(s), clearing.Auctions(d, s.apps), d["market"]
     places, of = np.array([forecast.POSITIONS.get(p, "") for p in market["position"]], object), s.men.of(market, "ff_id")
@@ -39,7 +39,7 @@ def walk(s: forecast.Season, looks: Iterable[str]) -> Iterator[dict[str, Any]]:
         worth, due, ends = prices.values((0, max(0, int((lock - now) // data.DAY)), 7 * horizon))
         mine = np.flatnonzero((row[by] >= 0) & np.isfinite(worth))
         e, slope = points[:, skip:], np.polyfit(worth[mine] / 1e6, points[row[by[mine]], skip + horizon:].sum(1), 1)[0]
-        yield dict(when=when, jornada=jornada, lock=dt.datetime.fromtimestamp(lock * 60, dt.UTC), e=dict(zip([s.men.names[k] for k in ks], e)), horizon=horizon, beta=max(0.0, float(slope)),
+        yield dict(when=when, prices=prices.values, jornada=jornada, lock=dt.datetime.fromtimestamp(lock * 60, dt.UTC), e=dict(zip([s.men.names[k] for k in ks], e)), horizon=horizon, beta=max(0.0, float(slope)),
                    **{k: {s.apps.names[a]: float(v[a]) for a in np.flatnonzero(np.isfinite(worth)).tolist()} for k, v in (("due", due), ("ends", ends))}, league={s.men.names[by[a]]: float(worth[a]) / 1e6 for a in mine.tolist()},
                    rivals=clearing.rivals(auctions.known(now), prices, s.apps), pos=dict(zip(s.men.names, pos.tolist())), by={s.apps.names[a]: s.men.names[k] for a, k in enumerate(by.tolist()) if k >= 0})
 
