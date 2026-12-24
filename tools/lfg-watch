@@ -34,6 +34,9 @@ echo "requested: $REQ"
 # store/runs.jsonl (src/runstatus.py) are written by the run itself, the same for every run, and say the button asked for it.
 # A run already going holds the run lock, and lfg-run waits for it.
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# The app alone first, silently, so the page has its board in seconds; then the run with the public pages that are due,
+# which can take most of a minute and makes the board again.
+LFG_LOOK=1 LFG_NOTIFY= tools/lfg-run || echo "the quick look failed: the full run follows"
 if ! LFG_TRIGGER=button tools/lfg-run; then
     # a run that failed before its own record (the fetch, the self-tests) is recorded failed, by the same writer
     status abandoned button "$SINCE" || true

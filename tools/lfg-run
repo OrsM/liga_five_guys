@@ -24,7 +24,7 @@ fi
 
 export PYTHONPATH=src
 if [ "${LFG_LOOK:-}" = 1 ]; then
-    export LFG_TRIGGER=look LFG_NOTIFY=1
+    export LFG_TRIGGER=look LFG_NOTIFY="${LFG_NOTIFY-1}"
 fi
 
 log() { printf '%s  %s\n' "$(TZ=Europe/Madrid date +'%H:%M:%S %Z')" "$*"; }

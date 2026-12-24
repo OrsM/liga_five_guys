@@ -20,7 +20,7 @@ then `src/run.py`, then commits and pushes the report. The page is notes.lemonwo
 | `lfg-look` (22:04, 22:14, 22:19) | reads the app again before the auctions close, makes the board anew, and sends a message when it asks for something the board before did not |
 | `lfg-act` (when a move is tapped on the page or on a link of the message) | places, changes or withdraws the bid or accepts the offer in the app, if the board still asks for it, answers on the page and has the board made anew (`lfg-look.path`). Nothing else ever does |
 | `lfg-list` (every 5 min) | lists every squad player that has no listing |
-| `lfg-watch` (at once, and every minute) | runs when the page's Refresh was pressed (`lfg-watch.path`), and once in the 3 hours before the lock |
+| `lfg-watch` (at once, and every minute) | runs when the page's Refresh was pressed (`lfg-watch.path`: the app alone first, then the whole run), and once in the 3 hours before the lock |
 
 The app login renews itself twice a day and lasts while it does; when it cannot, the phone says so half a day
 before it ends. Then: `PYTHONPATH=src uv run python -m ffcore.auth --login`, and what it prints.
