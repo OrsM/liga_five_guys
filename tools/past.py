@@ -40,9 +40,9 @@ class Now:
         d = data.load(log)
         s = forecast.Season(d)
         prices = forecast.Prices(s)
-        men, ends, bids, over = clearing.Auctions(d, s.apps).known(np.inf)
+        men, ends, bids, over, dear = clearing.Auctions(d, s.apps).known(np.inf)
         rows = []
-        for p, end, shown, paid in zip(men.tolist(), ends.tolist(), bids.tolist(), over.tolist()):
+        for p, end, shown, paid in zip(men.tolist(), ends.tolist(), bids.tolist(), (over / dear).tolist()):
             t = int(np.searchsorted(prices.days, end // data.DAY))
             if t < len(prices.days) and np.isfinite(paid + prices.moves[t, p, 2]):
                 known = np.flatnonzero(np.isfinite(prices.logs[t]))

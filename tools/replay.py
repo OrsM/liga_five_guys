@@ -70,7 +70,7 @@ class World:
         d = self.log = self.data.load(log)
         s = self.season = forecast.Season(d)
         rounds, sales = s.rounds(np.inf), clearing.Auctions(d, s.apps).known(np.inf)
-        self.sold, self.ends, _, self.over = sales
+        self.sold, self.ends, _, self.over = sales[:4]
         held = s.points.at([t for _, t in rounds])[:, :-1]
         got, games = np.moveaxis(np.diff(np.nan_to_num(held), axis=0), 2, 0)
         points, played = np.nan_to_num(held[-1]).T
