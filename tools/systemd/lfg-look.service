@@ -4,6 +4,8 @@ Description=liga_five_guys — the board made anew from the app just before the 
 [Service]
 Type=oneshot
 NoNewPrivileges=yes
+# The request this run answers is taken before the app is read: one made later gets a run of its own.
+ExecStartPre=-/bin/rm -f %h/list-data/fantasy/look.request
 ExecStart=%h/.local/bin/lfg-run
 Environment=LFG_LOOK=1 LFG_LOCK_WAIT=120 LFG_PUSH=1
 TimeoutStartSec=5min

@@ -18,14 +18,14 @@ then `src/run.py`, then commits and pushes the report. The page is notes.lemonwo
 |---|---|
 | `lfg` (10:00, 22:35), `lfg-flip` (21:45) | the whole run |
 | `lfg-look` (22:04, 22:14, 22:19) | reads the app again before the auctions close, makes the board anew, and sends a message when it asks for something the board before did not |
-| `lfg-act` (when a move is tapped on the page or on a link of the message) | places, changes or withdraws the bid or accepts the offer in the app, if the board still asks for it, answers on the page and has the board made anew. Nothing else ever does |
+| `lfg-act` (when a move is tapped on the page or on a link of the message) | places, changes or withdraws the bid or accepts the offer in the app, if the board still asks for it, answers on the page and has the board made anew (`lfg-look.path`). Nothing else ever does |
 | `lfg-list` (every 5 min) | lists every squad player that has no listing |
-| `lfg-watch` (every minute) | runs when the page's Refresh was pressed, and once in the 3 hours before the lock |
+| `lfg-watch` (at once, and every minute) | runs when the page's Refresh was pressed (`lfg-watch.path`), and once in the 3 hours before the lock |
 
 The app login renews itself twice a day and lasts while it does; when it cannot, the phone says so half a day
 before it ends. Then: `PYTHONPATH=src uv run python -m ffcore.auth --login`, and what it prints.
 
-The units are in `tools/systemd` (`systemctl --user link` each, `enable --now` the timers). After a disk loss: clone the repo to the same place,
+The units are in `tools/systemd` (`systemctl --user link` each, `enable --now` the timers and paths). After a disk loss: clone the repo to the same place,
 link `tools/lfg-run` and `lfg-watch` into `~/.local/bin`, log in again, link the units; the first parse takes some minutes, so
 run it by hand (`tools/locked-run env PYTHONPATH=src uv run python src/ingest.py parse`). GitHub has everything but `store/runs.jsonl` and the login.
 Give a worktree its own `.venv`: `uv run` installs the project it runs in into the venv it uses.

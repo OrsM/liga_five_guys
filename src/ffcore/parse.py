@@ -86,11 +86,13 @@ def year_for(month: int, seen: date, start: int) -> int:
 
 
 def stamp(when: datetime) -> str:
-    """A time as the tables stamp it, in UTC: snapshot_stamp reads it back."""
-    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H%MZ")
+    """A time as the tables stamp it, in UTC, to the second, so that two reads in one minute are two: snapshot_stamp reads it back."""
+    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
 
 
 def _selftest() -> None:
+    first, next_ = (datetime(2026, 12, 23, 21, 27, s, tzinfo=timezone.utc) for s in (5, 6))
+    assert stamp(first) < stamp(next_) and snapshot_stamp(stamp(next_)) == next_.replace(second=0), "a second read in the same minute has its own stamp, in order"
     row = {"s": "  x ", "blank": " ", "num": 7}
     for col, default, out in [("s", "", "x"), ("blank", "d", "d"), ("missing", "", ""),
                               ("num", "", "7")]:

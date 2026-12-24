@@ -1,0 +1,8 @@
+[Unit]
+Description=A move was made: the board is to be made anew
+
+[Path]
+PathExists=%h/list-data/fantasy/look.request
+
+[Install]
+WantedBy=paths.target

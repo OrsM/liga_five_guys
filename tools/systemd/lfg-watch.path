@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh pressed on the report page
+
+[Path]
+PathExists=%h/list-data/fantasy/rerun.json
+
+[Install]
+WantedBy=paths.target
