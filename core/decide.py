@@ -69,24 +69,24 @@ class Table:
         won, less = np.split(points.sum(1) - points[:, 0] * (cash < 0) + self.beta[w] * (cash + (has * self.ends[w]).sum(1)) / 1e6, [len(who)])
         return won + np.bincount(plan, (1 - self.win[who[plan], lost]) * (less - won[plan]), len(who))
     def steps(self, who: Any, has: Any) -> tuple[Any, ...]:
-        """(plan, the men it then leaves, gain) of each step that promises more than any part of it: one man or two sold, bid on, or neither any more. Every bid but those that come in is taken as won, each man as if he moved alone, and a debt as paid by the men it costs least to lose."""
+        """(plan, the men it then leaves, gain) of each step that promises more than any part of it, SHOWN charged for each move it asks for and given back for each it takes back: one man or two sold, bid on, or neither any more. Every bid but those that come in is taken as won, each man as if he moved alone, and a debt as paid by the men it costs least to lose."""
         cash, beta, row, one = self.left(who, has)[0], self.beta[who, None] / 1e6, np.arange(len(who)), np.eye(has.shape[1], dtype=bool) & (np.arange(has.shape[1]) < has.shape[1] - 1)
         loss, more = (self.change(who, has, x) for x in (False, True))
         free, flow, size = self.free[who] | ~one.any(0), np.where(has, 1, -1) * np.abs(self.moves[who]), np.where(has, -1, 1) * one.any(0)
-        alone, v, cost = np.where(has, -loss + beta * (flow - self.ends[who]), self.win[who] * (more + beta * (flow + self.ends[who]))), has * self.now[who], loss + beta * (self.ends[who] - self.now[who])
+        alone, v, cost = np.where(has, -loss + beta * (flow - self.ends[who]), self.win[who] * (more + beta * (flow + self.ends[who]))) - SHOWN * np.where(has == (self.mine | self.placed)[who], 1, -1) * one.any(0), has * self.now[who], loss + beta * (self.ends[who] - self.now[who])
         paid, costs = (np.append(np.zeros((len(who), 1)), np.take_along_axis(x, np.where(v > 0, cost, np.inf).argsort(1), 1).cumsum(1), 1) for x in (v, cost * (v > 0)))
         g, i, j = np.nonzero(free[:, :, None] & free[:, None] & np.triu(np.ones((has.shape[1],) * 2, bool), 1) & (cash[:, None, None] + flow[:, :, None] + flow[:, None] + self.credit[who, None, None] >= 0)
                              & (has.sum(1)[:, None, None] + size[:, :, None] + size[:, None] <= self.room[who, None, None]))
         then, now = (costs[n, np.minimum(np.searchsorted((paid + 1e12 * row[:, None]).ravel(), np.maximum(0, -left) + 1e12 * n) - n * paid.shape[1], has.shape[1])] for n, left in ((g, cash[g] + flow[g, i] + flow[g, j]), (row, cash)))
         gain, single, part = alone[g, i] + alone[g, j] + now[g] - then, j == has.shape[1] - 1, np.zeros(has.shape)
         part[g[single], i[single]] = gain[single]
-        good = gain > np.where(single, 0, np.maximum(0, np.maximum(part[g, i], part[g, j]))) + SHOWN
+        good = gain > np.where(single, 0, np.maximum(0, np.maximum(part[g, i], part[g, j])))
         return g[good], has[g[good]] ^ one[i[good]] ^ one[j[good]], gain[good]
     def best(self) -> list[tuple[float, Plan]]:
-        """(worth, plan) of the best plan found for each account. It starts from no bid and from the bids that stand, so that one is only withdrawn when the plan is better without it, both with the sales that are `owed`. From the BEAM best plans it takes the `steps` that promise more, values the best TRIED of them, and goes on from those that are better by what the board can show, a tenth of a point."""
-        who, kept = np.arange(len(self.mine)), self.mine ^ self.owed()
+        """(worth, plan) of the best plan found for each account. It starts from no bid and from the bids that stand, so that one is only withdrawn when the plan is better without it, both with the sales that are `owed`. From the BEAM best plans it takes the `steps` that promise more, values the best TRIED of them, and goes on from those that are better, each move being charged what the board can show, so that none stays in a plan it no longer helps."""
+        who, kept, stands = np.arange(len(self.mine)), self.mine ^ self.owed(), self.mine | self.placed
         who, has = np.append(who, who), np.append(kept, np.where(self.left(who, kept | self.placed)[1][:, None], kept | self.placed, kept), 0)
-        was, seen = self.worths(who, has), list[Any]()
+        was, seen = self.worths(who, has) - SHOWN * (has != stands[who]).sum(1), list[Any]()
         while len(who):
             seen.append((who, has, was))
             top = first(who, was, BEAM)
@@ -94,7 +94,7 @@ class Table:
             of, before = who[top][g], was[top][g]
             once = np.unique(np.column_stack([of, np.packbits(after, 1)]), axis=0, return_index=True)[1]
             once = once[first(of[once], (before + gain)[once], TRIED)]
-            who, has, was = of[once], after[once], self.worths(of[once], after[once])
-            who, has, was = (x[was > before[once] + SHOWN] for x in (who, has, was))
+            who, has, was = of[once], after[once], self.worths(of[once], after[once]) - SHOWN * (after[once] != stands[of[once]]).sum(1)
+            who, has, was = (x[was > before[once] + 1e-9] for x in (who, has, was))
         who, has, was = (np.concatenate(x) for x in zip(*seen))
-        return [(float(was[n]), (frozenset(names[mine & ~has[n]].tolist()), frozenset(names[has[n] & ~mine].tolist()))) for n in first(who, was, 1) for names, mine in [(self.names[who[n]], self.mine[who[n]])]]
+        return [(float(self.worths(who[n:n + 1], has[n:n + 1])[0]), (frozenset(names[mine & ~has[n]].tolist()), frozenset(names[has[n] & ~mine].tolist()))) for n in first(who, was, 1) for names, mine in [(self.names[who[n]], self.mine[who[n]])]]
