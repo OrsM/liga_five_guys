@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-25T08:49Z",
- "market_at": "2026-12-25T08:48Z",
+ "generated_at": "2026-12-25T09:00Z",
+ "market_at": "2026-12-25T09:00Z",
  "unread": [],
  "close": "2026-12-25T21:24Z",
  "lock": "2027-01-02T13:00Z",
@@ -16,22 +16,22 @@
    "until": "2026-12-25T21:24Z",
    "pos": "DEF",
    "asking": 11248512.0,
-   "win": 0.9771635045050735,
+   "win": 0.9788984516537301,
    "placed": 11397166.0,
-   "placed_win": 0.9771685707534123,
+   "placed_win": 0.9789039258484591,
    "value": 11248512.0,
-   "value_win": 0.9502173438591214,
+   "value_win": 0.9531021588629279,
    "settled": true,
    "at_value": false,
    "plan": true,
-   "gain": 7.88287338513112,
+   "gain": 7.896869373151276,
    "others": 0,
    "later": 9420230.426399982,
    "ways": [
     {
      "amount": 11370000.0,
-     "win": 0.9771635045050735,
-     "gain": 7.88287338513112
+     "win": 0.9788984516537301,
+     "gain": 7.896869373151276
     }
    ],
    "eleven": 9.732177734375
@@ -46,15 +46,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "DEL",
    "asking": 2678485.0,
-   "win": 0.9918975335399448,
+   "win": 0.9919014279994237,
    "placed": 0.0,
    "placed_win": null,
    "value": 2678485.0,
-   "value_win": 0.9918975335399448,
+   "value_win": 0.9919014279994237,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.8714177869704827,
+   "gain": -0.8714212083937127,
    "others": 0,
    "later": 1649739.933191759,
    "ways": []
@@ -67,15 +67,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "DEF",
    "asking": 1024348.0,
-   "win": 0.9910627288185077,
+   "win": 0.9910352348357728,
    "placed": 0.0,
    "placed_win": null,
    "value": 1024348.0,
-   "value_win": 0.9910627288185077,
+   "value_win": 0.9910352348357728,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.23205250082514794,
+   "gain": -0.23204606324327415,
    "others": 0,
    "later": 750169.5827639503,
    "ways": []
@@ -88,15 +88,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "DEF",
    "asking": 1635968.0,
-   "win": 0.993945745509603,
+   "win": 0.9939210312065082,
    "placed": 0.0,
    "placed_win": null,
    "value": 1635968.0,
-   "value_win": 0.993945745509603,
+   "value_win": 0.9939210312065082,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.5767434459414744,
+   "gain": -0.5767291053073222,
    "others": 0,
    "later": 956501.351205499,
    "ways": []
@@ -109,15 +109,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "DEL",
    "asking": 713346.0,
-   "win": 0.9687714355894039,
+   "win": 0.9686547352403031,
    "placed": 0.0,
    "placed_win": null,
    "value": 716133.0,
-   "value_win": 0.9909708328759704,
+   "value_win": 0.9908908519159791,
    "settled": false,
    "at_value": false,
    "plan": false,
-   "gain": 0.010127652761525496,
+   "gain": 0.01012643276203562,
    "others": 0,
    "later": 725587.5280834701,
    "ways": []
@@ -130,15 +130,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "MED",
    "asking": 2065250.0,
-   "win": 0.9936759430411887,
+   "win": 0.9936687467829141,
    "placed": 0.0,
    "placed_win": null,
    "value": 2065250.0,
-   "value_win": 0.9936759430411887,
+   "value_win": 0.9936687467829141,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.7376715154368867,
+   "gain": -0.7376661731773311,
    "others": 0,
    "later": 1195956.5768311431,
    "ways": []
@@ -151,15 +151,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "POR",
    "asking": 12030610.0,
-   "win": 0.956698875983873,
+   "win": 0.9588448750032951,
    "placed": 0.0,
    "placed_win": null,
    "value": 12030610.0,
-   "value_win": 0.956698875983873,
+   "value_win": 0.9588448750032951,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.5419813818144803,
+   "gain": -0.5431971704940679,
    "others": 0,
    "later": 9939108.837247036,
    "ways": []
@@ -172,15 +172,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "MED",
    "asking": 712862.0,
-   "win": 0.9687609530321989,
+   "win": 0.9686434189275358,
    "placed": 0.0,
    "placed_win": null,
    "value": 715668.0,
-   "value_win": 0.9909707237624016,
+   "value_win": 0.9908899528746917,
    "settled": false,
    "at_value": false,
    "plan": false,
-   "gain": 0.01058333840717296,
+   "gain": 0.010582054392557438,
    "others": 0,
    "later": 725654.4642808678,
    "ways": []
@@ -193,15 +193,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "DEF",
    "asking": 1732722.0,
-   "win": 0.9936245431180452,
+   "win": 0.9936017887434244,
    "placed": 0.0,
    "placed_win": null,
    "value": 1732722.0,
-   "value_win": 0.9936245431180452,
+   "value_win": 0.9936017887434244,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.45696944018686736,
+   "gain": -0.45772609607286086,
    "others": 0,
    "later": 1087943.5929672944,
    "ways": []
@@ -214,22 +214,22 @@
    "until": "2026-12-25T21:24Z",
    "pos": "DEF",
    "asking": 11248512.0,
-   "win": 0.9771635045050735,
+   "win": 0.9788984516537301,
    "placed": 11397166.0,
-   "placed_win": 0.9771685707534123,
+   "placed_win": 0.9789039258484591,
    "value": 11248512.0,
-   "value_win": 0.9502173438591214,
+   "value_win": 0.9531021588629279,
    "settled": true,
    "at_value": false,
    "plan": true,
-   "gain": 7.88287338513112,
+   "gain": 7.896869373151276,
    "others": 0,
    "later": 9420230.426399982,
    "ways": [
     {
      "amount": 11370000.0,
-     "win": 0.9771635045050735,
-     "gain": 7.88287338513112
+     "win": 0.9788984516537301,
+     "gain": 7.896869373151276
     }
    ],
    "eleven": 9.732177734375
@@ -242,15 +242,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "POR",
    "asking": 723642.0,
-   "win": 0.9689871990073446,
+   "win": 0.9688872239641385,
    "placed": 0.0,
    "placed_win": null,
    "value": 726017.0,
-   "value_win": 0.990964319067504,
+   "value_win": 0.9909002462383306,
    "settled": false,
    "at_value": false,
    "plan": false,
-   "gain": 0.00046956873995895876,
+   "gain": 0.0004695202923130637,
    "others": 0,
    "later": 724209.4522120415,
    "ways": []
@@ -263,15 +263,15 @@
    "until": "2026-12-25T21:24Z",
    "pos": "MED",
    "asking": 744531.0,
-   "win": 0.9694676901777379,
+   "win": 0.9694140209209828,
    "placed": 0.0,
    "placed_win": null,
    "value": 746070.0,
-   "value_win": 0.9909143255004192,
+   "value_win": 0.9908757207697875,
    "settled": false,
    "at_value": false,
    "plan": false,
-   "gain": -0.01858480035161847,
+   "gain": -0.01858377150620072,
    "others": 0,
    "later": 722083.2552231137,
    "ways": []
@@ -289,7 +289,7 @@
    "pays": false,
    "later": 54207687.372675285,
    "eleven": null,
-   "gain": -13.441096627075353
+   "gain": -13.440467253395127
   },
   {
    "what": "sell",
@@ -302,7 +302,7 @@
    "pays": false,
    "later": 41929363.05965496,
    "eleven": null,
-   "gain": -9.636397918575767
+   "gain": -9.633503763270596
   },
   {
    "what": "sell",
@@ -328,7 +328,7 @@
    "pays": false,
    "later": 5276891.953555485,
    "eleven": null,
-   "gain": -3.805764236522805
+   "gain": -3.8034759467029744
   },
   {
    "what": "sell",
@@ -341,7 +341,7 @@
    "pays": false,
    "later": 39496190.564164594,
    "eleven": null,
-   "gain": -12.73139773036678
+   "gain": -12.730176204315057
   },
   {
    "what": "sell",
@@ -354,7 +354,7 @@
    "pays": false,
    "later": 10325255.928620942,
    "eleven": null,
-   "gain": -11.126722960436041
+   "gain": -11.124895674791674
   },
   {
    "what": "sell",
@@ -367,7 +367,7 @@
    "pays": false,
    "later": 18511603.580239143,
    "eleven": null,
-   "gain": -6.252557551238056
+   "gain": -6.250861360843373
   },
   {
    "what": "sell",
@@ -380,7 +380,7 @@
    "pays": false,
    "later": 62298404.51917899,
    "eleven": null,
-   "gain": -29.942121659947247
+   "gain": -29.93922745169573
   },
   {
    "what": "sell",
@@ -393,7 +393,7 @@
    "pays": false,
    "later": 109005659.21852027,
    "eleven": null,
-   "gain": -41.60501553603865
+   "gain": -41.603794062933275
   },
   {
    "what": "sell",
@@ -419,7 +419,7 @@
    "pays": false,
    "later": 121006941.791066,
    "eleven": null,
-   "gain": -44.06168598390684
+   "gain": -44.06046451080147
   },
   {
    "what": "sell",
@@ -432,7 +432,7 @@
    "pays": false,
    "later": 21727046.39553492,
    "eleven": null,
-   "gain": -20.6857165891754
+   "gain": -20.682845942065228
   },
   {
    "what": "sell",
@@ -445,7 +445,7 @@
    "pays": false,
    "later": 11954935.515517667,
    "eleven": null,
-   "gain": -6.172891805646486
+   "gain": -6.171670332541112
   },
   {
    "what": "sell",
@@ -458,7 +458,7 @@
    "pays": false,
    "later": 8993121.933263633,
    "eleven": null,
-   "gain": -2.54923398873359
+   "gain": -2.5474301583378747
   }
  ],
  "squad": [
@@ -583,68 +583,68 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2026-12-25T08:48Z",
-   "hours": 0.0,
+   "hours": 0.2,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2026-12-25T08:48Z",
-   "hours": 0.0,
+   "hours": 0.2,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "points",
-   "at": "2026-12-25T08:48Z",
+   "at": "2026-12-25T09:00Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "team",
    "at": "2026-12-25T08:48Z",
-   "hours": 0.0,
+   "hours": 0.2,
    "status": "ok"
   }
  ]
