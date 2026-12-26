@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-26T21:14Z",
- "market_at": "2026-12-26T21:14Z",
+ "generated_at": "2026-12-26T21:19Z",
+ "market_at": "2026-12-26T21:19Z",
  "unread": [],
  "close": "2026-12-26T21:24Z",
  "lock": "2027-01-02T13:00Z",
@@ -759,68 +759,68 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-26T21:14Z",
+   "at": "2026-12-26T21:19Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-26T21:14Z",
+   "at": "2026-12-26T21:19Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-26T21:14Z",
+   "at": "2026-12-26T21:19Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-26T21:14Z",
+   "at": "2026-12-26T21:19Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-26T21:14Z",
+   "at": "2026-12-26T21:19Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2026-12-26T08:13Z",
-   "hours": 13.0,
+   "hours": 13.1,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-26T21:14Z",
+   "at": "2026-12-26T21:19Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2026-12-26T08:14Z",
-   "hours": 13.0,
+   "hours": 13.1,
    "status": "ok"
   },
   {
    "src": "market",
    "at": "2026-12-26T20:49Z",
-   "hours": 0.4,
+   "hours": 0.5,
    "status": "ok"
   },
   {
    "src": "points",
    "at": "2026-12-26T20:49Z",
-   "hours": 0.4,
+   "hours": 0.5,
    "status": "ok"
   },
   {
    "src": "team",
    "at": "2026-12-26T20:45Z",
-   "hours": 0.5,
+   "hours": 0.6,
    "status": "ok"
   }
  ]
