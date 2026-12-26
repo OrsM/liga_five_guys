@@ -310,12 +310,13 @@ def _selftest_board() -> None:
         return dict(cash=cash, eleven=eleven, **{k: [dict(player_name_full=r["name"], player_name=str(r["name"]).swapcase(), player_id="id " + str(r["name"])) for r in rows] for k, rows in (("squad", men), ("market", market))})
     def on_sale(name: str, placed: float, chance: float | None, value_win: float = 0.41) -> dict[str, Any]:
         return dict(name=name, pos="MED", e=np.array([6.0, 6.0]), price=3642440.0, ask=3642259.0, win=0.879, placed=placed, placed_win=chance, value=3642259.0, value_win=value_win, expires_at=close.isoformat(), ways=[(3642259.0, 0.41), (3.9e6, 0.99)])
-    market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.5, 0.874), on_sale("none", 0.0, None, 0.876), dict(on_sale("off", 3.7e6, 0.9, 0.9), value=3.66e6)]
+    market = [on_sale("same", 3.65e6, 0.876), on_sale("low", 3.65e6, 0.5, 0.874), on_sale("none", 0.0, None, 0.876), dict(on_sale("off", 3.7e6, 0.9, 0.9), value=3.66e6, e=np.array([1.0, 1.0]))]
 
     def hunt(market: list[dict[str, Any]]) -> dict[str, Any]:
         return _account([(r["name"], r["pos"], r["e"]) for r in squad], offers, market, 5e6, {}, 0.1, {}, 0.0, False)
     search = hunt(market)
     chosen = (frozenset({names[1]}), frozenset({"same", "low", "none"}))
+    assert decide.Table([search]).best()[0][1] == chosen, "the best plan of this market"
 
     def made(lock: datetime, eleven: list[str]) -> dict[str, list[dict[str, object]]]:
         return board.make(dict(search, acc=account(5e6, eleven, squad, market), chosen=(decide.worth(search, chosen), chosen), close=close, lock=lock, jornada=18.0))
@@ -334,18 +335,13 @@ def _selftest_board() -> None:
     assert [n for n, r in rows.items() if r["at_value"]] == ["none"], "his value does as well by the same rule, and costs no more than the bid"
     assert [r["what"] for r in first["do"]] == ["sell", "withdraw", "bid", "bid", "bid"] and first["do"][1]["name"] == "OFF", "money is freed before it is bid; no swap while a close is left"
     assert all(any(r is x for x in (*first["buys"], *first["sells"])) for r in first["do"] if r["what"] != "withdraw"), "a move is one row"
-    for r in (*first["buys"], *first["sells"]):
-        sold, bought = chosen
+    whole = decide.worth(search, chosen) or 0.0
+    for r in first["do"][:1] + first["do"][2:]:
         name = str(r["name"]).swapcase()
-        other = (sold ^ {name}, bought) if r["what"] == "sell" else (sold, bought ^ {name})
-        at = search
-        if name == "low":
-            other, at = chosen, hunt([dict(m, price=3.65e6, win=0.5) if m["name"] == name else m for m in market])
-        whole, without = decide.worth(search, chosen), decide.worth(at, other)
-        assert whole and r["gain"] == (None if without is None else (whole - without) * (1 if r["plan"] else -1)), "the plan with the move less without it; without a raise the bid stands as placed"
+        barred = dict(search, offers=[o for o in offers if o["name"] != name], market=[dict(m, price=3.65e6, win=0.5) if m["name"] == "low" == name else m for m in search["market"] if m["name"] != name or name == "low"])
+        assert r["gain"] == whole - decide.Table([barred]).best()[0][0], "the plan less the best one without the move, whose other moves may differ; without a raise the bid stands as placed"
     kept = (chosen[0], chosen[1] | {"off"})
     assert first["do"][1]["gain"] is None and decide.worth(hunt([dict(m, price=3.7e6, win=0.9) if m["name"] == "off" else m for m in market]), kept) is None, "that bid cannot stand beside the others"
-    assert first["sells"][0]["gain"] is None, "without that sale the bids cannot be paid"
     sale = (frozenset({names[1], names[2]}), frozenset[str]())
     calm = debt(1.0, {names[1]: 9e6, names[2]: 9e6}, sale)
     assert not [r for r in calm["do"] if r["what"] == "field"] and all(r["xi"] for r in calm["squad"][:11]), "nothing owed: a sale can wait for after the lock, so nobody leaves the best eleven"
