@@ -815,17 +815,19 @@
  "lineup": {
   "points": 53.93085859031583,
   "formation": "5-3-2",
-  "set_formation": "4-2-2",
+  "set_formation": "5-3-2",
   "set": [
    "Oyarzabal",
    "Laporte",
    "Á. Valles",
+   "Javi Hernández",
    "Vargas",
    "A. Castrín",
    "Eric",
    "Rodri",
    "Pedri",
-   "Rüdiger"
+   "Rüdiger",
+   "Zaid Romero"
   ],
   "unmapped": []
  },
