@@ -1,531 +1,356 @@
 {
- "generated_at": "2026-12-26T21:19Z",
- "market_at": "2026-12-26T21:19Z",
+ "generated_at": "2026-12-26T21:25Z",
+ "market_at": "2026-12-26T21:24Z",
  "unread": [],
- "close": "2026-12-26T21:24Z",
+ "close": "2026-12-27T21:24Z",
  "lock": "2027-01-02T13:00Z",
  "jornada": 18,
- "cash": 140974468.0,
- "can_bid": 221285582.2,
+ "cash": 17404346.0,
+ "can_bid": 121421630.80000001,
  "do": [
   {
    "what": "bid",
-   "id": "1480",
-   "name": "Tchouaméni",
-   "amount": 27500000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 27431711.0,
-   "win": 0.9696220877907357,
-   "placed": 27587897.0,
-   "placed_win": 0.9733772874008418,
-   "value": 27431711.0,
-   "value_win": 0.9240697330902417,
-   "settled": true,
-   "at_value": false,
-   "plan": true,
-   "gain": 9.570850883368735,
-   "others": 0,
-   "later": 26090457.003374036,
-   "ways": [
-    {
-     "amount": 27431711.0,
-     "win": 0.9240697330902417,
-     "gain": 9.17523786836307
-    },
-    {
-     "amount": 27500000.0,
-     "win": 0.9696220877907357,
-     "gain": 9.570850883368735
-    }
-   ],
-   "eleven": 11.464935302734375
-  },
-  {
-   "what": "bid",
-   "id": "1775",
-   "name": "Cubarsí",
-   "amount": 69260000.0,
-   "until": "2026-12-26T21:24Z",
+   "id": "2314",
+   "name": "Vivian",
+   "amount": 4270493.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEF",
-   "asking": 64313018.0,
-   "win": 0.8103071653782068,
-   "placed": 70440000.0,
-   "placed_win": 0.8617331626207916,
-   "value": 65649566.0,
-   "value_win": 0.270134673923903,
-   "settled": true,
-   "at_value": false,
-   "plan": true,
-   "gain": 8.271375693554319,
-   "others": 1,
-   "later": 75590447.94990985,
-   "ways": [
-    {
-     "amount": 64313018.0,
-     "win": 0.047093380850452546,
-     "gain": -5.005573839244903
-    },
-    {
-     "amount": 67280000.0,
-     "win": 0.5296769957228734,
-     "gain": 4.347532746515867
-    },
-    {
-     "amount": 69260000.0,
-     "win": 0.8103071653782068,
-     "gain": 8.271375693554319
-    },
-    {
-     "amount": 71660000.0,
-     "win": 0.9119135263477954,
-     "gain": 7.89270858447594
-    },
-    {
-     "amount": 93070000.0,
-     "win": 0.9999999999856057,
-     "gain": -17.99778230514994
-    }
-   ],
-   "eleven": 11.402618408203125
-  },
-  {
-   "what": "bid",
-   "id": "3075",
-   "name": "Javi Guerra",
-   "amount": 24770000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 24706461.0,
-   "win": 0.9730956984888713,
-   "placed": 24802151.0,
-   "placed_win": 0.9730956984888789,
-   "value": 24706461.0,
-   "value_win": 0.9325039844423533,
-   "settled": true,
-   "at_value": false,
-   "plan": true,
-   "gain": 7.133800928400547,
-   "others": 0,
-   "later": 23702164.299053706,
-   "ways": [
-    {
-     "amount": 24706461.0,
-     "win": 0.9325039844423533,
-     "gain": 6.887437821550407
-    },
-    {
-     "amount": 24770000.0,
-     "win": 0.9730956984888713,
-     "gain": 7.133800928400547
-    }
-   ],
-   "eleven": 8.58349609375
-  },
-  {
-   "what": "bid",
-   "id": "2963",
-   "name": "Quagliata",
-   "amount": 3740000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "DEF",
-   "asking": 3513878.0,
-   "win": 0.8614923651506039,
-   "placed": 3660000.0,
-   "placed_win": 0.817344956938668,
-   "value": 3513878.0,
-   "value_win": 0.4335518698640438,
-   "settled": true,
-   "at_value": false,
-   "plan": true,
-   "gain": 2.225286660486745,
-   "others": 1,
-   "later": 2977101.9717717455,
-   "ways": [
-    {
-     "amount": 3513878.0,
-     "win": 0.4335518698640438,
-     "gain": 1.310680046494781
-    },
-    {
-     "amount": 3520000.0,
-     "win": 0.5650415982281006,
-     "gain": 1.6478029640703653
-    },
-    {
-     "amount": 3740000.0,
-     "win": 0.8614923651506039,
-     "gain": 2.225286660486745
-    },
-    {
-     "amount": 4620000.0,
-     "win": 0.9934426394056233,
-     "gain": 1.667734925171544
-    }
-   ],
-   "eleven": 3.123992919921875
-  },
-  {
-   "what": "bid",
-   "id": "2994",
-   "name": "Mella",
-   "amount": 750000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 740074.0,
-   "win": 0.9997381433777722,
-   "placed": 740074.0,
-   "placed_win": 0.9913594934562417,
-   "value": 743115.0,
-   "value_win": 0.9973146223785154,
-   "settled": true,
+   "asking": 4270493.0,
+   "win": 0.9410975161555166,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 4270493.0,
+   "value_win": 0.9410975161555166,
+   "settled": false,
    "at_value": true,
    "plan": true,
-   "gain": 0.923364325443913,
+   "gain": 2.746149601890238,
    "others": 0,
-   "later": 744522.128997868,
+   "later": 4835855.270257382,
    "ways": [
     {
-     "amount": 750000.0,
-     "win": 0.9997381433777722,
-     "gain": 0.923364325443913
+     "amount": 4270493.0,
+     "win": 0.9410975161555166,
+     "gain": 2.746149601890238
+    },
+    {
+     "amount": 4570000.0,
+     "win": 0.9999999788320272,
+     "gain": 2.701358713895047
     }
    ],
-   "eleven": 0.743743896484375
+   "eleven": 2.509033203125
+  },
+  {
+   "what": "bid",
+   "id": "856",
+   "name": "Guridi",
+   "amount": 1293394.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "MED",
+   "asking": 1293394.0,
+   "win": 0.9441805777616572,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 1293394.0,
+   "value_win": 0.9441805777616572,
+   "settled": false,
+   "at_value": true,
+   "plan": true,
+   "gain": 0.059374191418783084,
+   "others": 0,
+   "later": 1380320.2403234942,
+   "ways": [
+    {
+     "amount": 1293394.0,
+     "win": 0.9441805777616572,
+     "gain": 0.059374191418783084
+    },
+    {
+     "amount": 1390000.0,
+     "win": 0.9999999911202689,
+     "gain": -0.007002551648042754
+    }
+   ],
+   "eleven": 0.0
   }
  ],
  "buys": [
   {
    "what": "bid",
-   "id": "1480",
-   "name": "Tchouaméni",
-   "amount": 27500000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 27431711.0,
-   "win": 0.9696220877907357,
-   "placed": 27587897.0,
-   "placed_win": 0.9733772874008418,
-   "value": 27431711.0,
-   "value_win": 0.9240697330902417,
-   "settled": true,
-   "at_value": false,
-   "plan": true,
-   "gain": 9.570850883368735,
-   "others": 0,
-   "later": 26090457.003374036,
-   "ways": [
-    {
-     "amount": 27431711.0,
-     "win": 0.9240697330902417,
-     "gain": 9.17523786836307
-    },
-    {
-     "amount": 27500000.0,
-     "win": 0.9696220877907357,
-     "gain": 9.570850883368735
-    }
-   ],
-   "eleven": 11.464935302734375
-  },
-  {
-   "what": "bid",
-   "id": "3099",
-   "name": "Fornals",
-   "amount": 39285580.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 39285580.0,
-   "win": 0.943506932495666,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 39285580.0,
-   "value_win": 0.943506932495666,
-   "settled": false,
-   "at_value": true,
-   "plan": false,
-   "gain": -0.1373712784018153,
-   "others": 0,
-   "later": 35244374.67772937,
-   "ways": []
-  },
-  {
-   "what": "bid",
-   "id": "2464",
-   "name": "Pepelu",
-   "amount": 71050000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 71010092.0,
-   "win": 0.5157218382993066,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 71010092.0,
-   "value_win": 0.42175341250419635,
-   "settled": false,
-   "at_value": false,
-   "plan": false,
-   "gain": -0.9810194280490805,
-   "others": 1,
-   "later": 63829435.50433148,
-   "ways": []
-  },
-  {
-   "what": "bid",
-   "id": "3217",
-   "name": "Sato",
-   "amount": 882508.0,
-   "until": "2026-12-26T21:24Z",
+   "id": "2798",
+   "name": "Alemâo",
+   "amount": 738369.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEL",
-   "asking": 882508.0,
-   "win": 0.9981250724999592,
+   "asking": 738369.0,
+   "win": 0.9556175441882354,
    "placed": 0.0,
    "placed_win": null,
-   "value": 882508.0,
-   "value_win": 0.9981250724999592,
+   "value": 738369.0,
+   "value_win": 0.9556175441882354,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.13756662306707312,
+   "gain": 0.00468665657422207,
    "others": 0,
-   "later": 743953.7824095447,
+   "later": 745148.3376818465,
    "ways": []
   },
   {
    "what": "bid",
-   "id": "3075",
-   "name": "Javi Guerra",
-   "amount": 24770000.0,
-   "until": "2026-12-26T21:24Z",
+   "id": "3086",
+   "name": "Moleiro",
+   "amount": 81390000.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "MED",
-   "asking": 24706461.0,
-   "win": 0.9730956984888713,
-   "placed": 24802151.0,
-   "placed_win": 0.9730956984888789,
-   "value": 24706461.0,
-   "value_win": 0.9325039844423533,
-   "settled": true,
+   "asking": 79470129.0,
+   "win": 0.9032682475973924,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 79470129.0,
+   "value_win": 0.4191228864684237,
+   "settled": false,
    "at_value": false,
-   "plan": true,
-   "gain": 7.133800928400547,
+   "plan": false,
+   "gain": -15.272532823887332,
    "others": 0,
-   "later": 23702164.299053706,
+   "later": 74608793.97314876,
+   "ways": []
+  },
+  {
+   "what": "bid",
+   "id": "856",
+   "name": "Guridi",
+   "amount": 1293394.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "MED",
+   "asking": 1293394.0,
+   "win": 0.9441805777616572,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 1293394.0,
+   "value_win": 0.9441805777616572,
+   "settled": false,
+   "at_value": true,
+   "plan": true,
+   "gain": 0.059374191418783084,
+   "others": 0,
+   "later": 1380320.2403234942,
    "ways": [
     {
-     "amount": 24706461.0,
-     "win": 0.9325039844423533,
-     "gain": 6.887437821550407
+     "amount": 1293394.0,
+     "win": 0.9441805777616572,
+     "gain": 0.059374191418783084
     },
     {
-     "amount": 24770000.0,
-     "win": 0.9730956984888713,
-     "gain": 7.133800928400547
+     "amount": 1390000.0,
+     "win": 0.9999999911202689,
+     "gain": -0.007002551648042754
     }
    ],
-   "eleven": 8.58349609375
+   "eleven": 0.0
   },
   {
    "what": "bid",
-   "id": "2677",
-   "name": "Rafa Romero",
-   "amount": 718648.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "POR",
-   "asking": 718648.0,
-   "win": 0.9908561472676952,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 722546.0,
-   "value_win": 0.9970665867063617,
-   "settled": false,
-   "at_value": false,
-   "plan": false,
-   "gain": 0.028555796451314563,
-   "others": 0,
-   "later": 747619.7886449104,
-   "ways": []
-  },
-  {
-   "what": "bid",
-   "id": "1103",
-   "name": "Óscar Valentín",
-   "amount": 832907.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 832907.0,
-   "win": 0.9979460073411486,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 832907.0,
-   "value_win": 0.9979460073411486,
-   "settled": false,
-   "at_value": true,
-   "plan": false,
-   "gain": -0.09141467576910145,
-   "others": 0,
-   "later": 740819.5351592021,
-   "ways": []
-  },
-  {
-   "what": "bid",
-   "id": "2994",
-   "name": "Mella",
-   "amount": 750000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "MED",
-   "asking": 740074.0,
-   "win": 0.9997381433777722,
-   "placed": 740074.0,
-   "placed_win": 0.9913594934562417,
-   "value": 743115.0,
-   "value_win": 0.9973146223785154,
-   "settled": true,
-   "at_value": true,
-   "plan": true,
-   "gain": 0.923364325443913,
-   "others": 0,
-   "later": 744522.128997868,
-   "ways": [
-    {
-     "amount": 750000.0,
-     "win": 0.9997381433777722,
-     "gain": 0.923364325443913
-    }
-   ],
-   "eleven": 0.743743896484375
-  },
-  {
-   "what": "bid",
-   "id": "3120",
-   "name": "De Haas",
-   "amount": 1741384.0,
-   "until": "2026-12-26T21:24Z",
+   "id": "2949",
+   "name": "B. Sangare",
+   "amount": 2110381.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEF",
-   "asking": 1741384.0,
-   "win": 0.9986878265187444,
+   "asking": 2110381.0,
+   "win": 0.9504437395748283,
    "placed": 0.0,
    "placed_win": null,
-   "value": 1741384.0,
-   "value_win": 0.9986878265187444,
+   "value": 2110381.0,
+   "value_win": 0.9504437395748283,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.7269532646861308,
+   "gain": -0.38945573155990587,
    "others": 0,
-   "later": 1009624.492232613,
+   "later": 1543959.2313588487,
    "ways": []
   },
   {
    "what": "bid",
-   "id": "2963",
-   "name": "Quagliata",
-   "amount": 3740000.0,
-   "until": "2026-12-26T21:24Z",
-   "pos": "DEF",
-   "asking": 3513878.0,
-   "win": 0.8614923651506039,
-   "placed": 3660000.0,
-   "placed_win": 0.817344956938668,
-   "value": 3513878.0,
-   "value_win": 0.4335518698640438,
-   "settled": true,
-   "at_value": false,
-   "plan": true,
-   "gain": 2.225286660486745,
-   "others": 1,
-   "later": 2977101.9717717455,
-   "ways": [
-    {
-     "amount": 3513878.0,
-     "win": 0.4335518698640438,
-     "gain": 1.310680046494781
-    },
-    {
-     "amount": 3520000.0,
-     "win": 0.5650415982281006,
-     "gain": 1.6478029640703653
-    },
-    {
-     "amount": 3740000.0,
-     "win": 0.8614923651506039,
-     "gain": 2.225286660486745
-    },
-    {
-     "amount": 4620000.0,
-     "win": 0.9934426394056233,
-     "gain": 1.667734925171544
-    }
-   ],
-   "eleven": 3.123992919921875
-  },
-  {
-   "what": "bid",
-   "id": "3088",
-   "name": "Julián Alvarez",
-   "amount": 73950000.0,
-   "until": "2026-12-26T21:24Z",
+   "id": "3073",
+   "name": "Andrés Martín",
+   "amount": 1470785.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEL",
-   "asking": 72834030.0,
-   "win": 0.7057055430636836,
+   "asking": 1470785.0,
+   "win": 0.9848160645013494,
    "placed": 0.0,
    "placed_win": null,
-   "value": 72834030.0,
-   "value_win": 0.4203595592828025,
+   "value": 1470785.0,
+   "value_win": 0.9848160645013494,
    "settled": false,
-   "at_value": false,
+   "at_value": true,
    "plan": false,
-   "gain": -9.003037460138444,
-   "others": 1,
-   "later": 68830694.43339735,
+   "gain": -0.4059723409958451,
+   "others": 0,
+   "later": 900949.4075339544,
    "ways": []
   },
   {
    "what": "bid",
-   "id": "1775",
-   "name": "Cubarsí",
-   "amount": 69260000.0,
-   "until": "2026-12-26T21:24Z",
+   "id": "2314",
+   "name": "Vivian",
+   "amount": 4270493.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEF",
-   "asking": 64313018.0,
-   "win": 0.8103071653782068,
-   "placed": 70440000.0,
-   "placed_win": 0.8617331626207916,
-   "value": 65649566.0,
-   "value_win": 0.270134673923903,
-   "settled": true,
-   "at_value": false,
+   "asking": 4270493.0,
+   "win": 0.9410975161555166,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 4270493.0,
+   "value_win": 0.9410975161555166,
+   "settled": false,
+   "at_value": true,
    "plan": true,
-   "gain": 8.271375693554319,
-   "others": 1,
-   "later": 75590447.94990985,
+   "gain": 2.746149601890238,
+   "others": 0,
+   "later": 4835855.270257382,
    "ways": [
     {
-     "amount": 64313018.0,
-     "win": 0.047093380850452546,
-     "gain": -5.005573839244903
+     "amount": 4270493.0,
+     "win": 0.9410975161555166,
+     "gain": 2.746149601890238
     },
     {
-     "amount": 67280000.0,
-     "win": 0.5296769957228734,
-     "gain": 4.347532746515867
-    },
-    {
-     "amount": 69260000.0,
-     "win": 0.8103071653782068,
-     "gain": 8.271375693554319
-    },
-    {
-     "amount": 71660000.0,
-     "win": 0.9119135263477954,
-     "gain": 7.89270858447594
-    },
-    {
-     "amount": 93070000.0,
-     "win": 0.9999999999856057,
-     "gain": -17.99778230514994
+     "amount": 4570000.0,
+     "win": 0.9999999788320272,
+     "gain": 2.701358713895047
     }
    ],
-   "eleven": 11.402618408203125
+   "eleven": 2.509033203125
+  },
+  {
+   "what": "bid",
+   "id": "2315",
+   "name": "Paredes",
+   "amount": 15536756.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "DEF",
+   "asking": 15536756.0,
+   "win": 0.928896732964261,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 15536756.0,
+   "value_win": 0.928896732964261,
+   "settled": false,
+   "at_value": true,
+   "plan": false,
+   "gain": -0.12221628632607917,
+   "others": 0,
+   "later": 12599114.951731592,
+   "ways": []
+  },
+  {
+   "what": "bid",
+   "id": "3008",
+   "name": "Manu Hernando",
+   "amount": 753917.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "DEF",
+   "asking": 753917.0,
+   "win": 0.9574217948186676,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 753917.0,
+   "value_win": 0.9574217948186676,
+   "settled": false,
+   "at_value": true,
+   "plan": false,
+   "gain": -0.007368377125430925,
+   "others": 0,
+   "later": 743278.5884636932,
+   "ways": []
+  },
+  {
+   "what": "bid",
+   "id": "3149",
+   "name": "Bright Ede",
+   "amount": 838867.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "DEF",
+   "asking": 838867.0,
+   "win": 0.9656088374763209,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 838867.0,
+   "value_win": 0.9656088374763209,
+   "settled": false,
+   "at_value": true,
+   "plan": false,
+   "gain": -0.06833787000562097,
+   "others": 0,
+   "later": 741037.810170763,
+   "ways": []
+  },
+  {
+   "what": "bid",
+   "id": "3068",
+   "name": "Cabrera",
+   "amount": 25364886.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "DEF",
+   "asking": 25364886.0,
+   "win": 0.9260715078048626,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 25364886.0,
+   "value_win": 0.9260715078048626,
+   "settled": false,
+   "at_value": true,
+   "plan": false,
+   "gain": 0.0,
+   "others": 0,
+   "later": 21013332.597372405,
+   "ways": []
+  },
+  {
+   "what": "bid",
+   "id": "3082",
+   "name": "Lejeune",
+   "amount": 14103577.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "DEF",
+   "asking": 14103577.0,
+   "win": 0.936202448363665,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 14103577.0,
+   "value_win": 0.936202448363665,
+   "settled": false,
+   "at_value": true,
+   "plan": false,
+   "gain": -0.1093107244988687,
+   "others": 0,
+   "later": 10485427.545516683,
+   "ways": []
+  },
+  {
+   "what": "bid",
+   "id": "1056",
+   "name": "Pedrosa",
+   "amount": 2231384.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "DEF",
+   "asking": 2231384.0,
+   "win": 0.962484631452192,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 2231384.0,
+   "value_win": 0.962484631452192,
+   "settled": false,
+   "at_value": true,
+   "plan": false,
+   "gain": -0.360715317481322,
+   "others": 0,
+   "later": 1713325.2282667297,
+   "ways": []
   }
  ],
  "sells": [
@@ -533,131 +358,144 @@
    "what": "sell",
    "id": "3091",
    "name": "Oyarzabal",
-   "amount": 57859525.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 53732667.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEL",
    "plan": false,
    "pays": false,
    "later": 52816635.30585419,
    "eleven": null,
-   "gain": -10.100428753956749
+   "gain": -14.072863282840217
   },
   {
    "what": "sell",
    "id": "3161",
    "name": "Javi Hernández",
-   "amount": 29761321.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 30323549.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "MED",
    "plan": false,
    "pays": false,
    "later": 39690647.68506926,
    "eleven": null,
-   "gain": -11.571927287757262
+   "gain": -7.935782482817444
   },
   {
    "what": "sell",
    "id": "3117",
    "name": "Vargas",
-   "amount": 6152101.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 6259598.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEL",
    "plan": false,
    "pays": false,
    "later": 9857329.186827777,
    "eleven": null,
-   "gain": -7.383569392049935
+   "gain": -5.556377343610052
   },
   {
    "what": "sell",
    "id": "2680",
    "name": "A. Castrín",
-   "amount": 13978029.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 13557666.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEF",
    "plan": false,
    "pays": false,
    "later": 18055820.746085413,
    "eleven": null,
-   "gain": -5.163520367446267
+   "gain": -3.723028645317754
   },
   {
    "what": "sell",
    "id": "2354",
    "name": "Eric",
-   "amount": 50566904.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 56312511.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEF",
    "plan": false,
    "pays": false,
    "later": 62010545.584340945,
    "eleven": null,
-   "gain": -27.425562317772346
+   "gain": -19.070622232461346
   },
   {
    "what": "sell",
    "id": "3208",
    "name": "Rodri",
-   "amount": 97638661.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 89748405.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "MED",
    "plan": false,
    "pays": false,
    "later": 108748411.93528391,
    "eleven": null,
-   "gain": -30.82085322632281
+   "gain": -32.72960998743156
   },
   {
    "what": "sell",
    "id": "644",
    "name": "Sergio Herrera",
-   "amount": 6587630.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 6592596.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "POR",
    "plan": false,
    "pays": false,
    "later": 5085338.981065874,
    "eleven": null,
-   "gain": -25.75417501101026
+   "gain": -26.15818269238116
   },
   {
    "what": "sell",
    "id": "3100",
    "name": "Pedri",
-   "amount": 103406872.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 90583257.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "MED",
    "plan": false,
    "pays": false,
    "later": 120815831.32828572,
    "eleven": null,
-   "gain": -39.609632809993286
+   "gain": -43.378232654435806
   },
   {
    "what": "sell",
    "id": "2428",
    "name": "Rüdiger",
-   "amount": 15810289.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 18286312.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEF",
    "plan": false,
    "pays": false,
    "later": 22573245.844789222,
    "eleven": null,
-   "gain": -19.520008372263078
+   "gain": -15.142665177068693
   },
   {
    "what": "sell",
    "id": "3237",
    "name": "Bryan",
-   "amount": 8563181.0,
-   "until": "2026-12-26T21:24Z",
+   "amount": 8234076.0,
+   "until": "2026-12-27T21:24Z",
    "pos": "DEL",
    "plan": false,
    "pays": false,
    "later": 8922727.133599805,
    "eleven": null,
-   "gain": -1.669652116501652
+   "gain": -1.4315537918956807
+  },
+  {
+   "what": "sell",
+   "id": "2924",
+   "name": "Zaid Romero",
+   "amount": 10486970.0,
+   "until": "2026-12-27T21:24Z",
+   "pos": "DEF",
+   "plan": false,
+   "pays": false,
+   "later": 9060202.099817406,
+   "eleven": null,
+   "gain": -6.40702403695218
   }
  ],
  "squad": [
@@ -673,7 +511,7 @@
    "id": "3161",
    "pos": "MED",
    "next": 2.1802216208596223,
-   "xi": true
+   "xi": false
   },
   {
    "name": "Vargas",
@@ -687,7 +525,7 @@
    "id": "2680",
    "pos": "DEF",
    "next": 3.494687381641112,
-   "xi": true
+   "xi": false
   },
   {
    "name": "Eric",
@@ -729,19 +567,47 @@
    "id": "3237",
    "pos": "DEL",
    "next": 1.9402169055364542,
-   "xi": true
+   "xi": false
   },
   {
    "name": "Zaid Romero",
    "id": "2924",
    "pos": "DEF",
    "next": 2.4968968726539362,
+   "xi": false
+  },
+  {
+   "name": "Tchouaméni",
+   "id": "1480",
+   "pos": "MED",
+   "next": 6.4694913172006325,
+   "xi": true
+  },
+  {
+   "name": "Cubarsí",
+   "id": "1775",
+   "pos": "DEF",
+   "next": 5.771011242848158,
+   "xi": true
+  },
+  {
+   "name": "Javi Guerra",
+   "id": "3075",
+   "pos": "MED",
+   "next": 6.980602066789796,
+   "xi": true
+  },
+  {
+   "name": "Mella",
+   "id": "2994",
+   "pos": "MED",
+   "next": 3.639252210932306,
    "xi": true
   }
  ],
  "lineup": {
-  "points": 50.85317723335817,
-  "formation": "4-3-3",
+  "points": 63.60151129043794,
+  "formation": "3-5-2",
   "set_formation": "4-3-2",
   "set": [
    "Oyarzabal",
@@ -759,68 +625,68 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-26T21:19Z",
+   "at": "2026-12-26T21:24Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-26T21:19Z",
+   "at": "2026-12-26T21:24Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-26T21:19Z",
+   "at": "2026-12-26T21:24Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-26T21:19Z",
+   "at": "2026-12-26T21:24Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-26T21:19Z",
+   "at": "2026-12-26T21:24Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2026-12-26T08:13Z",
-   "hours": 13.1,
+   "hours": 13.2,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2026-12-26T21:19Z",
+   "at": "2026-12-26T21:24Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2026-12-26T08:14Z",
-   "hours": 13.1,
+   "hours": 13.2,
    "status": "ok"
   },
   {
    "src": "market",
    "at": "2026-12-26T20:49Z",
-   "hours": 0.5,
+   "hours": 0.6,
    "status": "ok"
   },
   {
    "src": "points",
    "at": "2026-12-26T20:49Z",
-   "hours": 0.5,
+   "hours": 0.6,
    "status": "ok"
   },
   {
    "src": "team",
    "at": "2026-12-26T20:45Z",
-   "hours": 0.6,
+   "hours": 0.7,
    "status": "ok"
   }
  ]
