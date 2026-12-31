@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-31T21:42Z",
- "market_at": "2026-12-31T21:42Z",
+ "generated_at": "2026-12-31T21:43Z",
+ "market_at": "2026-12-31T21:43Z",
  "unread": [],
  "close": "2027-01-01T21:24Z",
  "lock": "2027-01-02T13:00Z",
@@ -603,10 +603,9 @@
  "lineup": {
   "points": 71.20928237762537,
   "formation": "4-5-1",
-  "set_formation": "3-5-2",
+  "set_formation": "4-5-1",
   "set": [
    "Oyarzabal",
-   "Vargas",
    "Eric",
    "Rodri",
    "Sergio Herrera",
@@ -615,38 +614,39 @@
    "Tchouaméni",
    "Cubarsí",
    "Javi Guerra",
-   "M. Aguado"
+   "M. Aguado",
+   "Catena"
   ],
   "unmapped": []
  },
  "sources": [
   {
    "src": "api_activity",
-   "at": "2026-12-31T21:42Z",
+   "at": "2026-12-31T21:43Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2026-12-31T21:42Z",
+   "at": "2026-12-31T21:43Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2026-12-31T21:42Z",
+   "at": "2026-12-31T21:43Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2026-12-31T21:42Z",
+   "at": "2026-12-31T21:43Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2026-12-31T21:42Z",
+   "at": "2026-12-31T21:43Z",
    "hours": 0.0,
    "status": "ok"
   },
@@ -658,7 +658,7 @@
   },
   {
    "src": "api_teams",
-   "at": "2026-12-31T21:42Z",
+   "at": "2026-12-31T21:43Z",
    "hours": 0.0,
    "status": "ok"
   },
