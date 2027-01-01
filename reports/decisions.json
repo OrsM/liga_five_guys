@@ -53,12 +53,6 @@
     }
    ],
    "eleven": 4.638946533203125
-  },
-  {
-   "what": "field",
-   "name": "Vargas",
-   "out": "Eric",
-   "until": "2027-01-02T13:00Z"
   }
  ],
  "buys": [
@@ -673,10 +667,10 @@
  "lineup": {
   "points": 69.50924317842066,
   "formation": "3-5-2",
-  "set_formation": "4-5-1",
+  "set_formation": "3-5-2",
   "set": [
    "Oyarzabal",
-   "Eric",
+   "Vargas",
    "Rodri",
    "Sergio Herrera",
    "Pedri",
