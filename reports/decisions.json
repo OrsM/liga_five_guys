@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T17:52Z",
- "market_at": "2027-01-01T17:52Z",
+ "generated_at": "2027-01-01T17:54Z",
+ "market_at": "2027-01-01T17:54Z",
  "unread": [],
  "close": "2027-01-01T21:24Z",
  "lock": "2027-01-02T13:00Z",
  "jornada": 18,
- "cash": 5868132.0,
- "can_bid": 5868132.0,
+ "cash": 5968132.0,
+ "can_bid": 5968132.0,
  "do": [],
  "buys": [
   {
@@ -151,7 +151,7 @@
    "settled": false,
    "at_value": false,
    "plan": false,
-   "gain": 0.040793856577806764,
+   "gain": 0.04079385657792045,
    "others": 0,
    "later": 821799.2762236105,
    "ways": []
@@ -214,7 +214,7 @@
    "settled": false,
    "at_value": false,
    "plan": false,
-   "gain": 0.0470694173307038,
+   "gain": 0.04706941733081749,
    "others": 0,
    "later": 824020.9537814177,
    "ways": []
@@ -235,7 +235,7 @@
    "settled": false,
    "at_value": false,
    "plan": false,
-   "gain": 0.044798630833838615,
+   "gain": 0.0447986308339523,
    "others": 0,
    "later": 823189.1984598546,
    "ways": []
@@ -274,7 +274,7 @@
    "pays": false,
    "later": 57055053.281822674,
    "eleven": null,
-   "gain": -12.908096378133791
+   "gain": -12.908096378133678
   },
   {
    "what": "sell",
@@ -326,7 +326,7 @@
    "pays": false,
    "later": 64034244.33080998,
    "eleven": null,
-   "gain": -13.089642103256779
+   "gain": -13.089642103256665
   },
   {
    "what": "sell",
@@ -339,7 +339,7 @@
    "pays": false,
    "later": 108581847.25012387,
    "eleven": null,
-   "gain": -23.12734775928095
+   "gain": -23.127347759280838
   },
   {
    "what": "sell",
@@ -352,7 +352,7 @@
    "pays": false,
    "later": 5013977.73028961,
    "eleven": null,
-   "gain": -3.6900212055506927
+   "gain": -3.690021205550579
   },
   {
    "what": "sell",
@@ -443,7 +443,7 @@
    "pays": false,
    "later": 819610.819235968,
    "eleven": null,
-   "gain": -0.23851076389928494
+   "gain": -0.23851076389917125
   },
   {
    "what": "sell",
@@ -622,43 +622,43 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2027-01-01T17:52Z",
+   "at": "2027-01-01T17:54Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2027-01-01T17:52Z",
+   "at": "2027-01-01T17:54Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2027-01-01T17:52Z",
+   "at": "2027-01-01T17:54Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2027-01-01T17:52Z",
+   "at": "2027-01-01T17:54Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2027-01-01T17:52Z",
+   "at": "2027-01-01T17:54Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2027-01-01T08:21Z",
-   "hours": 9.5,
+   "hours": 9.6,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2027-01-01T17:52Z",
+   "at": "2027-01-01T17:54Z",
    "hours": 0.0,
    "status": "ok"
   },
