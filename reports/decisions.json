@@ -1,12 +1,12 @@
 {
- "generated_at": "2027-01-01T21:37Z",
- "market_at": "2027-01-01T21:37Z",
+ "generated_at": "2027-01-02T09:02Z",
+ "market_at": "2027-01-02T09:01Z",
  "unread": [],
  "close": "2027-01-02T21:24Z",
  "lock": "2027-01-02T13:00Z",
  "jornada": 18,
- "cash": 6068132.0,
- "can_bid": 6068132.0,
+ "cash": 6268132.0,
+ "can_bid": 6268132.0,
  "do": [
   {
    "what": "sell",
@@ -17,42 +17,126 @@
    "pos": "DEF",
    "plan": true,
    "pays": false,
-   "later": 18230960.258111414,
+   "later": 18796870.04355193,
    "eleven": null,
-   "gain": 0.5689692920133211
+   "gain": 0.3908784130996992
   },
   {
    "what": "bid",
    "id": "1337",
    "name": "Tenaglia",
-   "amount": 16150000.0,
+   "amount": 15930000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEF",
-   "asking": 15911510.0,
-   "win": 0.9412462746081631,
+   "asking": 15772051.0,
+   "win": 0.9601858797029859,
    "placed": 0.0,
    "placed_win": null,
-   "value": 15911510.0,
-   "value_win": 0.8993037406208595,
+   "value": 15772051.0,
+   "value_win": 0.8988238990477243,
    "settled": false,
    "at_value": false,
    "plan": true,
-   "gain": 1.1925734294512722,
+   "gain": 1.0987166213217279,
    "others": 0,
-   "later": 13952494.711058944,
+   "later": 14055467.348309636,
    "ways": [
     {
-     "amount": 16150000.0,
-     "win": 0.9412462746081631,
-     "gain": 1.1925734294512722
+     "amount": 15772051.0,
+     "win": 0.8988238990477243,
+     "gain": 0.9626722380495494
     },
     {
-     "amount": 18020000.0,
-     "win": 0.9982491788121204,
-     "gain": 0.30979213716648246
+     "amount": 15930000.0,
+     "win": 0.9601858797029859,
+     "gain": 1.0987166213217279
     }
    ],
-   "eleven": 4.638946533203125
+   "eleven": 4.6248779296875
+  },
+  {
+   "what": "bid",
+   "id": "3180",
+   "name": "Alonso",
+   "amount": 744870.0,
+   "until": "2027-01-02T21:24Z",
+   "pos": "DEL",
+   "asking": 744870.0,
+   "win": 0.9591986506204592,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 750967.0,
+   "value_win": 0.981610719353172,
+   "settled": false,
+   "at_value": false,
+   "plan": true,
+   "gain": 0.053188095522955336,
+   "others": 0,
+   "later": 841321.3454000236,
+   "ways": [
+    {
+     "amount": 744870.0,
+     "win": 0.9591986506204592,
+     "gain": 0.053188095522955336
+    }
+   ],
+   "eleven": 0.0
+  },
+  {
+   "what": "bid",
+   "id": "2449",
+   "name": "Marcao",
+   "amount": 745106.0,
+   "until": "2027-01-02T21:24Z",
+   "pos": "DEF",
+   "asking": 745106.0,
+   "win": 0.9592290576985824,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 751194.0,
+   "value_win": 0.981630002896761,
+   "settled": false,
+   "at_value": false,
+   "plan": true,
+   "gain": 0.053026256192083565,
+   "others": 0,
+   "later": 841260.8176402199,
+   "ways": [
+    {
+     "amount": 745106.0,
+     "win": 0.9592290576985824,
+     "gain": 0.053026256192083565
+    }
+   ],
+   "eleven": 0.0
+  },
+  {
+   "what": "bid",
+   "id": "2677",
+   "name": "Rafa Romero",
+   "amount": 747500.0,
+   "until": "2027-01-02T21:24Z",
+   "pos": "POR",
+   "asking": 747500.0,
+   "win": 0.9595404253889417,
+   "placed": 0.0,
+   "placed_win": null,
+   "value": 753492.0,
+   "value_win": 0.9818281009231933,
+   "settled": false,
+   "at_value": false,
+   "plan": true,
+   "gain": 0.051361638539447085,
+   "others": 0,
+   "later": 840606.0716007048,
+   "ways": [
+    {
+     "amount": 747500.0,
+     "win": 0.9595404253889417,
+     "gain": 0.051361638539447085
+    }
+   ],
+   "eleven": 0.0
   }
  ],
  "buys": [
@@ -64,51 +148,51 @@
    "until": "2027-01-02T21:24Z",
    "pos": "DEL",
    "asking": 760917.0,
-   "win": 0.9801891113948037,
+   "win": 0.9610684825368198,
    "placed": 0.0,
    "placed_win": null,
-   "value": 760917.0,
-   "value_win": 0.9801891113948037,
+   "value": 766372.0,
+   "value_win": 0.9828189954307761,
    "settled": false,
-   "at_value": true,
+   "at_value": false,
    "plan": false,
-   "gain": 0.03347128136294941,
+   "gain": 0.04215909813080998,
    "others": 0,
-   "later": 820210.2070590168,
+   "later": 837219.608619306,
    "ways": []
   },
   {
    "what": "bid",
    "id": "1337",
    "name": "Tenaglia",
-   "amount": 16150000.0,
+   "amount": 15930000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEF",
-   "asking": 15911510.0,
-   "win": 0.9412462746081631,
+   "asking": 15772051.0,
+   "win": 0.9601858797029859,
    "placed": 0.0,
    "placed_win": null,
-   "value": 15911510.0,
-   "value_win": 0.8993037406208595,
+   "value": 15772051.0,
+   "value_win": 0.8988238990477243,
    "settled": false,
    "at_value": false,
    "plan": true,
-   "gain": 1.1925734294512722,
+   "gain": 1.0987166213217279,
    "others": 0,
-   "later": 13952494.711058944,
+   "later": 14055467.348309636,
    "ways": [
     {
-     "amount": 16150000.0,
-     "win": 0.9412462746081631,
-     "gain": 1.1925734294512722
+     "amount": 15772051.0,
+     "win": 0.8988238990477243,
+     "gain": 0.9626722380495494
     },
     {
-     "amount": 18020000.0,
-     "win": 0.9982491788121204,
-     "gain": 0.30979213716648246
+     "amount": 15930000.0,
+     "win": 0.9601858797029859,
+     "gain": 1.0987166213217279
     }
    ],
-   "eleven": 4.638946533203125
+   "eleven": 4.6248779296875
   },
   {
    "what": "bid",
@@ -118,38 +202,45 @@
    "until": "2027-01-02T21:24Z",
    "pos": "DEL",
    "asking": 744870.0,
-   "win": 0.9790044005593548,
+   "win": 0.9591986506204592,
    "placed": 0.0,
    "placed_win": null,
-   "value": 744870.0,
-   "value_win": 0.9790044005593548,
+   "value": 750967.0,
+   "value_win": 0.981610719353172,
    "settled": false,
-   "at_value": true,
-   "plan": false,
-   "gain": 0.04469989049232481,
+   "at_value": false,
+   "plan": true,
+   "gain": 0.053188095522955336,
    "others": 0,
-   "later": 824150.1186859027,
-   "ways": []
+   "later": 841321.3454000236,
+   "ways": [
+    {
+     "amount": 744870.0,
+     "win": 0.9591986506204592,
+     "gain": 0.053188095522955336
+    }
+   ],
+   "eleven": 0.0
   },
   {
    "what": "bid",
    "id": "2995",
    "name": "Mario Soriano",
-   "amount": 34400000.0,
+   "amount": 34310000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "MED",
-   "asking": 33577146.0,
-   "win": 0.8430787027380139,
+   "asking": 33470780.0,
+   "win": 0.665660276110497,
    "placed": 0.0,
    "placed_win": null,
-   "value": 33577146.0,
-   "value_win": 0.6389063888966329,
+   "value": 33470780.0,
+   "value_win": 0.3152602767653714,
    "settled": false,
    "at_value": false,
    "plan": false,
    "gain": null,
-   "others": 0,
-   "later": 32197776.48814768,
+   "others": 1,
+   "later": 33065844.554318734,
    "ways": []
   },
   {
@@ -160,38 +251,45 @@
    "until": "2027-01-02T21:24Z",
    "pos": "POR",
    "asking": 747500.0,
-   "win": 0.9792121219933547,
+   "win": 0.9595404253889417,
    "placed": 0.0,
    "placed_win": null,
-   "value": 747500.0,
-   "value_win": 0.9792121219933547,
+   "value": 753492.0,
+   "value_win": 0.9818281009231933,
    "settled": false,
-   "at_value": true,
-   "plan": false,
-   "gain": 0.04283636382979239,
+   "at_value": false,
+   "plan": true,
+   "gain": 0.051361638539447085,
    "others": 0,
-   "later": 823458.834760111,
-   "ways": []
+   "later": 840606.0716007048,
+   "ways": [
+    {
+     "amount": 747500.0,
+     "win": 0.9595404253889417,
+     "gain": 0.051361638539447085
+    }
+   ],
+   "eleven": 0.0
   },
   {
    "what": "bid",
    "id": "3070",
    "name": "Chupe",
-   "amount": 2296315.0,
+   "amount": 2266983.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEL",
-   "asking": 2296315.0,
-   "win": 0.9870636923770096,
+   "asking": 2266983.0,
+   "win": 0.9868970297490769,
    "placed": 0.0,
    "placed_win": null,
-   "value": 2296315.0,
-   "value_win": 0.9870636923770096,
+   "value": 2266983.0,
+   "value_win": 0.9868970297490769,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.40468269939526635,
+   "gain": -0.37281805844111204,
    "others": 0,
-   "later": 1584426.5655945153,
+   "later": 1609888.9909455106,
    "ways": []
   },
   {
@@ -202,38 +300,38 @@
    "until": "2027-01-02T21:24Z",
    "pos": "POR",
    "asking": 749617.0,
-   "win": 0.9793779524165798,
+   "win": 0.9598071202348497,
    "placed": 0.0,
    "placed_win": null,
-   "value": 749617.0,
-   "value_win": 0.9793779524165798,
+   "value": 755524.0,
+   "value_win": 0.9819987283329829,
    "settled": false,
-   "at_value": true,
+   "at_value": false,
    "plan": false,
-   "gain": 0.04133655635894229,
+   "gain": 0.049891692646951924,
    "others": 0,
-   "later": 822903.9161279359,
+   "later": 840033.2893839842,
    "ways": []
   },
   {
    "what": "bid",
    "id": "3238",
    "name": "M. Sarr",
-   "amount": 1540862.0,
+   "amount": 1530524.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEF",
-   "asking": 1540862.0,
-   "win": 0.985292670319351,
+   "asking": 1530524.0,
+   "win": 0.9867535698801579,
    "placed": 0.0,
    "placed_win": null,
-   "value": 1540862.0,
-   "value_win": 0.985292670319351,
+   "value": 1530524.0,
+   "value_win": 0.9867535698801579,
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.1963771979304738,
+   "gain": -0.17979416882553778,
    "others": 0,
-   "later": 1194788.5493918674,
+   "later": 1213589.6545901638,
    "ways": []
   },
   {
@@ -244,38 +342,38 @@
    "until": "2027-01-02T21:24Z",
    "pos": "MED",
    "asking": 808860.0,
-   "win": 0.9827274676816121,
+   "win": 0.9656217286928512,
    "placed": 0.0,
    "placed_win": null,
-   "value": 808860.0,
-   "value_win": 0.9827274676816121,
+   "value": 812398.0,
+   "value_win": 0.9850988744217972,
    "settled": false,
-   "at_value": true,
+   "at_value": false,
    "plan": false,
-   "gain": 0.0018986097013566905,
+   "gain": 0.010949721012366354,
    "others": 0,
-   "later": 812214.6334808585,
+   "later": 828584.1562022668,
    "ways": []
   },
   {
    "what": "bid",
    "id": "3065",
    "name": "Laporte",
-   "amount": 35028233.0,
+   "amount": 35280000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEF",
-   "asking": 35028233.0,
-   "win": 0.8513587512213346,
+   "asking": 34482216.0,
+   "win": 0.5230741712887368,
    "placed": 0.0,
    "placed_win": null,
-   "value": 35028233.0,
-   "value_win": 0.8513587512213346,
+   "value": 34482216.0,
+   "value_win": 0.2498659530584956,
    "settled": false,
-   "at_value": true,
+   "at_value": false,
    "plan": false,
    "gain": null,
-   "others": 0,
-   "later": 30771017.56166222,
+   "others": 1,
+   "later": 30392887.167173762,
    "ways": []
   },
   {
@@ -286,18 +384,25 @@
    "until": "2027-01-02T21:24Z",
    "pos": "DEF",
    "asking": 745106.0,
-   "win": 0.9790238253614982,
+   "win": 0.9592290576985824,
    "placed": 0.0,
    "placed_win": null,
-   "value": 745106.0,
-   "value_win": 0.9790238253614982,
+   "value": 751194.0,
+   "value_win": 0.981630002896761,
    "settled": false,
-   "at_value": true,
-   "plan": false,
-   "gain": 0.044531011435651635,
+   "at_value": false,
+   "plan": true,
+   "gain": 0.053026256192083565,
    "others": 0,
-   "later": 824085.0262533731,
-   "ways": []
+   "later": 841260.8176402199,
+   "ways": [
+    {
+     "amount": 745106.0,
+     "win": 0.9592290576985824,
+     "gain": 0.053026256192083565
+    }
+   ],
+   "eleven": 0.0
   }
  ],
  "sells": [
@@ -310,9 +415,9 @@
    "pos": "DEL",
    "plan": false,
    "pays": false,
-   "later": 57055053.281822674,
+   "later": 58624875.92319439,
    "eleven": null,
-   "gain": -15.222389272984628
+   "gain": -16.111257497812517
   },
   {
    "what": "sell",
@@ -323,9 +428,9 @@
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "later": 37679485.289060384,
+   "later": 37935648.70727183,
    "eleven": null,
-   "gain": -2.6671099939668466
+   "gain": -2.8176056224359627
   },
   {
    "what": "sell",
@@ -336,9 +441,9 @@
    "pos": "DEL",
    "plan": false,
    "pays": false,
-   "later": 10385075.24479904,
+   "later": 10998758.983448287,
    "eleven": null,
-   "gain": -7.249489160180815
+   "gain": -7.597931287134202
   },
   {
    "what": "sell",
@@ -349,9 +454,9 @@
    "pos": "DEF",
    "plan": true,
    "pays": false,
-   "later": 18230960.258111414,
+   "later": 18796870.04355193,
    "eleven": null,
-   "gain": 0.5689692920133211
+   "gain": 0.3908784130996992
   },
   {
    "what": "sell",
@@ -362,9 +467,9 @@
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "later": 64034244.33080998,
+   "later": 59008106.6499631,
    "eleven": null,
-   "gain": -11.748090035786277
+   "gain": -8.813502554354727
   },
   {
    "what": "sell",
@@ -375,9 +480,9 @@
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "later": 108581847.25012387,
+   "later": 108560400.10015048,
    "eleven": null,
-   "gain": -25.31651245489911
+   "gain": -25.414862261140684
   },
   {
    "what": "sell",
@@ -388,9 +493,9 @@
    "pos": "POR",
    "plan": false,
    "pays": false,
-   "later": 5013977.73028961,
+   "later": 5239173.968514192,
    "eleven": null,
-   "gain": -3.779582215563096
+   "gain": -3.9129582262535223
   },
   {
    "what": "sell",
@@ -401,9 +506,9 @@
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "later": 120167455.41585682,
+   "later": 120845483.64655454,
    "eleven": null,
-   "gain": -23.297527287872754
+   "gain": -23.912077009453128
   },
   {
    "what": "sell",
@@ -414,9 +519,9 @@
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "later": 25154852.836467437,
+   "later": 25633559.781751238,
    "eleven": null,
-   "gain": -20.261378650535676
+   "gain": -20.528396107987987
   },
   {
    "what": "sell",
@@ -427,9 +532,9 @@
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "later": 8522885.251601618,
+   "later": 8558150.293902468,
    "eleven": null,
-   "gain": -5.881904933364467
+   "gain": -5.8437547204976
   },
   {
    "what": "sell",
@@ -440,9 +545,9 @@
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "later": 30823656.682138506,
+   "later": 31631684.294729777,
    "eleven": null,
-   "gain": -15.407204928891588
+   "gain": -15.875449817490676
   },
   {
    "what": "sell",
@@ -453,9 +558,9 @@
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "later": 77608094.22853313,
+   "later": 75848134.96875657,
    "eleven": null,
-   "gain": -14.019425111015039
+   "gain": -13.038076730919329
   },
   {
    "what": "sell",
@@ -466,9 +571,9 @@
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "later": 26360844.153924,
+   "later": 27184617.68660996,
    "eleven": null,
-   "gain": -10.336496193217044
+   "gain": -10.796078607594836
   },
   {
    "what": "sell",
@@ -479,9 +584,9 @@
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "later": 819610.819235968,
+   "later": 836598.1333439548,
    "eleven": null,
-   "gain": -0.2763736441168021
+   "gain": -0.27726322132104997
   },
   {
    "what": "sell",
@@ -492,9 +597,9 @@
    "pos": "MED",
    "plan": false,
    "pays": false,
-   "later": 812304.0106539883,
+   "later": 828678.993467134,
    "eleven": null,
-   "gain": -0.42168249302687855
+   "gain": -0.43096151356348855
   },
   {
    "what": "sell",
@@ -505,9 +610,9 @@
    "pos": "DEL",
    "plan": false,
    "pays": false,
-   "later": 1225837.8127110642,
+   "later": 1221932.8307738702,
    "eleven": null,
-   "gain": -0.12152232200116941
+   "gain": -0.11906486557609242
   },
   {
    "what": "sell",
@@ -518,9 +623,9 @@
    "pos": "DEF",
    "plan": false,
    "pays": false,
-   "later": 13191596.366367716,
+   "later": 13556775.932905257,
    "eleven": null,
-   "gain": -4.848288442435319
+   "gain": -5.029163377404984
   },
   {
    "what": "sell",
@@ -531,9 +636,9 @@
    "pos": "POR",
    "plan": false,
    "pays": false,
-   "later": 4174124.17843296,
+   "later": 4579508.934333702,
    "eleven": null,
-   "gain": -4.132124588521947
+   "gain": -4.391242856985627
   }
  ],
  "squad": [
@@ -541,131 +646,131 @@
    "name": "Oyarzabal",
    "id": "3091",
    "pos": "DEL",
-   "next": 7.48718639400278,
+   "next": 7.494867921336321,
    "xi": true
   },
   {
    "name": "Javi Hernández",
    "id": "3161",
    "pos": "MED",
-   "next": 2.478916158437899,
+   "next": 2.47978888527279,
    "xi": false
   },
   {
    "name": "Vargas",
    "id": "3117",
    "pos": "DEL",
-   "next": 4.311900175892947,
+   "next": 4.3101377285967715,
    "xi": true
   },
   {
    "name": "A. Castrín",
    "id": "2680",
    "pos": "DEF",
-   "next": 3.88612413777821,
+   "next": 3.88368020192741,
    "xi": false
   },
   {
    "name": "Eric",
    "id": "2354",
    "pos": "DEF",
-   "next": 3.8175321077790265,
+   "next": 3.8243147954944434,
    "xi": false
   },
   {
    "name": "Rodri",
    "id": "3208",
    "pos": "MED",
-   "next": 7.5693331449566,
+   "next": 7.604177580715991,
    "xi": true
   },
   {
    "name": "Sergio Herrera",
    "id": "644",
    "pos": "POR",
-   "next": 5.408508250064984,
+   "next": 5.407736227913019,
    "xi": true
   },
   {
    "name": "Pedri",
    "id": "3100",
    "pos": "MED",
-   "next": 8.584682817679129,
+   "next": 8.640914723969733,
    "xi": true
   },
   {
    "name": "Rüdiger",
    "id": "2428",
    "pos": "DEF",
-   "next": 5.734995657045002,
+   "next": 5.7534447523804975,
    "xi": true
   },
   {
    "name": "Zaid Romero",
    "id": "2924",
    "pos": "DEF",
-   "next": 2.77862039285756,
+   "next": 2.774940040894571,
    "xi": false
   },
   {
    "name": "Tchouaméni",
    "id": "1480",
    "pos": "MED",
-   "next": 6.9249540276775825,
+   "next": 6.940389518696985,
    "xi": true
   },
   {
    "name": "Cubarsí",
    "id": "1775",
    "pos": "DEF",
-   "next": 6.295629317728084,
+   "next": 6.31847367052729,
    "xi": true
   },
   {
    "name": "Javi Guerra",
    "id": "3075",
    "pos": "MED",
-   "next": 7.442644909080697,
+   "next": 7.444327463335169,
    "xi": true
   },
   {
    "name": "Mella",
    "id": "2994",
    "pos": "MED",
-   "next": 4.10805449915151,
+   "next": 4.109679045828093,
    "xi": false
   },
   {
    "name": "M. Aguado",
    "id": "2348",
    "pos": "MED",
-   "next": 4.539760524122854,
+   "next": 4.541236502983734,
    "xi": true
   },
   {
    "name": "Scuri",
    "id": "3314",
    "pos": "DEL",
-   "next": 0.26152287764485926,
+   "next": 0.25984738824654086,
    "xi": false
   },
   {
    "name": "Catena",
    "id": "1033",
    "pos": "DEF",
-   "next": 5.209647960170001,
+   "next": 5.208030638207741,
    "xi": true
   },
   {
    "name": "Júnior R.",
    "id": "2467",
    "pos": "POR",
-   "next": 4.3319417809616025,
+   "next": 4.330912694130414,
    "xi": false
   }
  ],
  "lineup": {
-  "points": 69.50924317842066,
+  "points": 69.66373672866325,
   "formation": "3-5-2",
   "set_formation": "3-5-2",
   "set": [
@@ -686,68 +791,68 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
-   "at": "2027-01-01T08:21Z",
-   "hours": 13.3,
+   "at": "2027-01-02T09:01Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
-   "at": "2027-01-01T08:22Z",
-   "hours": 13.3,
+   "at": "2027-01-02T09:01Z",
+   "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "points",
-   "at": "2027-01-01T21:37Z",
+   "at": "2027-01-02T09:01Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "team",
-   "at": "2027-01-01T17:52Z",
-   "hours": 3.8,
+   "at": "2027-01-02T09:01Z",
+   "hours": 0.0,
    "status": "ok"
   }
  ]
