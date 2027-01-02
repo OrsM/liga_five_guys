@@ -1,144 +1,31 @@
 {
- "generated_at": "2027-01-02T11:12Z",
- "market_at": "2027-01-02T11:12Z",
+ "generated_at": "2027-01-02T11:55Z",
+ "market_at": "2027-01-02T11:55Z",
  "unread": [],
  "close": "2027-01-02T21:24Z",
  "lock": "2027-01-02T13:00Z",
  "jornada": 18,
  "cash": 10012219.0,
  "can_bid": 10012219.0,
- "do": [
-  {
-   "what": "bid",
-   "id": "3180",
-   "name": "Alonso",
-   "amount": 744870.0,
-   "until": "2027-01-02T21:24Z",
-   "pos": "DEL",
-   "asking": 744870.0,
-   "win": 0.9634477115310754,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 750967.0,
-   "value_win": 0.9859515480863102,
-   "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.054647198675752406,
-   "others": 0,
-   "later": 841321.3454000236,
-   "ways": [
-    {
-     "amount": 744870.0,
-     "win": 0.9634477115310754,
-     "gain": 0.054647198675752406
-    }
-   ],
-   "eleven": 0.0
-  },
-  {
-   "what": "bid",
-   "id": "2449",
-   "name": "Marcao",
-   "amount": 745106.0,
-   "until": "2027-01-02T21:24Z",
-   "pos": "DEF",
-   "asking": 745106.0,
-   "win": 0.9634742781652645,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 751194.0,
-   "value_win": 0.9859647070419194,
-   "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.05448069484566531,
-   "others": 0,
-   "later": 841260.8176402199,
-   "ways": [
-    {
-     "amount": 745106.0,
-     "win": 0.9634742781652645,
-     "gain": 0.05448069484566531
-    }
-   ],
-   "eleven": 0.0
-  },
-  {
-   "what": "bid",
-   "id": "2677",
-   "name": "Rafa Romero",
-   "amount": 747500.0,
-   "until": "2027-01-02T21:24Z",
-   "pos": "POR",
-   "asking": 747500.0,
-   "win": 0.9637462705163219,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 753492.0,
-   "value_win": 0.9860995325710297,
-   "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.052768187601145655,
-   "others": 0,
-   "later": 840606.0716007048,
-   "ways": [
-    {
-     "amount": 747500.0,
-     "win": 0.9637462705163219,
-     "gain": 0.052768187601145655
-    }
-   ],
-   "eleven": 0.0
-  },
-  {
-   "what": "bid",
-   "id": "2435",
-   "name": "Marrero",
-   "amount": 749617.0,
-   "until": "2027-01-02T21:24Z",
-   "pos": "POR",
-   "asking": 749617.0,
-   "win": 0.9639787512612953,
-   "placed": 0.0,
-   "placed_win": null,
-   "value": 755524.0,
-   "value_win": 0.9862149282406456,
-   "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.051256105569336796,
-   "others": 0,
-   "later": 840033.2893839842,
-   "ways": [
-    {
-     "amount": 749617.0,
-     "win": 0.9639787512612953,
-     "gain": 0.051256105569336796
-    }
-   ],
-   "eleven": 0.0
-  }
- ],
+ "do": [],
  "buys": [
   {
    "what": "bid",
    "id": "2560",
    "name": "Raba",
-   "amount": 760917.0,
+   "amount": 770000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEL",
-   "asking": 760917.0,
-   "win": 0.9650701870478516,
+   "asking": 766372.0,
+   "win": 0.990434819016534,
    "placed": 0.0,
    "placed_win": null,
    "value": 766372.0,
    "value_win": 0.9867589291482957,
    "settled": false,
-   "at_value": false,
+   "at_value": true,
    "plan": false,
-   "gain": 0.04330417308597134,
+   "gain": 0.03915194516525844,
    "others": 0,
    "later": 837219.608619306,
    "ways": []
@@ -168,29 +55,22 @@
    "what": "bid",
    "id": "3180",
    "name": "Alonso",
-   "amount": 744870.0,
+   "amount": 760000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEL",
-   "asking": 744870.0,
-   "win": 0.9634477115310754,
+   "asking": 750967.0,
+   "win": 0.9930381863923571,
    "placed": 0.0,
    "placed_win": null,
    "value": 750967.0,
    "value_win": 0.9859515480863102,
    "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.054647198675752406,
+   "at_value": true,
+   "plan": false,
+   "gain": 0.047489978053590676,
    "others": 0,
    "later": 841321.3454000236,
-   "ways": [
-    {
-     "amount": 744870.0,
-     "win": 0.9634477115310754,
-     "gain": 0.054647198675752406
-    }
-   ],
-   "eleven": 0.0
+   "ways": []
   },
   {
    "what": "bid",
@@ -217,29 +97,22 @@
    "what": "bid",
    "id": "2677",
    "name": "Rafa Romero",
-   "amount": 747500.0,
+   "amount": 760000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "POR",
-   "asking": 747500.0,
-   "win": 0.9637462705163219,
+   "asking": 753492.0,
+   "win": 0.9926601280740791,
    "placed": 0.0,
    "placed_win": null,
    "value": 753492.0,
    "value_win": 0.9860995325710297,
    "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.052768187601145655,
+   "at_value": true,
+   "plan": false,
+   "gain": 0.04705435217306331,
    "others": 0,
    "later": 840606.0716007048,
-   "ways": [
-    {
-     "amount": 747500.0,
-     "win": 0.9637462705163219,
-     "gain": 0.052768187601145655
-    }
-   ],
-   "eleven": 0.0
+   "ways": []
   },
   {
    "what": "bid",
@@ -266,29 +139,22 @@
    "what": "bid",
    "id": "2435",
    "name": "Marrero",
-   "amount": 749617.0,
+   "amount": 760000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "POR",
-   "asking": 749617.0,
-   "win": 0.9639787512612953,
+   "asking": 755524.0,
+   "win": 0.9905587659082981,
    "placed": 0.0,
    "placed_win": null,
    "value": 755524.0,
    "value_win": 0.9862149282406456,
    "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.051256105569336796,
+   "at_value": true,
+   "plan": false,
+   "gain": 0.046621085053061506,
    "others": 0,
    "later": 840033.2893839842,
-   "ways": [
-    {
-     "amount": 749617.0,
-     "win": 0.9639787512612953,
-     "gain": 0.051256105569336796
-    }
-   ],
-   "eleven": 0.0
+   "ways": []
   },
   {
    "what": "bid",
@@ -306,7 +172,7 @@
    "settled": false,
    "at_value": true,
    "plan": false,
-   "gain": -0.1843031949285887,
+   "gain": -0.18430319492847502,
    "others": 0,
    "later": 1213589.6545901638,
    "ways": []
@@ -315,19 +181,19 @@
    "what": "bid",
    "id": "3035",
    "name": "Izan M.",
-   "amount": 808860.0,
+   "amount": 820000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "MED",
-   "asking": 808860.0,
-   "win": 0.9678147425691697,
+   "asking": 812398.0,
+   "win": 0.9938801119144992,
    "placed": 0.0,
    "placed_win": null,
    "value": 812398.0,
    "value_win": 0.9881517637390811,
    "settled": false,
-   "at_value": false,
+   "at_value": true,
    "plan": false,
-   "gain": 0.0112259248638793,
+   "gain": 0.005017219210458279,
    "others": 0,
    "later": 828584.1562022668,
    "ways": []
@@ -357,29 +223,22 @@
    "what": "bid",
    "id": "2449",
    "name": "Marcao",
-   "amount": 745106.0,
+   "amount": 760000.0,
    "until": "2027-01-02T21:24Z",
    "pos": "DEF",
-   "asking": 745106.0,
-   "win": 0.9634742781652645,
+   "asking": 751194.0,
+   "win": 0.9930463348772991,
    "placed": 0.0,
    "placed_win": null,
    "value": 751194.0,
    "value_win": 0.9859647070419194,
    "settled": false,
-   "at_value": false,
-   "plan": true,
-   "gain": 0.05448069484566531,
+   "at_value": true,
+   "plan": false,
+   "gain": 0.04745502049229344,
    "others": 0,
    "later": 841260.8176402199,
-   "ways": [
-    {
-     "amount": 745106.0,
-     "win": 0.9634742781652645,
-     "gain": 0.05448069484566531
-    }
-   ],
-   "eleven": 0.0
+   "ways": []
   }
  ],
  "sells": [
@@ -394,7 +253,7 @@
    "pays": false,
    "later": 58624875.92319439,
    "eleven": null,
-   "gain": -16.134317434725517
+   "gain": -16.13431743472529
   },
   {
    "what": "sell",
@@ -420,7 +279,7 @@
    "pays": false,
    "later": 108560400.10015048,
    "eleven": null,
-   "gain": -26.327628613118236
+   "gain": -26.327628613118122
   },
   {
    "what": "sell",
@@ -433,7 +292,7 @@
    "pays": false,
    "later": 120845483.64655454,
    "eleven": null,
-   "gain": -24.740385390465235
+   "gain": -24.74038539046512
   },
   {
    "what": "sell",
@@ -524,7 +383,7 @@
    "pays": false,
    "later": 828678.993467134,
    "eleven": null,
-   "gain": 0.0006010147581037018
+   "gain": 0.0006010147582173886
   },
   {
    "what": "sell",
@@ -709,68 +568,68 @@
  "sources": [
   {
    "src": "api_activity",
-   "at": "2027-01-02T11:12Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_leagues",
-   "at": "2027-01-02T11:12Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_lineup",
-   "at": "2027-01-02T11:12Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_market",
-   "at": "2027-01-02T11:12Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_offer",
-   "at": "2027-01-02T11:12Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "api_players_all",
    "at": "2027-01-02T09:01Z",
-   "hours": 2.2,
+   "hours": 2.9,
    "status": "ok"
   },
   {
    "src": "api_teams",
-   "at": "2027-01-02T11:12Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "calendario",
    "at": "2027-01-02T09:01Z",
-   "hours": 2.2,
+   "hours": 2.9,
    "status": "ok"
   },
   {
    "src": "market",
-   "at": "2027-01-02T11:11Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "points",
-   "at": "2027-01-02T11:11Z",
+   "at": "2027-01-02T11:55Z",
    "hours": 0.0,
    "status": "ok"
   },
   {
    "src": "team",
    "at": "2027-01-02T09:01Z",
-   "hours": 2.2,
+   "hours": 2.9,
    "status": "ok"
   }
  ]
