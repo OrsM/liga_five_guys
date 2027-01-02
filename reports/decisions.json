@@ -200,24 +200,6 @@
     }
    ],
    "eleven": 0.0
-  },
-  {
-   "what": "field",
-   "name": "Vivian",
-   "out": "Vargas",
-   "until": "2027-01-02T13:00Z"
-  },
-  {
-   "what": "field",
-   "name": "Ez Abde",
-   "out": "M. Aguado",
-   "until": "2027-01-02T13:00Z"
-  },
-  {
-   "what": "field",
-   "name": "Júnior R.",
-   "out": null,
-   "until": "2027-01-02T13:00Z"
   }
  ],
  "buys": [
@@ -821,18 +803,19 @@
  "lineup": {
   "points": 71.49132752484928,
   "formation": "4-4-2",
-  "set_formation": "3-5-2",
+  "set_formation": "4-4-2",
   "set": [
    "Oyarzabal",
-   "Vargas",
    "Rodri",
    "Pedri",
    "Rüdiger",
    "Tchouaméni",
    "Cubarsí",
    "Javi Guerra",
-   "M. Aguado",
-   "Catena"
+   "Catena",
+   "Júnior R.",
+   "Ez Abde",
+   "Vivian"
   ],
   "unmapped": []
  },
