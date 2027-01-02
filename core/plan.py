@@ -47,7 +47,7 @@ def make(known: dict[str, Any], accounts: list[dict[str, Any]]) -> list[dict[str
         if lost := [r["name"] for r in squad if not r["ff"]]:
             raise SystemExit("players not linked across the sources: %s" % lost)
         offers = [dict(name=r["player_name_full"], money=o["money"], expires_at=o["expires_at"]) for o in acc["offers"] for r in acc["squad"] if r["player_team_id"] == o["player_team_id"]]
-        market = [dict(r, e=r["e"] * ((np.arange(horizon) > 0) | (closes < lock)), ask=min(m[x] for x in state.LEAST), value=m["market_value"], placed=m["bid_money"] if m["bid_money"] > 0 else 0.0, others=max(0, int(np.nan_to_num(m["bids"])) - (m["bid_money"] > 0)), expires_at=m["expires_at"], closes=closes)
+        market = [dict(r, e=r["e"] * ((np.arange(horizon) > 0) | (closes < lock)), ask=m[state.LEAST], value=m["market_value"], placed=m["bid_money"] if m["bid_money"] > 0 else 0.0, others=max(0, int(np.nan_to_num(m["bids"])) - (m["bid_money"] > 0)), expires_at=m["expires_at"], closes=closes)
                   for m in acc["market"] if m["player_id"] not in mine for r, closes in [(row(m), dt.datetime.fromisoformat(m["expires_at"]))] if r["pos"]]
         later = lock - (close := min((m["closes"] for m in market), default=lock)) > dt.timedelta(days=1)
         made.append(dict(known, beta=0.0, acc=acc, squad=squad, offers=offers, market=market, close=close, cash=acc["cash"], later=later, credit=decide.DEBT * later * sum(r["market_value"] for r in acc["squad"])))

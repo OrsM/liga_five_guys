@@ -10,7 +10,7 @@ class Auctions:
         x, buys = state.free(d), d["api_activity"].take(np.flatnonzero(d["api_activity"]["kind"] == "buy"))
         self.reads, self.seen, self.player = np.array([data.minute(t) for t in data.fetches(d, "api_activity")]), d.minutes[x.held["observed_at"]], apps.of(x, "player_id")
         ends, at = np.unique(x.held["expires_at"], return_inverse=True)
-        self.end, self.bids, self.own, self.value, self.least = np.array([data.minute(t) for t in x.of["expires_at"][ends]])[at], x["bids"] - (x["bid_money"] > 0), x["bid_money"], x["market_value"], np.minimum(*(x[c] for c in state.LEAST))
+        self.end, self.bids, self.own, self.value, self.least = np.array([data.minute(t) for t in x.of["expires_at"][ends]])[at], x["bids"] - (x["bid_money"] > 0), x["bid_money"], x["market_value"], x[state.LEAST]
         self.listing, moment = np.unique(x.held["market_id"], return_inverse=True)[1], np.array([data.minute(t) for t in buys["at"]])
         pairs, self.sale = np.unique(np.column_stack([self.player, self.end]), axis=0, return_inverse=True)
         found = (apps.of(buys, "player_id") == pairs[:, :1]) & (moment - pairs[:, 1:] >= -10) & (moment - pairs[:, 1:] <= 60)

@@ -448,7 +448,7 @@ def _made_up_season(folder: Path, last: str = "9") -> Any:
                  "api_leagues": [dict(money=5e6)], "api_lineup_38": [dict(player_id="%d%02d" % m) for m in mine[:11]],
                  "api_offer_7000": [dict(player_team_id="7%d%02d" % mine[-1], money=worth[mine[-1]], status="pending", expires_at=end)],
                  "api_activity_0": [dict(kind="buy", player_id="%d%02d" % sale[0], at=end, amount=worth[sale[0]] * 1.1)],
-                 "api_market": [dict(market_id=now + str(n), player_id="%d%02d" % m, player_name=name[m], player_name_full=name[m], market_value=worth[m], sale_price=worth[m], seller="marketPlayerLeague", status="on_sale", expires_at=end,
+                 "api_market": [dict(market_id=now + str(n), player_id="%d%02d" % m, player_name=name[m], player_name_full=name[m], market_value=worth[m], sale_price=worth[m] * (0.99 + 0.01 * n), seller="marketPlayerLeague", status="on_sale", expires_at=end,
                                      bids=int(n == 0), bid_money=0.0) for n, m in enumerate(sale)],
                  **{"team_club%d" % c: [dict(team_slug="club%d" % c, player_slug="s%d-%d" % m, player_name=name[m], role="starter", start_pct=80, status="ok") for m in men if m[0] == c] for c in range(6)}}
         days[now] = pages
@@ -488,6 +488,7 @@ def _selftest_season() -> None:
     assert all(points(early, c, 10) == [float(known["%d%02d" % (c, i)] or 0) for i in range(12)] for c in ahead), "a match played ahead of its jornada pays what it gave"
     assert not any(sum(points(early, c, 9)) for c in late), "a match moved after its jornada pays nothing"
     assert all(sum(points(early, c, j)) > 0 for c, j in ((late[1], 8), (dateless[1], 11))), "a match without a date is still expected"
+    assert all(m["value"] == m["ask"] <= m["price"] for m in early["market"]), "the app takes no bid under a player's value, whatever the sale price says"
     assert all(m["price"] == m["ask"] for m in early["market"][1:]), "with closes to come nobody is bid far over the least that is likely to win: the money saved buys points later"
     assert [j for j, _ in season.rounds(data.minute("2026-10-12T2045Z"))] == [1, 2, 3, 4, 5, 6, 7, 8, 9], "neither a score that never comes nor a match moved away holds a jornada back"
     end = plan_at("2026-10-30T2045Z")
