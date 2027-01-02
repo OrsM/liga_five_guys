@@ -119,12 +119,6 @@
     }
    ],
    "eleven": 0.0
-  },
-  {
-   "what": "field",
-   "name": "Joan García",
-   "out": "Júnior R.",
-   "until": "2027-01-02T13:00Z"
   }
  ],
  "buys": [
@@ -706,9 +700,9 @@
    "Cubarsí",
    "Javi Guerra",
    "Catena",
-   "Júnior R.",
    "Ez Abde",
-   "Vivian"
+   "Vivian",
+   "Joan García"
   ],
   "unmapped": []
  },
